@@ -778,6 +778,52 @@ dialog.export-preview-dialog button.primary,
   dialog.publish-episode-dialog { width: calc(100vw - 20px); max-height: 96dvh; }
 }
 
+/* Compact studio layout: keep the artboard dominant on tablet and touch screens. */
+.component-studio-dialog .component-studio-header-actions{display:flex;align-items:center;gap:8px;flex:none}
+.component-studio-header-actions #component-studio-focus{min-height:34px;padding:6px 10px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--ink);font-size:11px;font-weight:700}
+.component-studio-header-actions #component-studio-focus[aria-pressed="true"]{background:#fff0df;color:#8b3900;border-color:#f87209}
+.component-studio-dialog[open]{grid-template-rows:auto auto minmax(0,1fr) auto}
+.component-studio-dialog .component-studio-meta{display:grid;grid-template-columns:minmax(130px,1.2fr) minmax(120px,.8fr) minmax(150px,1fr) minmax(130px,.9fr) auto;align-items:end;gap:8px}
+.component-studio-dialog .component-studio-workspace{grid-template-columns:minmax(0,1fr) minmax(220px,260px);gap:10px}
+.component-studio-dialog .component-studio-drawing{min-width:0}
+.component-studio-dialog .component-studio-parts{display:flex;flex-direction:column}
+.component-studio-dialog .component-studio-header h2{margin:1px 0 2px}
+.component-studio-dialog .component-studio-header p{margin:0;font-size:11px}
+.component-studio-dialog .component-studio-header{align-items:center;gap:10px;padding-bottom:6px;margin-bottom:6px}
+.component-studio-dialog .component-studio-footer{margin-top:6px;padding-top:6px}
+.component-studio-dialog #component-studio-status{min-height:1.3em}
+.component-studio-dialog #component-studio-status.is-error{color:#a62f24;font-weight:700}
+.component-studio-dialog #component-studio-status:not(:empty){color:var(--green,#496b38)}
+.component-studio-dialog.focus-drawing .component-studio-meta,
+.component-studio-dialog.focus-drawing .component-studio-parts{display:none!important}
+.component-studio-dialog.focus-drawing .component-studio-workspace{grid-template-columns:minmax(0,1fr)}
+.component-studio-dialog.focus-drawing .component-studio-header{margin-bottom:3px;padding-bottom:3px}
+.component-studio-dialog.focus-drawing .component-studio-header p{display:none}
+@media(min-width:761px) and (max-width:1100px){
+ .topbar{min-height:48px;height:48px;padding:4px 9px;gap:8px}
+ .topbar>.brand{display:block;width:40px;height:34px;overflow:hidden;flex:none}
+ .topbar>.brand img{width:150px;max-width:none;height:auto}
+ .topbar .project{min-width:100px;max-width:180px}
+ .topbar .project .eyebrow{display:none}
+ .topbar .top-actions{gap:4px}
+ .workspace-bar{min-height:38px;padding:3px 7px;gap:5px;overflow:hidden}
+ .workspace-bar .breadcrumbs{display:none}
+ .workspace-bar .tools{min-width:0;flex-wrap:nowrap;overflow-x:auto;gap:4px;scrollbar-width:none;white-space:nowrap}
+ .workspace-bar .tools::-webkit-scrollbar{display:none}
+ .workspace-bar .tools button,.workspace-bar .tools select{min-height:30px;padding:4px 7px;font-size:10px}
+ .draw-toolbar{min-height:38px;gap:5px;padding:3px 6px;overflow-x:auto;flex-wrap:nowrap;scrollbar-width:none}
+ .draw-toolbar .eyebrow{display:none}
+ .stage-wrap{padding-top:8px}
+}
+@media(max-width:760px){
+ .component-studio-dialog .component-studio-meta{grid-template-columns:minmax(0,1fr) minmax(0,.8fr) auto;}
+ .component-studio-dialog .component-studio-character-field{grid-column:1/-1}
+ .component-studio-dialog .component-existing-label{grid-column:1/3}
+ .component-studio-dialog .component-studio-workspace{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) minmax(105px,.33fr)}
+ .component-studio-dialog.focus-drawing .component-studio-workspace{grid-template-rows:minmax(0,1fr)}
+ .component-studio-header-actions #component-studio-focus{font-size:9px;min-height:30px;padding:4px 7px}
+}
+
 /* Keep publication controls inside Safari's narrow viewport and avoid stale/forced intrinsic widths. */
 @media (max-width: 760px) {
   dialog.publish-episode-dialog {
