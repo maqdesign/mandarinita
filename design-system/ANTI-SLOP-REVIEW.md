@@ -31,3 +31,11 @@ The brand orange in the official logo remains untouched. No artwork, character, 
 - Before/after browser review used the available 1180 px desktop viewport. A narrow mobile viewport was not captured.
 - Admin and editor runtime review remains unverified because the Preview requires an authorized GitHub session.
 - Contrast ratios above are calculated from the stated sRGB color values. This first pass did not run the bundled Impeccable detector, an accessibility scanner, project tests, or local build. Cloudflare’s Preview build and deploy completed successfully for both UI passes.
+
+## Servicios y formulario de consulta · segunda ronda
+
+- La página propia `servicios.html` ya existía. Antes, su introducción usaba todo el ancho y el panel del formulario comenzaba después de ella; a 1180 × 747 px solo se alcanzaba a ver el borde superior del formulario. Tras el cambio, el título y el párrafo quedan a la izquierda y el formulario a la derecha, visible en el primer viewport.
+- Se cambió la flecha de texto del botón por el SVG direccional usado por los botones del sitio. También se aumentó moderadamente la letra del consentimiento y el aviso de privacidad.
+- El diseño apila la introducción y el formulario por debajo de 960 px y los campos pasan a una columna por debajo de 640 px. La comprobación visual directa de esta ronda se hizo a 1180 px; los anchos estrechos se revisaron en CSS, no con capturas de navegador.
+- [Antes de la segunda ronda](https://7d87c7a0.mandarinita-bbb.pages.dev/servicios) · [Preview con el formulario reordenado](https://638ee66e.mandarinita-bbb.pages.dev/servicios). Cloudflare completó build y deploy para el commit `969142e`.
+- No se envió el formulario ni se creó un registro. Los estados de validación, éxito y error no se ejercitaron en navegador.
