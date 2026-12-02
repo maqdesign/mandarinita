@@ -3001,12 +3001,51 @@
     toast('Carrusel descargado. No se ha publicado.');
   }
 
+  const META_QA_ORIGIN = 'https://mandarinita-taller-qa.pages.dev';
+  let testingMetaCarousel = false;
+  async function sendInstagramPreviewToMeta() {
+    const button = $('#export-preview-meta');
+    const status = $('#export-preview-meta-status');
+    const files = instagramPreviewFiles.slice();
+    if (location.origin !== META_QA_ORIGIN || button.hidden || testingMetaCarousel || files.length < 2 || files.length > 8) return;
+    if (!window.confirm('Meta recibirá estas ' + files.length + ' viñetas para preparar un carrusel de prueba. No se publicarán. Usa un episodio ya público o creado para esta prueba. ¿Enviar?')) return;
+    testingMetaCarousel = true;
+    button.disabled = true;
+    status.hidden = false;
+    status.textContent = 'Enviando las viñetas de prueba a Meta…';
+    try {
+      const body = new FormData();
+      for (const { name, data } of files) body.append('slide', new Blob([data], { type: 'image/jpeg' }), name);
+      const response = await fetch('/instagram-qa?episode=1', {
+        method: 'POST',
+        credentials: 'same-origin',
+        mode: 'same-origin',
+        redirect: 'error',
+        referrerPolicy: 'same-origin',
+        body
+      });
+      const result = await response.json();
+      status.textContent = result.message || 'No se recibió el resultado de la prueba. El botón no publica.';
+    } catch {
+      status.textContent = 'No se recibió el resultado de la prueba. El botón no publica.';
+    } finally {
+      testingMetaCarousel = false;
+      button.disabled = false;
+    }
+  }
+
   async function openExportPreview() {
+    if (testingMetaCarousel) return;
     const button=$('#preview-export');
     button.disabled=true;
     instagramPreviewFiles = [];
     const carouselDownload = $('#export-preview-instagram');
     carouselDownload.hidden = true;
+    const metaButton = $('#export-preview-meta');
+    const metaStatus = $('#export-preview-meta-status');
+    metaButton.hidden = true;
+    metaStatus.hidden = true;
+    metaStatus.textContent = '';
     exportPreviewUrls.forEach(url=>URL.revokeObjectURL(url));exportPreviewUrls=[];
     const pages=$('#export-preview-pages');pages.replaceChildren();pages.classList.toggle('export-preview-continuous',$('#export-style').value==='bleed');
     state.format=$('#export-preset').value;state.exportStyle=$('#export-style').value||'classic';
@@ -3033,6 +3072,13 @@
     instagramPreviewFiles = carouselFiles;
     carouselDownload.hidden = !canDownloadCarousel;
     $('#export-preview-instagram-note').hidden = !instagram;
+    if (location.origin === META_QA_ORIGIN && canDownloadCarousel) {
+      metaButton.hidden = carouselFiles.length > 8;
+      if (metaButton.hidden) {
+        metaStatus.textContent = 'La prueba con Meta admite de 2 a 8 viñetas.';
+        metaStatus.hidden = false;
+      }
+    }
     $('#publish-episode').hidden = false;
     $('#export-preview-dialog').showModal();
     } catch(error) {toast(error instanceof Error?error.message:'No se pudo preparar la vista previa.');}
@@ -3187,6 +3233,7 @@
     $('#preview-export').onclick = openExportPreview;
     $('#export-preview-close').onclick = () => $('#export-preview-dialog').close();
     $('#export-preview-instagram').onclick = downloadInstagramPreview;
+    $('#export-preview-meta').onclick = sendInstagramPreviewToMeta;
     $('#export-preview-download').onclick = () => { $('#export-preview-dialog').close(); exportReview(); };
     $('#publish-episode').onclick = openPublishEpisodeDialog;
     $('#publish-episode-close').onclick = () => $('#publish-episode-dialog').close();

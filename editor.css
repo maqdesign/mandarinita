@@ -436,6 +436,10 @@ dialog.publish-episode-dialog::backdrop{background:#171411a8;backdrop-filter:blu
 .publish-episode-status{min-height:1.4em;margin:12px 0 0;color:var(--danger,#b13c23);font-size:13px;font-weight:650}
 .publish-episode-footer,.export-preview-actions{display:flex;align-items:center;gap:9px}
 .publish-episode-footer{justify-content:flex-end;margin-top:12px;padding-top:14px;border-top:1px solid var(--line)}
+#export-preview-meta{border-color:var(--orange);color:var(--ink)}
+.export-preview-footer:has(#export-preview-meta-status:not([hidden])){flex-wrap:wrap}
+#export-preview-meta-status{flex-basis:100%;margin:0;font-size:13px;font-weight:650}
+@media(max-width:720px){.export-preview-footer:has(#export-preview-meta-status:not([hidden])){flex-wrap:nowrap}}
 .publish-episode-footer button,.export-preview-actions button{min-height:42px;padding:9px 14px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--ink);font-weight:650}
 .publish-episode-footer .primary,.export-preview-actions .primary{border-color:var(--orange);background:var(--orange);color:#fff}
 @media(max-width:620px){dialog.publish-episode-dialog{width:100vw;height:100dvh;max-height:none;margin:0;padding:18px 14px;border:0;border-radius:0;box-sizing:border-box}.publish-episode-header h2{font-size:21px}.publish-episode-fields,.publish-panel-descriptions{grid-template-columns:1fr}.publish-episode-fields label:first-child{grid-column:auto}.publish-panel-descriptions{max-height:none}.publish-episode-footer{position:sticky;bottom:-18px;margin-inline:-14px;padding:12px 14px max(12px,env(safe-area-inset-bottom));background:var(--paper)}.publish-episode-footer button{flex:1}.export-preview-actions{display:grid;width:100%;grid-template-columns:1fr}.export-preview-actions button{width:100%}}
