@@ -37,6 +37,7 @@
       </div>
       <nav class="home-sections" aria-label="Secciones del taller"><button id="show-drafts" class="active" type="button" aria-current="page">Borradores</button><button id="show-published-episodes" type="button">Episodios publicados</button></nav>
       <div id="project-list" class="project-list"></div>
+      <p id="instagram-qa-link" hidden><a href="/instagram-qa">Probar carrusel con Meta</a></p>
       <p id="home-footnote" class="home-footnote">Tus borradores se guardan en este navegador. El archivo .mandarinita sirve para moverlos a otro dispositivo.</p>
       <section id="published-episodes-section" class="published-episodes-section" aria-labelledby="published-episodes-title" hidden><header class="published-episodes-heading"><div><span class="eyebrow">CATÁLOGO EDITORIAL</span><h2 id="published-episodes-title">Episodios publicados</h2><p>Controla el archivo del sitio, programa fechas y mejora cómo se encuentran tus historietas.</p></div><button id="refresh-published-episodes" class="button" type="button">Actualizar</button></header><div class="published-episodes-filters"><label class="published-episodes-search">Buscar en títulos, personajes, temas y metadatos<input id="published-episode-search" type="search" autocomplete="off" placeholder="Ej.: Morita, calor, Navidad, 102"></label><label>Estado<select id="published-episode-status-filter"><option value="all">Todos</option><option value="published">Publicado</option><option value="scheduled">Programado</option><option value="unpublished">No publicado</option></select></label></div><p id="published-episode-list-status" class="home-footnote" role="status" aria-live="polite">Cargando episodios…</p><div id="published-episode-list" class="published-episode-list"></div></section>
     </main>
@@ -133,5 +134,6 @@
   <div id="canvas-context-menu" class="canvas-context-menu" role="menu" aria-label="Acciones del elemento" hidden></div>
   <div id="toast" role="status" aria-live="polite"></div>
   <dialog id="brand-confirm-dialog" class="brand-confirm-dialog" aria-labelledby="brand-confirm-title" aria-describedby="brand-confirm-message"><span class="brand-confirm-mark" aria-hidden="true">✦</span><span id="brand-confirm-kicker" class="eyebrow">TALLER MANDARINITA</span><h2 id="brand-confirm-title">¿Confirmas esta acción?</h2><p id="brand-confirm-message"></p><footer><button id="brand-confirm-cancel" class="button" type="button">Cancelar</button><button id="brand-confirm-accept" class="button primary" type="button">Continuar</button></footer></dialog>
+  <script>if(location.origin === 'https://mandarinita-taller-qa.pages.dev') document.getElementById('instagram-qa-link').hidden = false;</script>
 </body>
 </html>
