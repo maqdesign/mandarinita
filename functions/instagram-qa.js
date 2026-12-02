@@ -2,6 +2,7 @@ import { isAllowedEmail, readSession } from './_lib/session.js';
 import { FIXTURES } from './_lib/instagram-qa-fixtures.js';
 
 const ORIGIN = 'https://mandarinita-taller-qa.pages.dev';
+const PRODUCTION = 'https://mandarinita.art';
 const GRAPH = 'https://graph.facebook.com/v27.0';
 const ACCOUNT = '17841401877310483';
 const IMAGE_IDS = ['01', '02'];
@@ -11,6 +12,8 @@ const MAX_SLIDE_BYTES = 8 * 1024 * 1024;
 const MAX_BODY_BYTES = 24 * 1024 * 1024;
 const IMAGE_ACCESS_MS = 10 * 60 * 1000;
 const OBJECT_PREFIX = 'ig-qa/';
+const RECEIPT_PREFIX = 'ig-publish-receipts/';
+const CONFIRMATION = 'publish-to-mandarinita-art';
 const STATUS = new Set(['FINISHED', 'IN_PROGRESS', 'ERROR', 'EXPIRED', 'PUBLISHED']);
 const HEADER = {
   'Cache-Control': 'no-store',
@@ -24,7 +27,7 @@ function failure(stage, { code, error_subcode } = {}) {
   return new Error('No se pudo completar: ' + stage + suffix + '. No se publicó nada.');
 }
 
-export async function testCarousel(token, request = fetch, pause = ms => new Promise(resolve => setTimeout(resolve, ms)), imageUrls = SAMPLE_URLS) {
+export async function testCarousel(token, request = fetch, pause = ms => new Promise(resolve => setTimeout(resolve, ms)), imageUrls = SAMPLE_URLS, options = {}) {
   async function graph(path, stage, body) {
     let response;
     try {
@@ -75,9 +78,19 @@ export async function testCarousel(token, request = fetch, pause = ms => new Pro
   }
   const parent = validId(await graph('/' + ACCOUNT + '/media', 'crear el carrusel', {
     media_type: 'CAROUSEL',
-    children: children.join(',')
+    children: children.join(','),
+    ...(options.caption ? { caption: options.caption } : {})
   }));
-  return { parent, status: await waitFor(parent) };
+  const status = await waitFor(parent);
+  if (status !== 'FINISHED' || !options.beforePublish) return { parent, status };
+  options.beforePublish();
+  const id = validId(await graph('/' + ACCOUNT + '/media_publish', 'publicar en Instagram', { creation_id: parent }));
+  let permalink;
+  try {
+    const media = await graph('/' + id + '?fields=permalink', 'enlace de Instagram');
+    if (typeof media.permalink === 'string' && /^https:\/\/www\.instagram\.com\/p\/[A-Za-z0-9_-]+\/?$/.test(media.permalink)) permalink = media.permalink;
+  } catch {}
+  return { parent, status: 'PUBLISHED', id, permalink };
 }
 
 function page({ message = '', enabled = false, status = 200 } = {}) {
@@ -91,8 +104,8 @@ function page({ message = '', enabled = false, status = 200 } = {}) {
   } });
 }
 
-function json(message, status = 200) {
-  return Response.json({ message }, { status, headers: HEADER });
+function json(message, status = 200, details = {}) {
+  return Response.json({ message, ...details }, { status, headers: HEADER });
 }
 
 function resultMessage(status) {
@@ -118,7 +131,7 @@ async function serveEpisodeImage(url, method, bucket) {
   });
 }
 
-async function readSlides(request) {
+async function readEpisode(request) {
   const type = request.headers.get('Content-Type') ?? '';
   if (!/^multipart\/form-data;\s*boundary=/i.test(type) || !request.body) return null;
   if (Number(request.headers.get('Content-Length')) > MAX_BODY_BYTES) return null;
@@ -132,48 +145,93 @@ async function readSlides(request) {
   }));
   const form = await new Response(bounded, { headers: { 'Content-Type': type } }).formData();
   const slides = form.getAll('slide');
-  if (slides.length < 2 || slides.length > MAX_SLIDES || [...form.keys()].some(key => key !== 'slide')) return null;
+  if (slides.length < 2 || slides.length > MAX_SLIDES || [...form.keys()].some(key => !['slide', 'caption', 'confirm'].includes(key))) return null;
+  if (form.getAll('caption').length > 1 || form.getAll('confirm').length > 1) return null;
+  const rawCaption = form.get('caption') ?? '';
+  const caption = typeof rawCaption === 'string' ? rawCaption.replace(/\r\n?/g, '\n') : null;
+  const confirmation = form.get('confirm') ?? '';
+  if (typeof caption !== 'string' || caption.length > 2200 || typeof confirmation !== 'string') return null;
   for (const file of slides) {
     if (!(file instanceof Blob) || file.type !== 'image/jpeg' || file.size < 4 || file.size > MAX_SLIDE_BYTES) return null;
     const start = new Uint8Array(await file.slice(0, 3).arrayBuffer());
     const end = new Uint8Array(await file.slice(-2).arrayBuffer());
     if (start[0] !== 255 || start[1] !== 216 || start[2] !== 255 || end[0] !== 255 || end[1] !== 217) return null;
   }
-  return slides;
+  return { slides, caption, confirmation };
 }
 
-async function testEpisode(request, token, bucket) {
+async function sha256(value) {
+  const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', value));
+  return Array.from(hash, n => n.toString(16).padStart(2, '0')).join('');
+}
+
+const uncertain = () => json('No se pudo confirmar el resultado. Revisa @mandarinita.art antes de volver a publicar.', 409, { uncertain: true });
+const published = (receipt, existing = false) => json(
+  existing ? 'Este carrusel ya se publicó en @mandarinita.art. No se volvió a publicar.' : 'Publicado en @mandarinita.art. No se publicó en tu web.',
+  200, { published: true, ...(receipt.permalink ? { permalink: receipt.permalink } : {}) }
+);
+
+async function testEpisode(request, token, bucket, real = false, origin = ORIGIN) {
   if (!bucket) return json('Falta el almacenamiento temporal del taller. No se publicó nada.', 503);
-  const slides = await readSlides(request).catch(() => null);
-  if (!slides) return json('Envía entre 2 y 8 JPG, de hasta 8 MB por viñeta y 24 MB en total. No se publicó nada.', 400);
+  const input = await readEpisode(request).catch(() => null);
+  if (!input) return json('Revisa el texto y las imágenes: de 2 a 8 JPG, hasta 8 MB por viñeta y 24 MB en total.', 400);
+  const { slides, caption, confirmation } = input;
+  if ((real && confirmation !== CONFIRMATION) || (!real && confirmation)) return json('La publicación no se confirmó.', 400);
   const batch = crypto.randomUUID().replaceAll('-', '');
   const files = slides.map((slide, i) => ({ slide, key: batch + '/' + String(i + 1).padStart(2, '0') + '.jpg' }));
   const keys = files.map(({ key }) => OBJECT_PREFIX + key);
+  let receiptKey, claimed = false, triedPublish = false, uploaded = false;
   try {
+    if (real) {
+      const hashes = [];
+      for (const slide of slides) hashes.push(await sha256(await slide.arrayBuffer()));
+      receiptKey = RECEIPT_PREFIX + await sha256(new TextEncoder().encode(JSON.stringify([ACCOUNT, caption, ...hashes])));
+      claimed = Boolean(await bucket.put(receiptKey, '{"pending":true}', { onlyIf: new Headers({ 'If-None-Match': '*' }) }));
+      if (!claimed) {
+        const old = await bucket.get(receiptKey);
+        const receipt = old ? await old.json().catch(() => ({})) : {};
+        return /^\d{1,32}$/.test(receipt.id ?? '') ? published(receipt, true) : uncertain();
+      }
+    }
+    uploaded = true;
     for (let offset = 0; offset < files.length; offset += 3) {
       const writes = await Promise.allSettled(files.slice(offset, offset + 3).map(async ({ key, slide }) =>
         bucket.put(OBJECT_PREFIX + key, await slide.arrayBuffer(), { httpMetadata: { contentType: 'image/jpeg' } })));
       if (writes.some(result => result.status !== 'fulfilled' || !result.value)) throw failure('almacenamiento temporal');
     }
-    const urls = files.map(({ key }) => ORIGIN + '/instagram-qa?media=' + key);
-    const result = await testCarousel(token, undefined, undefined, urls);
+    const urls = files.map(({ key }) => origin + '/instagram-qa?media=' + key);
+    const result = await testCarousel(token, undefined, undefined, urls, {
+      caption, ...(real ? { beforePublish: () => { triedPublish = true; } } : {})
+    });
+    if (real && result.id) {
+      const receipt = { id: result.id, permalink: result.permalink };
+      await bucket.put(receiptKey, JSON.stringify(receipt)).catch(() => {});
+      return published(receipt);
+    }
+    if (real && result.status === 'IN_PROGRESS') return json('Meta aún prepara el carrusel. Todavía no se publicó; vuelve a intentarlo en un momento.', 409);
     const ok = result.status === 'FINISHED' || result.status === 'IN_PROGRESS';
     return json(resultMessage(result.status), ok ? 200 : 502);
   } catch (error) {
-    return json(safeError(error), 502);
+    return triedPublish ? uncertain() : json(safeError(error), 502);
   } finally {
-    // Capability links also expire at the route; lifecycle handles interrupted requests.
-    await bucket.delete(keys).catch(() => {});
+    const cleanup = [];
+    if (uploaded) cleanup.push(...keys);
+    if (claimed && !triedPublish) cleanup.push(receiptKey);
+    if (cleanup.length) await bucket.delete(cleanup).catch(() => {});
   }
 }
 
 export async function onRequest({ request, env }) {
   const url = new URL(request.url);
-  if (url.origin !== ORIGIN) return new Response(null, { status: 404, headers: HEADER });
-  if (['GET', 'HEAD'].includes(request.method) && url.searchParams.has('media')) {
-    return serveEpisodeImage(url, request.method, env.META_INSTAGRAM_QA_MEDIA);
+  if (url.origin !== ORIGIN && !(url.origin === PRODUCTION && env.META_INSTAGRAM_PRODUCTION_ORIGIN === PRODUCTION)) {
+    return new Response(null, { status: 404, headers: HEADER });
   }
-  if (request.method === 'GET' && url.searchParams.has('slide')) {
+  const tokenSetting = url.origin === ORIGIN ? env.META_INSTAGRAM_QA_TOKEN : env.META_INSTAGRAM_PRODUCTION_TOKEN;
+  const media = url.origin === ORIGIN ? env.META_INSTAGRAM_QA_MEDIA : env.META_INSTAGRAM_PRODUCTION_MEDIA;
+  if (['GET', 'HEAD'].includes(request.method) && url.searchParams.has('media')) {
+    return serveEpisodeImage(url, request.method, media);
+  }
+  if (url.origin === ORIGIN && request.method === 'GET' && url.searchParams.has('slide')) {
     const index = IMAGE_IDS.indexOf(url.searchParams.get('slide'));
     if (index < 0) return new Response(null, { status: 404, headers: HEADER });
     return new Response(Uint8Array.from(atob(FIXTURES[index]), ch => ch.charCodeAt(0)), {
@@ -182,20 +240,27 @@ export async function onRequest({ request, env }) {
   }
   if (!['GET', 'POST'].includes(request.method)) return new Response(null, { status: 405, headers: { ...HEADER, Allow: 'GET, POST' } });
   const episode = request.method === 'POST' && url.searchParams.get('episode') === '1';
+  const capabilities = request.method === 'GET' && url.searchParams.get('capabilities') === '1';
+  const real = episode && url.searchParams.get('publish') === '1';
   const user = await readSession(request, env.SESSION_SECRET);
   if (!isAllowedEmail(env, user?.email)) {
-    if (episode) return json('Tu sesión ya no está activa. Vuelve al taller e inicia sesión.', 401);
+    if (episode || capabilities) return json('Tu sesión ya no está activa. Vuelve al taller e inicia sesión.', 401);
     if (request.method !== 'GET') return page({ message: 'Tu sesión ya no está activa. Vuelve al taller e inicia sesión.', status: 401 });
     return new Response(null, { status: 303, headers: { ...HEADER, Location: '/editor' } });
   }
-  if (request.method === 'POST' && request.headers.get('Origin') !== ORIGIN) {
+  if (url.origin === PRODUCTION && !episode && !capabilities) return new Response(null, { status: 404, headers: HEADER });
+  if (request.method === 'POST' && request.headers.get('Origin') !== url.origin) {
     if (episode) return json('Recarga el editor antes de volver a intentar la prueba.', 403);
     return page({ message: 'El navegador no pudo enviar la prueba. <a href="/instagram-qa">Recarga la página de prueba</a> y vuelve a intentarlo.', status: 403 });
   }
-  const token = typeof env.META_INSTAGRAM_QA_TOKEN === 'string' ? env.META_INSTAGRAM_QA_TOKEN.trim() : '';
+  const token = typeof tokenSetting === 'string' ? tokenSetting.trim() : '';
+  const publishFlag = env.META_INSTAGRAM_PUBLISH_ENABLED;
+  const publishEnabled = Boolean(token && media) && (url.origin === ORIGIN ? publishFlag !== 'false' : publishFlag === 'true');
+  if (capabilities) return Response.json({ publishEnabled }, { headers: HEADER });
+  if (real && !publishEnabled) return json('La publicación real no está habilitada.', 403);
   if (!token) return episode ? json('Falta configurar el token de prueba en Cloudflare.', 503)
     : page({ message: 'Falta configurar el token de prueba en Cloudflare.', status: 503 });
-  if (episode) return testEpisode(request, token, env.META_INSTAGRAM_QA_MEDIA);
+  if (episode) return testEpisode(request, token, media, real, url.origin);
   if (request.method === 'GET') return page({ enabled: true });
   try {
     const result = await testCarousel(token);

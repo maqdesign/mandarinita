@@ -2686,7 +2686,8 @@
     optionalCopy.append(optionalLabel, optionalDetail); optionalItem.append(optionalIcon, optionalCopy); list.append(optionalItem);
     $('#publish-review-count').textContent = `${complete}/${checks.length}`;
     $('#publish-review-count').setAttribute('aria-label', `${complete} de ${checks.length} requisitos completos`);
-    $('#publish-review-summary').textContent = complete === checks.length ? 'Todo listo para publicar.' : `${complete} de ${checks.length} requisitos listos para publicar.`;
+    const stepLabel = webPublishOptions.previewOnly ? 'la revisión web' : 'publicar';
+    $('#publish-review-summary').textContent = complete === checks.length ? `Todo listo para ${stepLabel}.` : `${complete} de ${checks.length} requisitos listos para ${stepLabel}.`;
     $('#publish-episode-submit').disabled = complete !== checks.length;
   }
 
@@ -2731,7 +2732,14 @@
     }
   }
 
-  async function openPublishEpisodeDialog() {
+  let webPublishOptions = {};
+  async function openPublishEpisodeDialog(options = {}) {
+    webPublishOptions = options;
+    const previewOnly = options.previewOnly === true;
+    $('#publish-episode-title').textContent = previewOnly ? 'Revisión web de prueba' : 'Publicar episodio';
+    $('#publish-episode-help').textContent = previewOnly
+      ? 'Completa los datos para ver cómo sería el paso web. No se publicará en mandarinita.art.'
+      : 'Revisa el aspecto final, completa los datos básicos y publica en el archivo de Mandarinita.';
     if (state.contentType !== 'episode') {
       const previousType = state.contentType || 'diseño';
       if (!await confirmWithBrand({ title: 'Publicar como episodio', message: `Este borrador está clasificado como «${previousType}». ¿Quieres publicarlo como episodio? Se conservarán las viñetas y sus capas.`, confirmLabel: 'Continuar a publicación' })) return;
@@ -2751,7 +2759,7 @@
     updateRetirementDateMinimum('#publish-episode-date','#publish-episode-unpublish-date');
     let catalog = { episodes: [] };
     try {
-      const response = await fetch('/api/editor/episodes', { credentials: 'same-origin', cache: 'no-store' });
+      const response = await fetch(previewOnly ? '/episodes.json' : '/api/editor/episodes', { credentials: 'same-origin', cache: 'no-store' });
       const result = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(result.error || 'Inicia sesión para consultar el catálogo y publicar.');
       catalog.episodes = result.episodes || [];
@@ -2792,7 +2800,8 @@
       descriptions.append(card);
     });
     form.dataset.pending = 'false';
-    $('#publish-episode-submit').textContent = state.publishedEpisodeId ? 'Actualizar publicación' : 'Publicar episodio';
+    $('#publish-episode-submit').textContent = previewOnly ? (options.instagram ? 'Continuar a Instagram' : 'Terminar revisión web')
+      : state.publishedEpisodeId ? 'Actualizar publicación' : 'Publicar episodio';
     $('#publish-episode-dialog').showModal();
     await preparePublishReviewPreview();
   }
@@ -2801,6 +2810,17 @@
     event.preventDefault();
     const form = event.currentTarget;
     if (form.dataset.pending === 'true' || !validateFormInline(form, $('#publish-episode-status'))) return;
+    const options = webPublishOptions;
+    if (options.previewOnly) {
+      const values = { title: $('#publish-episode-title-es').value.trim(), episodeNumber: Number($('#publish-episode-number').value) };
+      if (options.instagram) {
+        $('#publish-episode-dialog').close();
+        openInstagramAfterWeb(options.instagram, values, true);
+      } else {
+        $('#publish-episode-status').textContent = 'Revisión web lista. No se publicó nada.';
+      }
+      return;
+    }
     form.dataset.pending = 'true';
     const submit = $('#publish-episode-submit');
     const status = $('#publish-episode-status');
@@ -2858,6 +2878,7 @@
       const archiveUrl = `${location.origin}/episodios.html`;
       toast(result.scheduled ? `Episodio ${episodeNumber} programado para ${scheduleLabel(publishedAt)}. Se mostrará en ${archiveUrl}.` : `Episodio ${episodeNumber} publicado en ${archiveUrl}.`);
       if (!$('#published-episodes-section').hidden) loadPublishedEpisodes();
+      if (options.instagram) openInstagramAfterWeb(options.instagram, { title: title.es, episodeNumber, webScheduled: Boolean(result.scheduled) }, false);
     } catch (error) {
       status.textContent = error instanceof Error ? error.message : 'No se pudo publicar. El borrador sigue guardado.';
       form.dataset.pending = 'false';
@@ -3002,40 +3023,29 @@
   }
 
   const META_QA_ORIGIN = 'https://mandarinita-taller-qa.pages.dev';
-  let testingMetaCarousel = false;
-  async function sendInstagramPreviewToMeta() {
-    const button = $('#export-preview-meta');
-    const status = $('#export-preview-meta-status');
-    const files = instagramPreviewFiles.slice();
-    if (location.origin !== META_QA_ORIGIN || button.hidden || testingMetaCarousel || files.length < 2 || files.length > 8) return;
-    if (!window.confirm('Meta recibirá estas ' + files.length + ' viñetas para preparar un carrusel de prueba. No se publicarán. Usa un episodio ya público o creado para esta prueba. ¿Enviar?')) return;
-    testingMetaCarousel = true;
-    button.disabled = true;
-    status.hidden = false;
-    status.textContent = 'Enviando las viñetas de prueba a Meta…';
-    try {
-      const body = new FormData();
-      for (const { name, data } of files) body.append('slide', new Blob([data], { type: 'image/jpeg' }), name);
-      const response = await fetch('/instagram-qa?episode=1', {
-        method: 'POST',
-        credentials: 'same-origin',
-        mode: 'same-origin',
-        redirect: 'error',
-        referrerPolicy: 'same-origin',
-        body
-      });
-      const result = await response.json();
-      status.textContent = result.message || 'No se recibió el resultado de la prueba. El botón no publica.';
-    } catch {
-      status.textContent = 'No se recibió el resultado de la prueba. El botón no publica.';
-    } finally {
-      testingMetaCarousel = false;
-      button.disabled = false;
+  function instagramJob() {
+    return { projectId: state.projectId, title: state.title, episodeNumber: state.episodeNumber, files: instagramPreviewFiles.slice() };
+  }
+  function openInstagramAfterWeb(job, values, previewOnly) {
+    const images = job.files.map(({ data }) => URL.createObjectURL(new Blob([data], { type: 'image/jpeg' })));
+    $('#instagram-publisher').addEventListener('close', () => images.forEach(url => URL.revokeObjectURL(url)), { once: true });
+    window.MandarinitaInstagramPublisher.open({ ...job, ...values, images, previewOnly, fromWeb: true });
+  }
+  function openPublishChannels() {
+    if (!window.MandarinitaInstagramPublisher || instagramPreviewFiles.length < 2 || instagramPreviewFiles.length > 8) return;
+    $('#publish-channels-note').hidden = location.origin !== META_QA_ORIGIN;
+    $('#publish-channels').showModal();
+  }
+  function selectPublishChannel(channel) {
+    const job = instagramJob();
+    $('#publish-channels').close();
+    if (channel === 'instagram') {
+      window.MandarinitaInstagramPublisher.open({ ...job, images: exportPreviewUrls.slice() });
+    } else if (channel === 'web' || channel === 'both') {
+      openPublishEpisodeDialog({ previewOnly: location.origin !== 'https://mandarinita.art', instagram: channel === 'both' ? job : null });
     }
   }
-
   async function openExportPreview() {
-    if (testingMetaCarousel) return;
     const button=$('#preview-export');
     button.disabled=true;
     instagramPreviewFiles = [];
@@ -3072,14 +3082,14 @@
     instagramPreviewFiles = carouselFiles;
     carouselDownload.hidden = !canDownloadCarousel;
     $('#export-preview-instagram-note').hidden = !instagram;
-    if (location.origin === META_QA_ORIGIN && canDownloadCarousel) {
+    if (canDownloadCarousel && (location.origin === META_QA_ORIGIN || window.MandarinitaInstagramPublisher?.productionEnabled)) {
       metaButton.hidden = carouselFiles.length > 8;
       if (metaButton.hidden) {
         metaStatus.textContent = 'La prueba con Meta admite de 2 a 8 viñetas.';
         metaStatus.hidden = false;
       }
     }
-    $('#publish-episode').hidden = false;
+    $('#publish-episode').hidden = !metaButton.hidden;
     $('#export-preview-dialog').showModal();
     } catch(error) {toast(error instanceof Error?error.message:'No se pudo preparar la vista previa.');}
     finally {button.disabled=false;}
@@ -3233,7 +3243,7 @@
     $('#preview-export').onclick = openExportPreview;
     $('#export-preview-close').onclick = () => $('#export-preview-dialog').close();
     $('#export-preview-instagram').onclick = downloadInstagramPreview;
-    $('#export-preview-meta').onclick = sendInstagramPreviewToMeta;
+    $('#export-preview-meta').onclick = openInstagramPublisher;
     $('#export-preview-download').onclick = () => { $('#export-preview-dialog').close(); exportReview(); };
     $('#publish-episode').onclick = openPublishEpisodeDialog;
     $('#publish-episode-close').onclick = () => $('#publish-episode-dialog').close();
