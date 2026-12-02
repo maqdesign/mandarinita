@@ -3243,9 +3243,13 @@
     $('#preview-export').onclick = openExportPreview;
     $('#export-preview-close').onclick = () => $('#export-preview-dialog').close();
     $('#export-preview-instagram').onclick = downloadInstagramPreview;
-    $('#export-preview-meta').onclick = openInstagramPublisher;
+    $('#export-preview-meta').onclick = openPublishChannels;
+    $('#publish-channels-close').onclick = () => $('#publish-channels').close();
+    $$('#publish-channels [data-publish-channel]').forEach(button => {
+      button.onclick = () => selectPublishChannel(button.dataset.publishChannel);
+    });
     $('#export-preview-download').onclick = () => { $('#export-preview-dialog').close(); exportReview(); };
-    $('#publish-episode').onclick = openPublishEpisodeDialog;
+    $('#publish-episode').onclick = () => openPublishEpisodeDialog({ previewOnly: location.origin !== 'https://mandarinita.art' });
     $('#publish-episode-close').onclick = () => $('#publish-episode-dialog').close();
     $('#publish-episode-cancel').onclick = () => $('#publish-episode-dialog').close();
     $('#publish-episode-form').addEventListener('submit', submitEpisodePublication);

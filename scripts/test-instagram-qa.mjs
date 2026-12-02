@@ -157,3 +157,8 @@ assert.deepEqual(routed, [{ previewOnly: true, instagram: null }, { previewOnly:
 assert.match(editorSource, /openInstagramAfterWeb\(options\.instagram, values, true\)/);
 assert.match(editorSource, /if \(options\.instagram\) openInstagramAfterWeb\(options\.instagram, \{ title: title\.es, episodeNumber, webScheduled:/);
 console.log('Passed channel selection and rehearsal routing.');
+const events = editorSource.slice(editorSource.indexOf('  function installEvents('));
+assert.match(events, /#export-preview-meta'\)\.onclick = openPublishChannels/);
+assert.match(events, /#publish-channels-close'\)\.onclick/);
+assert.match(events, /button\.onclick = \(\) => selectPublishChannel\(button\.dataset\.publishChannel\)/);
+assert.doesNotMatch(editorSource, /\bopenInstagramPublisher\b/);
