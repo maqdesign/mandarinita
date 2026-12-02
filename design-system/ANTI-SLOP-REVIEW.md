@@ -21,13 +21,13 @@ The brand orange in the official logo remains untouched. No artwork, character, 
 
 ## After review
 
-- After: [Cloudflare Preview for `94c863e`](https://663a76c5.mandarinita-bbb.pages.dev/) (branch alias: [latest `docs/anti-slop-skill` Preview](https://docs-anti-slop-skill.mandarinita-bbb.pages.dev/)). Cloudflare completed the build and deploy stages successfully.
+- First pass: [Cloudflare Preview for `94c863e`](https://663a76c5.mandarinita-bbb.pages.dev/). Second pass: [Cloudflare Preview for `9a6927f`](https://7d87c7a0.mandarinita-bbb.pages.dev/) (branch alias: [latest `docs/anti-slop-skill` Preview](https://docs-anti-slop-skill.mandarinita-bbb.pages.dev/)). Both Preview deployments completed successfully.
 - Before: [Cloudflare Preview for `0d62351`](https://9f7e347f.mandarinita-bbb.pages.dev/).
 - A browser comparison found that the public homepage’s static desktop appearance is nearly unchanged: its hero title already had the corrected ink color before this branch. The first pass mainly changed keyboard focus and interaction states, so it was too subtle to compare in a normal screenshot. The logo and original illustrations remain present.
-- The first pass changes the orange login action text to dark ink; after reloading the Preview, this contrast change is visible. The second pass moves the public navigation to its compact menu before the links begin wrapping at mid-size desktop widths. The header adjustment is pending its own Preview deployment. Production was not deployed.
+- The first pass changes the orange login action text to dark ink; after reloading the Preview, this contrast change is visible. At the observed 1180 px desktop viewport, the baseline navigation’s link labels wrap; the second pass moves those links into the existing compact menu while keeping search and sign-in controls available. The preview preserves the logo and original illustrations. Production was not deployed.
 
 ## Verification limits
 
-- The before state was reviewed in a browser at the available desktop viewport; no mobile or tablet before/after capture was available from this run.
+- Before/after browser review used the available 1180 px desktop viewport. A narrow mobile viewport was not captured.
 - Admin and editor runtime review remains unverified because the Preview requires an authorized GitHub session.
-- Contrast ratios above are calculated from the stated sRGB color values. This first pass did not run the bundled Impeccable detector, an accessibility scanner, project tests, or local build. Cloudflare’s Preview build and deploy completed successfully for the first UI change; the second pass has not been deployed yet.
+- Contrast ratios above are calculated from the stated sRGB color values. This first pass did not run the bundled Impeccable detector, an accessibility scanner, project tests, or local build. Cloudflare’s Preview build and deploy completed successfully for both UI passes.
