@@ -599,7 +599,7 @@
 .site-header-tools{display:flex;align-items:center;gap:8px;flex:0 0 auto}
 .main-nav a[aria-current="page"]{color:var(--orange)}
 .site-header-tools .global-search-trigger{flex:0 0 42px}
-@media(max-width:1080px) and (min-width:681px){
+@media(max-width:1200px) and (min-width:681px){
   .site-header{height:82px;padding-inline:clamp(24px,4vw,48px)}
   .brand img{width:160px}
   .site-header-tools{margin-left:auto;gap:4px}
