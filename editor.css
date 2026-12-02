@@ -553,3 +553,12 @@ dialog.publish-episode-dialog::backdrop{background:#171411a8;backdrop-filter:blu
 
 .publish-readiness-note{margin:14px 0;padding:11px 13px;border-left:3px solid var(--orange);border-radius:0 9px 9px 0;background:var(--surface-soft);color:var(--ink);font-size:12px;line-height:1.5}
 .publish-readiness-note strong{color:var(--orange)}
+
+/* Keep keyboard focus visible on both work surfaces and every theme. */
+:root{--orange-text:#ad4500;--focus-ring:#512200}
+.theme-dark{--focus-ring:#ffc68e;--orange-text:#ff9a48}
+html body :is(button,a,input,select,textarea,[contenteditable]):focus-visible{outline:3px solid var(--focus-ring)!important;outline-offset:3px!important}
+.theme-dark .canvas :is(button,a,input,select,textarea,[contenteditable]):focus-visible{outline-color:#512200!important}
+.publish-episode-footer .primary,.export-preview-actions .primary,dialog.export-preview-dialog button.primary{color:var(--ink)}
+.move-handle{background:#ad4500;color:#fff}
+.panel-add-ghost,.home-back:hover,.publish-readiness-note strong{color:var(--orange-text)}
