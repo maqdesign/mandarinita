@@ -635,3 +635,11 @@
 @media (prefers-color-scheme:dark) {
   .site-content-kind,.hero-sticker-editor { background: var(--paper); }
 }
+
+/* Accessible contrast and keyboard focus shared across admin views. */
+:root{--focus-ring:#512200;--orange-action-hover:#853400}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--focus-ring);outline-offset:3px}
+.admin-primary{color:var(--ink)}
+.admin-primary:hover{background:var(--orange-action-hover);color:#fff}
+.admin-alert button:focus-visible{outline:3px solid var(--focus-ring);outline-offset:2px}
+.site-content-pair input:focus,.site-content-pair textarea:focus,.site-content-pair select:focus{outline:3px solid var(--focus-ring);outline-offset:2px}
