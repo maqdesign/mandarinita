@@ -21,10 +21,12 @@ The brand orange in the official logo remains untouched. No artwork, character, 
 
 ## After review
 
-The source fixes are prepared for the `docs/anti-slop-skill` Cloudflare Pages Preview. Add its deployed branch Preview URL and refreshed comparison captures after deployment. Production was not deployed.
+- After: [Cloudflare Preview for `94c863e`](https://663a76c5.mandarinita-bbb.pages.dev/) (branch alias: [latest `docs/anti-slop-skill` Preview](https://docs-anti-slop-skill.mandarinita-bbb.pages.dev/)). Cloudflare completed the build and deploy stages successfully.
+- Before: [Cloudflare Preview for `0d62351`](https://9f7e347f.mandarinita-bbb.pages.dev/).
+- A desktop browser comparison confirmed the public page and original illustrations remain present after the contrast and focus changes. Production was not deployed.
 
 ## Verification limits
 
 - The before state was reviewed in a browser at the available desktop viewport; no mobile or tablet before/after capture was available from this run.
 - Admin and editor runtime review remains unverified because the Preview requires an authorized GitHub session.
-- Contrast ratios above are calculated from the stated sRGB color values. This first pass did not run the bundled Impeccable detector, an accessibility scanner, project tests, or build.
+- Contrast ratios above are calculated from the stated sRGB color values. This first pass did not run the bundled Impeccable detector, an accessibility scanner, project tests, or local build. Cloudflare’s Preview build and deploy completed successfully for the UI change.
