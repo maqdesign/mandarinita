@@ -24,16 +24,19 @@ export async function testCarousel(token, request = fetch, pause = ms => new Pro
     try {
       response = await request(GRAPH + path, {
         method: body ? 'POST' : 'GET',
-        redirect: 'error',
+        redirect: 'manual',
         headers: { Authorization: 'Bearer ' + token, ...(body && { 'Content-Type': 'application/json' }) },
         body: body ? JSON.stringify(body) : undefined,
         signal: AbortSignal.timeout(8000)
       });
     } catch {
-      throw failure(stage);
+      throw failure(stage + ' (fallo de conexión)');
     }
+    // Never follow redirects carrying the Meta authorization header.
+    if (response.status >= 300 && response.status < 400) throw failure(stage + ' (redirección rechazada)');
     const data = await response.json().catch(() => null);
-    if (!response.ok || !data || data.error) throw failure(stage, data?.error);
+    if (data?.error) throw failure(stage, data.error);
+    if (!response.ok || !data) throw failure(stage + ' (HTTP ' + response.status + ')');
     return data;
   }
   async function waitFor(id) {
