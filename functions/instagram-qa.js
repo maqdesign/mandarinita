@@ -71,6 +71,7 @@ function page({ message = '', enabled = false, status = 200 } = {}) {
   return new Response(`<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Prueba de Instagram · Taller Mandarinita</title><style>body{margin:0;background:#fff9ef;color:#30221b;font:16px/1.5 system-ui,sans-serif}main{max-width:36rem;margin:auto;padding:24px}a{color:#853200}h1{line-height:1.15}.slides{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:20px 0;max-width:320px}.slides img{width:100%;height:auto;border:1px solid #cdb99d}button{font:inherit;font-weight:700;color:#fff;background:#ab3d00;border:0;border-radius:8px;padding:12px 20px}button:focus-visible,a:focus-visible{outline:3px solid #30221b;outline-offset:3px}.result{font-weight:700}</style><main><a href="/editor">Volver al taller</a><h1>Prueba de Instagram</h1><p>Meta recibirá estas dos láminas de prueba. No se publicará nada ni se enviarán tus borradores.</p><div class="slides">${photos}</div><p class="result" role="status">${message}</p>${form}</main></html>`, { status, headers: {
     ...HEADER,
     'Content-Type': 'text/html; charset=utf-8',
+    'Referrer-Policy': 'same-origin',
     'Content-Security-Policy': "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
   } });
 }
@@ -88,10 +89,12 @@ export async function onRequest({ request, env }) {
   if (!['GET', 'POST'].includes(request.method)) return new Response(null, { status: 405, headers: { ...HEADER, Allow: 'GET, POST' } });
   const user = await readSession(request, env.SESSION_SECRET);
   if (!isAllowedEmail(env, user?.email)) {
-    if (request.method !== 'GET') return new Response(null, { status: 401, headers: HEADER });
+    if (request.method !== 'GET') return page({ message: 'Tu sesión ya no está activa. Vuelve al taller e inicia sesión.', status: 401 });
     return new Response(null, { status: 303, headers: { ...HEADER, Location: '/editor' } });
   }
-  if (request.method === 'POST' && request.headers.get('Origin') !== ORIGIN) return new Response(null, { status: 403, headers: HEADER });
+  if (request.method === 'POST' && request.headers.get('Origin') !== ORIGIN) {
+    return page({ message: 'El navegador no pudo enviar la prueba. <a href="/instagram-qa">Recarga la página de prueba</a> y vuelve a intentarlo.', status: 403 });
+  }
   const token = typeof env.META_INSTAGRAM_QA_TOKEN === 'string' ? env.META_INSTAGRAM_QA_TOKEN.trim() : '';
   if (!token) return page({ message: 'Falta configurar el token de prueba en Cloudflare.', status: 503 });
   if (request.method === 'GET') return page({ enabled: true });
