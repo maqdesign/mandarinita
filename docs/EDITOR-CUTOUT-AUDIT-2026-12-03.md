@@ -21,6 +21,23 @@ Son **2 poses, 3 objetos y 1 fondo**. Cada ficha incluye términos de búsqueda,
 
 El manifiesto `editor-art-review-assets.json` registra origen, dimensiones, identificador y estado editorial, sin cambiar el catálogo de episodios. La receta `scripts/build-taller-review-assets.py` solo hace recorte, selección de transparencia y reducción de tamaño. Las fichas se guardan con el editor para que buscarlas no requiera otra petición; al ampliar la tanda, mantener los datos de ambos archivos sincronizados (lo comprueba la prueba del catálogo).
 
+## Segunda tanda: utilería y partes separadas
+
+| Pieza | Fuente exacta | Límite |
+| --- | --- | --- |
+| Mesa con dos cuencos | #59.4 | Los cuencos son parte de la ilustración original |
+| Escritorio volcado | #35.4 | No se completó la silla junto al crédito lateral |
+| Auto con Mando al volante | #100.3 | Mando permanece en la ventana; no es un auto vacío |
+| Mando en silla plegable | #22.7 | Pose sentada completa con vaso y silla; no se reconstruyó el asiento |
+| Brazos de Aguacatelo, en pinza y sujetando | #80.2 | Son dos dibujos de brazo independientes en el encuadre original, sin inventar unión al cuerpo |
+| Hoja angulosa de Mando | #92.2 | Recorte del dibujo independiente de la hoja, sin inventar tallo |
+| Ojos de Mando mirando al lado | #92.2 | Dos trazos de ojos, sin completar cejas o rostro |
+| Bigote de Mando en el gesto de duda | #82.3 | Solo bigote, no boca ni cara completa |
+
+La tanda añade **3 objetos, 1 pose y 5 piezas**. Las piezas etiquetadas `partKey` se distinguen de las poses completas y mantienen la escala/color del dibujo fuente. No se partió una ilustración completa para inventar espaldas, hombros o el reverso de una extremidad. Para rig completo o cuerpo pelado hacen falta dibujos separados; la misma limitación se aplica si las piernas se funden con la sombra o la silla.
+
+La bicicleta de #17.1 y la de #17.4 se solapan con el personaje; no hay bicicleta completa recortada de esos episodios. Algo parecido pasa con las sillas vacías y los asientos tapados en #22.7, #35.4 y #59.4. Si se muestran propuestas IA para esas búsquedas, se etiquetan por separado como propuestas, nunca como recorte ni dibujo original de Mauricio.
+
 ## Candidatos siguientes: conservar, no reconstruir
 
 | Prioridad | Referencia | Para qué sirve | ¿Hace falta un original por capas? |
@@ -28,9 +45,15 @@ El manifiesto `editor-art-review-assets.json` registra origen, dimensiones, iden
 | Mueble azul de la sala | #19.2–4, #26.1–3, #51.1–4 | Poses sentadas y escenas de sala | **Sí** para el sofá completo: los cuerpos y sombras cubren el asiento. No reutilizar la reconstrucción rechazada del #51. |
 | Fregadero de lado | #22.7–10, #49.1–4 | Fondo recurrente de cocina | **Sí** para fondo completo; la grifería y algunos frentes son visibles, pero el plano de cocina aparece ocluido. |
 | Cama y cobija | #21.1–4, #72.1–2, #89.1 | Dormitorio y acciones bajo la cobija | **Sí** para cama y ropa separadas. El borde y la almohada están detrás de protagonistas. |
-| Escritorio volcado | #35.4 | Escena de caída y seguimiento de movimiento | **No** para el escritorio visible; **sí** para completar la silla o su sombra, pegadas al crédito lateral en el panel. |
+| Silla junto al escritorio | #35.4, #44.3 | Escena de oficina | **Sí** para la silla sola: el respaldo del #35.4 se funde con el crédito lateral; el del #44.3 queda detrás de Mando. |
 | Vajilla | #40.1–4, #49.1, #57.1–4 | Utilería y acciones en la cocina | **Buscar primero un panel mejor**: los platos y tazas suelen tocar manos, rostros o mesas. |
 | Carro de lluvia | #100.1–4 | Transporte en estilo de dibujo lineal | **Sí** para un auto limpio y completo; los personajes, la espuma y la lluvia tapan partes distintas del dibujo. |
 | Giros, brazos y caras de Mando y Aguacatelo | #71.1–3, #80.1–4 | Armar poses reutilizables con cambios de gesto | **Sí**, o dibujarlos directamente en el Taller de piezas. Los cuerpos de estas escenas son planos; no cortar una silueta para inventar lo que estaría debajo. |
 
 Guía de fuentes y límites del canon: [sprites de personajes](EDITOR-CHARACTER-SPRITES.md) y [cola de componentes](EDITOR-REUSABLE-ASSET-QUEUE.md).
+
+## Propuestas generadas, separadas del archivo
+
+La **bicicleta** y el **sillón turquesa** no son recortes de episodio. Son arte nuevo de revisión: la bicicleta toma como referencia los contornos y la paleta de la utilería original (#22.5 y #77.3); el sillón parte del mobiliario y el sombreado de la sala (#9). Se prefirió un dibujo nuevo porque no se encontró una bicicleta ni un asiento vacío aprovechables sin inventar lo que está tapado.
+
+Aparecen como **Propuesta IA** en Componentes. Se pueden probar en un borrador, pero no rellenan poses ni modifican la guía de marca. El archivo de origen se enlaza solo como referencia de estilo. Ninguna propuesta sustituye las líneas de Mauricio ni se usa por defecto.
