@@ -50,7 +50,9 @@
     $('ig-preview-text').textContent = d.text || 'Sin texto ni hashtags.';
     $('ig-action-note').textContent = d.error || (job?.previewOnly
       ? 'Modo de prueba: el episodio no se publica ni en la web ni en Instagram.'
-      : job?.fromWeb ? webState() + ' La prueba solo comprueba Instagram.'
+      : job?.fromWeb ? webState() + (job.webScheduled
+        ? ' La prueba no publica. Si confirmas la publicación en Instagram, sale ahora, no en la fecha de la web.'
+        : ' La prueba solo comprueba Instagram.')
       : checked && !enabled ? 'Puedes probar el carrusel. La publicación real no está habilitada.'
       : 'La prueba solo comprueba Instagram. No cambia la web.');
     test.disabled = busy || Boolean(d.error);

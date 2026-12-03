@@ -587,9 +587,11 @@ dialog.ig-publisher{width:min(760px,94vw);max-width:none;max-height:94dvh;paddin
 dialog.publish-channels{width:min(460px,94vw);max-width:none;padding:0;border:1px solid var(--line);border-radius:16px;background:var(--paper);color:var(--ink);box-shadow:0 20px 65px #0004}
 .publish-channels::backdrop{background:#171411a8}
 .channel-options{display:grid;gap:8px;padding:14px 18px}
-.channel-options button{display:grid;gap:4px;text-align:left;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);padding:11px 13px;font:inherit}
+.channel-options button{display:grid;grid-template-columns:24px minmax(0,1fr);align-items:start;gap:12px;text-align:left;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);padding:11px 13px;font:inherit}
 .channel-options button:is(:hover,:focus-visible){border-color:var(--orange)}
-.channel-options button span,#publish-channels-note{color:var(--muted);font-size:13px}
+.channel-icon{width:23px;height:23px;fill:none;stroke:#9b4310;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.channel-copy{display:grid;gap:3px}
+.channel-copy>span,#publish-channels-note{color:var(--muted);font-size:13px}
 #publish-channels-note{margin:0 18px 16px}
 
 
@@ -608,7 +610,7 @@ dialog.publish-channels{width:min(460px,94vw);max-width:none;padding:0;border:1p
 .component-studio-drawing{min-width:0}
 .component-studio-canvas-wrap{position:relative;overflow:hidden;border:1px solid var(--line);border-radius:13px;background:#fffdf8}
 #component-studio-canvas{display:block;width:100%;height:auto;max-height:58dvh;aspect-ratio:10/9;touch-action:pan-x pan-y;cursor:crosshair}
-#component-studio-canvas.touch-draw{touch-action:none}
+#component-studio-canvas{touch-action:none}
 #component-studio-canvas [data-layer-id]{pointer-events:none}
 .component-studio-temp{fill:none;stroke:#302d2a;stroke-width:7;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
 .component-studio-hint{display:block;padding:8px 11px;border-top:1px solid var(--line);color:var(--muted);font-size:10px;line-height:1.4}
@@ -750,3 +752,50 @@ dialog.publish-channels{width:min(460px,94vw);max-width:none;padding:0;border:1p
   .component-studio-dialog .component-studio-layer-list{flex:0 0 auto}
 }
 @media(max-width:760px){.component-studio-dialog .component-part-actions{display:grid}}
+
+/* Draft covers: a private rendering of the artwork, not a card mockup. */
+.project-card-preview {
+  background:var(--surface-soft);
+  border-bottom:1px solid var(--line);
+  aspect-ratio:3/2;
+}
+.project-card-preview canvas {
+  display:block;
+  width:100%;
+  height:100%;
+  object-fit:contain;
+  min-width:0;
+  min-height:0;
+}
+.draft-preview-placeholder {
+  display:grid;
+  gap:7px;
+  justify-items:center;
+  padding:12px;
+  color:var(--muted);
+  font-size:.85rem;
+  text-align:center;
+}
+.draft-preview-placeholder .ui-icon {width:28px;height:28px}
+.project-card-main strong {font-size:1.12rem;line-height:1.17}
+.project-card-main small {font-size:.75rem;line-height:1.45}
+.project-card-menu summary {width:44px;height:44px}
+.project-menu-popover {top:49px}
+@media(max-width:640px){
+  .project-card-main {padding:12px 13px}
+}
+@media(max-width:500px){
+  .project-list {grid-template-columns:minmax(0,1fr);gap:14px}
+  .project-card-main strong {font-size:1.15rem}
+}
+
+.project-home{overflow-x:clip}
+/* Quick ink controls use the same order and input mode in both drawing surfaces. */
+.ink-tip-controls{display:flex;flex-direction:column;gap:4px}
+.ink-finger-control{display:inline-flex;align-items:center;justify-content:center;gap:5px;white-space:nowrap}
+.ink-finger-control .ui-icon{flex:none;width:16px;height:16px}
+.ink-finger-control[aria-pressed=true]{border-color:var(--orange);background:#fff0e2;color:#8b3900}
+#draw-touch-draw{display:flex;flex-direction:column;gap:1px;min-height:34px;padding:1px!important}
+#draw-touch-draw .ink-finger-label{font-size:8px;line-height:1.1;font-weight:700}
+.component-studio-tools .ink-finger-control{flex:none;font-weight:700}
+@media (pointer:coarse){.ink-tip-controls .draw-tool,#draw-touch-draw{min-height:38px}.component-studio-brushes button{min-height:40px!important;width:38px}}

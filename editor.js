@@ -103,7 +103,11 @@
   let referenceLoad = null;
   let referenceLoadFailed = false;
   let selectedColor = PALETTE[0];
+  const DRAW_TOUCH_KEY = 'mandarinita-editor-touch-draw';
+  let drawWithFinger = false;
+  try { drawWithFinger = localStorage.getItem(DRAW_TOUCH_KEY) === '1'; } catch { /* Keep Pencil as the default. */ }
   let brushMode = 'pen';
+  let lastInkBrush = 'pen';
   let drawing = null;
   let drawingObjectId = null;
   let erasing = null;
@@ -753,10 +757,80 @@
     renderResources();
     render();
   }
+  const draftPreviewCache = new Map();
+  const draftPreviewJobs = [];
+  let activeDraftPreviews = 0;
+  let draftPreviewObserver = null;
+  function draftPreviewPlaceholder(preview, label, icon = 'image') {
+    const container = document.createElement('div');
+    container.className = 'draft-preview-placeholder';
+    container.innerHTML = svgIcon(icon);
+    const text = document.createElement('span');
+    text.textContent = label;
+    container.append(text);
+    preview.replaceChildren(container);
+  }
+  function draftPreviewPanel(project) {
+    const panels = Array.isArray(project?.panels) ? project.panels : [];
+    const firstArt = panels.findIndex(panel => Array.isArray(panel?.items) && panel.items.some(item => item && !item.hidden && item.visible !== false));
+    return firstArt >= 0 ? firstArt : panels.findIndex(panel => panel?.backgroundColor && !/^#(?:fff|ffffff)$/i.test(panel.backgroundColor));
+  }
+  function paintDraftPreview(preview, canvas) {
+    const display = document.createElement('canvas');
+    display.width = canvas.width;
+    display.height = canvas.height;
+    display.getContext('2d').drawImage(canvas,0,0);
+    preview.replaceChildren(display);
+    preview.classList.remove('project-card-cloud-only');
+    preview.dataset.thumbnail = 'art';
+  }
+  function queueDraftPreview(task) {
+    draftPreviewJobs.push(task);
+    drainDraftPreviews();
+  }
+  function drainDraftPreviews() {
+    while (activeDraftPreviews < 2 && draftPreviewJobs.length) {
+      const {preview, project, record} = draftPreviewJobs.shift();
+      if (!preview.isConnected) continue;
+      const key = record.id + ':' + record.updatedAt + ':' + (record.cloudOnly ? 'cloud' : 'local');
+      const cached = draftPreviewCache.get(key);
+      if (cached) { paintDraftPreview(preview,cached); continue; }
+      activeDraftPreviews++;
+      (async () => {
+        let source = project;
+        if (record.cloudOnly) {
+          if (!cloudUser) return;
+          source = (await readRemoteProject(record.id)).project;
+        }
+        if (!preview.isConnected) return;
+        const index = draftPreviewPanel(source);
+        if (index < 0) { draftPreviewPlaceholder(preview,'Sin arte todavía'); return; }
+        const canvas = await renderPanelPng(source.panels[index],index,'image/png',{project:source,thumbnail:true});
+        if (!preview.isConnected) return;
+        draftPreviewCache.set(key,canvas);
+        if (draftPreviewCache.size > 24) draftPreviewCache.delete(draftPreviewCache.keys().next().value);
+        paintDraftPreview(preview,canvas);
+      })().catch(() => {
+        if (preview.isConnected) draftPreviewPlaceholder(preview,'Vista previa no disponible');
+      }).finally(() => { activeDraftPreviews--; drainDraftPreviews(); });
+    }
+  }
   function renderProjectList() {
     const list = $('#project-list');
     const projects = listProjects();
     list.innerHTML = '';
+    draftPreviewObserver?.disconnect();
+    draftPreviewJobs.length = 0;
+    const pending = new WeakMap();
+    draftPreviewObserver = typeof IntersectionObserver === 'function' ? new IntersectionObserver(entries => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting || !pending.has(entry.target)) continue;
+        const task = pending.get(entry.target);
+        pending.delete(entry.target);
+        draftPreviewObserver?.unobserve(entry.target);
+        queueDraftPreview(task);
+      }
+    },{rootMargin:'120px'}) : null;
     if (!projects.length) {
       list.innerHTML = `<div class="home-empty">${svgIcon('image','home-empty-icon')}<b>Aquí aparecerán tus borradores</b><p>Crea un episodio, copy, banner o sección web. Todo queda editable en este dispositivo.</p></div>`;
       return;
@@ -765,25 +839,9 @@
       let project; try { project = JSON.parse(localStorage.getItem(PROJECT_KEY(record.id)) || '{}'); } catch { project = {}; }
       const card = document.createElement('article'); card.className = 'project-card';
       const preview = document.createElement('div'); preview.className = 'project-card-preview'; preview.setAttribute('aria-hidden','true');
-      if(record.cloudOnly){
-        preview.classList.add('project-card-cloud-only');
-        preview.innerHTML=`<div class="cloud-only-preview">${svgIcon('cloud')}<span>En la nube</span><small>La vista previa se carga al abrir</small></div>`;
-      }
-      const pageHeight = Number(project.pageHeight) || 400;
-      const previewCanvas = document.createElement('div'); previewCanvas.className = 'project-preview-canvas';
-      previewCanvas.style.aspectRatio = `${LOGICAL_WIDTH} / ${pageHeight}`;
-      const firstPanel = record.cloudOnly ? null : project.panels?.[0];
-      (firstPanel?.items || []).slice(0,8).forEach(item => {
-        const layer = document.createElement('div'); layer.className = `project-preview-item ${item.type === 'bubble' ? `preview-${item.kind}` : ''}`;
-        layer.style.left = `${item.x/LOGICAL_WIDTH*100}%`; layer.style.top = `${item.y/pageHeight*100}%`;
-        layer.style.width = `${Math.max(1,item.w/LOGICAL_WIDTH*100)}%`; layer.style.height = `${Math.max(1,item.h/pageHeight*100)}%`;
-        layer.style.transform = `rotate(${item.rotation || 0}deg) scale(${item.flipX ? -1 : 1},${item.flipY ? -1 : 1})`;
-        if (item.type === 'image') { const image = document.createElement('img'); image.src = item.src; image.alt = ''; image.style.filter = item.blur ? `blur(${item.blur}px)` : ''; layer.append(image); }
-        else if (item.type === 'bubble' || item.type === 'text') { layer.textContent = item.text || ''; if(item.type==='text')layer.classList.add('preview-text'); }
-        else { const stroke = document.createElement('span'); stroke.style.cssText = `position:absolute;inset:0;background:linear-gradient(135deg,transparent 46%,${item.color || '#282522'} 48%,${item.color || '#282522'} 52%,transparent 54%)`; layer.append(stroke); }
-        previewCanvas.append(layer);
-      });
-      if(!record.cloudOnly)preview.append(previewCanvas);
+      if (record.cloudOnly) preview.classList.add('project-card-cloud-only');
+      const hasLocalArt = !record.cloudOnly && draftPreviewPanel(project) >= 0;
+      draftPreviewPlaceholder(preview, record.cloudOnly ? 'Borrador en la nube' : hasLocalArt ? '' : 'Sin arte todavía', record.cloudOnly ? 'cloud' : 'image');
       const main = document.createElement('div'); main.className = 'project-card-main';
       const reviewState = record.status === 'review';
       const publicationLabel = record.status === 'published' ? 'Publicado en la web' : record.status === 'scheduled' ? `Programado · ${project.publishedAt || ''}` : reviewState ? 'En revisión' : 'Borrador';
@@ -791,7 +849,9 @@
       const kindLabels = {episode:'Episodio',copy:'Texto / copy',banner:'Banner',section:'Sección web',design:'Diseño gráfico',mockup:'Diseño de producto'};
       const isEpisode = (project.contentType || record.contentType || 'episode') === 'episode';
       const displayTitle=project.title&&project.title!=='Episodio sin título'?project.title:record.title;
-      main.innerHTML = `<strong>${escapeHTML(displayTitle)}</strong><span class="status-pill ${publicationClass}">${publicationLabel}</span><small>${kindLabels[project.contentType || record.contentType || 'episode'] || 'Contenido'} · ${isEpisode ? `${project.panels?.length || record.panels || 0} viñetas · ` : ''}Modificado ${new Date(record.updatedAt).toLocaleString('es-DO', { dateStyle: 'medium', timeStyle: 'short' })}</small>`;
+      const panelCount = project.panels?.length || Number(record.panels) || 0;
+      const panelLabel = isEpisode && panelCount ? panelCount + ' ' + (panelCount === 1 ? 'viñeta' : 'viñetas') + ' · ' : '';
+      main.innerHTML = `<strong>${escapeHTML(displayTitle)}</strong><span class="status-pill ${publicationClass}">${publicationLabel}</span><small>${kindLabels[project.contentType || record.contentType || 'episode'] || 'Contenido'} · ${panelLabel}Modificado ${new Date(record.updatedAt).toLocaleString('es-DO', { dateStyle: 'medium', timeStyle: 'short' })}</small>`;
       const open = document.createElement('button'); open.type = 'button'; open.className = 'project-card-open'; open.setAttribute('aria-label',`Abrir ${displayTitle}`); open.append(preview,main); open.onclick = () => openProject(record.id);
       const menu = document.createElement('details'); menu.className = 'project-card-menu';
       menu.innerHTML = `<summary aria-label="Más opciones para ${escapeHTML(record.title)}">${svgIcon('more')}</summary><div class="project-menu-popover"><button type="button" data-action="history">${svgIcon('clock')}<span>Historial de versiones</span></button><button type="button" data-action="duplicate">${svgIcon('copy')}<span>Duplicar archivo</span></button><button type="button" data-action="delete" class="danger">${svgIcon('trash')}<span>Borrar archivo</span></button></div>`;
@@ -801,6 +861,11 @@
       menu.querySelector('[data-action="delete"]').onclick = () => { menu.open = false; requestDeleteProject(record.id); };
       card.append(open,menu);
       list.append(card);
+      if (record.cloudOnly || hasLocalArt) {
+        const task = {preview,project,record};
+        if (draftPreviewObserver) { pending.set(preview,task); draftPreviewObserver.observe(preview); }
+        else queueDraftPreview(task);
+      }
     });
   }
   let historyProjectId = null, historyEtag = '';
@@ -1167,6 +1232,7 @@
       boardCanvas.setAttribute('role','application'); boardCanvas.setAttribute('aria-label',`Lienzo de viñeta ${panelIndex + 1}`);
       boardCanvas.style.width = `${LOGICAL_WIDTH}px`; boardCanvas.style.height = `${state.pageHeight}px`; boardCanvas.style.transform = `scale(${scale})`;
       boardCanvas.classList.toggle('grid-off', !state.grid); boardCanvas.classList.toggle('draw-active', $('#toggle-draw').getAttribute('aria-pressed') === 'true');
+      boardCanvas.classList.toggle('eraser-active', brushMode === 'eraser' && drawingMode);
       boardCanvas.title='Límite de publicación. Lo que sobresale sigue visible aquí y se recorta al exportar.';
       boardCanvas.addEventListener('pointerdown', beginDrawing);
       boardCanvas.addEventListener('lostpointercapture', cancelDrawing);
@@ -1681,7 +1747,7 @@
   function componentStrokeSnapshot(){return componentDraft.layers.map(layer=>({id:layer.id,strokes:JSON.parse(JSON.stringify(layer.strokes||[]))}));}
   function restoreComponentStrokeSnapshot(snapshot){for(const entry of snapshot||[]){const layer=componentDraft.layers.find(item=>item.id===entry.id);if(layer)layer.strokes=JSON.parse(JSON.stringify(entry.strokes));}}
   function componentUndoAction(redo=false,feedback=true){const source=redo?componentRedo:componentUndo,target=redo?componentUndo:componentRedo,previous=source.pop();if(!previous)return;target.push(componentStrokeSnapshot());restoreComponentStrokeSnapshot(previous);renderComponentStudio();if(feedback)componentShowFeedback(redo?'Rehecho · 3 dedos':'Deshecho · 2 dedos');}
-  function componentBeginStroke(event){const layer=componentDraft?.layers.find(item=>item.id===componentLayerId);if(componentStroke||!layer||layer.visible===false||event.button!==0)return;event.preventDefault();event.stopPropagation();componentBrush=brushMode;componentColor=selectedColor;componentStroke={...inkPointerSession(event,event.currentTarget),layerId:componentLayerId,points:[componentCanvasPoint(event)],color:selectedColor,width:Number($('#brush-size').value),brush:brushMode};captureInkPointer(componentStroke);}
+  function componentBeginStroke(event){const layer=componentDraft?.layers.find(item=>item.id===componentLayerId);if(componentStroke||!layer||layer.visible===false||!canStartInk(event))return;event.preventDefault();event.stopPropagation();componentBrush=brushMode;componentColor=selectedColor;componentStroke={...inkPointerSession(event,event.currentTarget),layerId:componentLayerId,points:[componentCanvasPoint(event)],color:selectedColor,width:Number($('#brush-size').value),brush:brushMode};captureInkPointer(componentStroke);}
   function componentMoveStroke(event){if(!belongsToInk(componentStroke,event))return;const samples = inkSamples(event,componentStroke);
     for (const sample of samples) {
       const point = componentCanvasPoint(sample), last = componentStroke.points.at(-1);
@@ -1745,10 +1811,9 @@
     $('#component-studio-save').onclick=()=>saveComponentStudio(false);$('#component-studio-save-insert').onclick=()=>saveComponentStudio(true);
     $('#component-studio-undo-stroke').onclick=()=>componentUndoAction(false,false);$('#component-studio-redo-stroke').onclick=()=>componentUndoAction(true,false);
     $('#component-studio-zoom-in').onclick=()=>setComponentZoom(componentView.scale*1.25);$('#component-studio-zoom-out').onclick=()=>setComponentZoom(componentView.scale/1.25);$('#component-studio-zoom-reset').onclick=()=>{componentView={scale:1,x:0,y:0};applyComponentView();};
-    $$('.component-studio-brushes button').forEach(button=>{button.innerHTML=svgIcon(({pen:'pen',marker:'marker',pencil:'pencil',eraser:'eraser'})[button.dataset.brush]||'pen');button.onclick=()=>{componentBrush=button.dataset.brush;componentColor=selectedColor;if(componentBrush==='eraser')setEraser(true);else setDrawingBrush(componentBrush);renderComponentStudio();};});
+    $$('.component-studio-brushes button').forEach(button=>{button.innerHTML=svgIcon(button.dataset.brush);button.onclick=()=>chooseDrawingBrush(button.dataset.brush);});
     $('#component-studio-width').addEventListener('input',()=>{$('#brush-size').value=$('#component-studio-width').value;renderComponentStudio();});
     $('#component-studio-auto-fill').onchange=event=>{autoFillContours=event.target.checked;};
-    $('#component-studio-touch-draw').onchange=event=>$('#component-studio-canvas').classList.toggle('touch-draw',event.target.checked);
     $('#component-studio-palette').addEventListener('input',event=>{if(event.target.type==='color'){componentColor=event.target.value;selectedColor=componentColor;$('#component-studio-temp').setAttribute('stroke',componentColor);$$('.color-swatch').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.color===selectedColor)));}});
     $('#component-studio-palette').addEventListener('click',event=>{const swatch=event.target.closest('.component-studio-color');if(!swatch)return;componentColor=swatch.dataset.color;selectedColor=componentColor;$$('.color-swatch').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.color===selectedColor)));});
     const canvas=$('#component-studio-canvas');
@@ -1760,7 +1825,7 @@
       if(!componentTapCandidate)componentTapCandidate={count:1,time:performance.now(),moved:false};else componentTapCandidate.count=componentPointers.size;
       try{canvas.setPointerCapture(event.pointerId);}catch{}
       if(componentPointers.size>=2){if(componentStroke){componentStroke=null;$('#component-studio-temp').setAttribute('d','');}componentTapCandidate.count=componentPointers.size;const entries=[...componentPointers.entries()].slice(0,2),a=entries[0][1].point,b=entries[1][1].point,center={x:(a.x+b.x)/2,y:(a.y+b.y)/2};componentGesture={mode:'pinch',ids:entries.map(([id])=>id),startDistance:Math.max(1,Math.hypot(a.x-b.x,a.y-b.y)),startCenter:center,startView:{...componentView},anchor:{x:(center.x-componentView.x)/componentView.scale,y:(center.y-componentView.y)/componentView.scale}};return;}
-      if($('#component-studio-touch-draw').checked)componentBeginStroke(event);else componentGesture={mode:'pan',pointerId:event.pointerId,start:point,startView:{...componentView}};
+      if(drawWithFinger)componentBeginStroke(event);else componentGesture={mode:'pan',pointerId:event.pointerId,start:point,startView:{...componentView}};
     });
     canvas.addEventListener('pointermove',event=>{
       if(event.pointerType==='touch'&&componentPointers.has(event.pointerId)){event.preventDefault();const entry=componentPointers.get(event.pointerId);entry.point=componentRawPoint(event);if(Math.hypot(event.clientX-entry.start.x,event.clientY-entry.start.y)>8&&componentTapCandidate)componentTapCandidate.moved=true;
@@ -2158,14 +2223,29 @@
     item.path = item.strokes.map(stroke => inkPath(stroke, item.x, item.y)).filter(Boolean).join(' ');
     const first = item.strokes[0]; item.color = first.color; item.strokeWidth = first.strokeWidth;
   }
-  function setEraser(enabled) {
-    brushMode = enabled ? 'eraser' : 'pen';
-    $('#eraser-tool').setAttribute('aria-pressed',String(enabled)); $('#toggle-draw').setAttribute('aria-pressed','true');
-    $('#eraser-tool').classList.toggle('active',enabled);
-    $('#canvas')?.classList.toggle('eraser-active',enabled); $$('.artboard-canvas').forEach(board => board.classList.toggle('eraser-active',enabled));
+  function canStartInk(event) {
+    return event.button === 0 && (event.pointerType === 'pen' || event.pointerType === 'mouse'
+      || (event.pointerType === 'touch' && event.isPrimary && drawWithFinger));
+  }
+  function refreshFingerControls() {
+    for (const selector of ['#draw-touch-draw', '#component-studio-touch-draw']) {
+      const control = $(selector);
+      control.setAttribute('aria-pressed', String(drawWithFinger));
+      control.title = drawWithFinger ? 'El dedo dibuja. Toca para usarlo solo para mover.' : 'El dedo mueve el lienzo. Toca para dibujar con el dedo.';
+      control.innerHTML = svgIcon(drawWithFinger ? 'pen' : 'move') + '<span class="ink-finger-label">' +
+        (selector === '#draw-touch-draw' ? 'Dedo' : drawWithFinger ? 'Dedo: dibujar' : 'Dedo: mover') + '</span>';
+    }
+    $('#component-studio-input-hint').textContent = drawWithFinger
+      ? 'Pencil, ratón o dedo dibujan. Pellizca para acercar.'
+      : 'Pencil o ratón dibujan. Un dedo mueve; pellizca para acercar.';
+  }
+  function toggleFingerDrawing() {
+    drawWithFinger = !drawWithFinger;
+    try { localStorage.setItem(DRAW_TOUCH_KEY, drawWithFinger ? '1' : '0'); } catch { /* Still applies while the editor is open. */ }
+    refreshFingerControls();
   }
   function beginDrawing(event) {
-    if ($('#toggle-draw').getAttribute('aria-pressed') !== 'true' || drawing || erasing || pinchZoom || event.button !== 0 || !event.isPrimary) return;
+    if ($('#toggle-draw').getAttribute('aria-pressed') !== 'true' || drawing || erasing || pinchZoom || !event.isPrimary || !canStartInk(event)) return;
     event.preventDefault(); event.stopPropagation();
     const target = event.currentTarget; const panelIndex = Number(target.dataset.panelIndex); if (state.active !== panelIndex) setActivePanel(panelIndex,true,false);
     const session = inkPointerSession(event, target);
@@ -2314,10 +2394,17 @@
       ctx.restore();
     });
   }
-  async function renderPanelPng(panel, panelIndex = state.panels.indexOf(panel), encoding = 'image/png') {
+  async function renderPanelPng(panel, panelIndex = state.panels.indexOf(panel), encoding = 'image/png', {project = state, thumbnail = false} = {}) {
     await document.fonts?.ready;
-    const preset = FORMAT[state.format]; const logicalHeight = state.pageHeight; const style = state.exportStyle || DEFAULT_EXPORT_STYLE;
-    const output = document.createElement('canvas'); output.width = preset.width; output.height = preset.height;
+    const preset = FORMAT[project.format] || FORMAT.web;
+    const configuredHeight = Number(project.pageHeight);
+    const logicalHeight = Number.isFinite(configuredHeight) && configuredHeight > 0 ? configuredHeight : preset.logicalHeight;
+    const style = thumbnail ? 'bleed' : project.exportStyle || DEFAULT_EXPORT_STYLE;
+    const output = document.createElement('canvas');
+    // Keep thumbnail raster size bounded while showing the real draft aspect ratio.
+    const thumbnailScale = 540 / Math.max(logicalHeight,LOGICAL_WIDTH);
+    output.width = thumbnail ? Math.max(1,Math.round(LOGICAL_WIDTH*thumbnailScale)) : preset.width;
+    output.height = thumbnail ? Math.max(1,Math.round(logicalHeight*thumbnailScale)) : preset.height;
     const ctx = output.getContext('2d');
     const bounds = style === 'bleed'
       ? {x:0,y:0,w:output.width,h:output.height}
@@ -2341,7 +2428,8 @@
     ctx.save(); if(style==='bleed'){ctx.beginPath();ctx.rect(0,0,output.width,output.height);ctx.clip();}else{roundedRect(ctx,bounds.x,bounds.y,bounds.w,bounds.h,output.width*.045);ctx.clip();}
     ctx.fillStyle = panel.backgroundColor || '#FFFFFF'; ctx.fillRect(bounds.x,bounds.y,bounds.w,bounds.h);
     const exportItems=[];
-    state.panels.forEach((sourcePanel,sourcePanelIndex)=>sourcePanel.items.forEach((item,layerIndex)=>{
+    project.panels.forEach((sourcePanel,sourcePanelIndex)=>(sourcePanel.items || []).forEach((item,layerIndex)=>{
+      if (!item || thumbnail && (item.hidden || item.visible === false)) return;
       const panelX=item.x+(sourcePanelIndex-panelIndex)*LOGICAL_WIDTH;
       const reach=Math.hypot(item.w,item.h)/2+(item.blur||0)*2;
       const centerX=panelX+item.w/2;
@@ -2352,7 +2440,13 @@
     for (const {item,panelX} of exportItems) {
       ctx.save(); ctx.translate(offsetX + (panelX + item.w / 2) * scale, offsetY + (item.y + item.h / 2) * scale); ctx.rotate((item.rotation || 0) * Math.PI / 180); ctx.scale(item.flipX ? -1 : 1, item.flipY ? -1 : 1); ctx.scale(scale, scale);
       if (item.type === 'image') {
-        if(item.mockupOnly&&state.mockupPreview===false){ctx.restore();continue;}
+        if (thumbnail) {
+          // Gallery must not trigger requests to an imported third-party image host.
+          let safe = false;
+          try { const source = new URL(item.src,location.href); safe = source.origin === location.origin || /^data:image\\//i.test(item.src); } catch {}
+          if (!safe) { ctx.restore(); continue; }
+        }
+        if(item.mockupOnly&&project.mockupPreview===false){ctx.restore();continue;}
         try { const image = await loadImage(item.src); ctx.save(); ctx.filter = item.blur ? `blur(${item.blur * (scale / 2)}px)` : 'none'; drawContained(ctx, image, item.w, item.h); ctx.restore(); } catch { /* Missing image stays represented by its source path in the editable project. */ }
       } else if (item.type === 'drawing') {
         const strokes = item.strokes?.length ? item.strokes : [{path:item.path,color:item.color,strokeWidth:item.strokeWidth,opacity:item.opacity,brush:'pen'}];
@@ -2380,18 +2474,18 @@
       ctx.restore();
     }
     ctx.restore();
+    if (thumbnail) return output;
     if (style === 'footer') {
       ctx.fillStyle='#FFF5D6';ctx.fillRect(0,output.height*.86,output.width,output.height*.14);
       ctx.fillStyle='#F87209';ctx.fillRect(output.width*.035,output.height*.86,output.width*.93,Math.max(4,output.height*.006));
     }
-    // Sign the last card only so the join between cards remains uninterrupted.
-    const signedContinuity = style === 'bleed' && panelIndex === state.panels.length - 1;
-    const logo = style !== 'bleed' || signedContinuity ? await loadImage('/assets/mandarinita-logo.svg').catch(()=>null) : null;
-    if (signedContinuity) {
+    // Bake attribution into each independent image without moving the panel edges.
+    const logo = await loadImage('/assets/mandarinita-logo.svg').catch(()=>null);
+    if (style === 'bleed') {
       const unit = output.width / 1080, inset = 22 * unit, pad = 9 * unit;
       const logoH = logo ? 34 * unit : 0;
       const logoW = logoH ? logoH * logo.naturalWidth / logo.naturalHeight : 0;
-      const signature = `© ${new Date().getFullYear()} Mandarinita®`;
+      const signature = logo ? `© ${new Date().getFullYear()} · mandarinita.art` : `© ${new Date().getFullYear()} Mandarinita® · mandarinita.art`;
       ctx.save();
       ctx.font = `600 ${20 * unit}px "Work Sans", sans-serif`;
       const textW = ctx.measureText(signature).width;
@@ -3182,7 +3276,7 @@
     $('#add-text').onclick = () => addTextBlock();
     $('#add-bubble').onclick = () => addBubble($('#bubble-kind').value);
     $('#export-preset').onchange = event => changeFormat(event.target.value);
-    $('#export-style').onchange = () => { state.exportStyle=$('#export-style').value; autosave(); toast(state.exportStyle==='bleed'?'Arte a borde completo. Firma discreta en la última viñeta.':'Plantilla actualizada; mira la vista previa final antes de exportar.'); };
+    $('#export-style').onchange = () => { state.exportStyle=$('#export-style').value; autosave(); toast(state.exportStyle==='bleed'?'Arte a borde completo. Firma discreta en cada viñeta.':'Plantilla actualizada; mira la vista previa final antes de exportar.'); };
     $('#toggle-grid').onclick = event => { state.grid = !state.grid; event.currentTarget.setAttribute('aria-pressed', String(state.grid)); render(); };
     $('#zoom-in').onclick = () => adjustZoom(1.1);
     $('#zoom-out').onclick = () => adjustZoom(1 / 1.1);
@@ -3200,21 +3294,35 @@
       event.preventDefault(); setZoom((state.zoom || 1) * Math.exp(-event.deltaY * .002), event.clientX, event.clientY);
     }, { passive:false });
     let spacePanning = false; let stagePan = null;
-    window.addEventListener('keydown', event => { if (event.code === 'Space' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || '') && !document.activeElement?.isContentEditable) { spacePanning = true; viewport.classList.add('pan-ready'); event.preventDefault(); } });
+    window.addEventListener('keydown', event => { if (event.code === 'Space' && !/INPUT|TEXTAREA|SELECT|BUTTON/.test(document.activeElement?.tagName || '') && !document.activeElement?.isContentEditable) { spacePanning = true; viewport.classList.add('pan-ready'); event.preventDefault(); } });
     window.addEventListener('keyup', event => { if (event.code === 'Space') { spacePanning = false; viewport.classList.remove('pan-ready'); } });
     viewport.addEventListener('pointerdown', event => {
-      if (!(event.button === 1 || (event.button === 0 && spacePanning))) return;
-      event.preventDefault(); stagePan = { x:event.clientX, y:event.clientY, left:viewport.scrollLeft, top:viewport.scrollTop, pointerId:event.pointerId };
-      viewport.setPointerCapture(event.pointerId); viewport.classList.add('panning');
+      if (event.pointerType === 'pen' && stagePan?.pointerType === 'touch') finishStagePan();
+    }, true);
+    viewport.addEventListener('pointerdown', event => {
+      const touchPan = event.pointerType === 'touch' && event.isPrimary && !drawWithFinger && !pinchZoom
+        && $('#toggle-draw').getAttribute('aria-pressed') === 'true' && event.target.closest('.artboard-canvas');
+      if (stagePan || (event.pointerType === 'touch' && (drawing || erasing)?.pointerType === 'pen')
+        || !(touchPan || (event.pointerType === 'mouse' && (event.button === 1 || (event.button === 0 && spacePanning))))) return;
+      event.preventDefault(); stagePan = { x:event.clientX, y:event.clientY, left:viewport.scrollLeft, top:viewport.scrollTop, pointerId:event.pointerId, pointerType:event.pointerType };
+      try { viewport.setPointerCapture(event.pointerId); } catch { /* Moves on the viewport still pan. */ }
+      viewport.classList.add('panning');
     });
     viewport.addEventListener('pointermove', event => {
       if (!stagePan || event.pointerId !== stagePan.pointerId) return;
       viewport.scrollLeft = stagePan.left - (event.clientX - stagePan.x); viewport.scrollTop = stagePan.top - (event.clientY - stagePan.y);
     });
-    const finishStagePan = event => { if (!stagePan || event.pointerId !== stagePan.pointerId) return; if (viewport.hasPointerCapture(event.pointerId)) viewport.releasePointerCapture(event.pointerId); stagePan = null; viewport.classList.remove('panning'); };
-    viewport.addEventListener('pointerup', finishStagePan); viewport.addEventListener('pointercancel', finishStagePan);
+    const finishStagePan = event => {
+      if (!stagePan || (event && event.pointerId !== stagePan.pointerId)) return;
+      const { pointerId } = stagePan;
+      stagePan = null; viewport.classList.remove('panning');
+      try { if (viewport.hasPointerCapture(pointerId)) viewport.releasePointerCapture(pointerId); } catch { /* Already released */ }
+    };
+    viewport.addEventListener('pointerup', finishStagePan); viewport.addEventListener('pointercancel', finishStagePan); viewport.addEventListener('lostpointercapture', finishStagePan);
+    window.addEventListener('blur', () => finishStagePan());
     viewport.addEventListener('touchstart', event => {
       if (event.touches.length !== 2 || (drawing || erasing)?.pointerType === 'pen') return;
+      if (stagePan?.pointerType === 'touch') finishStagePan();
       // The first touch on a pinch is a gesture, not a drawing tap.
       if (drawing?.pointerType === 'touch' && [...drawing.segments.values()].every(segment => segment.points.length < 2)) {
         const current = drawing; drawing=null; captureInkPointer(current,true);
@@ -3303,11 +3411,13 @@
     };
     $('#toggle-draw').onclick = event => { const enabled = event.currentTarget.getAttribute('aria-pressed') !== 'true'; setDrawMode(enabled); };
     [['pen','Pluma','pen'],['marker','Marcador','marker'],['pencil','Lápiz','pencil']].forEach(([mode,label,icon]) => {
-      const button = $(`#brush-${mode}`); button.innerHTML = svgIcon(icon); button.title = label; button.onclick = () => setDrawingBrush(mode);
+      const button = $(`#brush-${mode}`); button.innerHTML = svgIcon(icon); button.title = label; button.onclick = () => chooseDrawingBrush(mode);
     });
     $('#eraser-tool').innerHTML = svgIcon('eraser');
     $('#group-drawing').innerHTML = svgIcon('layersPlus'); $('#end-drawing-object').innerHTML = svgIcon('fit');
-    $('#eraser-tool').onclick = () => { const enabled=$('#eraser-tool').getAttribute('aria-pressed')!=='true'; if(enabled){brushMode='eraser';$('#eraser-tool').setAttribute('aria-pressed','true');$('#eraser-tool').classList.add('active');['pen','marker','pencil'].forEach(name=>{const button=$(`#brush-${name}`);button.setAttribute('aria-pressed','false');button.classList.remove('active');});$('#toggle-draw').setAttribute('aria-pressed','true');$('#draw-toolbar').hidden=false;render();}else setDrawingBrush('pen'); };
+    $('#eraser-tool').onclick = () => chooseDrawingBrush('eraser');
+    $('#draw-touch-draw').onclick = $('#component-studio-touch-draw').onclick = toggleFingerDrawing;
+    refreshFingerControls();
     $('#group-drawing').onclick = () => { if(drawingObjectId){finishDrawingObject();return;} drawingObjectId = currentItem()?.type === 'drawing' ? currentItem().id : '__new_drawing_object__'; $('#end-drawing-object').hidden=false; $('#group-drawing').classList.add('active'); toast('Los siguientes trazos se unirán en un solo objeto.'); };
     $('#end-drawing-object').onclick = finishDrawingObject;
     $('#color-palette').addEventListener('click', event => { if (event.target.matches('.color-swatch')) { selectedColor = event.target.dataset.color; $$('.color-swatch').forEach(button => button.setAttribute('aria-pressed',String(button.dataset.color===selectedColor))); } });
@@ -3339,11 +3449,24 @@
   function setDrawMode(enabled) {
     if (!enabled) settleInk();
     $('#toggle-draw').setAttribute('aria-pressed', String(enabled)); $('#draw-toolbar').hidden = !enabled;
-    if(!enabled){drawingObjectId=null;$('#end-drawing-object').hidden=true;$('#group-drawing').classList.remove('active');$('#eraser-tool').setAttribute('aria-pressed','false');$('#eraser-tool').classList.remove('active');setDrawingBrush('pen');}
+    if(!enabled){drawingObjectId=null;$('#end-drawing-object').hidden=true;$('#group-drawing').classList.remove('active');}
     render();
   }
   function finishDrawingObject() { drawingObjectId=null; $('#end-drawing-object').hidden=true; $('#group-drawing').classList.remove('active'); toast('Objeto de dibujo cerrado.'); }
-  function setDrawingBrush(mode) { brushMode=mode; $('#eraser-tool').setAttribute('aria-pressed','false'); $('#eraser-tool').classList.remove('active'); ['pen','marker','pencil'].forEach(name=>{const button=$(`#brush-${name}`);button.setAttribute('aria-pressed',String(name===mode));button.classList.toggle('active',name===mode);}); }
+  function chooseDrawingBrush(mode) {
+    brushMode = mode === 'eraser' && brushMode === 'eraser' ? lastInkBrush : mode;
+    if (brushMode !== 'eraser') lastInkBrush = brushMode;
+    componentBrush = brushMode;
+    componentColor = selectedColor;
+    const controls = {pen:'#brush-pen', marker:'#brush-marker', pencil:'#brush-pencil', eraser:'#eraser-tool'};
+    for (const [name, selector] of Object.entries(controls)) {
+      const button = $(selector);
+      button.setAttribute('aria-pressed', String(brushMode === name));
+      button.classList.toggle('active', brushMode === name);
+    }
+    $$('.artboard-canvas').forEach(board => board.classList.toggle('eraser-active', brushMode === 'eraser'));
+    if (componentDraft) renderComponentStudio();
+  }
   function installPalette() {
     const root = $('#color-palette');
     PALETTE.forEach(color => { const button = document.createElement('button'); button.className = 'color-swatch'; button.dataset.color = color; button.style.background = color; button.title = color; button.setAttribute('aria-label', `Trazo ${color}`); if (color === '#FFFFFF') button.classList.add('white-swatch'); root.append(button); });
