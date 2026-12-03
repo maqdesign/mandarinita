@@ -542,7 +542,8 @@ dialog.publish-episode-dialog::backdrop{background:#171411a8;backdrop-filter:blu
 .published-episode-list{display:grid;gap:10px}
 .published-episode-card{display:grid;grid-template-columns:76px minmax(0,1fr) auto;align-items:center;gap:14px;padding:12px;background:var(--surface);border:1px solid var(--line);border-radius:13px}
 .published-episode-thumb{width:76px;height:76px;overflow:hidden;border-radius:9px;background:var(--canvas);display:grid;place-items:center}
-.published-episode-thumb img{width:100%;height:100%;object-fit:cover}
+.published-episode-thumb img{width:100%;height:100%;object-fit:contain}
+.published-episode-thumb .ui-icon{color:var(--muted)}
 .published-episode-copy{min-width:0;display:grid;gap:4px}
 .published-episode-copy strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink);font:650 15px 'Fredoka',sans-serif}
 .published-episode-copy small{color:var(--muted);font-size:12px}

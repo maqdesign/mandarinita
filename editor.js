@@ -2678,7 +2678,13 @@
         if (thumbnail) {
           // Gallery must not trigger requests to an imported third-party image host.
           let safe = false;
-          try { const source = new URL(item.src,location.href); safe = source.origin === location.origin || /^data:image\\//i.test(item.src); } catch {}
+          if (typeof item.src === 'string' && item.src) {
+            try {
+              const source = new URL(item.src,location.href);
+              safe = source.origin === location.origin
+                || (source.protocol === 'data:' && /^data:image\/(?:png|jpe?g|webp|gif|avif|svg\+xml)[;,]/i.test(source.href));
+            } catch { /* Ignore malformed image sources. */ }
+          }
           if (!safe) { ctx.restore(); continue; }
         }
         if(item.mockupOnly&&project.mockupPreview===false){ctx.restore();continue;}
@@ -3222,8 +3228,15 @@
     }
     for (const entry of filtered) {
       const card = document.createElement('article'); card.className = 'published-episode-card';
-      const thumb = document.createElement('div'); thumb.className = 'published-episode-thumb';
-      if (entry.thumbnail) { const image = document.createElement('img'); image.src = entry.thumbnail; image.alt = ''; image.loading = 'lazy'; image.onerror = () => image.remove(); thumb.append(image); }
+      const thumb = document.createElement('div'); thumb.className = 'published-episode-thumb'; thumb.setAttribute('aria-hidden','true');
+      const showCoverPlaceholder = () => { thumb.innerHTML = svgIcon('image'); };
+      if (!entry.thumbnail) showCoverPlaceholder();
+      else {
+        const image = document.createElement('img');
+        image.alt = ''; image.loading = 'lazy'; image.decoding = 'async';
+        image.addEventListener('error', showCoverPlaceholder, {once:true});
+        image.src = entry.thumbnail; thumb.append(image);
+      }
       const copy = document.createElement('div'); copy.className = 'published-episode-copy';
       const title = document.createElement('strong'); title.textContent = `#${entry.episodeNumber || '—'} · ${entry.title?.es || 'Episodio sin título'}`;
       const status = document.createElement('small');
