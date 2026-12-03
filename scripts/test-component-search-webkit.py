@@ -70,7 +70,8 @@ with sync_playwright() as pw:
             if not search.is_visible():
                 page.locator('#mobile-library').click()
         search.fill('vehículo')
-        car = cards.filter(has_text='Auto')
+        car = cards.filter(has_text='Auto con Mando')
+        expect(cards.filter(has_text='Auto sin ocupantes')).to_have_count(1)
         expect(car).to_have_count(1)
         if width == 1440:
             thumb = car.bounding_box()
@@ -99,6 +100,16 @@ with sync_playwright() as pw:
         expect(variant.locator('#character-variant-source')).to_have_attribute('href','assets/episodes/ep-033-repetir-ropa/33.1.png')
         assert variant.locator('#character-variant-art').evaluate('(img)=>img.decode().then(()=>img.naturalWidth>100)')
         variant.get_by_role('button',name='Cerrar').click()
+        search.fill('')
+        shelf.get_by_role('button',name='Fondos',exact=True).click()
+        expect(cards.filter(has_text='Cielo con dos nubes')).to_have_count(1)
+        cards.filter(has_text='Franja de agua de lluvia').click()
+        review=page.locator('#reference-preview-dialog')
+        expect(review.locator('#reference-preview-source')).to_have_attribute('href','assets/episodes/ep-100-cada-vez-que-lavo-el-auto-seguro-que-tambien-te-pasa-cue/100.4.png')
+        review.get_by_role('button',name='Añadir al borrador').click()
+        record=page.evaluate('''()=>{const id=Object.keys(localStorage).find(k=>k.startsWith('mandarinita-editor-project-v1:'));const p=JSON.parse(localStorage.getItem(id));return [p.pageHeight,p.panels[0].items.find(x=>x.src?.includes('franja-agua-100-4'))]}''')
+        assert record[1]['reviewSource']['panelOrder']==4 and record[1]['y']+record[1]['h']==record[0],record
+        if not search.is_visible(): page.locator('#mobile-library').click()
         search.fill('xxxxx')
         expect(cards).to_have_count(0)
         expect(shelf.locator('#asset-results-status')).to_have_text('0 coincidencias')

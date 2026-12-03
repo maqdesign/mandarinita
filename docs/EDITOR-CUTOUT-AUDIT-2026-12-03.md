@@ -61,3 +61,7 @@ La bicicleta y el sillón generados se retiraron de la biblioteca porque el acab
 Son 8 variantes de Mando, Mandy y Morita, 2 detalles de cara y 16 objetos. Incluye ventilador, bocina, cesto, ducha, vaso, cajas, espejo, tablas, maceta, dispensador y teléfono. Se revisaron sobre fondos claros y oscuros. El espejo de #33.1 lleva el reflejo que trae el dibujo; el espejo de #53.3 es otra pieza. La ducha es el cabezal visible, no toda la instalación. Ninguno de los 26 usa generación ni completa tramos tapados.
 
 El catálogo suma 41 recortes de viñetas para borradores. En `Personajes` las poses se agrupan por personaje y en `Objetos` se ven los recortes aunque no hayas escrito una búsqueda. `Por revisar` mantiene visible su estado. Consulta el [estudio de trazo](EDITOR-ESTUDIO-DE-TRAZO.md) para los casos excluidos y las comparaciones de estilo.
+
+## Cuarta tanda: vehículos, fondos y poses
+
+Ocho recortes nuevos llevan el total a 49. El auto sin ocupantes viene de #100.2; no se borró un personaje de la ventana. La franja de agua de #100.4 solo conserva ondas sin diálogo ni auto, y se coloca inicialmente abajo. De #85.4 se recupera el cielo con dos nubes y de #86.2 una mancha azul sobre su papel original, no fondos completos ni ampliados. Las cuatro poses nuevas son Greg con mascarilla (#82.4), Mandy de pie (#22.9) y dos deformaciones de Mando por el calor (#87.2 y #87.3). Todas llevan el enlace a su viñeta para revisión.

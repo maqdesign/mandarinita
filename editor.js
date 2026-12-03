@@ -134,7 +134,15 @@
     {"id":"mandy-boca-grito-102-1","name":"Mandy · boca de grito · 102.1","category":"character","aliases":["mandy","mandarinita","boca","gesto","grito","expresión","episodio 102","102.1"],"tags":["pieza","rasgos"],"src":"assets/taller-revision/mandy-boca-grito-102-1.webp","source":"assets/episodes/ep-102-hoy-se-siente-como-uno-de-esos-jueves-que-no-pidieron-in/102.1.png","episodeNumber":102,"panelOrder":1,"width":225,"height":195,"note":"Dientes, interior y lengua tal como aparecen en el gesto de Mandy. No se reconstruyó una cara.","reviewKind":"character-cutout","reviewOnly":true,"draftUsable":true,"originKind":"episode-crop","characterId":"mandy","variantName":"Boca abierta de grito","partKey":"mouth"},
     {"id":"mando-con-sueno-24-4","name":"Mando · con sueño · 24.4","category":"character","aliases":["mando","mandarino","sueño","cansado","bostezo","somnoliento","episodio 24","24.4"],"tags":["pose"],"src":"assets/taller-revision/mando-con-sueno-24-4.webp","source":"assets/episodes/ep-024-como-me-queda/24.4.png","episodeNumber":24,"panelOrder":4,"width":478,"height":628,"note":"Pose original completa, separada de Mandy y del diálogo.","reviewKind":"character-cutout","reviewOnly":true,"draftUsable":true,"originKind":"episode-crop","characterId":"mando","variantName":"Con sueño"},
     {"id":"mandy-traje-24-4","name":"Mandy · con traje · 24.4","category":"character","aliases":["mandy","mandarinita","traje","ropa","vestido","elegante","episodio 24","24.4"],"tags":["pose"],"src":"assets/taller-revision/mandy-traje-24-4.webp","source":"assets/episodes/ep-024-como-me-queda/24.4.png","episodeNumber":24,"panelOrder":4,"width":537,"height":628,"note":"Pose completa con el traje original. No se separó la ropa del cuerpo.","reviewKind":"character-cutout","reviewOnly":true,"draftUsable":true,"originKind":"episode-crop","characterId":"mandy","variantName":"Con traje negro y rojo"},
-    {"id":"morita-lengua-40-4","name":"Morita · sacando la lengua · 40.4","category":"character","aliases":["morita","mora","mascota","lengua","de pie","asomando","episodio 40","40.4"],"tags":["pose"],"src":"assets/taller-revision/morita-lengua-40-4.webp","source":"assets/episodes/ep-040-quiero-una-mascota-parte-2/40.4.png","episodeNumber":40,"panelOrder":4,"width":370,"height":311,"note":"Pose frontal de Morita, identificada en el atlas original del panel; se excluyeron letras y suelo.","reviewKind":"character-cutout","reviewOnly":true,"draftUsable":true,"originKind":"episode-crop","characterId":"morita","variantName":"De frente con la lengua afuera"}
+    {"id":"morita-lengua-40-4","name":"Morita · sacando la lengua · 40.4","category":"character","aliases":["morita","mora","mascota","lengua","de pie","asomando","episodio 40","40.4"],"tags":["pose"],"src":"assets/taller-revision/morita-lengua-40-4.webp","source":"assets/episodes/ep-040-quiero-una-mascota-parte-2/40.4.png","episodeNumber":40,"panelOrder":4,"width":370,"height":311,"note":"Pose frontal de Morita, identificada en el atlas original del panel; se excluyeron letras y suelo.","reviewKind":"character-cutout","reviewOnly":true,"draftUsable":true,"originKind":"episode-crop","characterId":"morita","variantName":"De frente con la lengua afuera"},
+    {"id":"auto-sin-ocupantes-100-2","name":"Auto sin ocupantes","category":"object","aliases":["auto","carro","vehículo","coche","transporte","vacío","episodio 100","100.2"],"tags":["utilería","recorte original"],"src":"assets/taller-revision/auto-sin-ocupantes-100-2.webp","source":"assets/episodes/ep-100-cada-vez-que-lavo-el-auto-seguro-que-tambien-te-pasa-cue/100.2.png","episodeNumber":100,"panelOrder":2,"width":368,"height":309,"note":"Auto de la segunda viñeta, sin un personaje dentro. Conserva la sombra bajo las ruedas y el dibujo claro de la carrocería.","reviewKind":"object-cutout","reviewOnly":true,"draftUsable":true,"originKind":"episode-crop"},
+    {"id":"greg-con-mascarilla-82-4","name":"Greg con mascarilla","category":"character","aliases":["greg","zanahorio","mascarilla","lentes","de pie","episodio 82","82.4"],"tags":["pose"],"src":"assets/taller-revision/greg-con-mascarilla-82-4.webp","source":"assets/episodes/ep-082-yo-como-que-te-he-visto/82.4.png","episodeNumber":82,"panelOrder":4,"width":189,"height":435,"note":"La pose conserva los lentes y la mascarilla del dibujo.","reviewKind":"character-cutout","reviewOnly":true,"draftUsable":true,"originKind":"episode-crop","characterId":"greg","variantName":"Con mascarilla y lentes azules"},
+    {"id":"mando-aplastado-87-2","name":"Mando aplastado por el calor","category":"character","aliases":["mando","calor","agachado","aplastado","bajo","cansado","episodio 87","87.2"],"tags":["pose"],"src":"assets/taller-revision/mando-aplastado-87-2.webp","source":"assets/episodes/ep-087-eso-es-mental-decian-nada-facil-la-temperatura-en-la-cap/87.2.png","episodeNumber":87,"panelOrder":2,"width":463,"height":368,"note":"Dibujo deliberadamente bajo. Se mantiene el óvalo amarillo original bajo los pies.","reviewKind":"character-cutout","reviewOnly":true,"draftUsable":true,"originKind":"episode-crop","characterId":"mando","variantName":"Aplastado por el calor"},
+    {"id":"mando-derretido-87-3","name":"Mando derretido por el calor","category":"character","aliases":["mando","calor","derretido","charco","aplastado","episodio 87","87.3"],"tags":["pose"],"src":"assets/taller-revision/mando-derretido-87-3.webp","source":"assets/episodes/ep-087-eso-es-mental-decian-nada-facil-la-temperatura-en-la-cap/87.3.png","episodeNumber":87,"panelOrder":3,"width":608,"height":251,"note":"El color, la deformación y el charco amarillo se toman del original.","reviewKind":"character-cutout","reviewOnly":true,"draftUsable":true,"originKind":"episode-crop","characterId":"mando","variantName":"Derretido por el calor"},
+    {"id":"mandy-de-pie-22-9","name":"Mandy de pie junto al fregadero","category":"character","aliases":["mandy","mandarinita","de pie","cocina","fregadero","episodio 22","22.9"],"tags":["pose"],"src":"assets/taller-revision/mandy-de-pie-22-9.webp","source":"assets/episodes/ep-022-el-fregao/22.9.png","episodeNumber":22,"panelOrder":9,"width":632,"height":732,"note":"Solo la figura de Mandy. No incluye el otro personaje, el mueble ni el diálogo.","reviewKind":"character-cutout","reviewOnly":true,"draftUsable":true,"originKind":"episode-crop","characterId":"mandy","variantName":"De pie, junto al fregadero"},
+    {"id":"cielo-dos-nubes-85-4","name":"Cielo con dos nubes","category":"background","aliases":["cielo","nubes","turquesa","fondo","exterior","episodio 85","85.4"],"tags":["fondo","recorte original"],"src":"assets/taller-revision/cielo-dos-nubes-85-4.webp","source":"assets/episodes/ep-085-lo-que-siempre-te-pasa/85.4.png","episodeNumber":85,"panelOrder":4,"width":661,"height":169,"note":"Franja de la viñeta original. No incluye globos, personajes ni marcas; conserva los bordes rectos del recorte.","reviewKind":"background-extract","reviewOnly":true,"draftUsable":true,"originKind":"episode-crop"},
+    {"id":"franja-agua-100-4","name":"Franja de agua de lluvia","category":"background","aliases":["agua","lluvia","ondas","charco","inundación","fondo","episodio 100","100.4"],"tags":["fondo","recorte original"],"src":"assets/taller-revision/franja-agua-100-4.webp","source":"assets/episodes/ep-100-cada-vez-que-lavo-el-auto-seguro-que-tambien-te-pasa-cue/100.4.png","episodeNumber":100,"panelOrder":4,"width":728,"height":138,"note":"Franja de la viñeta original. No incluye globos, personajes ni marcas; conserva los bordes rectos del recorte.","reviewKind":"background-extract","reviewOnly":true,"draftUsable":true,"originKind":"episode-crop","placementHint":"bottom"},
+    {"id":"lavado-azul-86-2","name":"Mancha azul de fondo","category":"background","aliases":["mancha","azul","acuarela","textura","fondo","episodio 86","86.2"],"tags":["fondo","recorte original"],"src":"assets/taller-revision/lavado-azul-86-2.webp","source":"assets/episodes/ep-086-melon-musk/86.2.png","episodeNumber":86,"panelOrder":2,"width":206,"height":302,"note":"Franja de la viñeta original. No incluye globos, personajes ni marcas; conserva los bordes rectos del recorte.","reviewKind":"background-extract","reviewOnly":true,"draftUsable":true,"originKind":"episode-crop"}
   ];
   const resources = [...people, ...stickers, ...objects, ...backgrounds].filter(resource => resource.approvedCutout);
   const $ = selector => document.querySelector(selector);
@@ -173,7 +181,7 @@
   let panelDrag = null;
   let layerDragId = null;
   let installPromptEvent = null;
-  let suppressAssetClickUntil = 0;
+  const assetClickSuppression = new WeakMap();
   let pinchZoom = null;
   let backgroundPickerItemId = null;
   let cloudUser = null;
@@ -1172,7 +1180,7 @@
     const pos = position ? {
       x:Math.max(0,Math.min(LOGICAL_WIDTH-width,position.x-width/2)),
       y:Math.max(0,Math.min(state.pageHeight-height,position.y-height/2))
-    } : scenery ? {x:(LOGICAL_WIDTH-width)/2,y:0} : placeWithoutOverlap(width,height);
+    } : scenery ? {x:(LOGICAL_WIDTH-width)/2,y:resource.placementHint==='bottom'?state.pageHeight-height:0} : placeWithoutOverlap(width,height);
     snapshot();
     const item = { id: id(), type: 'image', name: resource.name, resourceId: resource.name, category: resource.category, aliases: resource.aliases || [], src: variant.src, variants: resource.variants || null, variantIndex, x: pos.x, y: pos.y, w: width, h: height, rotation: 0, locked: false };
     if (review) item.reviewSource = resource.generated
@@ -1581,7 +1589,7 @@
         const resourceName = event.dataTransfer?.getData('application/x-mandarinita-resource');
         const resource = resources.find(entry => entry.name === resourceName && entry.approvedCutout);
         if (!resource) return;
-        event.preventDefault(); boardCanvas.classList.remove('drop-target'); suppressAssetClickUntil = Date.now() + 800;
+        event.preventDefault(); boardCanvas.classList.remove('drop-target');
         dropResourceAt(resource,panelIndex,boardCanvas,event.clientX,event.clientY);
       });
       boardCanvas.addEventListener('click', event => { if (event.target === boardCanvas) { setActivePanel(panelIndex); if ($('#toggle-draw').getAttribute('aria-pressed') !== 'true') selectItem(null); } });
@@ -2702,7 +2710,7 @@
         note.textContent=terms.length&&count>1 ? resource.selectedOption.name+(resource.selectedOption.review?' · Por revisar':'')
           : count+' '+(count===1?'pose':'poses')+(pendingCount?' · '+pendingCount+' por revisar':'');
         card.append(image,name,note);
-        card.onclick=()=>{if(Date.now()>=suppressAssetClickUntil)openCharacterVariantPicker(resource,{options:resource.options,initial:resource.selectedOption});};
+        card.onclick=()=>{if(Date.now()>=(assetClickSuppression.get(card)||0))openCharacterVariantPicker(resource,{options:resource.options,initial:resource.selectedOption});};
         card.title='Toca para elegir una pose o arrastra la pose visible';
         registerResourcePointerDrag(card,resource,resource.selectedOption.src);
         grid.append(card);return;
@@ -2719,14 +2727,14 @@
       card.disabled = !resource.approvedCutout && !resource.reviewOnly;
       if (resource.reviewOnly) {
         card.setAttribute('aria-label', `Revisar ${resource.name}${source}${resource.draftUsable ? '. Disponible para probar en el borrador.' : '.'}`);
-        card.onclick = () => { if(Date.now()>=suppressAssetClickUntil)openCutoutReview(resource); };
+        card.onclick = () => { if(Date.now()>=(assetClickSuppression.get(card)||0))openCutoutReview(resource); };
       } else if (resource.approvedCutout) {
         if (resource.customTemplate) card.setAttribute('aria-label', 'Insertar ' + resource.name + ' como capas editables');
         // Mouse and Apple Pencil can drag directly. On touch screens, keep the
         // vertical gesture for scrolling and start a drag only after a long press.
         card.draggable = false;
         card.onclick = () => {
-          if (Date.now() < suppressAssetClickUntil) return;
+          if (Date.now() < (assetClickSuppression.get(card)||0)) return;
           if (resource.customTemplate) insertCustomComponent(resource.component);
           else addResource(resource, resource.searchVariant || 0);
         };
@@ -2740,7 +2748,7 @@
     let pointerDrag = null;
     const startResourceDrag = (event, drag) => {
       if (!pointerDrag || pointerDrag.id !== drag.id || drag.started) return;
-      drag.started=true; suppressAssetClickUntil=Date.now()+1200;
+      drag.started=true; assetClickSuppression.set(card,Date.now()+1200);
       try { card.setPointerCapture(drag.id); } catch {}
       $('#library-panel').classList.add('dragging-from-library');
       const ghost=document.createElement('div'); ghost.className='asset-drag-ghost'; ghost.innerHTML=`<img src="${escapeHTML(thumb)}" alt=""><span>${escapeHTML(resource.name)}</span>`; document.body.append(ghost); drag.ghost=ghost;
@@ -2776,7 +2784,7 @@
           $('#library-panel').classList.remove('open','dragging-from-library');
           $('#mobile-library').setAttribute('aria-expanded','false');
         } else $('#library-panel').classList.remove('dragging-from-library');
-        suppressAssetClickUntil=Date.now()+800;
+        assetClickSuppression.set(card,Date.now()+800);
       } else $('#library-panel').classList.remove('dragging-from-library');
       $$('.artboard-canvas.drop-target').forEach(canvas=>canvas.classList.remove('drop-target'));
       pointerDrag.ghost?.remove(); pointerDrag=null;
