@@ -1733,7 +1733,9 @@
     && Object.hasOwn(OBJECT_SHADOWS,item.objectShadow?.mode) ? item.objectShadow.mode : 'none';
   const objectShadowStrength = item => Math.min(1,Math.max(.15,(Number(item.objectShadow?.strength)||55)/100));
   const objectShadowDirection = item => item.objectShadow?.direction==='left'?-1:1;
-  const objectShadowSize = item => Math.max(item.w,item.h)*3;
+  const clampShadowReach = value => Math.round(Math.min(200,Math.max(25,Number(value)||100)));
+  const objectShadowReach = item => clampShadowReach(item.objectShadow?.reach);
+  const objectShadowSize = item => Math.max(item.w,item.h)*(3+Math.max(0,objectShadowReach(item)/100-1)*1.5);
   const panelLayerReach = item => objectShadowMode(item)==='none' ? Math.hypot(item.w,item.h)/2 : objectShadowSize(item)/2;
   function newShadowCanvas() {
     const canvas=document.createElement('canvas');
@@ -1767,7 +1769,7 @@
       left=Math.min(left,x);right=Math.max(right,x);top=Math.min(top,y);base=Math.max(base,y);
     }
     if(base<0)return null;
-    const height=Math.max(4,base-top), center=(left+right)/2;
+    const height=Math.max(4,base-top), center=(left+right)/2, reach=objectShadowReach(item)/100;
     const projection=newShadowCanvas(), projected=projection.getContext('2d');
     const canvas=newShadowCanvas(), shadow=canvas.getContext('2d');
     const project=(matrix,blur,alpha)=>{
@@ -1784,14 +1786,15 @@
       shadow.drawImage(projection,0,SHADOW_SIDE*2);
     };
     if(mode==='ground'){
-      const skew=-.52*direction;
-      project([1,0,skew,.32,-skew*base,.68*base],Math.max(1.2,height*.037),.62);
+      // Project around the actual alpha baseline: changing reach never moves the contact.
+      const skew=-.52*direction, depth=.32*reach;
+      project([1,0,skew*reach,depth,-skew*reach*base,(1-depth)*base],Math.max(1.2,height*.037),.62);
       project([1,0,skew*.24,.065,-skew*.24*base,.935*base+1],Math.max(.9,height*.014),.42);
     }else if(mode==='floating'){
-      const shift=direction*Math.max(4,height*.12), gap=Math.max(5,height*.16);
+      const shift=direction*Math.max(4,height*.12), gap=Math.max(5,height*.16)*reach;
       project([.82,0,-.1,.17,center*.18+shift+base*.1,base+gap-.17*top],Math.max(2,height*.072),.64);
     }else{
-      const shift=direction*Math.max(4,height*.088);
+      const shift=direction*Math.max(4,height*.088)*reach;
       project([1,0,-.10*direction,1,shift+.10*direction*base,Math.max(2,height*.025)],Math.max(1.2,height*.038),.66);
     }
     return {canvas,url:canvas.toDataURL('image/png')};
@@ -1801,7 +1804,7 @@
     if(mode==='none')return Promise.resolve(null);
     const direction=objectShadowDirection(item);
     const art=item.type==='image'?item.src:JSON.stringify([item.x,item.y,item.inkFrame,item.strokes,item.path,item.fillEnabled,item.strokeWidth]);
-    const key=JSON.stringify([mode,direction,item.w,item.h,item.rotation,item.flipX,item.flipY,art]);
+    const key=JSON.stringify([mode,direction,objectShadowReach(item),item.w,item.h,item.rotation,item.flipX,item.flipY,art]);
     const cached=objectShadowCache.get(item);
     if(cached?.key===key)return cached.promise;
     const source=item.type==='image'?(image?Promise.resolve(image):loadImage(item.src)):Promise.resolve(null);
@@ -1820,25 +1823,28 @@
       element.prepend(shadow);
     }
     const size=objectShadowSize(item);
-    shadow.style.width=(size/item.w*100)+'%';
-    shadow.style.height=(size/item.h*100)+'%';
-    shadow.style.transform=`scale(${item.flipX?-1:1},${item.flipY?-1:1}) rotate(${-(item.rotation||0)}deg) translate(-50%,-50%)`;
     shadow.style.opacity=objectShadowStrength(item);
     const promise=objectShadowArtwork(item,image);
     shadow.shadowArtwork=promise;
     promise.then(art=>{
       if(shadow.shadowArtwork!==promise||!shadow.isConnected)return;
-      if(art)shadow.style.backgroundImage=`url("${art.url}")`;
+      if(art){
+        shadow.style.width=(size/item.w*100)+'%';
+        shadow.style.height=(size/item.h*100)+'%';
+        shadow.style.transform=`scale(${item.flipX?-1:1},${item.flipY?-1:1}) rotate(${-(item.rotation||0)}deg) translate(-50%,-50%)`;
+        shadow.style.backgroundImage=`url("${art.url}")`;
+      }
       else shadow.style.removeProperty('background-image');
       element.syncContinuations?.(true);
     });
   }
   function objectShadowInspector(item) {
     if(!['image','drawing'].includes(item.type)||item.mockupOnly||item.hidden||item.visible===false)return '';
-    const mode=objectShadowMode(item),strength=Math.round(objectShadowStrength(item)*100);
+    const mode=objectShadowMode(item),strength=Math.round(objectShadowStrength(item)*100),reach=objectShadowReach(item);
+    const reachLabel=mode==='ground'?'Alcance':mode==='floating'?'Separación':'Distancia a la pared';
     return `<div class="field object-shadow-controls"><label for="p-object-shadow">Sombra del objeto</label>
       <select id="p-object-shadow">${Object.entries(OBJECT_SHADOWS).map(([id,label])=>`<option value="${id}" ${mode===id?'selected':''}>${label}</option>`).join('')}</select>
-      ${mode==='none'?'':`<label for="p-object-shadow-strength">Intensidad · <output id="object-shadow-strength-label">${strength}%</output></label><input id="p-object-shadow-strength" type="range" min="15" max="100" value="${strength}"><label for="p-object-shadow-direction">Dirección</label><select id="p-object-shadow-direction"><option value="right" ${objectShadowDirection(item)>0?'selected':''}>Hacia la derecha</option><option value="left" ${objectShadowDirection(item)<0?'selected':''}>Hacia la izquierda</option></select>`}</div>`;
+      ${mode==='none'?'':`<label for="p-object-shadow-strength">Intensidad · <output id="object-shadow-strength-label">${strength}%</output></label><input id="p-object-shadow-strength" type="range" min="15" max="100" value="${strength}"><label for="p-object-shadow-reach">${reachLabel} · <output id="object-shadow-reach-label">${reach}%</output></label><input id="p-object-shadow-reach" type="range" min="25" max="200" step="5" value="${reach}"><label for="p-object-shadow-direction">Dirección</label><select id="p-object-shadow-direction"><option value="right" ${objectShadowDirection(item)>0?'selected':''}>Hacia la derecha</option><option value="left" ${objectShadowDirection(item)<0?'selected':''}>Hacia la izquierda</option></select>`}</div>`;
   }
   function bindObjectShadowInspector(item){
     const change=(key,value)=>{snapshot();item.objectShadow={...item.objectShadow,[key]:value};commit();};
@@ -1850,6 +1856,27 @@
       $$('[data-id="'+CSS.escape(item.id)+'"] > .object-shadow, [data-source-id="'+CSS.escape(item.id)+'"] > .object-shadow').forEach(shadow=>shadow.style.opacity=Number(event.target.value)/100);
     });
     strength?.addEventListener('change',event=>change('strength',Number(event.target.value)));
+    const reach=$('#p-object-shadow-reach');
+    let queuedFrame=0;
+    reach?.addEventListener('input',()=>{
+      $('#object-shadow-reach-label').textContent=reach.value+'%';
+      if(queuedFrame)return;
+      queuedFrame=requestAnimationFrame(()=>{
+        queuedFrame=0;
+        if(!reach.isConnected)return;
+        const element=activeCanvas()?.querySelector(`[data-id="${CSS.escape(item.id)}"]`);
+        if(element)updateObjectShadow(element,{...item,objectShadow:{...item.objectShadow,reach:clampShadowReach(reach.value)}});
+      });
+    });
+    reach?.addEventListener('change',()=>{
+      if(queuedFrame)cancelAnimationFrame(queuedFrame);
+      queuedFrame=0;
+      const value=clampShadowReach(reach.value);
+      if(value===objectShadowReach(item))return;
+      const focused=document.activeElement===reach;
+      change('reach',value);
+      if(focused)$('#p-object-shadow-reach')?.focus({preventScroll:true});
+    });
   }
   function renderItem(item, index, panelIndex, boardCanvas, syncContinuationCopies) {
     const element = document.createElement('div');

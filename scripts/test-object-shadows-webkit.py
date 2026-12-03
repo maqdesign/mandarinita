@@ -82,13 +82,43 @@ def exercise(browser, width, height):
         assert art.locator('.object-shadow').evaluate("(e)=>getComputedStyle(e).pointerEvents")=='none'
     assert stats['floating']['t']>stats['ground']['b'], {m:(r['t'],r['b']) for m,r in stats.items()}
     assert stats['wall']['b']-stats['wall']['t']>2*(stats['ground']['b']-stats['ground']['t'])
+    # Measure logical extents, not raw bitmap coordinates: long ranges use a roomier mask.
+    def reach_at(value, persist=True):
+        old=art.locator('.object-shadow').evaluate('(el)=>el.style.backgroundImage')
+        page.locator('#p-object-shadow-reach').evaluate("""(el,[value,persist])=>{
+          el.value=value;el.dispatchEvent(new Event('input'));
+          if(persist)el.dispatchEvent(new Event('change'));
+        }""",[value,persist])
+        page.wait_for_function("""([selector,previous])=>{
+          const img=document.querySelector(selector)?.style.backgroundImage;
+          return img?.includes('data:image/png')&&img!==previous;
+        }""",arg=[TARGET+' .placed.selected .object-shadow',old])
+        stats=thumb_src()
+        size=art.locator('.object-shadow').evaluate("el=>parseFloat(el.style.width)/100*el.parentElement.offsetWidth")
+        return {k:(stats[k]/576-.5)*size for k in ['l','r','t','b']}
+    inspector.select_option('floating')
+    expect(page.get_by_text('Separación ·',exact=False)).to_be_visible()
+    near=reach_at(25)
+    far=reach_at(200)
+    assert far['t']>near['t']+12, (width,near,far)
+    reach_at(100)
     inspector.select_option('ground')
+    expect(page.locator('#p-object-shadow-reach')).to_have_value('100')
+    short=reach_at(25)
+    long=reach_at(200,persist=False)
+    assert long['r']>short['r']+20 and abs(long['b']-short['b'])<7, (width,short,long)
+    assert project_item()['objectShadow']['reach']==25, 'Live adjustment must not write draft history'
+    page.locator('#p-object-shadow-reach').evaluate("el=>el.dispatchEvent(new Event('change'))")
+    assert project_item()['objectShadow']['reach']==200
+    reach_at(100)
     page.locator('#p-object-shadow-direction').select_option('left')
     page.locator('#p-object-shadow-strength').evaluate("""e=>{e.value=80;e.dispatchEvent(new Event('input'));e.dispatchEvent(new Event('change'));}""")
     page.wait_for_function("(s)=>document.querySelector(s)?.style.backgroundImage.includes('data:image/png')",arg=TARGET+' .placed.selected .object-shadow')
     left=thumb_src()
     assert left['l']<stats['ground']['l']
-    assert project_item()['objectShadow']=={'mode':'ground','direction':'left','strength':80}
+    assert project_item()['objectShadow']=={'mode':'ground','direction':'left','strength':80,'reach':100}
+    reach_at(175)
+    assert project_item()['objectShadow']['reach']==175
     page.locator('#p-rot').evaluate("""e=>{e.value=28;e.dispatchEvent(new Event('change'));}""")
     page.wait_for_function("(s)=>document.querySelector(s)?.style.backgroundImage.includes('data:image/png')",arg=TARGET+' .placed.selected .object-shadow')
     rotated=thumb_src()
@@ -149,7 +179,7 @@ def exercise(browser, width, height):
         assert thumb_src()['count']>50
     assert not writes,writes
     assert not errors,errors
-    print(width,'shadows from opacity, cast direction, world rotation, PNG pixels and SVG composition',flush=True)
+    print(width,'contact stays anchored while reach changes; float gap, rotation, PNG and SVG passed',flush=True)
     ctx.close()
 
 with sync_playwright() as pw:
