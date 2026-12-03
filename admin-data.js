@@ -110,8 +110,8 @@
       if (!Array.isArray(result.inquiries)) throw new Error('El buzón respondió con un formato inesperado.');
       list.replaceChildren(...result.inquiries.map(renderInquiry));
       const newCount = result.inquiries.filter(item => item.status === 'new').length;
-      count.textContent = newCount ? `${newCount} nuevas` : 'Al día';
-      message(result.inquiries.length ? `${result.inquiries.length} consultas cargadas.` : 'Todavía no han llegado consultas.');
+      count.textContent = newCount ? `${newCount} ${newCount === 1 ? "nueva" : "nuevas"}` : 'Al día';
+      message(result.inquiries.length ? `${result.inquiries.length} ${result.inquiries.length === 1 ? "consulta cargada" : "consultas cargadas"}.` : 'Todavía no han llegado consultas.');
     } catch (error) {
       count.textContent = 'No disponible';
       message(error.message || 'No se pudo cargar el buzón. Actualiza para volver a intentarlo.', true);

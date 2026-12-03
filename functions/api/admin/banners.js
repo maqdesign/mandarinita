@@ -193,7 +193,7 @@ async function createEpisodeBanner(context, db, input) {
     'hero.image.alt': { es: altEs, en: altEn },
     'hero.mediaType': { es: 'episode', en: 'episode' },
     'hero.episode': { es: episodeId, en: episodeId },
-    'hero.mediaStyle': { es: 'tilt-right', en: 'tilt-right' },
+    'hero.mediaStyle': { es: 'straight', en: 'straight' },
     'hero.mediaShadow': { es: 'lifted', en: 'lifted' },
     'hero.isNew': { es: String(Boolean(input.isNew)), en: String(Boolean(input.isNew)) },
     'hero.stickers': { es: '[]', en: '[]' },

@@ -4,6 +4,7 @@
   const LEGACY_KEY = 'mandarinita-editor-project';
   const LOGICAL_WIDTH = 600;
   let exportPreviewUrls = [];
+  const DEFAULT_EXPORT_STYLE = 'bleed';
   const FORMAT = {
     web: { width: 1200, height: 800, logicalHeight: 400, label: 'Web 3:2' },
     square: { width: 1080, height: 1080, logicalHeight: 600, label: 'Instagram 1:1' },
@@ -204,7 +205,7 @@
     return candidate;
   }
   function makeProject(title = 'Episodio nuevo', contentType = 'episode') {
-    return { schemaVersion: 1, projectId: id(), title, contentType, status: 'draft', format: 'web', exportStyle: 'classic', pageHeight: 400, active: 0, selected: null, zoom: 1, grid: true, panels: [{ id: id(), items: [] }, { id: id(), items: [] }], createdAt: Date.now(), updatedAt: Date.now() };
+    return { schemaVersion: 1, projectId: id(), title, contentType, status: 'draft', format: 'web', exportStyle: DEFAULT_EXPORT_STYLE, pageHeight: 400, active: 0, selected: null, zoom: 1, grid: true, panels: [{ id: id(), items: [] }, { id: id(), items: [] }], createdAt: Date.now(), updatedAt: Date.now() };
   }
   function listProjects() {
     try { return JSON.parse(localStorage.getItem(PROJECTS_KEY) || '[]'); } catch { return []; }
@@ -224,7 +225,7 @@
     if (!validProjectId(normalized.projectId)) normalized.projectId = id();
     normalized.contentType ||= 'episode';
     normalized.format = FORMAT[normalized.format] ? normalized.format : 'web';
-    normalized.exportStyle = ['classic','cream','footer','bleed'].includes(normalized.exportStyle) ? normalized.exportStyle : 'classic';
+    normalized.exportStyle = ['classic','cream','footer','bleed'].includes(normalized.exportStyle) ? normalized.exportStyle : DEFAULT_EXPORT_STYLE;
     normalized.pageHeight = normalized.pageHeight || FORMAT[normalized.format].logicalHeight;
     normalized.panels = Array.isArray(normalized.panels) && normalized.panels.length ? normalized.panels : [{ id: id(), items: [] }, { id: id(), items: [] }];
     normalized.panels.forEach(p => { p.id ||= id(); p.items ||= []; });
@@ -642,7 +643,7 @@
   function autosave() {
     try {
       state.format = $('#export-preset').value;
-      state.exportStyle = $('#export-style')?.value || state.exportStyle || 'classic';
+      state.exportStyle = $('#export-style')?.value || state.exportStyle || DEFAULT_EXPORT_STYLE;
       state.updatedAt = Math.max(Date.now(),(Number(state.updatedAt)||0)+1);
       saveProject();
       $('#save-state').textContent = `Guardado local · ${new Date(state.updatedAt).toLocaleTimeString('es-DO', { hour: '2-digit', minute: '2-digit' })}`;
@@ -730,7 +731,7 @@
   function showEditor() {
     $('#project-home').hidden = true; $('#editor-view').hidden = false;
     $('#export-preset').value = state.format;
-    $('#export-style').value = state.exportStyle || 'classic';
+    $('#export-style').value = state.exportStyle || DEFAULT_EXPORT_STYLE;
     render();
   }
   function renderProjectList() {
@@ -1115,7 +1116,7 @@
     $('#zoom-label').textContent = `${Math.round(scale * 100)}%`;
     $('#project-title').textContent = state.title || 'Episodio nuevo';
     $('#export-preset').value = state.format;
-    $('#export-style').value = state.exportStyle || 'classic';
+    $('#export-style').value = state.exportStyle || DEFAULT_EXPORT_STYLE;
     $('#add-cta-panel').hidden = state.contentType !== 'episode';
     $('#publish-episode').hidden = false;
     $('#mockup-preview').hidden=state.contentType!=='mockup';$('#change-mockup').hidden=state.contentType!=='mockup';$('#mockup-preview').setAttribute('aria-pressed',String(state.mockupPreview!==false));$('#mockup-preview').setAttribute('aria-label',state.mockupPreview===false?'Ver producto':'Ocultar simulación');$('#mockup-preview').title=state.mockupPreview===false?'Ver producto':'Ocultar simulación';$('#mockup-preview').innerHTML=`${svgIcon(state.mockupPreview===false?'eye':'eyeOff')}<span class="button-label">${state.mockupPreview===false?'Ver producto':'Ocultar simulación'}</span>`;
@@ -1999,7 +2000,7 @@
   }
   async function renderPanelPng(panel, panelIndex = state.panels.indexOf(panel), encoding = 'image/png') {
     await document.fonts?.ready;
-    const preset = FORMAT[state.format]; const logicalHeight = state.pageHeight; const style = state.exportStyle || 'classic';
+    const preset = FORMAT[state.format]; const logicalHeight = state.pageHeight; const style = state.exportStyle || DEFAULT_EXPORT_STYLE;
     const output = document.createElement('canvas'); output.width = preset.width; output.height = preset.height;
     const ctx = output.getContext('2d');
     const bounds = style === 'bleed'
@@ -2066,12 +2067,31 @@
       ctx.fillStyle='#FFF5D6';ctx.fillRect(0,output.height*.86,output.width,output.height*.14);
       ctx.fillStyle='#F87209';ctx.fillRect(output.width*.035,output.height*.86,output.width*.93,Math.max(4,output.height*.006));
     }
-    const logo = style==='bleed'?null:await loadImage('/assets/mandarinita-logo.svg').catch(()=>null);
-    const maxLogoWidth=output.width*.26, maxLogoHeight=Math.min(output.height*.085,output.width*.085);
+    // Sign the last card only so the join between cards remains uninterrupted.
+    const signedContinuity = style === 'bleed' && panelIndex === state.panels.length - 1;
+    const logo = style !== 'bleed' || signedContinuity ? await loadImage('/assets/mandarinita-logo.svg').catch(()=>null) : null;
+    if (signedContinuity) {
+      const unit = output.width / 1080, inset = 22 * unit, pad = 9 * unit;
+      const logoH = logo ? 30 * unit : 0;
+      const logoW = logoH ? logoH * logo.naturalWidth / logo.naturalHeight : 0;
+      const signature = `© ${new Date().getFullYear()} Mandarinita®`;
+      ctx.save();
+      ctx.font = `600 ${14 * unit}px "Work Sans", sans-serif`;
+      const textW = ctx.measureText(signature).width;
+      const w = logoW + textW + pad * (logoW ? 3 : 2), h = 44 * unit;
+      const x = output.width - inset - w, y = output.height - inset - h;
+      ctx.fillStyle = '#FFF5D6';
+      roundedRect(ctx, x, y, w, h, 7 * unit); ctx.fill();
+      if (logo) ctx.drawImage(logo, x + pad, y + (h - logoH) / 2, logoW, logoH);
+      ctx.fillStyle = '#302D2A'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      ctx.fillText(signature, x + pad + (logoW ? logoW + pad : 0), y + h / 2);
+      ctx.restore();
+    }
+    const maxLogoWidth=output.width*.26, maxLogoHeight=style==='footer' ? Math.min(output.height*.085,output.width*.085) : Math.min(bounds.y*.66,output.width*.075);
     const logoScale=logo?Math.min(maxLogoWidth/logo.naturalWidth,maxLogoHeight/logo.naturalHeight):0;
     const logoW=logo?logo.naturalWidth*logoScale:0, logoH=logo?logo.naturalHeight*logoScale:0;
-    const logoX=(output.width-logoW)/2, logoY=style==='footer'?output.height*.86+(output.height*.14-logoH)/2:0;
-    if (logo) {
+    const logoX=(output.width-logoW)/2, logoY=style==='footer'?output.height*.86+(output.height*.14-logoH)/2:(bounds.y-logoH)/2;
+    if (logo && style !== 'bleed') {
       const padX=logoH*.34,padY=logoH*.12;
       ctx.fillStyle='#F5FFE0';roundedRect(ctx,logoX-padX,logoY-padY,logoW+padX*2,logoH+padY*2,(logoH+padY*2)*.48);ctx.fill();
       ctx.drawImage(logo,logoX,logoY,logoW,logoH);
@@ -2187,7 +2207,7 @@
     } catch(error) { toast(error instanceof Error?error.message:'No pude exportar el arte vectorial.'); }
   }
   async function exportReview() {
-    state.format = $('#export-preset').value; state.exportStyle = $('#export-style').value || 'classic'; state.status = 'review'; const savedLocally = autosave();
+    state.format = $('#export-preset').value; state.exportStyle = $('#export-style').value || DEFAULT_EXPORT_STYLE; state.status = 'review'; const savedLocally = autosave();
     const title = state.title || 'Episodio nuevo'; const slug = slugify(title) || 'episodio-nuevo';
     const isEpisode=(state.contentType||'episode')==='episode';
     const metadata = isEpisode
@@ -2396,7 +2416,7 @@
         }
       }));
       const payload = new FormData();
-      payload.append('metadata', JSON.stringify({ id: idValue, projectId: state.projectId, episodeNumber, publishedAt, unpublishAt, title, exportTemplate: state.exportStyle || 'classic', metadata: editorialMetadata, panels }));
+      payload.append('metadata', JSON.stringify({ id: idValue, projectId: state.projectId, episodeNumber, publishedAt, unpublishAt, title, exportTemplate: state.exportStyle || DEFAULT_EXPORT_STYLE, metadata: editorialMetadata, panels }));
       for (let index = 0; index < state.panels.length; index++) {
         const image = await renderPanelPng(state.panels[index], index);
         payload.append(`panel-${index + 1}`, image, `episodio-${episodeNumber}-vineta-${index + 1}.png`);
@@ -2634,7 +2654,7 @@
     metaStatus.textContent = '';
     exportPreviewUrls.forEach(url=>URL.revokeObjectURL(url));exportPreviewUrls=[];
     const pages=$('#export-preview-pages');pages.replaceChildren();pages.classList.toggle('export-preview-continuous',$('#export-style').value==='bleed');
-    state.format=$('#export-preset').value;state.exportStyle=$('#export-style').value||'classic';
+    state.format=$('#export-preset').value;state.exportStyle=$('#export-style').value||DEFAULT_EXPORT_STYLE;
     state.pageHeight=FORMAT[state.format].logicalHeight;autosave();render();
     const formatLabel=$('#export-preset').selectedOptions[0]?.textContent.trim()||FORMAT[state.format].label;
     const styleLabel=$('#export-style').selectedOptions[0]?.textContent.trim()||state.exportStyle;
@@ -2845,7 +2865,7 @@
     $('#add-text').onclick = () => addTextBlock();
     $('#add-bubble').onclick = () => addBubble($('#bubble-kind').value);
     $('#export-preset').onchange = event => changeFormat(event.target.value);
-    $('#export-style').onchange = () => { state.exportStyle=$('#export-style').value; autosave(); toast(state.exportStyle==='bleed'?'Arte a borde completo: sin marco ni firma para continuidad entre viñetas.':'Plantilla actualizada; mira la vista previa final antes de exportar.'); };
+    $('#export-style').onchange = () => { state.exportStyle=$('#export-style').value; autosave(); toast(state.exportStyle==='bleed'?'Arte a borde completo. Firma discreta en la última viñeta.':'Plantilla actualizada; mira la vista previa final antes de exportar.'); };
     $('#toggle-grid').onclick = event => { state.grid = !state.grid; event.currentTarget.setAttribute('aria-pressed', String(state.grid)); render(); };
     $('#zoom-in').onclick = () => adjustZoom(1.1);
     $('#zoom-out').onclick = () => adjustZoom(1 / 1.1);
