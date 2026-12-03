@@ -1,4 +1,4 @@
-const CACHE_NAME = 'mandarinita-editor-v75';
+const CACHE_NAME = 'mandarinita-editor-v76';
 const APP_SHELL = [
   '/editor.css',
   '/editor.js',
@@ -13,7 +13,6 @@ const APP_SHELL = [
   '/assets/taller-revision/aguacatelo-brazo-sujeta-80-2.webp',
   '/assets/taller-revision/aguacatelo-funda-pan-80-1.webp',
   '/assets/taller-revision/auto-mando-100-3.webp',
-  '/assets/taller-revision/bicicleta-ia.webp',
   '/assets/taller-revision/cielo-turquesa-nube-30-2.webp',
   '/assets/taller-revision/cucaracha-vuelo-35-4.webp',
   '/assets/taller-revision/escritorio-volcado-35-4.webp',
@@ -24,7 +23,6 @@ const APP_SHELL = [
   '/assets/taller-revision/mando-silla-22-7.webp',
   '/assets/taller-revision/mesa-cuencos-59-4.webp',
   '/assets/taller-revision/regalo-lazo-22-5.webp',
-  '/assets/taller-revision/sillon-turquesa-ia.webp',
   '/assets/taller-revision/sol-30-2.webp',
   '/editor.webmanifest',
   '/assets/mandarinita-logo.svg',
