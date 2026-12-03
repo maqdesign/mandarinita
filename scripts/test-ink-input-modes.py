@@ -126,11 +126,23 @@ def check(browser, options, label):
     assert page.locator("#brush-marker").get_attribute("aria-pressed") == "true"
     page.evaluate(STROKE, [ep, "touch", 31, 125, 100])
     assert page.locator(DRAWINGS).count() == 3, page.locator(DRAWINGS).count()
+    page.locator("#stage-wrap").focus()
+    page.keyboard.press("Control+z")
+    assert page.locator(DRAWINGS).count() == 2
+    page.keyboard.press("Control+Shift+z")
+    assert page.locator(DRAWINGS).count() == 3
+    open_studio()
+    assert page.locator("#component-studio-undo-stroke").is_disabled()
+    page.locator(studio).focus()
+    page.keyboard.press("Control+z")
+    assert page.locator(DRAWINGS).count() == 3, "Studio keyboard input must never change the episode behind it"
+    tap("#component-studio-close")
 
     # Same named palette, nib widths and eraser mode on both surfaces.
     tap("#brush-felt")
     tap("#draw-toolbar .ink-settings-label")
     tap('#draw-toolbar [data-ink-width="18"]')
+    tap("#draw-toolbar .ink-color-trigger")
     tap('#color-palette [data-color="#F87209"]')
     assert page.locator("#brush-size").input_value() == "18"
     assert page.locator("#component-studio-width").input_value() == "18"
@@ -163,6 +175,7 @@ def check(browser, options, label):
     assert page.locator(STUDIO_PATHS).count() == 2
     tap("#component-studio-undo-stroke")
     assert page.locator(STUDIO_PATHS).count() == 1
+    tap("#studio-ink-toolbar .ink-settings-label")
     tap('#component-studio-dialog [data-erase-as="stroke"]')
     assert page.locator('#draw-toolbar [data-erase-as="stroke"]').get_attribute("aria-pressed") == "true"
     ink_motion(studio,True,[(160,100,.5),(160,190,.5)])

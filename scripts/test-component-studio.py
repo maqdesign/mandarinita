@@ -72,6 +72,26 @@ with sync_playwright() as pw:
   assert page.locator('#component-studio-layer-stack [data-ink-trace]').count()==1
   page.locator('#component-studio-redo-stroke').click()
   assert page.locator('#component-studio-layer-stack [data-ink-trace]').count()==2
+  traces=page.locator('#component-studio-layer-stack [data-ink-trace]')
+  canvas.focus()
+  page.keyboard.press('Control+z')
+  assert traces.count()==1 and page.locator('#component-studio-redo-stroke').is_enabled()
+  page.keyboard.press('Control+Shift+z')
+  assert traces.count()==2
+  page.keyboard.press('Meta+z')
+  assert traces.count()==1
+  page.keyboard.press('Meta+Shift+z')
+  assert traces.count()==2
+  page.keyboard.press('Control+z')
+  page.keyboard.press('Control+y')
+  assert traces.count()==2
+  name=page.locator('#component-studio-name')
+  name.focus()
+  page.keyboard.press('Control+z')
+  assert traces.count()==2, 'Text inputs must retain native undo'
+  name.fill('Brazo de práctica')
+  canvas.focus()
+
   page.locator('#component-studio-save').click()
   assert page.locator('#component-studio-status').inner_text()=='Pieza guardada en este proyecto.'
   page.locator('#component-studio-library-tab').click()
@@ -103,6 +123,12 @@ with sync_playwright() as pw:
   page.locator('.component-studio-position summary').click()
   page.get_by_role('button',name='Mover a la derecha').click()
   assert page.locator('#component-studio-layer-stack > g').last.get_attribute('transform')=='translate(2 0)'
+  canvas.focus()
+  page.keyboard.press('Control+z')
+  assert page.locator('#component-studio-layer-stack > g').last.get_attribute('transform')=='translate(0 0)'
+  page.keyboard.press('Control+Shift+z')
+  assert page.locator('#component-studio-layer-stack > g').last.get_attribute('transform')=='translate(2 0)'
+
   page.locator('#component-studio-new-part summary').click()
   page.locator('#component-studio-part-type').select_option('body')
   page.get_by_role('button',name='Añadir parte',exact=True).click()

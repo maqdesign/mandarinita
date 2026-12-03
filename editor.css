@@ -1376,3 +1376,60 @@ dialog.publish-channels{width:min(460px,94vw);max-width:none;padding:0;border:1p
   .character-variants-actions:has(#character-variant-parts:not([hidden])){display:grid;grid-template-columns:1fr 1.6fr;gap:8px}
   .character-variants-actions #character-variant-parts{margin:0}
 }
+
+/* One drawing strip, in the same position above each canvas. */
+.ink-stage-column{display:flex;flex-direction:column;flex:1;min-width:0;min-height:0}
+.ink-stage-column>.stage-wrap{flex:1;min-height:0;height:auto}
+.app-shell .workspace .stage-wrap.drawing-active .stage{padding-inline:clamp(14px,2vw,32px)!important}
+.component-studio-dialog .component-studio-drawing{grid-template-rows:auto minmax(0,1fr) auto;overflow:visible}
+.ink-workbar,.app-shell .workspace .ink-workbar.draw-toolbar{
+  position:relative;inset:auto!important;z-index:15;width:auto;max-height:none;min-width:0;
+  display:flex;flex:none;flex-flow:row wrap;align-items:center;justify-content:flex-start;
+  gap:4px 7px;overflow:visible;padding:4px 6px;margin:0;background:var(--surface);
+  border:0;border-bottom:1px solid var(--line);border-radius:0;box-shadow:none;
+}
+.app-shell .workspace .ink-workbar[hidden]{display:none}
+.ink-workbar :is(.ink-history,.ink-tip-controls,.ink-finish-controls){
+  display:flex;flex-direction:row;align-items:center;gap:2px;min-width:0;
+}
+.ink-workbar :is(.ink-history,.ink-tip-controls){border-inline-end:1px solid var(--line);padding-inline-end:6px}
+.ink-workbar :is(.ink-history-action,[data-ink-tip],.ink-finger-control,#group-drawing,#end-drawing-object,.ink-options>summary){
+  display:grid;place-items:center;flex:none;width:34px;height:36px;min-height:36px;
+  padding:0!important;margin:0;font:650 11px/1 'Work Sans',sans-serif;color:var(--ink);
+  background:transparent;border:1px solid transparent;border-radius:6px;
+}
+.ink-workbar :is(.ink-history-action,[data-ink-tip],.ink-finger-control,#group-drawing,#end-drawing-object,.ink-options>summary):not(:disabled):hover{background:var(--surface-soft)}
+.ink-workbar button[aria-pressed=true],.ink-workbar .ink-options[open]>summary{border-color:var(--orange);background:var(--surface-soft);color:var(--ink)}
+.ink-workbar :is(button,summary):focus-visible{outline:2px solid var(--orange);outline-offset:1px}
+.ink-workbar .ink-history-action:disabled{opacity:.35;cursor:default}
+.ink-workbar .ui-icon{width:18px;height:18px}
+.ink-workbar .ink-finger-control{width:46px;gap:1px;align-content:center}
+.ink-workbar .ink-finger-label{font-size:8px;line-height:1;display:block}
+.ink-workbar .ink-options{position:relative;width:auto}
+.ink-workbar .ink-options>summary{cursor:pointer;list-style:none}
+.ink-workbar .ink-options>summary::-webkit-details-marker{display:none}
+.ink-workbar .ink-options>summary::after{content:none}
+.ink-workbar .ink-color-trigger span{width:17px;height:17px;border-radius:50%;border:1px solid #80786f;background:var(--ink-current,#282522)}
+.ink-workbar .ink-options .ink-options-panel{
+  position:absolute;top:calc(100% + 5px);inset-inline-start:0;z-index:22;display:grid;gap:8px;
+  width:184px;max-width:calc(100vw - 24px);padding:8px;border:1px solid var(--line);
+  border-radius:8px;background:var(--surface);box-shadow:0 5px 14px #20170e24;color:var(--ink)
+}
+.ink-workbar .ink-options:not([open]) .ink-options-panel{display:none}
+.ink-workbar .ink-options-panel :is(label,.ink-preset-widths,[data-ink-erase-mode]){display:flex;flex-direction:row;align-items:center;justify-content:space-between;font-size:11px;gap:4px}
+.ink-workbar .ink-options-panel [data-ink-erase-mode][hidden]{display:none}
+.ink-workbar .ink-options-panel input[type=range]{writing-mode:horizontal-tb;direction:ltr;width:88px;height:auto}
+.ink-workbar .ink-options-panel [data-erase-as]{font-size:11px;min-height:34px;flex:1}
+.ink-workbar .ink-swatches :is(.color-palette,.component-studio-palette){display:grid;grid-template-columns:repeat(5,1fr);gap:6px;align-items:center;justify-items:center}
+.ink-workbar .ink-swatches :is(button,input){width:27px;height:27px;min-height:0}
+.ink-workbar #end-drawing-object[hidden]{display:none}
+@media (pointer:coarse){
+  .ink-workbar :is(.ink-history-action,[data-ink-tip],.ink-options>summary){width:36px;height:40px;min-height:40px}
+  .ink-workbar .ink-finger-control{height:40px}
+}
+.ink-workbar :is([data-ink-tip],.ink-finger-control,#group-drawing)[aria-pressed=true]{
+  border-color:var(--orange);background:#fff0e2;color:#843900;box-shadow:inset 0 -2px var(--orange)
+}
+.theme-dark .ink-workbar :is([data-ink-tip],.ink-finger-control,#group-drawing)[aria-pressed=true]{
+  background:#563819;color:#ffe0c6
+}
