@@ -58,6 +58,12 @@
   }
 
   window.MandarinitaInstagramImport = {
+    thumbnail(entry) {
+      if (location.origin !== ORIGIN || typeof entry?.id !== 'string' || !POST_ID.test(entry.id)
+          || typeof entry?.ticket !== 'string' || !/^\d{13}\.[a-f0-9]{64}$/.test(entry.ticket)) return '';
+      return API+'?'+new URLSearchParams({thumbnail:entry.id,ticket:entry.ticket});
+    },
+
     async list(cursor='') {
       if (location.origin !== ORIGIN) throw new Error('La recuperación solo está disponible en el taller de producción.');
       return request(cursor ? '?cursor='+encodeURIComponent(cursor) : '');

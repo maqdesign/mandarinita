@@ -26,6 +26,7 @@ with sync_playwright() as pw:
                 if method=='PATCH': archived[0]=r.request.post_data_json['archiveListHidden']; return r.fulfill(json={'ok':True})
                 return r.fulfill(json={'episodes':[{**episode,'archiveListHidden':archived[0]}] if archived[0]==('archived=1' in u.query) else []})
             if u.path=='/api/published-episodes': return r.fulfill(json={'episodes':[]})
+            if u.path=='/api/editor/instagram-links' and method=='GET': return r.fulfill(json={'links':[]})
             if u.path=='/api/editor/instagram-import':
                 if method=='POST':
                     assert r.request.post_data_json['id']==POST['id']
