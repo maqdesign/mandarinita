@@ -749,6 +749,7 @@
     undoStack.push(JSON.stringify(state));
     if (undoStack.length > 80) undoStack.shift();
     redoStack = [];
+    refreshEpisodeHistory();
   }
   function commit() { autosave(); render(); }
   function toast(message) {
@@ -1519,6 +1520,7 @@
     });
   }
   function render() {
+    refreshEpisodeHistory();
     const stage = $('#stage'); const viewport = $('#stage-wrap');
     const savedScroll = viewport ? { left: viewport.scrollLeft, top: viewport.scrollTop } : null;
     stage.innerHTML = '';
@@ -1532,8 +1534,6 @@
     const scale = Math.max(.2, Math.round(fitScale * (state.zoom || 1) * LOGICAL_WIDTH) / LOGICAL_WIDTH);
     stage.style.setProperty('--artboard-scale', scale);
     stage.style.setProperty('--artboard-gap', '0px');
-    const drawToolbar=$('#draw-toolbar'), workspaceBar=$('.workspace-bar');
-    if(drawToolbar&&workspaceBar){drawToolbar.style.top=`${workspaceBar.offsetHeight+8}px`;drawToolbar.style.setProperty('--workbench-top',`${workspaceBar.offsetHeight+8}px`);}
     $('#zoom-label').textContent = `${Math.round(scale * 100)}%`;
     $('#project-title').textContent = state.title || 'Episodio nuevo';
     $('#export-preset').value = state.format;
@@ -2099,6 +2099,7 @@
     componentLibraryRecords=null;
     componentShowPanel('layers');
     $('#component-studio-new-part').open=false;
+    dialog.querySelectorAll('.ink-options').forEach(option=>option.open=false);
     renderComponentStudio();
     if (!dialog.open) dialog.showModal();
   }
@@ -2225,6 +2226,7 @@
     if(filtered.length>72){const hint=document.createElement('p');hint.className='component-library-help';hint.textContent='Filtra por personaje o parte para ver el resto.';target.append(hint);}
   }
   function reuseComponentLibraryEntry(entry) {
+    recordComponentHistory();
     // Copy strokes and IDs: a saved part must not be linked to edits of its source.
     let visibleSelection=null;
     const sourceLayers=entry.type==='pose'?entry.layers:entry.layers.map(layer=>({...layer,visible:true}));
@@ -2262,6 +2264,8 @@
 
   function renderComponentStudio() {
     if(!componentDraft)return;
+    $('#component-studio-undo-stroke').disabled=!componentUndo.length;
+    $('#component-studio-redo-stroke').disabled=!componentRedo.length;
     const selector=$('#component-studio-existing'),selected=componentDraft.id;
     selector.innerHTML='<option value="">Elige una</option>';
     (state.customComponents||[]).forEach(component=>{const option=document.createElement('option');option.value=component.id;option.textContent=component.name;selector.append(option);});
@@ -2272,9 +2276,9 @@
     componentDraft.layers.forEach(normalizeComponentLayer);
     componentDraft.layers.forEach(layer=>{
       const row=document.createElement('div');row.className=`component-layer-row${layer.id===componentLayerId?' active':''}`;
-      const pick=document.createElement('button');pick.type='button';pick.className='component-layer-select';const title=document.createElement('span');title.className='component-layer-title';title.textContent=layer.name;const variant=document.createElement('span');variant.className='component-layer-variant';variant.textContent=layer.variantName;pick.append(title,variant);pick.setAttribute('aria-pressed',String(layer.id===componentLayerId));pick.onclick=()=>{componentLayerId=layer.id;if(layer.visible===false)componentDraft.layers.forEach(entry=>{if(entry.slotKey===layer.slotKey)entry.visible=entry.id===layer.id;});renderComponentStudio();$('#component-studio-layer-list .component-layer-row.active .component-layer-select')?.focus();};
-      const visibility=document.createElement('button');visibility.className='component-layer-visibility';visibility.type='button';visibility.innerHTML=svgIcon(layer.visible===false?'eyeOff':'eye');visibility.setAttribute('aria-pressed',String(layer.visible!==false));visibility.setAttribute('aria-label',`${layer.visible===false?'Activar':'Desactivar'} variante ${layer.variantName} de ${layer.name}`);visibility.onclick=()=>{const active=layer.visible===false;componentDraft.layers.forEach(entry=>{normalizeComponentLayer(entry);if(entry.slotKey===layer.slotKey)entry.visible=false;});layer.visible=active;renderComponentStudio();};
-      const remove=document.createElement('button');remove.className='component-layer-remove';remove.type='button';remove.innerHTML=svgIcon('trash');remove.setAttribute('aria-label',`Eliminar ${layer.name}, variante ${layer.variantName}`);remove.onclick=()=>{if(componentHasArt(layer)&&!window.confirm('¿Quitar esta parte de la pose?'))return;componentDraft.layers=componentDraft.layers.filter(entry=>entry.id!==layer.id);if(componentLayerId===layer.id)componentLayerId=componentDraft.layers[0]?.id||null;renderComponentStudio();};
+      const pick=document.createElement('button');pick.type='button';pick.className='component-layer-select';const title=document.createElement('span');title.className='component-layer-title';title.textContent=layer.name;const variant=document.createElement('span');variant.className='component-layer-variant';variant.textContent=layer.variantName;pick.append(title,variant);pick.setAttribute('aria-pressed',String(layer.id===componentLayerId));pick.onclick=()=>{if(layer.visible===false)recordComponentHistory();componentLayerId=layer.id;if(layer.visible===false)componentDraft.layers.forEach(entry=>{if(entry.slotKey===layer.slotKey)entry.visible=entry.id===layer.id;});renderComponentStudio();$('#component-studio-layer-list .component-layer-row.active .component-layer-select')?.focus();};
+      const visibility=document.createElement('button');visibility.className='component-layer-visibility';visibility.type='button';visibility.innerHTML=svgIcon(layer.visible===false?'eyeOff':'eye');visibility.setAttribute('aria-pressed',String(layer.visible!==false));visibility.setAttribute('aria-label',`${layer.visible===false?'Activar':'Desactivar'} variante ${layer.variantName} de ${layer.name}`);visibility.onclick=()=>{recordComponentHistory();const active=layer.visible===false;componentDraft.layers.forEach(entry=>{normalizeComponentLayer(entry);if(entry.slotKey===layer.slotKey)entry.visible=false;});layer.visible=active;renderComponentStudio();};
+      const remove=document.createElement('button');remove.className='component-layer-remove';remove.type='button';remove.innerHTML=svgIcon('trash');remove.setAttribute('aria-label',`Eliminar ${layer.name}, variante ${layer.variantName}`);remove.onclick=()=>{if(componentHasArt(layer)&&!window.confirm('¿Quitar esta parte de la pose?'))return;recordComponentHistory();componentDraft.layers=componentDraft.layers.filter(entry=>entry.id!==layer.id);if(componentLayerId===layer.id)componentLayerId=componentDraft.layers[0]?.id||null;renderComponentStudio();};
       const detail=document.createElement('small');
       detail.textContent=layer.visible===false?'Alternativa guardada':componentRaster(layer)?'Recorte de episodio':layer.strokes.length?'Visible en la pose':'Sin dibujar';
       row.append(pick,visibility,remove,detail);list.append(row);
@@ -2320,7 +2324,7 @@
     handle.addEventListener('pointerdown',event=>{
       if(drag || event.button!==0 || componentStroke || componentPointers.size) return;
       const point=componentRawPoint(event);
-      drag={id:event.pointerId,point,x:layer.offsetX,y:layer.offsetY};
+      drag={id:event.pointerId,point,x:layer.offsetX,y:layer.offsetY,before:snapshotComponent()};
       event.preventDefault();event.stopPropagation();
       try{handle.setPointerCapture(event.pointerId);}catch{}
     });
@@ -2336,6 +2340,10 @@
       if(drag?.id!==event.pointerId)return;
       event.stopPropagation();
       if(type==='pointercancel'){layer.offsetX=drag.x;layer.offsetY=drag.y;position();}
+      else if(layer.offsetX!==drag.x||layer.offsetY!==drag.y){
+        recordComponentHistory(drag.before);
+        $('#component-studio-undo-stroke').disabled=false;$('#component-studio-redo-stroke').disabled=true;
+      }
       drag=null;
     });
   }
@@ -2353,9 +2361,26 @@
   function applyComponentView(){ $('#component-studio-view').setAttribute('transform',`translate(${componentView.x} ${componentView.y}) scale(${componentView.scale})`);$('#component-studio-zoom-value').value=`${Math.round(componentView.scale*100)}%`; }
   function setComponentZoom(scale,center={x:200,y:180}){const next=Math.max(.5,Math.min(4,scale)),anchor={x:(center.x-componentView.x)/componentView.scale,y:(center.y-componentView.y)/componentView.scale};componentView={scale:next,x:center.x-anchor.x*next,y:center.y-anchor.y*next};applyComponentView();}
   function componentShowFeedback(message){const feedback=$('#component-studio-gesture-feedback');feedback.textContent=message;feedback.classList.remove('show');void feedback.offsetWidth;feedback.classList.add('show');clearTimeout(componentFeedbackTimer);componentFeedbackTimer=setTimeout(()=>feedback.classList.remove('show'),1200);}
-  function componentStrokeSnapshot(){return componentDraft.layers.map(layer=>({id:layer.id,strokes:JSON.parse(JSON.stringify(layer.strokes||[]))}));}
-  function restoreComponentStrokeSnapshot(snapshot){for(const entry of snapshot||[]){const layer=componentDraft.layers.find(item=>item.id===entry.id);if(layer)layer.strokes=JSON.parse(JSON.stringify(entry.strokes));}}
-  function componentUndoAction(redo=false,feedback=true){const source=redo?componentRedo:componentUndo,target=redo?componentUndo:componentRedo,previous=source.pop();if(!previous)return;target.push(componentStrokeSnapshot());restoreComponentStrokeSnapshot(previous);renderComponentStudio();if(feedback)componentShowFeedback(redo?'Rehecho · 3 dedos':'Deshecho · 2 dedos');}
+  function snapshotComponent() {
+    return {layers:componentClone(componentDraft.layers),selected:componentLayerId,
+      category:componentDraft.category,characterTarget:componentDraft.characterTarget};
+  }
+  function recordComponentHistory(previous=snapshotComponent()) {
+    componentUndo.push(previous);
+    if(componentUndo.length>60)componentUndo.shift();
+    componentRedo=[];
+  }
+  function componentUndoAction(redo=false,feedback=true) {
+    if(!componentDraft || componentStroke) return;
+    const source=redo?componentRedo:componentUndo,target=redo?componentUndo:componentRedo,previous=source.pop();
+    if(!previous)return;
+    target.push(snapshotComponent());
+    componentDraft.layers=previous.layers;componentLayerId=previous.selected;
+    componentDraft.category=previous.category;componentDraft.characterTarget=previous.characterTarget;
+    $('#component-studio-category').value=previous.category;
+    renderComponentStudio();
+    if(feedback)componentShowFeedback(redo?'Rehecho':'Deshecho');
+  }
   let componentInkFrame = 0;
   function clearComponentInkPreview(){
     if(componentInkFrame){cancelAnimationFrame(componentInkFrame);componentInkFrame=0;}
@@ -2369,6 +2394,7 @@
     if(componentStroke||!layer||layer.visible===false||!canStartInk(event))return;
     event.preventDefault();event.stopPropagation();
     const canvas=event.currentTarget,toPoint=componentInkTransform(canvas,layer);
+    canvas.focus({preventScroll:true});
     componentStroke={...inkPointerSession(event,canvas),layerId:componentLayerId,points:[toPoint(event)],color:selectedColor,width:tipSizes[brushMode],brush:brushMode,eraserMode};
     captureInkPointer(componentStroke);
     scheduleComponentInkPreview();
@@ -2428,7 +2454,7 @@
         const closed=componentContour(stroke);
         next=[...next,{...freshInk(stroke.brush,stroke.color,stroke.width,stroke.points,closed),fillColor:stroke.color}];
       }
-      if(next!==layer.strokes){componentUndo.push(componentStrokeSnapshot());componentRedo=[];layer.strokes=next;}
+      if(next!==layer.strokes){recordComponentHistory();layer.strokes=next;}
     }
     clearComponentInkPreview();renderComponentStudio();
   }
@@ -2505,13 +2531,14 @@
     $('#component-studio-library-tab').onclick=()=>componentShowPanel('library');
     $('#component-library-character').onchange=()=>{$('#component-library-part').value='all';updateComponentLibrary();};
     $('#component-library-part').onchange=updateComponentLibrary;
-    $('#component-studio-category').onchange=()=>{componentDraft.category=$('#component-studio-category').value;updateComponentCategoryUI();$('#component-studio-variant').value='';renderComponentStudio();};
-    $('#component-studio-character').onchange=()=>{componentDraft.characterTarget=$('#component-studio-character').value;syncComponentCharacterReference();updateComponentSummary();};
+    $('#component-studio-category').onchange=()=>{recordComponentHistory();componentDraft.category=$('#component-studio-category').value;updateComponentCategoryUI();$('#component-studio-variant').value='';renderComponentStudio();};
+    $('#component-studio-character').onchange=()=>{recordComponentHistory();componentDraft.characterTarget=$('#component-studio-character').value;renderComponentStudio();};
     $('#component-studio-show-reference').onchange=syncComponentCharacterReference;
     $('#component-studio-add-layer').onclick=()=>{
       const type=$('#component-studio-part-type').value,side=$('#component-studio-side-field').hidden?'center':$('#component-studio-part-side').value;
       const custom=$('#component-studio-custom-part').value,variant=$('#component-studio-variant').value;
       const sides=side==='pair'?['left','right']:[side];
+      recordComponentHistory();
       for(const entrySide of sides)addComponentLayer(type,entrySide,variant,custom);
       $('#component-studio-status').classList.remove('is-error');
       $('#component-studio-status').textContent=sides.length>1?'Añadiste dos partes. Elige cuál quieres dibujar.':'Parte añadida. Ya puedes dibujar en esa capa.';
@@ -2527,6 +2554,7 @@
       }
       const siblings=componentDraft.layers.filter(layer=>normalizeComponentLayer(layer).slotKey===active.slotKey);
       const name=$('#component-studio-variant').value.trim()||('Alternativa '+(siblings.length+1));
+      recordComponentHistory();
       const variant=addComponentLayer(active.partType,active.side,name,active.partLabel||'');
       Object.assign(variant,{assetId:active.assetId,strokes:componentClone(active.strokes),offsetX:active.offsetX,offsetY:active.offsetY});
       $('#component-studio-status').classList.remove('is-error');
@@ -2537,6 +2565,8 @@
     $$('[data-component-stack]').forEach(button=>button.onclick=()=>{
       const index=componentDraft?.layers.findIndex(layer=>layer.id===componentLayerId);
       if(index==null||index<0)return;
+      if(index===(button.dataset.componentStack==='front'?componentDraft.layers.length-1:0))return;
+      recordComponentHistory();
       const [layer]=componentDraft.layers.splice(index,1);
       if(button.dataset.componentStack==='front')componentDraft.layers.push(layer);else componentDraft.layers.unshift(layer);
       renderComponentStudio();
@@ -2610,8 +2640,8 @@
     window.addEventListener('pointerup',event=>{if(outside(event)&&tracked(event))finishPointer(event);},true);
     window.addEventListener('pointercancel',event=>{if(outside(event)&&tracked(event))finalizeInterrupted(event);},true);
     window.addEventListener('blur',()=>{settleComponentInk();releaseComponentFingers();});
-    $$('.component-studio-position button').forEach(button=>button.onclick=event=>{const layer=componentDraft?.layers.find(item=>item.id===componentLayerId);if(!layer)return;const step=event.shiftKey?10:2;const direction=button.dataset.layerMove;layer.offsetX+=direction==='left'?-step:direction==='right'?step:0;layer.offsetY+=direction==='up'?-step:direction==='down'?step:0;renderComponentStudio();});
-    $('#component-studio-dialog').addEventListener('keydown',event=>{if(!componentDraft||!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(event.key)||event.target.matches('input,select,button'))return;event.preventDefault();const layer=componentDraft.layers.find(item=>item.id===componentLayerId);if(!layer)return;const step=event.shiftKey?10:2;layer.offsetX+=event.key==='ArrowLeft'?-step:event.key==='ArrowRight'?step:0;layer.offsetY+=event.key==='ArrowUp'?-step:event.key==='ArrowDown'?step:0;renderComponentStudio();});
+    $$('.component-studio-position button').forEach(button=>button.onclick=event=>{const layer=componentDraft?.layers.find(item=>item.id===componentLayerId);if(!layer)return;recordComponentHistory();const step=event.shiftKey?10:2;const direction=button.dataset.layerMove;layer.offsetX+=direction==='left'?-step:direction==='right'?step:0;layer.offsetY+=direction==='up'?-step:direction==='down'?step:0;renderComponentStudio();});
+    $('#component-studio-dialog').addEventListener('keydown',event=>{if(!componentDraft||!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(event.key)||event.target.matches('input,select,button'))return;event.preventDefault();const layer=componentDraft.layers.find(item=>item.id===componentLayerId);if(!layer)return;if(!event.repeat)recordComponentHistory();const step=event.shiftKey?10:2;layer.offsetX+=event.key==='ArrowLeft'?-step:event.key==='ArrowRight'?step:0;layer.offsetY+=event.key==='ArrowUp'?-step:event.key==='ArrowDown'?step:0;renderComponentStudio();});
   }
 
   function componentWords(value) {
@@ -3306,7 +3336,7 @@
       control.setAttribute('aria-pressed', String(drawWithFinger));
       control.title = drawWithFinger ? 'El dedo dibuja. Toca para usarlo solo para mover.' : 'El dedo mueve el lienzo. Toca para dibujar con el dedo.';
       control.innerHTML = svgIcon(drawWithFinger ? 'pen' : 'move') + '<span class="ink-finger-label">' +
-        (selector === '#draw-touch-draw' ? 'Dedo' : drawWithFinger ? 'Dedo: dibujar' : 'Dedo: mover') + '</span>';
+        'Dedo</span>';
     }
     $('#component-studio-input-hint').textContent = drawWithFinger
       ? 'Pencil, ratón o dedo dibujan. Pellizca para acercar.'
@@ -3320,6 +3350,7 @@
   const STAGE_TAP_DRIFT = 9;
   function beginDrawing(event) {
     if ($('#toggle-draw').getAttribute('aria-pressed') !== 'true' || pinchZoom || !event.isPrimary || !canStartInk(event)) return;
+    $('#stage-wrap').focus({preventScroll:true});
     const panelIndex = Number(event.currentTarget.dataset.panelIndex), pending=erasing||drawing;
     if(pending){
       if(event.pointerType!=='pen'||event.timeStamp<=pending.lastTime)return;
@@ -5066,7 +5097,10 @@
     document.addEventListener('click', event => { if (!event.target.closest('#canvas-context-menu')) closeCanvasContextMenu(); });
     document.addEventListener('keydown', event => { if (event.key === 'Escape') closeCanvasContextMenu(); });
     const labeledIcon = (selector, iconName, label) => { const button = $(selector); if(!button)return; button.classList.add('has-icon'); button.innerHTML = `${svgIcon(iconName)}<span class="button-label">${label}</span>`; if(label){button.title ||= label;button.setAttribute('aria-label',label);} };
-    $('#undo').innerHTML = svgIcon('undo'); $('#redo').innerHTML = svgIcon('redo');
+    for(const group of [['#undo','#draw-undo','#component-studio-undo-stroke'],['#redo','#draw-redo','#component-studio-redo-stroke']]){
+      const icon=group[0].slice(1);
+      group.forEach(selector=>$(selector).innerHTML=svgIcon(icon));
+    }
     labeledIcon('#back-home','arrowLeft','Mis borradores'); labeledIcon('#download-source','fileDown','Archivo editable'); labeledIcon('#export-project','download','Exportar revisión');
     labeledIcon('#new-project','plus','Nuevo contenido'); labeledIcon('#import-project','download','Importar archivo .mandarinita'); labeledIcon('#install-app','download','Instalar taller');
     labeledIcon('#confirm-delete','trash','Borrar episodio'); labeledIcon('#delete-project-dialog [value="cancel"]','close','Cancelar');
@@ -5391,6 +5425,8 @@
     $('#confirm-delete').onclick = () => { if (pendingDeleteId) deleteProject(pendingDeleteId); pendingDeleteId = null; };
     $('#undo').onclick = () => { if (!undoStack.length) return; redoStack.push(JSON.stringify(state)); state = JSON.parse(undoStack.pop()); commit(); };
     $('#redo').onclick = () => { if (!redoStack.length) return; undoStack.push(JSON.stringify(state)); state = JSON.parse(redoStack.pop()); commit(); };
+    $('#draw-undo').onclick = () => $('#undo').click();
+    $('#draw-redo').onclick = () => $('#redo').click();
     $('#upload-asset').onclick = () => $('#asset-file').click();
     $('#asset-file').onchange = async event => {
       const file = event.target.files[0]; if (!file) return;
@@ -5417,8 +5453,19 @@
       if (filter) { $$('.project-filter').forEach(button => button.classList.toggle('active', button === filter)); renderProjectList(filter.dataset.projectFilter); }
     });
     document.addEventListener('keydown', event => {
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'z') { event.preventDefault(); $('#undo').click(); }
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'y') { event.preventDefault(); $('#redo').click(); }
+      if(event.defaultPrevented || event.isComposing) return;
+      const editing=event.target.closest?.('input, textarea, select, [contenteditable]:not([contenteditable="false"])');
+      const openDialogs=$$('dialog[open]'),studio=$('#component-studio-dialog');
+      const studioActive=studio.open && openDialogs.length===1;
+      const key=event.key.toLowerCase();
+      if(!editing && !event.altKey && (event.metaKey||event.ctrlKey) && (key==='z'||key==='y') && (studioActive || (!openDialogs.length && state))) {
+        event.preventDefault();
+        const redo=key==='y'||event.shiftKey;
+        if(studioActive)componentUndoAction(redo);
+        else $(redo?'#redo':'#undo').click();
+        return;
+      }
+      if(openDialogs.length || editing) return;
       if(state?.selected&&/^Arrow(Left|Right|Up|Down)$/.test(event.key)&&!['TEXTAREA','INPUT','SELECT'].includes(document.activeElement.tagName)&&!document.activeElement.isContentEditable){
         const item=currentItem();if(item&&!item.locked){event.preventDefault();if(!event.repeat)snapshot();const step=event.shiftKey?10:1;item.x+=event.key==='ArrowLeft'?-step:event.key==='ArrowRight'?step:0;item.y+=event.key==='ArrowUp'?-step:event.key==='ArrowDown'?step:0;const element=activeCanvas()?.querySelector(`[data-id="${item.id}"]`);if(element){element.style.left=`${item.x}px`;element.style.top=`${item.y}px`;element.syncContinuations?.(false);element.classList.toggle('offstage',isFullyOffstage(item));}renderOffstage();autosave();}
       }
@@ -5430,8 +5477,14 @@
       }
     });
   }
+  function refreshEpisodeHistory() {
+    for(const [id,stack] of [['#draw-undo',undoStack],['#draw-redo',redoStack]])$(id).disabled=!stack.length;
+  }
   function setDrawMode(enabled) {
-    if (!enabled) settleInk();
+    if (!enabled) {
+      settleInk();
+      $$('#draw-toolbar .ink-options').forEach(option=>option.open=false);
+    }
     $('#toggle-draw').setAttribute('aria-pressed', String(enabled)); $('#draw-toolbar').hidden = !enabled;
     if(!enabled){drawingObjectId=null;syncDrawingLayerControls();}
     render();
@@ -5450,7 +5503,10 @@
   function chooseDrawingBrush(mode) {
     brushMode=mode==='eraser'&&brushMode==='eraser'?lastInkBrush:mode;
     if(brushMode!=='eraser')lastInkBrush=brushMode;
-    else $$('.ink-controls').forEach(group=>{group.open=true;});
+    else {
+      const bar=$('#component-studio-dialog').open?$('#studio-ink-toolbar'):$('#draw-toolbar');
+      bar.querySelector('.ink-colors').open=false;bar.querySelector('.ink-controls').open=true;
+    }
     refreshInkControls();
     $$('.artboard-canvas').forEach(board=>board.classList.toggle('eraser-active',brushMode==='eraser'));
   }
@@ -5466,13 +5522,22 @@
     $$('.ink-controls').forEach(group=>{
       group.dataset.tip=brushMode;
       const label=group.querySelector('.ink-settings-label'),comment=INK_PROFILES[brushMode].label+' · grosor '+tipSizes[brushMode];
-      label.textContent=group.closest('#draw-toolbar')?String(tipSizes[brushMode]):comment;
+      label.textContent=String(tipSizes[brushMode]);
       label.title=comment;label.setAttribute('aria-label',comment);
     });
     $$('.color-swatch,.component-studio-color').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.color.toLowerCase()===selectedColor.toLowerCase())));
     $$('.ink-color-custom').forEach(input=>input.value=selectedColor);
+    $$('.ink-color-trigger').forEach(trigger=>trigger.style.setProperty('--ink-current',selectedColor));
   }
   function installInkControls(){
+    document.addEventListener('pointerdown', event=>{
+      for(const option of $$('.ink-options[open]'))if(!option.contains(event.target))option.open=false;
+    });
+    document.addEventListener('keydown',event=>{
+      if(event.key!=='Escape')return;
+      const option=event.target.closest?.('.ink-options[open]');
+      if(option){event.preventDefault();option.open=false;option.querySelector('summary').focus();}
+    });
     $$('[data-ink-tip]').forEach(button=>{
       const mode=button.dataset.inkTip,{icon,label}=INK_PROFILES[mode];
       button.innerHTML=svgIcon(icon);
@@ -5499,7 +5564,7 @@
       for(const [label,color] of colors){
         const button=document.createElement('button');button.type='button';button.className=studio?'component-studio-color':'color-swatch';
         button.dataset.color=color;button.style.backgroundColor=color;button.title=label;button.setAttribute('aria-label',`Color: ${label}`);
-        button.onclick=()=>{selectedColor=color;refreshInkControls();};root.append(button);
+        button.onclick=()=>{selectedColor=color;refreshInkControls();const popup=root.closest('details');popup.open=false;popup.querySelector('summary').focus();};root.append(button);
       }
       const custom=document.createElement('input');custom.type='color';custom.className='ink-color-custom';custom.setAttribute('aria-label','Elegir otro color');custom.title='Elegir otro color';
       custom.oninput=()=>{selectedColor=custom.value;refreshInkControls();};root.append(custom);

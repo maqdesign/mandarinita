@@ -67,6 +67,10 @@ def exercise(browser, width, height):
     assert toolbar['y'] >= rail['y']
     assert (toolbar['x'] >= rail['x'] + rail['width'] if width > 720
             else toolbar['y'] >= rail['y'] + rail['height'])
+    drawing_stage = page.locator('#stage-wrap').bounding_box()
+    assert toolbar['y'] + toolbar['height'] <= drawing_stage['y'] + 1
+    assert drawing_stage['height'] > 160
+
     draw.click()
 
     page.locator('#show-speech-library').click()
