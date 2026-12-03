@@ -2270,9 +2270,7 @@
     if (state.contentType !== 'episode') {
       const previousType = state.contentType || 'diseño';
       if (!window.confirm(`Este borrador está clasificado como «${previousType}». ¿Quieres publicarlo como episodio? Se conservarán las viñetas y sus capas.`)) return;
-      state.contentType = 'episode';
-      autosave();
-      render();
+      if (!previewOnly) { state.contentType = 'episode'; autosave(); render(); }
     }
     $('#export-preview-dialog').close();
     const form = $('#publish-episode-form');
@@ -2280,7 +2278,7 @@
     status.textContent = '';
     $('#publish-episode-title').textContent = previewOnly ? 'Revisión web de prueba' : 'Publicar episodio';
     $('#publish-episode-help').textContent = previewOnly
-      ? 'Revisa el episodio. En este entorno no se publica en la web.'
+      ? 'Esta es una revisión privada. El episodio no se publicará ni se programará en la web.'
       : 'Revisa los datos del episodio antes de publicarlo en mandarinita.art.';
     $('#publish-episode-title-es').value = state.title || '';
     $('#publish-episode-title-en').value = state.episodeTitleEn || '';
@@ -2290,7 +2288,7 @@
     updateRetirementDateMinimum('#publish-episode-date','#publish-episode-unpublish-date');
     let catalog = { episodes: [] };
     try {
-      const response = await fetch(previewOnly ? '/episodes.json' : '/api/editor/episodes', { credentials: 'same-origin', cache: 'no-store' });
+      const response = await fetch(previewOnly && location.origin !== 'https://mandarinita.art' ? '/episodes.json' : '/api/editor/episodes', { credentials: 'same-origin', cache: 'no-store' });
       const result = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(result.error || 'Inicia sesión para consultar el catálogo y publicar.');
       catalog.episodes = result.episodes || [];
@@ -2330,7 +2328,9 @@
       descriptions.append(card);
     });
     form.dataset.pending = 'false';
-    $('#publish-episode-create-banner').checked = true;
+    $('#publish-home-banner-option').style.display = previewOnly ? 'none' : '';
+    $('#publish-episode-create-banner').disabled = previewOnly;
+    $('#publish-episode-create-banner').checked = !previewOnly;
     $('#publish-episode-submit').disabled = false;
     $('#publish-episode-submit').textContent = previewOnly ? (options.instagram ? 'Continuar a Instagram' : 'Terminar revisión web')
       : options.instagram ? 'Publicar en la web y continuar' : state.publishedEpisodeId ? 'Actualizar publicación' : 'Publicar episodio';
@@ -2358,6 +2358,11 @@
       return;
     }
     if (location.origin !== 'https://mandarinita.art') return;
+    const date = $('#publish-episode-date').value;
+    const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Santo_Domingo' }).format(new Date());
+    const action = date > today ? `¿Programar «${titleEs}» en mandarinita.art para el ${date}?` : `¿Publicar «${titleEs}» ahora en mandarinita.art?`;
+    const banner = $('#publish-episode-create-banner').checked ? ' También se activará un banner en la portada.' : '';
+    if (!window.confirm(action + banner + ' Este paso no es una prueba.')) return;
     form.dataset.pending = 'true';
     const submit = $('#publish-episode-submit');
     const status = $('#publish-episode-status');
@@ -2612,8 +2617,8 @@
     $('#publish-channels').close();
     if (channel === 'instagram') {
       window.MandarinitaInstagramPublisher.open({ ...job, images: exportPreviewUrls.slice() });
-    } else if (channel === 'web' || channel === 'both') {
-      openPublishEpisodeDialog({ previewOnly: location.origin !== 'https://mandarinita.art', instagram: channel === 'both' ? job : null });
+    } else if (channel === 'rehearsal' || channel === 'web' || channel === 'both') {
+      openPublishEpisodeDialog({ previewOnly: channel === 'rehearsal' || location.origin !== 'https://mandarinita.art', instagram: channel === 'web' ? null : job });
     }
   }
   async function openExportPreview() {
