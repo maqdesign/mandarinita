@@ -112,7 +112,7 @@ export async function runDue(env, relay = testCarousel) {
 
 export async function onRequest({ request, env }) {
   if (!await verifyDispatch(request,env.META_INSTAGRAM_SCHEDULER_SECRET).catch(() => false)) {
-    return new Response(null,{ status:404, headers:{'Cache-Control':'no-store'} });
+    return new Response(null,{ status:404, headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'} });
   }
   if (!scheduleConfigured(env) || !String(env.MANDARINITA_SYNC_EMAIL || '').trim()) return scheduleJSON({ error:'scheduler_disabled' },503);
   try {
