@@ -1,0 +1,183 @@
+{
+  "schemaVersion": 1,
+  "assets": [
+    {
+      "id": "mando-espaldas-71-1",
+      "name": "Mando · sentado de espaldas · 71.1",
+      "category": "character",
+      "aliases": [
+        "mando",
+        "mandarino",
+        "espaldas",
+        "sentado",
+        "episodio 71",
+        "71.1"
+      ],
+      "tags": [
+        "pose",
+        "baño"
+      ],
+      "src": "assets/taller-revision/mando-espaldas-71-1.webp",
+      "source": "assets/episodes/ep-071-chuaaaaaaa/71.1.png",
+      "episodeNumber": 71,
+      "panelOrder": 1,
+      "width": 504,
+      "height": 728,
+      "note": "La vista trasera conserva el asiento, integrado en el dibujo. No son partes separadas.",
+      "reviewKind": "character-cutout",
+      "reviewOnly": true,
+      "draftUsable": true,
+      "canonicalStatus": "unapproved",
+      "recipe": "scripts/build-taller-review-assets.py"
+    },
+    {
+      "id": "aguacatelo-funda-pan-80-1",
+      "name": "Aguacatelo · con una funda de pan · 80.1",
+      "category": "character",
+      "aliases": [
+        "aguacatelo",
+        "aguacate",
+        "pan",
+        "funda",
+        "episodio 80",
+        "80.1"
+      ],
+      "tags": [
+        "pose",
+        "de pie",
+        "sosteniendo",
+        "expresión"
+      ],
+      "src": "assets/taller-revision/aguacatelo-funda-pan-80-1.webp",
+      "source": "assets/episodes/ep-080-siempre-se-pierde-seguro-que-eso-no-le-pasa-a-ustedes-o-/80.1.png",
+      "episodeNumber": 80,
+      "panelOrder": 1,
+      "width": 502,
+      "height": 593,
+      "note": "La funda está unida a la mano en el original. La pose se conserva completa.",
+      "reviewKind": "character-cutout",
+      "reviewOnly": true,
+      "draftUsable": true,
+      "canonicalStatus": "unapproved",
+      "recipe": "scripts/build-taller-review-assets.py"
+    },
+    {
+      "id": "regalo-lazo-22-5",
+      "name": "Regalo con lazo · 22.5",
+      "category": "object",
+      "aliases": [
+        "regalo",
+        "lazo",
+        "caja",
+        "envoltorio",
+        "episodio 22",
+        "22.5"
+      ],
+      "tags": [
+        "utilería",
+        "sorpresa"
+      ],
+      "src": "assets/taller-revision/regalo-lazo-22-5.webp",
+      "source": "assets/episodes/ep-022-el-fregao/22.5.png",
+      "episodeNumber": 22,
+      "panelOrder": 5,
+      "width": 667,
+      "height": 728,
+      "note": "El regalo sale de la tarjeta intermedia del especial; se excluyó el título y la línea del suelo fuera de la caja.",
+      "reviewKind": "object-cutout",
+      "reviewOnly": true,
+      "draftUsable": true,
+      "canonicalStatus": "unapproved",
+      "recipe": "scripts/build-taller-review-assets.py"
+    },
+    {
+      "id": "cucaracha-vuelo-35-4",
+      "name": "Cucaracha en vuelo · 35.4",
+      "category": "object",
+      "aliases": [
+        "cucaracha",
+        "insecto",
+        "bicho",
+        "vuelo",
+        "episodio 35",
+        "35.4"
+      ],
+      "tags": [
+        "utilería",
+        "alas",
+        "volando"
+      ],
+      "src": "assets/taller-revision/cucaracha-vuelo-35-4.webp",
+      "source": "assets/episodes/ep-035-la-cucaracha/35.4.png",
+      "episodeNumber": 35,
+      "panelOrder": 4,
+      "width": 343,
+      "height": 228,
+      "note": "El insecto y las líneas de las alas son del original. Se excluyó la onomatopeya y la trayectoria.",
+      "reviewKind": "object-cutout",
+      "reviewOnly": true,
+      "draftUsable": true,
+      "canonicalStatus": "unapproved",
+      "recipe": "scripts/build-taller-review-assets.py"
+    },
+    {
+      "id": "sol-30-2",
+      "name": "Sol dibujado · 30.2",
+      "category": "object",
+      "aliases": [
+        "sol",
+        "día",
+        "verano",
+        "clima",
+        "episodio 30",
+        "30.2"
+      ],
+      "tags": [
+        "utilería",
+        "cielo"
+      ],
+      "src": "assets/taller-revision/sol-30-2.webp",
+      "source": "assets/episodes/ep-030-el-gran-lava-o/30.2.png",
+      "episodeNumber": 30,
+      "panelOrder": 2,
+      "width": 608,
+      "height": 563,
+      "note": "Sol original con sus rayos, sin escena ni texto.",
+      "reviewKind": "object-cutout",
+      "reviewOnly": true,
+      "draftUsable": true,
+      "canonicalStatus": "unapproved",
+      "recipe": "scripts/build-taller-review-assets.py"
+    },
+    {
+      "id": "cielo-turquesa-nube-30-2",
+      "name": "Cielo turquesa con nube · 30.2",
+      "category": "background",
+      "aliases": [
+        "cielo",
+        "fondo",
+        "nube",
+        "turquesa",
+        "episodio 30",
+        "30.2"
+      ],
+      "tags": [
+        "fondo",
+        "exterior",
+        "día"
+      ],
+      "src": "assets/taller-revision/cielo-turquesa-nube-30-2.webp",
+      "source": "assets/episodes/ep-030-el-gran-lava-o/30.2.png",
+      "episodeNumber": 30,
+      "panelOrder": 2,
+      "width": 720,
+      "height": 458,
+      "note": "Franja original de cielo sin personajes, texto ni marcas. No se amplió ni reconstruyó el paisaje.",
+      "reviewKind": "background-extract",
+      "reviewOnly": true,
+      "draftUsable": true,
+      "canonicalStatus": "unapproved",
+      "recipe": "scripts/build-taller-review-assets.py"
+    }
+  ]
+}

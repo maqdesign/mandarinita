@@ -25,18 +25,33 @@ with sync_playwright() as pw:
    return r.fulfill(status=404)
   ctx.route('**/*',router)
   page.goto('https://mandarinita.art/editor')
-  page.locator('#new-project').click()
-  if page.locator('[data-content-type="episode"]').is_visible():page.locator('[data-content-type="episode"]').click()
-  page.locator('[data-template="carousel"]').click()
+  def new_project(title):
+   page.locator('#new-project').click()
+   if page.locator('[data-content-type="episode"]').is_visible():page.locator('[data-content-type="episode"]').click()
+   page.locator('[data-template="carousel"]').click()
+   page.locator('#project-title').fill(title)
   studio=page.locator('#open-component-studio')
-  if not studio.is_visible():page.locator('#mobile-library').click()
-  studio.click()
+  def open_studio():
+   if not studio.is_visible():page.locator('#mobile-library').click()
+   studio.click()
+  new_project('Original de Mando')
+  open_studio()
   dialog=page.get_by_role('dialog',name='Taller de piezas')
   dialog.wait_for()
   assert page.locator('#component-studio-context').inner_text()=='Cuerpo / silueta · Principal'
   page.locator('#component-studio-save').click()
   assert 'Dibuja al menos' in page.locator('#component-studio-status').inner_text(),(page.locator('#component-studio-status').inner_text(),errors,page.locator('#component-studio-save').bounding_box())
   page.locator('#component-studio-name').fill('Brazo de práctica')
+  mando = page.locator('#component-studio-character option').evaluate_all("(opts) => opts.find(x=>x.value.startsWith('asset:Mando'))?.value")
+  assert mando
+  page.locator('#component-studio-character').select_option(mando)
+  assert page.locator('#component-studio-character-reference').get_attribute('href')=='assets/characters/mando-transparent.webp'
+  aguacatelo=page.locator('#component-studio-character option').evaluate_all("(opts) => opts.find(x=>x.value.startsWith('asset:Aguacatelo'))?.value")
+  assert aguacatelo
+  page.locator('#component-studio-character').select_option(aguacatelo)
+  assert page.locator('#component-studio-character-reference').get_attribute('href')=='assets/characters/aguacatelo-transparent.png'
+  page.locator('#component-studio-character').select_option(mando)
+  page.locator('#component-studio-new-part summary').click()
   page.locator('#component-studio-part-type').select_option('arm')
   page.locator('#component-studio-part-side').select_option('right')
   page.locator('#component-studio-add-layer').click()
@@ -59,22 +74,72 @@ with sync_playwright() as pw:
   assert page.locator('#component-studio-layer-stack [data-ink-trace]').count()==2
   page.locator('#component-studio-save').click()
   assert page.locator('#component-studio-status').inner_text()=='Pieza guardada en este proyecto.'
-  page.locator('#component-studio-edit').click()
+  page.locator('#component-studio-library-tab').click()
+  page.locator('.component-studio-reopen summary').click()
+  page.locator('#component-studio-existing').select_option(label='Brazo de práctica')
+  page.get_by_role('button',name='Abrir original').click()
   assert page.locator('#component-studio-layer-stack [data-ink-trace]').count()==2
   page.locator('#component-studio-save-insert').click()
   dialog.wait_for(state='hidden')
   assert page.locator('.artboard-canvas .placed.drawing').count()==1
-  assert page.evaluate("JSON.parse(localStorage.getItem('mandarinita-editor-projects-v1')).some(p=> JSON.parse(localStorage.getItem('mandarinita-editor-project-v1:'+p.id))?.customComponents?.some(c=>c.name==='Brazo de práctica'))")
+  saved = page.evaluate("() => JSON.parse(localStorage.getItem('mandarinita-editor-projects-v1')).find(p=>p.title==='Original de Mando').id")
+  read_saved = "() => JSON.parse(localStorage.getItem('mandarinita-editor-project-v1:' + localStorage.getItem('fixture-original-project'))).customComponents[0]"
+  page.evaluate("(id) => localStorage.setItem('fixture-original-project',id)",saved)
+  untouched=page.evaluate(read_saved)
+  assert untouched['name']=='Brazo de práctica'
   page.reload()
-  page.get_by_role('button',name='Abrir Episodio nuevo').click()
-  if not studio.is_visible():page.locator('#mobile-library').click()
-  studio.click()
-  assert page.locator('#component-studio-existing option').count()==2
-  page.locator('#component-studio-existing').select_option(label='Brazo de práctica')
+  new_project('Nueva pose')
+  open_studio()
+  page.locator('#component-studio-library-tab').click()
+  page.locator('#component-library-character').select_option(mando)
+  page.locator('#component-library-part').select_option('arm')
+  item=page.get_by_role('button',name='Usar copia de Brazo / mano derecho de Mando',exact=False)
+  item.wait_for()
+  if os.environ.get('REPORT_DIR'):
+   report=Path(os.environ['REPORT_DIR']);report.mkdir(exist_ok=True,parents=True)
+   page.screenshot(path=report/f'studio-{width}-biblioteca.png')
+  item.click()
+  assert page.locator('#component-studio-context').inner_text()=='Brazo / mano derecho · Principal'
+  page.locator('.component-studio-position summary').click()
+  page.get_by_role('button',name='Mover a la derecha').click()
+  assert page.locator('#component-studio-layer-stack > g').last.get_attribute('transform')=='translate(2 0)'
+  page.locator('#component-studio-new-part summary').click()
+  page.locator('#component-studio-part-type').select_option('body')
+  page.get_by_role('button',name='Añadir parte',exact=True).click()
+  canvas.evaluate('''el=>{
+    const p=el.createSVGPoint();p.x=215;p.y=175;
+    const point=p.matrixTransform(el.getScreenCTM());
+    for(const type of ['pointerdown','pointerup']) el.dispatchEvent(new PointerEvent(type,{bubbles:true,pointerId:66,pointerType:'pen',button:0,pressure:.6,clientX:point.x,clientY:point.y}));
+  }''')
+  page.locator('#component-studio-name').fill('Mando saluda')
+  assert page.get_by_role('button',name='Guardar pose',exact=True).is_visible()
+  assert page.evaluate("() => document.querySelector('#component-studio-dialog').scrollWidth <= document.querySelector('#component-studio-dialog').clientWidth + 1")
+  if os.environ.get('REPORT_DIR'):
+   page.screenshot(path=report/f'studio-{width}-pose.png')
+  page.get_by_role('button',name='Guardar e insertar').click()
+  dialog.wait_for(state='hidden')
+  assert page.locator('.artboard-canvas .placed.drawing').count()==2
+  assert page.evaluate(read_saved)==untouched
+  page.reload()
+  page.get_by_role('button',name='Abrir Nueva pose').click()
+  open_studio()
+  page.locator('#component-studio-library-tab').click()
+  page.locator('.component-studio-reopen summary').click()
+  page.locator('#component-studio-existing').select_option(label='Mando saluda')
   page.locator('#component-studio-edit').click()
-  assert page.locator('#component-studio-layer-stack [data-ink-trace]').count()==2
+  assert page.locator('#component-studio-layer-stack [data-ink-trace]').count()==3
+  page.reload()
+  new_project('Tercer episodio')
+  open_studio()
+  page.locator('#component-studio-library-tab').click()
+  page.locator('#component-library-character').select_option(mando)
+  page.locator('#component-library-part').select_option('pose')
+  page.get_by_role('button',name='Usar copia de Mando saluda de Mando',exact=False).click()
+  assert page.locator('#component-studio-name').input_value()=='Mando saluda · copia'
+  assert page.locator('#component-studio-layer-stack [data-ink-trace]').count()==3
+  assert page.locator('#component-studio-layer-stack g[transform="translate(2 0)"]').count()==1
   assert not attempted,attempted
   assert not errors,errors
-  print(width,'Studio synthetic: cancel and lost capture, dot, undo/redo, body-part layer, save, re-open, insert, reload. No network writes.',flush=True)
+  print(width,'Studio: reopened saved art, imported a part across drafts, moved it, drew a body, saved and inserted two editable layers, and verified original unchanged. No network writes.',flush=True)
   ctx.close()
  browser.close()
