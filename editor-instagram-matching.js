@@ -1,5 +1,7 @@
 // Conservative private editorial matching. No network, title guesses, or writes.
 const EXPLICIT_NUMBER = /(?:^|[^\p{L}\p{N}_])(?:episodio|episode|ep\.?)(?:\s*[:.#№-]\s*|\s+|\s*(?=\d))(\d{1,4})(?![\p{L}\p{N}_])/giu;
+const HEADING_PREFIX = /^(?:[^\p{L}\p{N}#]*)(?:(?:episodio|episode|ep\.?)[\s:.#№-]*|#\s*)(\d{1,4})(?![\p{L}\p{N}_])/iu;
+const LOCAL_DATE = new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Santo_Domingo',year:'numeric',month:'2-digit',day:'2-digit'});
 const GENERIC_TITLE = new Set(['a','an','and','de','del','el','en','episodio','episode','la','las','los','mandarinita','new','nuevo','nueva','para','post','prueba','sin','test','the','titulo','untitled','y']);
 
 export function normalizedInstagramPermalink(input) {
@@ -21,7 +23,7 @@ function number(value) {
 function numberClaims(post) {
   const extracted = [...(typeof post.caption === 'string' ? post.caption : '').matchAll(EXPLICIT_NUMBER)]
     .map(match => number(match[1])).filter(Boolean);
-  return new Set([...extracted, number(post.episodeNumber)].filter(Boolean));
+  return new Set([...extracted, captionHeading(post).number, number(post.episodeNumber)].filter(Boolean));
 }
 function words(value) {
   return typeof value === 'string' ? value.normalize('NFKD').replace(/\p{M}+/gu, '').toLowerCase()
@@ -36,12 +38,28 @@ function usefulTitle(title) {
   const names = title.split(' ');
   return title.length >= 5 && names.some(token => token.length >= 3 && !GENERIC_TITLE.has(token) && !/^\d+$/.test(token));
 }
+function captionHeading(post) {
+  const line = String(post.caption || '').split(/\r?\n/).map(line => line.trim()).find(Boolean) || '';
+  const prefix = line.match(HEADING_PREFIX);
+  return {number:number(prefix?.[1]),title:words((prefix ? line.slice(prefix[0].length) : line)
+    .replace(/(?:\s+[·|–—]\s+)?(?:#|https?:\/\/).*$/u,''))};
+}
+function validTitle(title) {
+  return title.split(' ').some(token => token.length >= 3 && !GENERIC_TITLE.has(token) && /\p{L}/u.test(token));
+}
+function sameOriginalDate(post,episode) {
+  return typeof post.publishedAt === 'string' && /^\d{4}-\d\d-\d\dT/.test(post.publishedAt)
+    && Number.isFinite(Date.parse(post.publishedAt)) && LOCAL_DATE.format(new Date(post.publishedAt)) === episode.publishedAt;
+}
 function titleCorroborates(post, episode) {
-  const candidates = titles(episode.title).filter(usefulTitle);
-  if (!candidates.length) return false;
+  const known = titles(episode.title);
   const provided = titles(post.title);
   // An explicit title is stronger than incidental words in a caption.
-  if (provided.length) return provided.some(title => candidates.includes(title));
+  if (provided.length) return provided.some(title => validTitle(title) && known.includes(title));
+  const heading = captionHeading(post);
+  if (heading.number === number(episode.episodeNumber) && validTitle(heading.title) && known.includes(heading.title)) return true;
+  const candidates = known.filter(usefulTitle);
+  if (!candidates.length) return false;
   const caption = ' ' + words(String(post.caption || '').replace(/https?:\/\/\S+|#[\p{L}\p{N}_]+/gu, ' ')) + ' ';
   const n = number(episode.episodeNumber);
   return candidates.some(title => {
@@ -173,6 +191,22 @@ export function matchInstagramEpisodes(posts, episodes, links = []) {
     corroborated.push({ postId,episodeId,reason:'number-and-title' });
   }
   resolvePhase(corroborated);
+  const historicalTitles = [];
+  for (const [postId,post] of records) {
+    if (results.has(postId) || manual.has(postId) || strongerPosts.has(postId) || ambiguous.has(postId) || numberClaims(post).size) continue;
+    const {title} = captionHeading(post);
+    if (!usefulTitle(title)) continue;
+    const candidates = [...archive.index].filter(([,episode]) => sameOriginalDate(post,episode) && titles(episode.title).includes(title));
+    if (candidates.length > 1) { ambiguous.add(postId); continue; }
+    if (!candidates.length) continue;
+    const [episodeId,episode] = candidates[0];
+    if (rejected.has(pair(postId,episodeId))) continue;
+    if (archive.duplicateIds.has(episodeId) || (byNumber.get(number(episode.episodeNumber)) || []).length !== 1 || conflicts(post,refs.get(episodeId))) {
+      ambiguous.add(postId); continue;
+    }
+    historicalTitles.push({postId,episodeId,reason:'title-and-date'});
+  }
+  resolvePhase(historicalTitles);
   const matchedEpisodes = new Set([...results.values()].map(result => String(result.episode.id)));
   return {
     matches: records.filter(([id]) => results.has(id)).map(([id]) => results.get(id)),

@@ -144,4 +144,18 @@ assert.deepEqual(await visible(),{});
 drive.set(INSTAGRAM_PUBLIC_CACHE,prior);
 catalog.splice(0,1);
 assert.deepEqual(await visible(),{});
+// Existing cached metadata need not have a date. Re-observing a title-only post
+// grants the link after exact original-date corroboration, through the same owner routes.
+const stamp = '2020-05-15T16:00:00.000Z';
+const dating = published('ep-dated',9,'¡La mandarina voladora!');
+catalog.push(dating);
+post.set('109',media('109','SameDate','¡La mandarina voladora!\nUn clásico de Mandarinita.'));
+const datedList = await route(list,'/api/editor/instagram-import');
+const dated = (await datedList.json()).posts.find(item=>item.id==='109');
+response=await syncIt([{id:dated.id,ticket:dated.ticket}]);
+assert.equal(response.status,200);
+assert.deepEqual(await visible(),{'ep-dated':'https://www.instagram.com/p/SameDate/'});
+const datedIndex = JSON.parse(drive.get(INSTAGRAM_PUBLIC_CACHE).body);
+assert.equal(datedIndex.posts.find(entry=>entry.id==='109').publishedAt,stamp);
+assert.equal(datedIndex.links.find(entry=>entry.episodeId==='ep-dated').reason,'title-and-date');
 console.log('Public Instagram links: signed fixed account, zero visitor Meta or bucket listings, private/archived/retired filtering, manual opt-out, cross-page ambiguity and strictly whitelisted output PASS.');

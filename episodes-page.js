@@ -62,7 +62,7 @@ function validEpisodePanelSource(entry, panel) {
 
 function approvedEpisodes(catalog) {
   if (catalog.schemaVersion !== 1 || catalog.editorialPolicy !== 'manual-approval' || !Array.isArray(catalog.episodes)) return [];
-  return catalog.episodes.filter(entry => entry.status === 'published' && entry.type === 'comic' && entry.complete === true && Array.isArray(entry.panels) && entry.panels.length)
+  return catalog.episodes.filter(entry => entry.status === 'published' && (entry.type === 'comic' || (entry.type === 'reel' && (/^assets\/episodes\/[a-z0-9-]+\/[a-z0-9-]+\.mp4$/i.test(entry.videoSrc || '')))) && entry.complete === true && Array.isArray(entry.panels) && entry.panels.length)
     .map(entry => ({...entry, panels:[...entry.panels].sort((a,b)=>a.order-b.order)}))
     .filter(entry => entry.panels.every((panel,i) => panel.order === i+1 && validEpisodePanelSource(entry,panel) && panel.alt?.es && panel.alt?.en));
 }
@@ -149,7 +149,8 @@ function renderBatch() {
   for (const entry of batch) {
     const article=document.createElement('article');article.className='work-card catalog-card';article.id=`episode-${entry.episodeNumber}`;
     const title=episodeTitle(entry,lang);
-    const link=document.createElement('button');link.className='work-image is-loading';link.type='button';link.setAttribute('aria-label',lang==='en'?`Read episode ${entry.episodeNumber}: ${title}`:`Leer episodio ${entry.episodeNumber}: ${title}`);link.setAttribute('aria-busy','true');link.addEventListener('click',()=>openEpisodeFromArchive(entry.id));
+    const video = entry.type === 'reel';
+    const link=document.createElement('button');link.className='work-image is-loading';link.type='button';link.setAttribute('aria-label',lang==='en'?`${video?'Watch':'Read'} episode ${entry.episodeNumber}: ${title}`:`${video?'Ver':'Leer'} episodio ${entry.episodeNumber}: ${title}`);link.setAttribute('aria-busy','true');link.addEventListener('click',()=>openEpisodeFromArchive(entry.id));
     const cover=document.createElement('img');const original=entry.panels[0].sourceSrc||entry.panels[0].src;cover.dataset.original=entry.panels[0].src;cover.alt=entry.panels[0].alt[lang]||entry.panels[0].alt.es;cover.loading=shown===0?'eager':'lazy';cover.decoding='async';cover.width=480;cover.height=480;if(shown===0)cover.fetchPriority='high';window.mandarinitaSetEpisodeThumbnail(cover,original,'(min-width:3400px) 8.3vw, (min-width:2560px) 12vw, (min-width:1900px) 14vw, (min-width:1440px) 16vw, (min-width:1200px) 21vw, (min-width:981px) 30vw, (min-width:641px) 40vw, 80vw',()=>{link.classList.remove('is-loading');link.setAttribute('aria-busy','false')});cover.addEventListener('load',()=>{link.classList.remove('is-loading');link.setAttribute('aria-busy','false')},{once:true});link.append(cover);
     const copy = document.createElement('div');
     copy.className = 'work-copy';
@@ -180,6 +181,8 @@ function renderBatch() {
     const count = entry.panels.length;
     summary.dataset.es = `${count} ${count === 1 ? 'viñeta' : 'viñetas'}`;
     summary.dataset.en = `${count} ${count === 1 ? 'panel' : 'panels'}`;
+    if (video) { summary.dataset.es = 'Animación'; summary.dataset.en = 'Animation'; }
+    else if (entry.format === 'special') { summary.dataset.es = 'Especial · 2 partes'; summary.dataset.en = 'Special · 2 parts'; }
     summary.textContent = summary.dataset[lang];
 
     const footer = document.createElement('div');
@@ -188,8 +191,8 @@ function renderBatch() {
     action.type = 'button';
     action.className = 'text-button archive-card-read';
     const actionLabel = document.createElement('span');
-    actionLabel.dataset.es = 'Leer episodio';
-    actionLabel.dataset.en = 'Read episode';
+    actionLabel.dataset.es = video ? 'Ver animación' : 'Leer episodio';
+    actionLabel.dataset.en = video ? 'Watch animation' : 'Read episode';
     actionLabel.textContent = actionLabel.dataset[lang];
     action.append(actionLabel);
     action.insertAdjacentHTML('beforeend', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>');

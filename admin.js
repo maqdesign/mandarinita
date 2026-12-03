@@ -445,7 +445,7 @@
         { asset: 'assets/stickers/sticker-pack-07.webp', name: 'Sticker frutal · 07', alt: 'Sticker frutal del pack 07', characterId: '' }
       );
       approvedEpisodes = (catalog.episodes || []).filter(entry => entry.status === 'published'
-        && entry.type === 'comic' && entry.complete === true && Number.isInteger(entry.episodeNumber)
+        && ['comic','reel'].includes(entry.type) && entry.complete === true && Number.isInteger(entry.episodeNumber)
         && typeof entry.id === 'string' && /^[a-z0-9-]{1,100}$/i.test(entry.id)
         && entry.panels?.[0] && (entry.panels[0].watermarkedSrc || entry.panels[0].src)?.startsWith('assets/'));
       const labelValues = (ids, source) => ids.flatMap(id => {

@@ -25,8 +25,9 @@ POSTS = [
     {'id':'87543', 'type':'IMAGE', 'caption':'No está en el catálogo', 'permalink':'https://www.instagram.com/p/fixture875/', 'publishedAt':STAMP, 'ticket':TICKET},
 ]
 EPISODES = [
-    {'id':'ep-original', 'episodeNumber':104, 'status':'published', 'title':{'es':'La pieza editable'}, 'projectId':'already-published', 'instagramMediaId':'12345'},
+    {'id':'ep-original', 'episodeNumber':104, 'status':'published', 'title':{'es':'La pieza editable'}, 'projectId':'already-published', 'publishedAt':'2026-07-03'},
     {'id':'ep-fotos', 'episodeNumber':105, 'status':'published', 'title':{'es':'Época de la canción secreta · ' + 'Extraordinariamente' * 16}, 'instagramPermalink':POSTS[1]['permalink']},
+    {'id':'ep-video', 'episodeNumber':106, 'type':'reel', 'status':'published', 'title':{'es':'No está en el catálogo'}, 'publishedAt':'2026-07-03'},
 ] + [
     {'id':f'ep-picker-{n}', 'episodeNumber':n, 'status':'published', 'title':{'es':f'Entrada del catálogo {n}'}}
     for n in range(200,218)
