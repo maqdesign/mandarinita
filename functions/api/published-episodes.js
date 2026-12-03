@@ -173,7 +173,7 @@ export async function onRequestPost(context) {
   } catch {
     return json({ error: 'No se pudo comprobar el número de episodio contra el archivo actual. Intenta publicar de nuevo.' }, 503);
   }
-  const duplicate = existingRecords.find(record => record.id !== id && Number(record.episodeNumber) === episodeNumber);
+  const duplicate = existingRecords.find(record => record.id !== id && !(record.archiveListHidden === true && record.status === 'unpublished') && Number(record.episodeNumber) === episodeNumber);
   if (duplicate) return json({ error: `El episodio ${episodeNumber} ya está publicado o programado. Elige otro número.` }, 409);
 
   const today = santoDomingoToday();
