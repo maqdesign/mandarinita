@@ -1,0 +1,23 @@
+[data-workspace-install][hidden]{display:none!important}
+.admin-account .workspace-install-admin{display:grid;place-items:center;width:38px;min-width:38px;height:38px;padding:0}
+.workspace-install-help{width:min(420px,calc(100% - 28px));max-width:none;max-height:calc(100dvh - 28px);margin:auto;padding:20px;border:1px solid #b7a48f;border-radius:12px;background:#fffaf3;color:#302d2a;overflow:auto;font:400 15px/1.55 'Work Sans',system-ui,sans-serif}
+.workspace-install-help::backdrop{background:#171411a6}
+.workspace-install-help h2{margin:0 0 6px;font:600 23px/1.2 Fredoka,system-ui,sans-serif}
+.workspace-install-help p,.workspace-install-help ul{margin:0 0 12px}
+.workspace-install-help li+li{margin-top:.45rem}
+.workspace-install-help form{text-align:right}
+.workspace-install-help button{min-height:42px;padding:5px 17px;border:1px solid currentColor;border-radius:6px;background:transparent;color:inherit;font-weight:650}
+.workspace-install-help button:focus-visible{outline:2px solid #815019;outline-offset:3px}
+.theme-dark .workspace-install-help{background:#302e2b;color:#f2eee9;border-color:#a2988e}
+.theme-dark .workspace-install-help button:focus-visible{outline-color:#ffbb85}
+@media (prefers-color-scheme:dark){
+ html:not([data-theme-choice=light]) .workspace-install-help{background:#302e2b;color:#f2eee9;border-color:#a2988e}
+ html:not([data-theme-choice=light]) .workspace-install-help button:focus-visible{outline-color:#ffbb85}
+}
+@media(max-width:480px){
+ .admin-header:has(.workspace-install-admin:not([hidden])) .admin-brand-group{flex-shrink:0}
+ .admin-account:has(.workspace-install-admin:not([hidden])) .admin-user{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+}
+@media(max-width:359px){
+ .admin-header:has(.workspace-install-admin:not([hidden])) .admin-brand img{width:88px}
+}
