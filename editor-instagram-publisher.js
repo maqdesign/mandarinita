@@ -48,10 +48,13 @@
     const d = draft();
     $('ig-char-count').textContent = d.text.length.toLocaleString('es') + ' / 2,200';
     $('ig-preview-text').textContent = d.text || 'Sin texto ni hashtags.';
-    $('ig-action-note').textContent = d.error || (checked && !enabled
-      ? (job?.previewOnly ? 'Modo de prueba para ambos destinos. No se publicará nada.' : 'Puedes probar el carrusel. La publicación real no está habilitada.')
-      : (job?.webScheduled ? 'La web quedó programada. Si confirmas, Instagram se publica ahora.' : 'La prueba no publica. La publicación real solo va a Instagram.'));
+    $('ig-action-note').textContent = d.error || (job?.previewOnly
+      ? 'Modo de prueba: el episodio no se publica ni en la web ni en Instagram.'
+      : job?.fromWeb ? webState() + ' La prueba solo comprueba Instagram.'
+      : checked && !enabled ? 'Puedes probar el carrusel. La publicación real no está habilitada.'
+      : 'La prueba solo comprueba Instagram. No cambia la web.');
     test.disabled = busy || Boolean(d.error);
+    publish.hidden = job?.previewOnly === true;
     publish.disabled = busy || !enabled || published || Boolean(d.error);
     close.disabled = busy;
     template.disabled = busy;
@@ -71,6 +74,7 @@
     caption.value = models[value](job.title, job.episodeNumber);
     tags.value = value === 'blank' ? '' : DEFAULT_TAGS;
   }
+  function webState() { return job.webScheduled ? 'La publicación web ya quedó programada.' : 'El episodio ya se publicó en la web.'; }
   function showStatus(message) { status.hidden = false; status.textContent = message; }
 
   async function send(real) {
@@ -95,7 +99,8 @@
         redirect: 'error', referrerPolicy: 'same-origin', body
       });
       const out = await res.json();
-      showStatus(out.message || 'No recibimos el resultado de Instagram.');
+      const result = (out.message || 'No recibimos el resultado de Instagram.').replace(/No se publicó nada\./g, 'No se publicó en Instagram.');
+      showStatus(!real && job.fromWeb && !job.previewOnly ? result + ' ' + webState() : result);
       if (out.published || out.uncertain) {
         published = true;
         link.href = typeof out.permalink === 'string' && /^https:\/\/www\.instagram\.com\/p\/[A-Za-z0-9_-]+\/?$/.test(out.permalink) ? out.permalink : PROFILE;
