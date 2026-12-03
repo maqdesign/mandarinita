@@ -13,6 +13,7 @@ from playwright.sync_api import sync_playwright
 root = Path(__file__).resolve().parent.parent
 site = 'https://mandarinita.art'
 bootstrap = """() => {
+  let sampleClock = 0;
   window.inkTest = {
     board: (n = 0) => document.querySelector('.artboard-canvas[data-panel-index="' + n + '"]'),
     send(type, { x=65, y=70, id=7, pointerType='pen', primary=true, pressure=.42, target='canvas', panel=0, coalesced=[], stamp }={}) {
@@ -21,11 +22,18 @@ bootstrap = """() => {
       const init = { bubbles:true, cancelable:true, button:0, buttons:type === 'pointerup' ? 0 : 1, pointerId:id,
         pointerType, isPrimary:primary, pressure, clientX:rect.left+x*scale, clientY:rect.top+y*scale };
       const event = new PointerEvent(type, init);
-      if (stamp !== undefined) Object.defineProperty(event, 'timeStamp', { value: stamp });
+      // Real coalesced samples are older than their parent event. Synthetic events
+      // constructed lazily in getCoalescedEvents otherwise have newer WebKit timestamps.
+      const eventTime = stamp ?? (sampleClock += 100);
+      Object.defineProperty(event, 'timeStamp', { value:eventTime });
       if (coalesced.length) Object.defineProperty(event, 'getCoalescedEvents', {
-        value: () => coalesced.map(({x,y,pressure}) => new PointerEvent('pointermove', {
-          ...init, clientX:rect.left+x*scale, clientY:rect.top+y*scale, pressure
-        }))
+        value: () => coalesced.map(({x,y,pressure}, index) => {
+          const sample = new PointerEvent('pointermove', {
+            ...init, clientX:rect.left+x*scale, clientY:rect.top+y*scale, pressure
+          });
+          Object.defineProperty(sample, 'timeStamp', {value:eventTime - coalesced.length + index});
+          return sample;
+        })
       });
       (target === 'window' ? window : canvas).dispatchEvent(event);
     },
