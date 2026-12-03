@@ -12,7 +12,7 @@ episodes={ep["episodeNumber"]:ep for ep in json.loads((ROOT/"episodes.json").rea
 keys={asset["id"] for asset in candidates}
 assert len(keys)==len(candidates)
 index={asset["id"]: asset for asset in prior}
-assert all(index.get(asset["id"])==asset for asset in candidates)
+assert all(all(index[asset["id"]][k]==v for k,v in asset.items() if k not in ("reviewOnly","draftUsable","canonicalStatus")) for asset in candidates)
 assert Counter(asset.get("partKey","whole-"+asset["category"]) for asset in candidates)==dict(
     eyes=1,mouth=1,**{"whole-character":7,"whole-object":10})
 for asset in candidates:

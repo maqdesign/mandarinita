@@ -1368,3 +1368,11 @@ dialog.publish-channels{width:min(460px,94vw);max-width:none;padding:0;border:1p
 }
 .character-variants-actions .button.primary {color:#fff;background:#ab4208!important;border-color:#ab4208!important}
 .character-variants-actions .button.primary:hover:not([disabled]) {background:#8e3507!important;border-color:#8e3507!important}
+
+.layer-source-link{display:block;margin:2px 0 13px;font-size:11px;text-decoration:underline;text-underline-offset:2px}
+.character-variants-actions #character-variant-parts{margin-right:auto;min-height:42px}
+.character-variants-actions #character-variant-parts[hidden]{display:none}
+@media (max-width:620px){
+  .character-variants-actions:has(#character-variant-parts:not([hidden])){display:grid;grid-template-columns:1fr 1.6fr;gap:8px}
+  .character-variants-actions #character-variant-parts{margin:0}
+}

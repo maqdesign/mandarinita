@@ -40,9 +40,9 @@ def exercise(browser, w, h):
     find = p.locator("#asset-search")
     if not find.is_visible(): p.locator("#mobile-library").click()
     find.fill("bici")
-    expect(p.locator("#asset-grid").get_by_role("button",name="Revisar Bicicleta",exact=False)).to_have_count(0)
+    expect(p.locator("#asset-grid").get_by_role("button",name="Bicicleta",exact=False)).to_have_count(0)
     find.fill("sillón turquesa")
-    expect(p.locator("#asset-grid").get_by_role("button",name="Revisar Sillón",exact=False)).to_have_count(0)
+    expect(p.locator("#asset-grid").get_by_role("button",name="Sillón turquesa",exact=False)).to_have_count(0)
     studio = p.locator("#open-component-studio")
     if not studio.is_visible(): p.locator("#mobile-library").click()
     studio.click()
@@ -84,7 +84,7 @@ def exercise(browser, w, h):
     drawing = [it for it in project["panels"][0]["items"] if it["type"]=="drawing"]
     assert len(images)==1 and len(drawing)==1,project["panels"][0]["items"]
     assert images[0]["componentPartKey"]=="arm" and images[0]["resourceId"]==actual_id
-    assert images[0]["reviewSource"]["panel"].startswith("assets/episodes/")
+    assert images[0]["assetSource"]["panel"].startswith("assets/episodes/")
     assert any(l.get("assetId")==actual_id for l in project["customComponents"][0]["layers"])
     if os.environ.get("REPORT_DIR"):
         out=Path(os.environ["REPORT_DIR"]);out.mkdir(parents=True,exist_ok=True)

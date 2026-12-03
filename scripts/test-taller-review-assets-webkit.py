@@ -44,7 +44,7 @@ def exercise(browser, width, height):
     page.locator('[data-template=blank]').click()
     if not page.locator('#asset-search').is_visible():
         page.locator('#mobile-library').click()
-    page.get_by_role('button', name='Por revisar', exact=True).click()
+    page.get_by_role('button', name='Personajes', exact=True).click()
     expect(page.get_by_role('button',name='Elegir pose de Aguacatelo')).to_be_visible()
     page.locator('#asset-search').fill('aguacate')
     expect(page.get_by_role('button',name='Elegir pose de Aguacatelo')).to_have_count(1)
@@ -66,8 +66,8 @@ def exercise(browser, width, height):
             .flatMap(key => JSON.parse(localStorage.getItem(key)).panels.flatMap(p => p.items))
             .find(item => item.src?.includes('aguacatelo-funda-pan'))
     ''')
-    assert record['type'] == 'image' and not record['locked'] and record['reviewSource']['status'] == 'review', record
-    assert record['reviewSource']['episodeNumber'] == 80 and record['reviewSource']['panelOrder'] == 1
+    assert record['type'] == 'image' and not record['locked'] and record['assetSource']['kind'] == 'episode-crop', record
+    assert record['assetSource']['episodeNumber'] == 80 and record['assetSource']['panelOrder'] == 1
     assert record['h'] and record['w'] and record['rotation'] == 0
     assert not writes and not errors, (writes, errors)
     print(width, 'searchable review family, correct source, editable layer and persisted status passed.', flush=True)
