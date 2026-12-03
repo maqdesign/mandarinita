@@ -52,15 +52,15 @@ with sync_playwright() as pw:
   fire('pointerdown',3,'pen',178,167);
   fire('lostpointercapture',3,'pen',178,167);
   }""")
-  assert page.locator('#component-studio-layer-stack path').count()==2, (errors,page.locator('#component-studio-status').inner_text())
+  assert page.locator('#component-studio-layer-stack [data-ink-trace]').count()==2, (errors,page.locator('#component-studio-status').inner_text())
   page.locator('#component-studio-undo-stroke').click()
-  assert page.locator('#component-studio-layer-stack path').count()==1
+  assert page.locator('#component-studio-layer-stack [data-ink-trace]').count()==1
   page.locator('#component-studio-redo-stroke').click()
-  assert page.locator('#component-studio-layer-stack path').count()==2
+  assert page.locator('#component-studio-layer-stack [data-ink-trace]').count()==2
   page.locator('#component-studio-save').click()
   assert page.locator('#component-studio-status').inner_text()=='Pieza guardada en este proyecto.'
   page.locator('#component-studio-edit').click()
-  assert page.locator('#component-studio-layer-stack path').count()==2
+  assert page.locator('#component-studio-layer-stack [data-ink-trace]').count()==2
   page.locator('#component-studio-save-insert').click()
   dialog.wait_for(state='hidden')
   assert page.locator('.artboard-canvas .placed.drawing').count()==1
@@ -72,7 +72,7 @@ with sync_playwright() as pw:
   assert page.locator('#component-studio-existing option').count()==2
   page.locator('#component-studio-existing').select_option(label='Brazo de práctica')
   page.locator('#component-studio-edit').click()
-  assert page.locator('#component-studio-layer-stack path').count()==2
+  assert page.locator('#component-studio-layer-stack [data-ink-trace]').count()==2
   assert not attempted,attempted
   assert not errors,errors
   print(width,'Studio synthetic: cancel and lost capture, dot, undo/redo, body-part layer, save, re-open, insert, reload. No network writes.',flush=True)

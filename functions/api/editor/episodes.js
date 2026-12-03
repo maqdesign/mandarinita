@@ -1,5 +1,6 @@
 import { authorizeProjectRequest } from '../../_lib/projects.js';
 import { json } from '../../_lib/session.js';
+import { isRecoveryPlaceholder } from '../../../editor-episode-recovery.js';
 
 const ROOT = 'published/episodes/';
 const OVERRIDES = `${ROOT}overrides/`;
@@ -135,7 +136,9 @@ export async function onRequestGet(context) {
   const data = await readAll(context);
   if (data.response) return data.response;
   const archived = new URL(context.request.url).searchParams.get('archived') === '1';
-  return json({ episodes: data.entries.filter(entry => entry.archiveListHidden === archived) }, 200, { 'Cache-Control': 'private, no-store' });
+  const recoveryPlaceholders = archived ? [] : data.catalog.filter(record => isRecoveryPlaceholder(record) && !data.overrides.has(record.id))
+    .map(({episodeNumber,title}) => ({episodeNumber,title}));
+  return json({ episodes: data.entries.filter(entry => entry.archiveListHidden === archived), recoveryPlaceholders }, 200, { 'Cache-Control': 'private, no-store' });
 }
 
 export async function onRequestPatch(context) {

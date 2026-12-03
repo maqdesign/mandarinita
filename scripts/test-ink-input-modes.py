@@ -16,7 +16,7 @@ FINGER_PREF = "mandarinita-editor-touch-draw"
 EPISODE_FINGER = "#draw-touch-draw"
 STUDIO_FINGER = "#component-studio-touch-draw"
 DRAWINGS = ".artboard-canvas .placed.drawing"
-STUDIO_PATHS = "#component-studio-layer-stack path"
+STUDIO_PATHS = "#component-studio-layer-stack [data-ink-trace]"
 
 STROKE = """([selector, pointerType, pointerId, x, y]) => {
   for (const [type, dx, dy] of [['pointerdown',0,0],['pointermove',18,18],['pointerup',24,23]]) {
@@ -127,6 +127,62 @@ def check(browser, options, label):
     page.evaluate(STROKE, [ep, "touch", 31, 125, 100])
     assert page.locator(DRAWINGS).count() == 3, page.locator(DRAWINGS).count()
 
+    # Same named palette, nib widths and eraser mode on both surfaces.
+    tap("#brush-felt")
+    tap("#draw-toolbar .ink-settings-label")
+    tap('#draw-toolbar [data-ink-width="18"]')
+    tap('#color-palette [data-color="#F87209"]')
+    assert page.locator("#brush-size").input_value() == "18"
+    assert page.locator("#component-studio-width").input_value() == "18"
+    assert page.locator('#component-studio-palette [data-color="#F87209"]').get_attribute("aria-pressed") == "true"
+    tap("#brush-pen")
+    tap("#brush-felt")
+    assert page.locator("#brush-size").input_value() == "18"
+    open_studio()
+    assert page.locator("#component-brush-felt").get_attribute("aria-pressed") == "true"
+
+    def ink_motion(selector, as_component, coords):
+        page.locator(selector).evaluate("""(el,{asComponent,coords}) => {
+          const box=el.getBoundingClientRect(), map=el.getScreenCTM?.();
+          const transform=(x,y)=>asComponent ? new DOMPoint(x,y).matrixTransform(map) :
+            {x:box.left+x*box.width/600,y:box.top+y*box.width/600};
+          coords.forEach(([x,y,p],i)=>{
+            const pt=transform(x,y),kind=i===0?'pointerdown':i===coords.length-1?'pointerup':'pointermove';
+            el.dispatchEvent(new PointerEvent(kind,{bubbles:true,cancelable:true,pointerType:'pen',pointerId:79,isPrimary:true,
+              button:kind==='pointermove'?-1:0,buttons:kind==='pointerup'?0:1,pressure:p,clientX:pt.x,clientY:pt.y}));
+          });
+        }""", {"asComponent":as_component,"coords":coords})
+
+    # Cut across a sparse, single line: no sampled point at the crossing.
+    ink_motion(studio,True,[(38,150,.25),(290,150,.9)])
+    assert page.locator(STUDIO_PATHS).count() == 1
+    assert page.locator(STUDIO_PATHS).get_attribute("fill") == "#F87209"
+    tap("#component-brush-eraser")
+    assert page.locator('#draw-toolbar [data-erase-as="segment"]').get_attribute("aria-pressed") == "true"
+    ink_motion(studio,True,[(160,100,.5),(160,190,.5)])
+    assert page.locator(STUDIO_PATHS).count() == 2
+    tap("#component-studio-undo-stroke")
+    assert page.locator(STUDIO_PATHS).count() == 1
+    tap('#component-studio-dialog [data-erase-as="stroke"]')
+    assert page.locator('#draw-toolbar [data-erase-as="stroke"]').get_attribute("aria-pressed") == "true"
+    ink_motion(studio,True,[(160,100,.5),(160,190,.5)])
+    assert page.locator(STUDIO_PATHS).count() == 0
+    tap("#component-studio-close")
+
+    tap("#brush-calligraphy")
+    ink_motion(ep,False,[(73,220,.2),(219,220,.95),(420,220,.7)])
+    assert page.locator(DRAWINGS).count() == 4
+    trace=page.locator(DRAWINGS).last.locator('[data-ink-trace]')
+    assert trace.get_attribute("stroke") == "none"
+    assert trace.get_attribute("opacity") == "0.94"
+    tap("#eraser-tool")
+    tap('#draw-toolbar [data-erase-as="segment"]')
+    ink_motion(ep,False,[(140,198,.5),(140,242,.5)])
+    assert page.locator(DRAWINGS).last.locator('[data-ink-trace]').count() == 2
+    tap("#undo")
+    assert page.locator(DRAWINGS).last.locator('[data-ink-trace]').count() == 1
+    tap("#undo")
+
     page.reload()
     page.get_by_role("button", name="Abrir Episodio nuevo").click()
     tap("#toggle-draw")
@@ -140,7 +196,7 @@ def check(browser, options, label):
     assert not writes, writes
     assert not errors, errors
     context.close()
-    print(f"{label}: Pencil, finger pan/ink, mouse, shared tools and reload passed. No network writes.", flush=True)
+    print(f"{label}: Pencil, finger pan/ink, mouse, shared tips/width/color, both eraser modes, geometry and reload passed. No network writes.", flush=True)
 
 with sync_playwright() as pw:
     browser = pw.webkit.launch(executable_path=os.environ.get("MAND_WEBKIT"))
