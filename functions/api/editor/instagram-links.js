@@ -29,6 +29,8 @@ async function read(bucket) {
   return { links:data.links, when:new Headers({ 'If-Match':etag }) };
 }
 
+export async function readInstagramLinkDecisions(bucket) { return (await read(bucket)).links; }
+
 async function readRequest(request) {
   if (!request.body || Number(request.headers.get('Content-Length')) > BODY_LIMIT
     || !/^application\/json(?:\s*;|$)/i.test(request.headers.get('Content-Type') || '')) return null;

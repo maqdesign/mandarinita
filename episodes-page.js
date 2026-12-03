@@ -12,6 +12,8 @@ let shown = 0;
 let currentEpisodeId = null;
 let selectedCharacter = null;
 let showFavoritesOnly = false;
+const episodeInstagramLinks = new Map();
+const requestedInstagramEpisodeIds = new Set();
 const pageLanguage=()=>document.documentElement.dataset.lang==='en'?'en':'es';
 function episodeTitle(entry,lang=pageLanguage()){
   const translated=entry.title?.[lang];
@@ -86,6 +88,60 @@ function updateEpisodeInstagramLabel(anchor, lang) {
   anchor.setAttribute('aria-label', `${title} · ${tabHint}`);
 }
 
+function createArchiveInstagramLink(url, info, lang, label = '') {
+  const anchor = document.createElement('a');
+  anchor.className = 'episode-instagram';
+  anchor.href = url;
+  anchor.target = '_blank';
+  anchor.rel = 'noopener noreferrer';
+  anchor.dataset.post = String(info.isPost);
+  const context = String(label).trim();
+  if (context && !/^instagram$/i.test(context)) anchor.dataset.context = context;
+  anchor.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"/></svg>';
+  updateEpisodeInstagramLabel(anchor, lang);
+  return anchor;
+}
+
+function updateArchiveExternalLabel(anchor, lang) {
+  const tabHint = lang === 'en' ? 'opens in a new tab' : 'abre en otra pestaña';
+  anchor.setAttribute('aria-label', `${anchor.textContent} · ${tabHint}`);
+}
+
+function addMappedInstagram(actions, episodeId, lang) {
+  const link = episodeInstagramLinks.get(episodeId);
+  if (!link || !actions) return;
+  const icons = [...actions.querySelectorAll('.episode-instagram')];
+  if (icons.some(icon => instagramLinkInfo(icon.href)?.key === link.info.key)) return;
+  const fallback = icons.find(icon => icon.dataset.post === 'true' && !icon.dataset.context);
+  if (fallback) fallback.href = link.url;
+  else actions.append(createArchiveInstagramLink(link.url, link.info, lang));
+}
+
+function loadArchiveInstagramLinks(episodeIds) {
+  const ids = [...new Set(episodeIds)].filter(id => /^[a-z0-9_-]{1,100}$/i.test(id) && !requestedInstagramEpisodeIds.has(id));
+  if (!ids.length) return;
+  const requested = new Set(ids);
+  ids.forEach(id => requestedInstagramEpisodeIds.add(id));
+  const query = new URLSearchParams({ ids: ids.join(',') });
+  fetch(`/api/instagram-episode-links?${query}`).then(async response => {
+    if (!response.ok) throw new Error('Instagram episode links unavailable');
+    const payload = await response.json();
+    if (!payload?.links || typeof payload.links !== 'object' || Array.isArray(payload.links)) throw new Error('Invalid Instagram episode links');
+    for (const [id, url] of Object.entries(payload.links)) {
+      if (!requested.has(id) || typeof url !== 'string') continue;
+      const info = instagramLinkInfo(url);
+      if (info?.isPost) episodeInstagramLinks.set(id, { url, info });
+    }
+    for (const card of grid.querySelectorAll('.catalog-card[data-episode-id]')) {
+      const id = card.dataset.episodeId;
+      if (requested.has(id)) addMappedInstagram(card.querySelector('.archive-card-actions'), id, pageLanguage());
+    }
+  }).catch(() => {
+    // Catalog fallback links remain available; a later render can retry the requested page.
+    ids.forEach(id => requestedInstagramEpisodeIds.delete(id));
+  });
+}
+
 function renderBatch() {
   const lang=pageLanguage();
   if(!episodes.length){status.textContent=showFavoritesOnly?(lang==='en'?'You have no saved favorites on this device yet.':'Todavía no tienes favoritos guardados en este dispositivo.'):(lang==='en'?'There are no episodes to show.':'No hay episodios para mostrar.');loadMoreButton.hidden=true;const total=document.querySelector('#episode-total');if(total)total.textContent=lang==='en'?'0 episodes':'0 episodios';return;}
@@ -95,39 +151,104 @@ function renderBatch() {
     const title=episodeTitle(entry,lang);
     const link=document.createElement('button');link.className='work-image is-loading';link.type='button';link.setAttribute('aria-label',lang==='en'?`Read episode ${entry.episodeNumber}: ${title}`:`Leer episodio ${entry.episodeNumber}: ${title}`);link.setAttribute('aria-busy','true');link.addEventListener('click',()=>openEpisodeFromArchive(entry.id));
     const cover=document.createElement('img');const original=entry.panels[0].sourceSrc||entry.panels[0].src;cover.dataset.original=entry.panels[0].src;cover.alt=entry.panels[0].alt[lang]||entry.panels[0].alt.es;cover.loading=shown===0?'eager':'lazy';cover.decoding='async';cover.width=480;cover.height=480;if(shown===0)cover.fetchPriority='high';window.mandarinitaSetEpisodeThumbnail(cover,original,'(min-width:3400px) 8.3vw, (min-width:2560px) 12vw, (min-width:1900px) 14vw, (min-width:1440px) 16vw, (min-width:1200px) 21vw, (min-width:981px) 30vw, (min-width:641px) 40vw, 80vw',()=>{link.classList.remove('is-loading');link.setAttribute('aria-busy','false')});cover.addEventListener('load',()=>{link.classList.remove('is-loading');link.setAttribute('aria-busy','false')},{once:true});link.append(cover);
-    const copy=document.createElement('div');copy.className='work-copy';const meta=document.createElement('p');meta.className='work-meta';const metaLabel=document.createElement('span');metaLabel.dataset.es=`Episodio ${entry.episodeNumber}`;metaLabel.dataset.en=`Episode ${entry.episodeNumber}`;metaLabel.textContent=metaLabel.dataset[lang];meta.append(metaLabel);
-    const share=document.createElement('button');share.className='episode-share';share.type='button';share.setAttribute('aria-label',lang==='en'?'Share episode':'Compartir episodio');share.title=share.getAttribute('aria-label');share.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="m8.2 10.8 7.5-4.4M8.2 13.2l7.5 4.4"/></svg>';share.addEventListener('click',event=>{event.stopPropagation();window.shareMandarinitaEpisode?.(entry.id);});meta.append(share);const favorite=window.createMandarinitaFavoriteButton?.(entry.id);if(favorite)meta.append(favorite);
-    if(entry.panels[0].watermarkedSrc){const download=document.createElement('a');download.className='episode-download';download.href=entry.panels[0].watermarkedSrc;download.download=`episodio-${entry.episodeNumber}-portada.webp`;download.setAttribute('aria-label',lang==='en'?'Download credited cover':'Descargar portada con firma');download.title=download.getAttribute('aria-label');download.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v11m0 0 4-4m-4 4-4-4M5 17v3h14v-3"/></svg>';meta.append(download);}
-    const heading=document.createElement('h2');heading.textContent=title;heading.title=title;heading.dataset.es=entry.title.es;heading.dataset.en=episodeTitle(entry,'en');const summary=document.createElement('p');summary.dataset.es=`${entry.panels.length} viñetas`;summary.dataset.en=`${entry.panels.length} panels`;summary.textContent=summary.dataset[lang];
+    const copy = document.createElement('div');
+    copy.className = 'work-copy';
+    article.dataset.episodeId = entry.id;
+    const meta = document.createElement('p');
+    meta.className = 'work-meta archive-card-meta';
+    const number = document.createElement('span');
+    number.className = 'archive-card-number';
+    number.dataset.es = `Episodio ${entry.episodeNumber}`;
+    number.dataset.en = `Episode ${entry.episodeNumber}`;
+    number.textContent = number.dataset[lang];
+    meta.append(number);
+    if (entry.publishedAt) {
+      const date = document.createElement('time');
+      date.className = 'episode-date';
+      date.dateTime = entry.publishedAt;
+      date.dataset.iso = entry.publishedAt;
+      date.textContent = formatEpisodeDate(entry.publishedAt);
+      meta.append(date);
+    }
+    const heading = document.createElement('h2');
+    heading.textContent = title;
+    heading.title = title;
+    heading.dataset.es = entry.title.es;
+    heading.dataset.en = episodeTitle(entry, 'en');
+    const summary = document.createElement('p');
+    summary.className = 'archive-card-panel-count';
+    const count = entry.panels.length;
+    summary.dataset.es = `${count} ${count === 1 ? 'viñeta' : 'viñetas'}`;
+    summary.dataset.en = `${count} ${count === 1 ? 'panel' : 'panels'}`;
+    summary.textContent = summary.dataset[lang];
+
+    const footer = document.createElement('div');
+    footer.className = 'archive-card-footer';
+    const action = document.createElement('button');
+    action.type = 'button';
+    action.className = 'text-button archive-card-read';
+    const actionLabel = document.createElement('span');
+    actionLabel.dataset.es = 'Leer episodio';
+    actionLabel.dataset.en = 'Read episode';
+    actionLabel.textContent = actionLabel.dataset[lang];
+    action.append(actionLabel);
+    action.insertAdjacentHTML('beforeend', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>');
+    action.addEventListener('click', () => openEpisodeFromArchive(entry.id));
+    const actions = document.createElement('div');
+    actions.className = 'archive-card-actions';
+    const extras = document.createElement('div');
+    extras.className = 'archive-card-links';
+
+    const share = document.createElement('button');
+    share.className = 'episode-share';
+    share.type = 'button';
+    share.title = lang === 'en' ? 'Share episode' : 'Compartir episodio';
+    share.setAttribute('aria-label', share.title);
+    share.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="m8.2 10.8 7.5-4.4M8.2 13.2l7.5 4.4"/></svg>';
+    share.addEventListener('click', () => window.shareMandarinitaEpisode?.(entry.id));
+    actions.append(share);
+    const favorite = window.createMandarinitaFavoriteButton?.(entry.id);
+    if (favorite) actions.append(favorite);
+    if (entry.panels[0].watermarkedSrc) {
+      const download = document.createElement('a');
+      download.className = 'episode-download';
+      download.href = entry.panels[0].watermarkedSrc;
+      download.download = `episodio-${entry.episodeNumber}-portada.webp`;
+      download.title = lang === 'en' ? 'Download credited cover' : 'Descargar portada con firma';
+      download.setAttribute('aria-label', download.title);
+      download.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v11m0 0 4-4m-4 4-4-4M5 17v3h14v-3"/></svg>';
+      actions.append(download);
+    }
     const instagramKeys = new Set();
     const appendInstagram = (url, info, label = '') => {
       if (instagramKeys.has(info.key)) return;
       instagramKeys.add(info.key);
-      const instagram = document.createElement('a');
-      instagram.className = 'episode-instagram';
-      instagram.href = url;
-      instagram.target = '_blank';
-      instagram.rel = 'noopener noreferrer';
-      instagram.dataset.post = String(info.isPost);
-      const context = String(label).trim();
-      if (context && !/^instagram$/i.test(context)) instagram.dataset.context = context;
-      instagram.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"/></svg>';
-      updateEpisodeInstagramLabel(instagram, lang);
-      meta.append(instagram);
+      actions.append(createArchiveInstagramLink(url, info, lang, label));
     };
     const instagramUrl = entry.source?.instagramPermalink;
     const instagramSource = instagramLinkInfo(instagramUrl);
     if (instagramSource?.isPost) appendInstagram(instagramUrl, instagramSource);
-    (entry.externalLinks||entry.source?.externalLinks||[]).filter(link=>link?.label&&/^https:\/\//i.test(link.url||'')).slice(0,3).forEach(link=>{
-      const instagramInfo = instagramLinkInfo(link.url);
-      if (instagramInfo) { appendInstagram(link.url, instagramInfo, link.label); return; }
-      if (link.url===instagramUrl) return;
-      const external=document.createElement('a');external.className='episode-external-link';external.href=link.url;external.target='_blank';external.rel='noopener noreferrer';external.textContent=link.label;external.setAttribute('aria-label',`${link.label} · ${lang==='en'?'opens in a new tab':'abre en otra pestaña'}`);meta.append(external);
+    (entry.externalLinks || entry.source?.externalLinks || []).filter(link => link?.label && /^https:\/\//i.test(link.url || '')).slice(0, 3).forEach(link => {
+      const info = instagramLinkInfo(link.url);
+      if (info) { appendInstagram(link.url, info, link.label); return; }
+      if (link.url === instagramUrl) return;
+      const external = document.createElement('a');
+      external.className = 'episode-external-link';
+      external.href = link.url;
+      external.target = '_blank';
+      external.rel = 'noopener noreferrer';
+      external.textContent = link.label;
+      updateArchiveExternalLabel(external, lang);
+      extras.append(external);
     });
-    const action=document.createElement('button');action.type='button';action.className='text-button';action.dataset.es='Leer episodio';action.dataset.en='Read episode';action.textContent=action.dataset[lang];action.addEventListener('click',()=>openEpisodeFromArchive(entry.id));copy.append(meta,heading,summary);
-    if(entry.publishedAt){const date=document.createElement('time');date.className='episode-date';date.dateTime=entry.publishedAt;date.dataset.iso=entry.publishedAt;date.textContent=formatEpisodeDate(entry.publishedAt);copy.append(date);}
-    copy.append(action);article.append(link,copy);grid.append(article);
+    addMappedInstagram(actions, entry.id, lang);
+    footer.append(action, actions);
+    copy.append(meta, heading, summary, footer);
+    if (extras.childElementCount) copy.append(extras);
+    article.append(link, copy);
+    grid.append(article);
   }
+  loadArchiveInstagramLinks(batch.map(entry => entry.id));
   shown += batch.length;
   const remaining=episodes.length-shown;
   status.dataset.es=remaining?`Mostrando ${shown} de ${episodes.length} episodios.`:`Se muestran los ${episodes.length} episodios.`;status.dataset.en=remaining?`Showing ${shown} of ${episodes.length} episodes.`:`Showing all ${episodes.length} episodes.`;status.textContent=status.dataset[lang];
@@ -183,11 +304,13 @@ loadMoreButton.addEventListener('click',renderBatch);
 document.querySelector('.language-toggle')?.addEventListener('click',()=>{
   const lang=pageLanguage();
   document.querySelectorAll('#episode-grid [data-es][data-en]').forEach(node=>{node.textContent=node.dataset[lang];});
+  document.querySelectorAll('#episode-grid .catalog-card h2').forEach(node=>{node.title=node.textContent;});
   document.querySelectorAll('#episode-grid .episode-date').forEach(node=>{node.textContent=formatEpisodeDate(node.dataset.iso);});
   document.querySelectorAll('#episode-grid .catalog-card .work-image img').forEach(img=>{const entry=allEpisodes.find(item=>item.panels.some(panel=>panel.src===img.dataset.original));if(entry)img.alt=entry.panels[0].alt[lang]||entry.panels[0].alt.es;});
   document.querySelectorAll('#episode-grid .episode-share').forEach(node=>{node.setAttribute('aria-label',lang==='en'?'Share episode':'Compartir episodio');node.title=node.getAttribute('aria-label');});
   document.querySelectorAll('#episode-grid .episode-download').forEach(node=>{node.setAttribute('aria-label',lang==='en'?'Download credited cover':'Descargar portada con firma');node.title=node.getAttribute('aria-label');});
   document.querySelectorAll('#episode-grid .episode-instagram').forEach(node=>updateEpisodeInstagramLabel(node,lang));
+  document.querySelectorAll('#episode-grid .episode-external-link').forEach(node=>updateArchiveExternalLabel(node,lang));
   syncArchiveLanguage();
 });
 const observer=new IntersectionObserver(entries=>{if(entries.some(entry=>entry.isIntersecting))renderBatch();},{rootMargin:'600px'});

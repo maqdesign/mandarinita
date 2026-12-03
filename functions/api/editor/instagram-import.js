@@ -113,6 +113,34 @@ function metadata(post) {
 }
 const FIELDS = 'id,media_type,caption,permalink,timestamp';
 
+
+/** Resolve only IDs that received a ticket from the fixed account feed. No media bytes or Meta writes. */
+export async function recoverSelectedInstagramMetadata(env, email, selections) {
+  const token = env.META_INSTAGRAM_PRODUCTION_TOKEN;
+  if (typeof token !== 'string' || !token.trim() || !env.SESSION_SECRET) {
+    return fail('meta_not_configured', 424, 'La recuperación desde Instagram todavía no está conectada.');
+  }
+  if (!Array.isArray(selections) || !selections.length || selections.length > PAGE_SIZE
+    || selections.some(selection => typeof selection?.id !== 'string' || !MEDIA_ID.test(selection.id))
+    || new Set(selections.map(selection => selection.id)).size !== selections.length) {
+    return fail('invalid_selection',400,'Selecciona las publicaciones de la página actual.');
+  }
+  const key = await tokenKey(env.SESSION_SECRET);
+  const authorized = await Promise.all(selections.map(({ id,ticket }) => validTicket(key,email,id,ticket)));
+  if (authorized.some(granted => !granted)) return fail('invalid_selection',403,'Actualiza la lista de publicaciones.');
+  const posts = [];
+  for (let offset = 0; offset < selections.length; offset += 3) {
+    const batch = await Promise.all(selections.slice(offset,offset+3).map(async ({id}) => {
+      const item = await graph(token,id,{fields:FIELDS});
+      const post = metadata(item);
+      if (!post || post.id !== id) return fail('invalid_meta_post',502,'Meta no confirmó una publicación solicitada.');
+      return post;
+    }));
+    posts.push(...batch);
+  }
+  return posts;
+}
+
 function cdnUrl(raw) {
   let url;
   try { url = new URL(raw); } catch { return invalidImage(); }
