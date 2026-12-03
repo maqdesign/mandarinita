@@ -2943,10 +2943,71 @@
     end.min=nextDay;
   }
 
-  const recoveryTools = () => import('/editor-episode-recovery.js');
+  const recoveryTools = () => import('/editor-episode-recovery.js?v=20261203-2');
   const santoDomingoToday = () => new Intl.DateTimeFormat('sv-SE', { timeZone:'America/Santo_Domingo' }).format(new Date());
 
   let webPublishOptions = {};
+  const recentInstagramPosts = new Map();
+  function rememberInstagramPost(post) {
+    if (!/^\d{1,32}$/.test(String(post?.id || ''))) return;
+    if (recentInstagramPosts.size >= 160) recentInstagramPosts.delete(recentInstagramPosts.keys().next().value);
+    recentInstagramPosts.set(String(post.id),post);
+  }
+  function matchesInstagramSource(post, id, code) {
+    const postCode = instagramPermalinkKey(post?.permalink);
+    return Boolean(id ? String(post?.id) === id && (!code || postCode === code) : code && postCode === code);
+  }
+  async function restoreOriginalInstagramDate(recovery, options, id, code, gaps) {
+    const importer = window.MandarinitaInstagramImport;
+    if (!importer || !location.origin.startsWith('https://') || (!id && !code)) return;
+    const date = $('#publish-episode-date'), note = $('#publish-episode-date-note');
+    const dialog = $('#publish-episode-dialog');
+    const active = () => dialog.open && webPublishOptions === options && !date.value;
+    if (!active()) return;
+    note.textContent = 'Buscando la fecha de la publicación original en Instagram…';
+    let cursor = '';
+    const seen = new Set();
+    const started = Date.now();
+    try {
+      for (let page = 0; page < 8 && active() && Date.now() - started < 12000 && !seen.has(cursor); page++) {
+        seen.add(cursor);
+        const batch = await importer.list(cursor);
+        const posts = Array.isArray(batch.posts) ? batch.posts : [];
+        posts.forEach(rememberInstagramPost);
+        if (!active()) return;
+        const match = posts.find(post => matchesInstagramSource(post,id,code));
+        if (match) {
+          const numberField = $('#publish-episode-number');
+          const guess = !state.instagramSource?.numberNeedsReview && recovery.suggestRecovery(match,gaps);
+          if (guess && !numberField.value) {
+            numberField.value = guess.number;
+            $('#publish-episode-number-note').textContent = 'Sugerido a partir de la publicación original. Confírmalo antes de publicar.';
+          }
+          const original = recovery.santoDomingoDate(match.publishedAt);
+          if (original) {
+            date.value = original;
+            note.textContent = 'Fecha verificada en la publicación original de Instagram.';
+            updateRetirementDateMinimum('#publish-episode-date','#publish-episode-unpublish-date');
+            return;
+          }
+          break;
+        }
+        cursor = batch.nextCursor;
+        if (!cursor) break;
+      }
+    } catch { /* Keep the field blank if the original date cannot be verified. */ }
+    if (active()) note.textContent = 'No pude verificar la fecha. Revisa la publicación original antes de continuar.';
+  }
+  function publicationBannerIsNew() {
+    const date = $('#publish-episode-date').value;
+    return !webPublishOptions.historical && !state.publishedEpisodeId && Boolean(date && date >= santoDomingoToday());
+  }
+  function refreshPublicationBannerLabel() {
+    const isNew = publicationBannerIsNew();
+    const type = isNew ? 'Nuevo episodio' : 'Episodio destacado';
+    $('#publish-home-banner-title').textContent = 'Publicar también un banner en la portada';
+    $('#publish-home-banner-help').textContent = 'Dirá «' + type + '» y mostrará la primera viñeta.';
+  }
   async function openPublishEpisodeDialog(options = {}) {
     webPublishOptions = options;
     const previewOnly = options.previewOnly === true;
@@ -2965,7 +3026,6 @@
       : 'Revisa los datos del episodio antes de publicarlo en mandarinita.art.';
     $('#publish-episode-title-es').value = state.title || '';
     $('#publish-episode-title-en').value = state.episodeTitleEn || '';
-    const historical = Boolean(state.instagramSource);
     const today = santoDomingoToday();
     let catalog, recovery;
     try {
@@ -2982,9 +3042,18 @@
     const placeholders = catalog.recoveryPlaceholders || catalog.episodes.filter(recovery.isRecoveryPlaceholder);
     const records = catalog.episodes.filter(entry => !recovery.isRecoveryPlaceholder(entry));
     const maxEpisode = Math.max(0, ...records.map(entry => recovery.episodeNumberOf(entry.episodeNumber) || 0));
-    const guessed = historical && !state.instagramSource.numberNeedsReview
-      ? recovery.suggestRecovery(state.instagramSource,recovery.historicalGaps(records,placeholders,today)) : null;
-    const original = historical ? recovery.santoDomingoDate(state.instagramSource.publishedAt) : '';
+    const gaps = recovery.historicalGaps(records,placeholders,today);
+    const imported = recovery.isInstagramRecovery(state);
+    const mediaId = /^ig-(\d{1,32})$/.exec(state.projectId || '')?.[1]
+      || (/^\d{1,32}$/.test(state.instagramSource?.mediaId || '') ? String(state.instagramSource.mediaId) : '');
+    const originalCode = instagramPermalinkKey(state.instagramSource?.permalink) || (imported
+      ? (state.editorialMetadata?.externalLinks || []).map(link => instagramPermalinkKey(link?.url)).find(Boolean) : '');
+    const remembered = [...recentInstagramPosts.values()].find(post => matchesInstagramSource(post,mediaId,originalCode));
+    const caption = state.instagramSource?.caption?.trim() || remembered?.caption?.trim() || state.title;
+    const guessed = !state.instagramSource?.numberNeedsReview ? recovery.suggestRecovery({caption},gaps) : null;
+    const historical = imported || Boolean(guessed);
+    webPublishOptions = {...options,historical,imported};
+    const original = historical ? (recovery.santoDomingoDate(state.instagramSource?.publishedAt) || recovery.santoDomingoDate(remembered?.publishedAt)) : '';
     const currentPublication = Boolean(state.publishedEpisodeId);
     const numberField = $('#publish-episode-number');
     const dateField = $('#publish-episode-date');
@@ -2992,13 +3061,13 @@
     dateField.value = (currentPublication ? state.publishedAt : null) || (historical ? original : state.publishedAt || today);
     $('#publish-episode-number-note').textContent = !historical ? 'Se sugiere el siguiente número disponible; puedes cambiarlo.'
       : currentPublication ? 'Usa el número guardado en la publicación web.'
-      : guessed?.reason === 'number' ? 'Número del texto de Instagram. Confírmalo antes de publicar.'
+      : guessed?.reason === 'number' ? 'Número identificado en el texto. Confírmalo antes de publicar.'
       : guessed ? 'Sugerido por el título del episodio que falta. Confírmalo antes de publicar.'
-      : 'No hay un número claro en Instagram. Escribe el original; no se usará el siguiente.';
+      : 'No encontré un número claro. Escribe el original; no se usará el siguiente.';
     $('#publish-episode-date-note').textContent = !historical ? ''
       : currentPublication ? 'Fecha guardada en la web.' : original
       ? 'Fecha original de Instagram, en horario de Santo Domingo.'
-      : 'Instagram no devolvió la fecha. Escribe la original.';
+      : 'No encontré la fecha original. Escríbela antes de publicar.';
     $('#publish-episode-unpublish-date').value = state.unpublishAt || '';
     updateRetirementDateMinimum('#publish-episode-date','#publish-episode-unpublish-date');
     const inferred = episodeCanvasMetadata();
@@ -3042,10 +3111,14 @@
     $('#publish-home-banner-option').style.display = previewOnly ? 'none' : '';
     $('#publish-episode-create-banner').disabled = previewOnly;
     $('#publish-episode-create-banner').checked = !previewOnly && !historical;
+    refreshPublicationBannerLabel();
     $('#publish-episode-submit').disabled = false;
     $('#publish-episode-submit').textContent = previewOnly ? (options.instagram ? 'Continuar a Instagram' : 'Terminar revisión web')
       : options.instagram ? 'Publicar en la web y continuar' : state.publishedEpisodeId ? 'Actualizar publicación' : 'Publicar episodio';
     $('#publish-episode-dialog').showModal();
+    if (imported && !currentPublication && !dateField.value && (mediaId || originalCode) && location.origin === 'https://mandarinita.art') {
+      void restoreOriginalInstagramDate(recovery,webPublishOptions,mediaId,originalCode,gaps);
+    }
   }
 
   async function submitEpisodePublication(event) {
@@ -3074,7 +3147,9 @@
     const number = Number($('#publish-episode-number').value);
     const action = date > today ? `¿Programar el #${number}, «${titleEs}», en mandarinita.art para el ${date}?`
       : `¿Publicar ahora el #${number}, «${titleEs}», en mandarinita.art con fecha ${date}?`;
-    const banner = $('#publish-episode-create-banner').checked ? ' También se activará un banner en la portada.' : '';
+    const isNewBanner = publicationBannerIsNew();
+    const banner = $('#publish-episode-create-banner').checked
+      ? ' También se activará un banner en la portada: «' + (isNewBanner ? 'Nuevo episodio' : 'Episodio destacado') + '».' : '';
     if (!window.confirm(action + banner + ' Este paso no es una prueba.')) return;
     form.dataset.pending = 'true';
     const submit = $('#publish-episode-submit');
@@ -3088,7 +3163,6 @@
       const episodeNumber = Number($('#publish-episode-number').value);
       const publishedAt = $('#publish-episode-date').value;
       const unpublishAt = $('#publish-episode-unpublish-date').value || null;
-      const isExistingPublication = Boolean(state.publishedEpisodeId);
       const title = { es: titleEs, en: titleEn };
       const idValue = state.publishedEpisodeId || `ep-${String(state.projectId || '').replace(/[^a-zA-Z0-9_-]/g, '')}`;
       const resolvedCharacters = await characterIdsFromNames($('#publish-characters').value);
@@ -3109,7 +3183,7 @@
         }
       }));
       const payload = new FormData();
-      payload.append('metadata', JSON.stringify({ id: idValue, projectId: state.projectId, episodeNumber, publishedAt, unpublishAt, title, exportTemplate: state.exportStyle || DEFAULT_EXPORT_STYLE, metadata: editorialMetadata, panels }));
+      payload.append('metadata', JSON.stringify({ id: idValue, projectId: state.projectId, episodeNumber, publishedAt, unpublishAt, title, recoveredFromInstagram: options.imported === true, exportTemplate: state.exportStyle || DEFAULT_EXPORT_STYLE, metadata: editorialMetadata, panels }));
       for (let index = 0; index < state.panels.length; index++) {
         const image = await renderPanelPng(state.panels[index], index);
         payload.append(`panel-${index + 1}`, image, `episodio-${episodeNumber}-vineta-${index + 1}.png`);
@@ -3144,19 +3218,19 @@
             return value;
           });
           const englishObjects = objects.map(value => ({ sofá: 'a sofa', sillón: 'an armchair', mueble: 'a couch', sándwich: 'a sandwich', emparedado: 'a sandwich' }[value.toLowerCase()] || value));
-          const descriptionEs = cast.length && spanishObjects.length
+          const descriptionEs = !isNewBanner ? `Vuelve a leer el episodio ${episodeNumber} de Mandarinita.` : cast.length && spanishObjects.length
             ? `${esJoin(cast.slice(0, 2))} comparten escena con ${esJoin(spanishObjects)} en una situación cotidiana con sabor Mandarinita.`
             : cast.length ? `${esJoin(cast.slice(0, 2))} protagonizan una nueva ocurrencia cotidiana muy Mandarinita.`
               : spanishObjects.length ? `${esJoin(spanishObjects)} dan pie a una situación cotidiana con una vuelta muy Mandarinita.`
                 : 'Una situación cotidiana toma un giro muy Mandarinita en esta nueva historieta.';
-          const descriptionEn = cast.length && englishObjects.length
+          const descriptionEn = !isNewBanner ? `Revisit Mandarinita episode ${episodeNumber}.` : cast.length && englishObjects.length
             ? `${enJoin(cast.slice(0, 2))} share the scene with ${enJoin(englishObjects)} in an everyday moment with a Mandarinita twist.`
             : cast.length ? `${enJoin(cast.slice(0, 2))} star in another everyday moment with a Mandarinita twist.`
               : englishObjects.length ? `${enJoin(englishObjects)} set the scene for an everyday moment with a Mandarinita twist.`
                 : 'An everyday moment takes a very Mandarinita turn in this new comic.';
           const bannerResponse = await fetch('/api/admin/banners', {
             method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ episodeBanner: { episodeId: idValue, descriptionEs, descriptionEn, isNew: !isExistingPublication } })
+            body: JSON.stringify({ episodeBanner: { episodeId: idValue, descriptionEs, descriptionEn, isNew: isNewBanner } })
           });
           const bannerResult = await bannerResponse.json().catch(() => ({}));
           if (!bannerResponse.ok) throw new Error(bannerResult.error || 'No se pudo crear el banner.');
@@ -3820,7 +3894,7 @@
         for (let page = 0; page < 8 && cursor && !seen.has(cursor); page++) {
           seen.add(cursor);
           const batch = await importer.list(cursor);
-          for (const post of batch.posts || []) if (/^\d{1,32}$/.test(String(post.id))) posts.set(String(post.id),post);
+          for (const post of batch.posts || []) if (/^\d{1,32}$/.test(String(post.id))) { posts.set(String(post.id),post); rememberInstagramPost(post); }
           cursor = batch.nextCursor;
           const found = (batch.posts || []).some(post => recover?.(post,gaps)?.number === number);
           if (found) break;
@@ -4016,7 +4090,7 @@
         ]);
         if (result.status === 'rejected') throw result.reason;
         if (result.value) {
-          for (const post of result.value.posts || []) if (/^\d{1,32}$/.test(String(post.id))) posts.set(String(post.id),post);
+          for (const post of result.value.posts || []) if (/^\d{1,32}$/.test(String(post.id))) { posts.set(String(post.id),post); rememberInstagramPost(post); }
           cursor = result.value.nextCursor;
           hasLoaded = true;
         }
@@ -4164,7 +4238,10 @@
     $('#publish-episode-close').onclick = () => $('#publish-episode-dialog').close();
     $('#publish-episode-cancel').onclick = () => $('#publish-episode-dialog').close();
     $('#publish-episode-form').addEventListener('submit', submitEpisodePublication);
-    $('#publish-episode-date').addEventListener('change',()=>updateRetirementDateMinimum('#publish-episode-date','#publish-episode-unpublish-date'));
+    $('#publish-episode-date').addEventListener('change',()=>{
+      updateRetirementDateMinimum('#publish-episode-date','#publish-episode-unpublish-date');
+      refreshPublicationBannerLabel();
+    });
     $('#publish-episode-dialog').addEventListener('cancel', event => { if ($('#publish-episode-form').dataset.pending === 'true') event.preventDefault(); });
     $('#manage-episode-date').addEventListener('change',()=>updateRetirementDateMinimum('#manage-episode-date','#manage-episode-unpublish-date'));
     $('#export-preview-dialog').addEventListener('close',closeExportPreview);

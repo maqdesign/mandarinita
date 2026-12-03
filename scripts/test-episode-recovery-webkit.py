@@ -14,17 +14,26 @@ HISTORICAL = {'id':'8900','caption':'🍊 Ep. 89 - ¿Persiguiendo tus sueños o 
 UNKNOWN = {**HISTORICAL,'id':'9900','caption':'Una publicación sin número','permalink':'https://www.instagram.com/p/fixture99/','publishedAt':None}
 ARCHIVE = [{'id':f'ep-{n}', 'episodeNumber':n, 'status':'published', 'type':'comic', 'complete':True,'title':{'es':f'Episodio {n}'}} for n in range(1,106) if n != 89]
 CATALOG = {'episodes':ARCHIVE,'recoveryPlaceholders':[{'episodeNumber':89,'title':{'es':'¿Persiguiendo tus sueños o ellos a ti?'}}]}
+LEGACY_POST = {**HISTORICAL,'id':'7600','caption':'STOP!', 'permalink':'https://www.instagram.com/p/fixture76/', 'publishedAt':'2021-11-15T03:20:00Z'}
+LEGACY_PROJECT = {'projectId':'ig-7600','title':'STOP!','schemaVersion':1,'status':'review','contentType':'episode',
+                  'format':'portrait','exportStyle':'bleed','pageHeight':750,'createdAt':1796303000000,'updatedAt':1796303000000,
+                  'panels':[{'id':'legacy-panel','items':[{'id':'legacy-photo','type':'image','category':'instagram',
+                    'src':'data:image/png;base64,'+PHOTO,'x':0,'y':0,'w':600,'h':750}]}]}
 
 def run(browser, width):
     context = browser.new_context(viewport={'width':width,'height':860},has_touch=width<1000,service_workers='block')
     pages, writes, errors = [], [], []
+    legacy_ready = False
     def route(r):
         u, method = urlparse(r.request.url), r.request.method
         if u.scheme in ('blob','data'): return r.continue_()
         if u.hostname != 'mandarinita.art': return r.abort()
         if method != 'GET': writes.append((method,u.path))
         if u.path == '/api/auth/session': return r.fulfill(json={'configured':False,'user':None})
-        if u.path == '/api/editor/episodes': return r.fulfill(json=CATALOG)
+        if u.path == '/api/editor/episodes':
+            older = {'episodes':[e for e in ARCHIVE if e['episodeNumber']!=76],
+                     'recoveryPlaceholders':CATALOG['recoveryPlaceholders']+[{'episodeNumber':76,'title':{'es':'STOP!'}}]}
+            return r.fulfill(json=older if legacy_ready else CATALOG)
         if u.path == '/api/editor/instagram-links': return r.fulfill(json={'links':[]})
         if u.path == '/api/editor/instagram-links-sync': return r.fulfill(json={'ok':True})
         if u.path == '/api/editor/instagram-import':
@@ -35,6 +44,8 @@ def run(browser, width):
                 return r.fulfill(json={'post':post,'images':[{'mime':'image/png','body':PHOTO}]})
             cursor = q.get('cursor',[''])[0]
             pages.append(cursor)
+            if legacy_ready:
+                return r.fulfill(json={'posts':[LEGACY_POST] if cursor=='older' else [UNKNOWN],'nextCursor':None if cursor=='older' else 'older'})
             return r.fulfill(json={'posts':[HISTORICAL] if cursor=='older' else [UNKNOWN],'nextCursor':None if cursor=='older' else 'older'})
         if u.path.startswith('/api/') or method != 'GET': return r.fulfill(status=503,json={'error':'Synthetic fixture'})
         p = ROOT/('editor.html' if u.path=='/editor' else u.path.strip('/'))
@@ -76,6 +87,31 @@ def run(browser, width):
     expect(page.locator('#publish-episode-number')).to_have_value('')
     expect(page.locator('#publish-episode-date')).to_have_value('')
     assert not page.locator('#publish-episode-form').evaluate('(el)=>el.checkValidity()')
+    page.locator('#publish-episode-cancel').click()
+    page.evaluate('''p => {
+      const indexKey = 'mandarinita-editor-projects-v1';
+      const old = JSON.parse(localStorage.getItem(indexKey) || '[]');
+      localStorage.setItem(indexKey,JSON.stringify([...old,{id:p.projectId,title:p.title,status:p.status,contentType:p.contentType,updatedAt:p.updatedAt,createdAt:p.createdAt}]));
+      localStorage.setItem('mandarinita-editor-project-v1:'+p.projectId,JSON.stringify(p));
+    }''',LEGACY_PROJECT)
+    legacy_ready = True
+    page.locator('#back-home').evaluate('(button)=>button.click()')
+    page.get_by_role('button',name='Abrir STOP!').click()
+    web_review()
+    expect(page.locator('#publish-episode-number')).to_have_value('76')
+    expect(page.locator('#publish-episode-date')).to_have_value('2021-11-14')
+    expect(page.locator('#publish-episode-date-note')).to_contain_text('Fecha verificada en la publicación original')
+    expect(page.locator('#publish-home-banner-help')).to_contain_text('Episodio destacado')
+    expect(page.locator('#publish-episode-create-banner')).not_to_be_checked()
+    page.locator('#publish-episode-title-en').fill('Stop!')
+    page.locator('#publish-episode-create-banner').check()
+    confirmations = []
+    def decline(dialog):
+        confirmations.append(dialog.message)
+        dialog.dismiss()
+    page.on('dialog',decline)
+    page.locator('#publish-episode-submit').click()
+    assert len(confirmations)==1 and all(value in confirmations[0] for value in ('#76','2021-11-14','Episodio destacado')),confirmations
     assert not [path for _,path in writes if path in ('/api/published-episodes','/api/admin/banners','/instagram-qa')], writes
     assert not errors, errors
     context.close()
@@ -84,5 +120,5 @@ with sync_playwright() as pw:
     b = pw.webkit.launch(executable_path=os.environ.get('WEBKIT_EXECUTABLE'))
     for width in (390,820,1440):
         run(b,width)
-    print('PASS: mobile/tablet/desktop. Locate #89 in older posts, import & review original date/number, leave ambiguous numbers blank; no publishing.')
+    print('PASS: mobile/tablet/desktop. Locate #89 in older posts, import & review original date/number, leave ambiguous numbers blank; legacy #76 restores verified date and previews Featured; no publishing.')
     b.close()

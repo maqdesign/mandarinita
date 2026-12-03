@@ -81,4 +81,28 @@ now='2026-12-05T04:00:00.000Z';
 assert.equal(await isListed(),false);
 assert.equal((await panel()).status,404);
 assert.equal(active(featured, Date.now()),false);
-console.log('PASS: scheduled catalog, panel and banner eligibility, including retirement, use Santo Domingo midnight. No real writes.');
+assert.equal(featured.fields['hero.eyebrow'].es,'Nuevo episodio');
+assert.equal(featured.fields['hero.isNew'].es,'true');
+async function checkFeatured(projectId, date, explicitRecovery) {
+  const id = 'ep-' + projectId;
+  const importForm = new FormData();
+  importForm.set('metadata',JSON.stringify({...manifest,id,projectId,episodeNumber: projectId==='ig-7600' ? 76 : projectId==='legacy-fix' ? 75 : 73,
+    publishedAt:date,unpublishAt:null,recoveredFromInstagram:explicitRecovery}));
+  importForm.set('panel-1',form.get('panel-1'));
+  const ep = await episode.onRequestPost(context('/api/published-episodes','POST',importForm));
+  assert.equal(ep.status,200,await ep.clone().text());
+  const posted = await banner.onRequestPost(context('/api/admin/banners','POST',JSON.stringify({episodeBanner:{
+    episodeId:id,isNew:true,descriptionEs:'Una nueva historieta',descriptionEn:'New comic'
+  }})));
+  assert.equal(posted.status,201,await posted.clone().text());
+  const f = (await posted.json()).banner.fields;
+  assert.equal(f['hero.eyebrow'].es,'Episodio destacado');
+  assert.equal(f['hero.eyebrow'].en,'Featured episode');
+  assert.equal(f['hero.isNew'].es,'false');
+  assert.match(f['hero.description'].es,/^Vuelve a leer/);
+  assert.match(f['hero.description'].en,/^Revisit/);
+}
+await checkFeatured('ig-7600','2026-12-05',false); // Legacy ID overrides even today's date.
+await checkFeatured('legacy-fix','2026-12-05',true);
+await checkFeatured('older-original','2022-08-13',false);
+console.log('PASS: episode scheduling and retirement; recovered and backdated banners are featured, not premieres. No real writes.');

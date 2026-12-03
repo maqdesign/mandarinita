@@ -178,12 +178,21 @@ async function createEpisodeBanner(context, db, input) {
   const firstPanel = manifest.panels[0];
   const altEs = String(firstPanel?.alt?.es || titleEs || `Episodio ${episodeNumber}`).slice(0, 300);
   const altEn = String(firstPanel?.alt?.en || titleEn || `Episode ${episodeNumber}`).slice(0, 300);
-  const descriptionEs = String(input.descriptionEs || `Una nueva historieta de Mandarinita, episodio ${episodeNumber}.`).trim().slice(0, 420);
-  const descriptionEn = String(input.descriptionEn || `A new Mandarinita comic, episode ${episodeNumber}.`).trim().slice(0, 420);
+  const today = new Intl.DateTimeFormat('sv-SE', {timeZone:'America/Santo_Domingo'}).format(new Date());
+  const isNew = input.isNew === true && manifest.recoveredFromInstagram !== true
+    && !/^ig-\d{1,32}$/.test(manifest.projectId || '') && Boolean(manifest.publishedAt && manifest.publishedAt >= today);
+  // Old clients may still send premiere copy for a recovered or backdated issue.
+  const allowDescription = input.isNew !== true || isNew;
+  const descriptionEs = String((allowDescription && input.descriptionEs) || (isNew
+    ? 'Una nueva historieta de Mandarinita, episodio ' + episodeNumber + '.'
+    : 'Vuelve a leer el episodio ' + episodeNumber + ' de Mandarinita.')).trim().slice(0, 420);
+  const descriptionEn = String((allowDescription && input.descriptionEn) || (isNew
+    ? 'A new Mandarinita comic, episode ' + episodeNumber + '.'
+    : 'Revisit Mandarinita episode ' + episodeNumber + '.')).trim().slice(0, 420);
   const startsAt = manifest.publishedAt ? `${manifest.publishedAt}T04:00:00.000Z` : '';
   const endsAt = manifest.unpublishAt ? `${manifest.unpublishAt}T04:00:00.000Z` : '';
   const fields = {
-    'hero.eyebrow': { es: input.isNew ? 'Nuevo episodio' : 'Episodio destacado', en: input.isNew ? 'New episode' : 'Featured episode' },
+    'hero.eyebrow': { es: isNew ? 'Nuevo episodio' : 'Episodio destacado', en: isNew ? 'New episode' : 'Featured episode' },
     'hero.title.first': { es: `Episodio ${episodeNumber}`, en: `Episode ${episodeNumber}` },
     'hero.title.second': { es: titleEs, en: titleEn },
     'hero.description': { es: descriptionEs, en: descriptionEn },
@@ -195,7 +204,7 @@ async function createEpisodeBanner(context, db, input) {
     'hero.episode': { es: episodeId, en: episodeId },
     'hero.mediaStyle': { es: 'straight', en: 'straight' },
     'hero.mediaShadow': { es: 'lifted', en: 'lifted' },
-    'hero.isNew': { es: String(Boolean(input.isNew)), en: String(Boolean(input.isNew)) },
+    'hero.isNew': { es: String(isNew), en: String(isNew) },
     'hero.stickers': { es: '[]', en: '[]' },
     'hero.startAt': { es: startsAt, en: startsAt },
     'hero.endAt': { es: endsAt, en: endsAt }

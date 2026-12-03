@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {santoDomingoDate, historicalGaps, suggestRecovery, isRecoveryPlaceholder} from '../editor-episode-recovery.js';
+import {santoDomingoDate, historicalGaps, suggestRecovery, isRecoveryPlaceholder, isInstagramRecovery} from '../editor-episode-recovery.js';
 import {onRequestPost} from '../functions/api/published-episodes.js';
 import {onRequestGet} from '../functions/api/editor/episodes.js';
 import {makeSessionCookie} from '../functions/_lib/session.js';
@@ -13,6 +13,11 @@ const archive = [published(1), ...Array.from({length:99},(_,i) => i+2).filter(n=
 const gaps = historicalGaps(archive,[stub], '2026-12-03');
 assert.deepEqual(gaps.map(v=>v.number),[89,97]);
 assert.equal(isRecoveryPlaceholder(stub),true);
+assert.equal(isInstagramRecovery({projectId:'ig-7600'}),true);
+const legacy = {projectId:'copied',panels:[{items:[{type:'image',category:'instagram'}]}]};
+assert.equal(isInstagramRecovery(legacy),false);
+assert.equal(isInstagramRecovery({...legacy,editorialMetadata:{externalLinks:[{url:'https://www.instagram.com/p/test/'}]}}),true);
+assert.deepEqual(suggestRecovery({caption:'STOP!'},[{number:76,title:{es:'STOP!'}}]),{number:76,reason:'title'});
 assert.equal(isRecoveryPlaceholder({...stub,status:'unpublished'}),false);
 assert.equal(santoDomingoDate('2022-08-14T03:20:00+0000'),'2022-08-13');
 assert.equal(santoDomingoDate('2022-08-14T04:00:00Z'),'2022-08-14');
