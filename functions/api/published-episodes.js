@@ -1,5 +1,6 @@
 import { authorizeProjectRequest, isValidProjectId } from '../_lib/projects.js';
 import { json } from '../_lib/session.js';
+import { isRecoveryPlaceholder } from '../../editor-episode-recovery.js';
 
 const PREFIX = 'published/episodes/';
 const OVERRIDES_PREFIX = `${PREFIX}overrides/`;
@@ -167,7 +168,12 @@ export async function onRequestPost(context) {
     const catalogResponse = await fetch(new URL('/episodes.json', request.url), { headers: { Accept: 'application/json' }, cf: { cacheTtl: 60 } });
     if (!catalogResponse.ok) throw new Error('Static episode catalog unavailable');
     const catalog = await catalogResponse.json();
-    if (catalog.episodes?.some(record => record.id !== id && Number(record.episodeNumber) === episodeNumber)) {
+    if (!Array.isArray(catalog.episodes)) throw new Error('Invalid static episode catalog');
+    const staticConflicts = catalog.episodes.filter(record => record.id !== id && Number(record.episodeNumber) === episodeNumber);
+    // A private, incomplete review stub is not a published issue. Keep it intact,
+    // but allow the complete replacement unless an editor has promoted the stub.
+    const overrides = staticConflicts.some(isRecoveryPlaceholder) ? await listOverrides(bucket) : [];
+    if (staticConflicts.some(record => !isRecoveryPlaceholder(record) || overrides.some(entry => entry.id === record.id))) {
       return json({ error: `El episodio ${episodeNumber} ya existe en el archivo. Elige otro número.` }, 409);
     }
   } catch {
