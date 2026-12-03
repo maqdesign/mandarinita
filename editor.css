@@ -1050,7 +1050,7 @@ dialog.publish-channels{width:min(460px,94vw);max-width:none;padding:0;border:1p
 .speech-library-items button span{white-space:nowrap;font-size:10px;overflow-wrap:normal}
 @media(max-width:640px){.speech-library-items{grid-template-columns:repeat(5,minmax(0,1fr))}}
 @media(max-width:360px){.speech-library-items{grid-template-columns:repeat(3,minmax(0,1fr))}}
-.placed.bubble textarea{min-height:24px;max-height:100%;line-height:1.2}
+.placed.bubble textarea{display:block;box-sizing:border-box;padding:0;min-height:0;max-height:none;line-height:1.2;overflow:hidden;white-space:pre-wrap;overflow-wrap:anywhere;letter-spacing:0!important;user-select:text;touch-action:manipulation}
 /* Matching nib, colour and eraser controls for episodes and editable pieces. */
 .ink-controls{flex:none;min-width:0;color:var(--ink);font-size:11px}
 .ink-settings-label{display:flex;align-items:center;justify-content:center;gap:3px;cursor:pointer;min-height:32px;padding:3px 7px;border:1px solid var(--line);border-radius:6px;list-style:none;white-space:nowrap}
@@ -1451,3 +1451,52 @@ dialog.publish-channels{width:min(460px,94vw);max-width:none;padding:0;border:1p
 .asset-card .asset-drag-grip{display:grid;place-items:center;position:absolute;inset:4px 4px auto auto;width:32px;height:28px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink);cursor:grab;touch-action:none}
 .asset-card .asset-drag-grip .ui-icon{width:16px;height:16px}
 .stage-wrap.drawing-active.pencil-only .artboard-canvas .placed :is(.move-handle,.resize-handle){pointer-events:auto}
+
+/* Stable touch targets at canvas zoom without oversized painted handles. */
+.artboard-canvas .placed :is(.move-handle,[data-resize-axis]){
+  --handle-hit:calc(44px / var(--artboard-scale, 1));
+  width:var(--handle-hit);height:var(--handle-hit);padding:0;
+  border:0;background:transparent;box-shadow:none;
+}
+.artboard-canvas .placed [data-resize-axis]::after,
+.artboard-canvas .placed .move-handle::before{
+  content:"";position:absolute;pointer-events:none;display:block;
+  top:50%;left:50%;transform:translate(-50%,-50%);
+  background:var(--orange);border:1px solid var(--surface);border-radius:999px;
+}
+.artboard-canvas .placed .move-handle{
+  top:calc(-12px / var(--artboard-scale, 1));left:calc(-12px / var(--artboard-scale, 1));
+  transform:translate(-50%,-50%);
+}
+.artboard-canvas .placed .move-handle::before{
+  width:calc(23px / var(--artboard-scale, 1));height:calc(23px / var(--artboard-scale, 1));
+}
+.artboard-canvas .placed .move-handle .ui-icon{
+  position:relative;width:calc(13px / var(--artboard-scale, 1));height:calc(13px / var(--artboard-scale, 1));
+}
+.artboard-canvas .placed [data-resize-axis]::after{
+  width:calc(10px / var(--artboard-scale, 1));height:calc(10px / var(--artboard-scale, 1));
+}
+.artboard-canvas .placed [data-resize-axis="corner"]{
+  bottom:0;right:0;transform:translate(50%,50%);cursor:nwse-resize;
+}
+.artboard-canvas .placed [data-resize-axis="width"]{
+  top:50%;bottom:auto;right:calc(-24px / var(--artboard-scale, 1));
+  transform:translate(50%,-50%);cursor:ew-resize;z-index:6;
+}
+.artboard-canvas .placed [data-resize-axis="width"]::after{left:23%;width:calc(7px / var(--artboard-scale, 1));height:calc(15px / var(--artboard-scale, 1))}
+.artboard-canvas .placed [data-resize-axis="height"]{
+  left:50%;right:auto;bottom:calc(-24px / var(--artboard-scale, 1));
+  transform:translate(-50%,50%);cursor:ns-resize;z-index:6;
+}
+.artboard-canvas .placed [data-resize-axis="height"]::after{top:23%;width:calc(15px / var(--artboard-scale, 1));height:calc(7px / var(--artboard-scale, 1))}
+.artboard-canvas .placed :is(.move-handle,[data-resize-axis]):focus-visible{outline:2px solid var(--green);outline-offset:-2px;border-radius:999px}
+/* Keep a selected handle hittable at the seam with a neighbouring viñeta. */
+.stage .artboard-wrap.active:has(.placed.selected [data-resize-axis]:not([hidden])){z-index:9!important}
+/* Shadows are artwork, never independent hit targets or resize handles. */
+.placed > .object-shadow{position:absolute;left:50%;top:50%;transform-origin:0 0;z-index:-1;pointer-events:none;background:0 0/100% 100% no-repeat}
+.object-shadow-controls{padding-block:.55rem;border-block:1px solid var(--line)}
+.object-shadow-controls label{font-weight:600;color:var(--ink)}
+.object-shadow-controls select{min-height:38px}
+@media(max-width:820px){.object-shadow-controls select{min-height:44px}}
+.object-shadow-controls input[type=range]{accent-color:var(--orange)}
