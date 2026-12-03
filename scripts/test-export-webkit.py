@@ -34,6 +34,27 @@ with sync_playwright() as pw:
    return r.fulfill(status=404,body='Missing fixture')
   ctx.route('**/*',route)
   page=ctx.new_page();page.on('pageerror',lambda e:errors.append(str(e)))
+  page.add_init_script("""(() => {
+    window.exportsSeen = [];
+    const proto = CanvasRenderingContext2D.prototype;
+    const records = new WeakMap();
+    const rec = canvas => { if (!records.has(canvas)) records.set(canvas,{logos:0,attribution:[]});return records.get(canvas) };
+    const draw = proto.drawImage;
+    proto.drawImage = function(img, ...args) {
+      if (img?.src?.endsWith('/assets/mandarinita-logo.svg')) rec(this.canvas).logos++;
+      return draw.call(this,img,...args);
+    };
+    const fill = proto.fillText;
+    proto.fillText = function(txt,...args) {
+      if (String(txt).startsWith('© ')) rec(this.canvas).attribution.push(txt);
+      return fill.call(this,txt,...args);
+    };
+    const blob = HTMLCanvasElement.prototype.toBlob;
+    HTMLCanvasElement.prototype.toBlob = function(...args) {
+      if (this.width >= 1080) window.exportsSeen.push(rec(this));
+      return blob.apply(this,args);
+    };
+  })()""")
   page.goto('https://mandarinita.art/editor')
   page.locator('#new-project').click()
   if page.locator('[data-content-type="episode"]').is_visible():page.locator('[data-content-type="episode"]').click()
@@ -46,13 +67,17 @@ with sync_playwright() as pw:
   for fmt,style in loops:
    for selector,v in [('#export-preset',fmt),('#export-style',style)]:
     page.locator(selector).evaluate('(e,v)=>{e.value=v;e.dispatchEvent(new Event("change"))}',v)
+   page.evaluate('window.exportsSeen.length=0')
    page.locator('#preview-export').evaluate('(e)=>e.click()')
    cards=page.locator('#export-preview-pages img')
    cards.last.wait_for()
    page.wait_for_function("Array.from(document.querySelectorAll('#export-preview-pages img')).every(i=>i.complete&&i.naturalWidth)")
    size=cards.first.evaluate('(i)=>[i.naturalWidth,i.naturalHeight]')
    assert size=={'portrait':[1080,1350],'square':[1080,1080],'web':[1200,800]}[fmt], (fmt,size)
-   for suffix,im in [('first',cards.first),('last',cards.last)]:
+   assert page.evaluate('window.exportsSeen.length') == cards.count()
+   for item in page.evaluate('window.exportsSeen'):
+    assert item['logos']==1 and len(item['attribution'])==1,(fmt,style,item)
+   for index,im in enumerate(cards.all()):
     if style=='bleed':
      pixels=im.evaluate("""i=>{
       const c=document.createElement('canvas'); c.width=i.naturalWidth; c.height=i.naturalHeight;
@@ -61,9 +86,16 @@ with sync_playwright() as pw:
       let n=0; for(let j=0;j<data.length;j+=4) if(data[j]>244&&data[j+1]>232&&data[j+1]<254&&data[j+2]>190&&data[j+2]<229)n++;
       return n;
      }""")
-     assert (pixels>100 if suffix=='last' else pixels<100),(fmt,suffix,pixels)
+     assert pixels>100,(fmt,index,pixels)
    if out and style=='bleed' and fmt=='portrait':
     page.screenshot(path=str(out/(label+'-editor.png')))
+   if fmt=='portrait' and style=='bleed':
+    page.locator('#export-preview-meta').click()
+    choices=page.locator('.channel-options button')
+    assert choices.count()==4
+    assert all(btn.locator('svg').count()==1 and btn.is_visible() for btn in choices.all())
+    assert 'No se programa' in choices.nth(2).inner_text()
+    page.locator('#publish-channels-close').click()
    page.locator('#export-preview-close').click()
   assert not errors,errors
   assert not any(w in ['/api/published-episodes','/instagram-qa','/api/admin/banners'] for w in writes),writes
