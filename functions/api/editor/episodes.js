@@ -81,6 +81,7 @@ function editableRecord(record, override = null, source = 'catalog') {
     publishedAt,
     unpublishAt,
     type: record.type || 'comic',
+    complete: record.complete === true,
     panelCount: record.panels?.length || 0,
     thumbnail: record.panels?.[0]?.src || record.panels?.[0]?.asset || '',
     characters: metadata.characters || record.characters || [],

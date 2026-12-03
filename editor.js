@@ -3201,6 +3201,34 @@
     const dateFormat = new Intl.DateTimeFormat('es-DO',{dateStyle:'medium',timeZone:'America/Santo_Domingo'});
     const linksPath = '/api/editor/instagram-links';
     const posts = new Map();
+    const syncedSelections = new Map();
+    const filters = $('#ig-import-filters'), filterCount = $('#ig-import-filter-count');
+    const cloudDrafts = new Map();
+    let filter = 'all';
+    const icons = {
+      linked:'<path d="M10 13a4 4 0 0 0 6 .5l3.5-3.5a4 4 0 0 0-5.7-5.7L12 6m0 12-1.8 1.7a4 4 0 0 1-5.7-5.7L8 10.5a4 4 0 0 1 6 .5"/>',
+      pending:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+      draft:'<path d="M12 20H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v5M7 8h10M7 12h6m3 6 4-4 2 2-4 4-3 1z"/>',
+      review:'<circle cx="12" cy="12" r="9"/><path d="M12 7.5v5M12 16h.01"/>',
+      detached:'<path d="m9 15-2 2a3.5 3.5 0 0 1-5-5l2.5-2.5m10 0 2-2a3.5 3.5 0 0 1 5 5L19 15m-5-9V3M10 21v-3"/>'
+    };
+    function filterIcon(name) {
+      if (!icons[name]) return svgIcon(name);
+      return `<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${icons[name]}</svg>`;
+    }
+    const filterOptions = [
+      ['all','Todos','grid'],['unlinked','Sin enlace','detached'],['linked','Enlazados','linked'],['to-import','Por traer','download']
+    ];
+    const filterButtons = new Map(filterOptions.map(([key,label,icon]) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'ig-import-filter';
+      button.innerHTML = filterIcon(icon) + '<span>' + label + '</span>';
+      button.dataset.filter = key;
+      button.onclick = () => { if (!busy) { filter = key; render(); } };
+      return [key,button];
+    }));
+    filters.querySelector('[role="group"]').append(...filterButtons.values());
     let cursor, busy = false, episodes = [], links = [], compare = null, hasLoaded = false;
 
     function make(tag, css, content) {
@@ -3218,7 +3246,8 @@
       busy = value;
       close.disabled = more.disabled = retry.disabled = value;
       list.setAttribute('aria-busy', String(value));
-      list.querySelectorAll('button,select').forEach(control => { control.disabled = value; });
+      list.querySelectorAll('button,select,input[type=search]').forEach(control => { control.disabled = value; });
+      for (const [key,button] of filterButtons) button.disabled = value || (!compare && key !== 'all');
     }
     async function read(path, options = {}) {
       const response = await fetch(path,{credentials:'same-origin',cache:'no-store',redirect:'error',...options});
@@ -3236,6 +3265,31 @@
       episodes = catalog.episodes.filter(episode => !episode.archiveListHidden && /^ep-[A-Za-z0-9_-]{1,96}$/.test(episode.id || ''));
       links = recorded.links;
       compare = matcher.matchInstagramEpisodes;
+    }
+    async function syncVisiblePublicLinks(items) {
+      // The service verifies ownership and the signed selection, then computes the
+      // public matches itself. Never send draft data or client-invented permalinks.
+      const now = Date.now();
+      const selections = (items || [])
+        .filter(post => /^\d{1,32}$/.test(String(post.id)) && typeof post.ticket === 'string' &&
+          now - (syncedSelections.get(String(post.id)) || 0) > 15*60*1000)
+        .slice(0,12).map(post => ({id:String(post.id),ticket:post.ticket}));
+      if (!selections.length) return;
+      try {
+        const result = await read('/api/editor/instagram-links-sync',{
+          method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({selections})
+        });
+        if (result.ok !== true) return;
+        for (const {id} of selections) syncedSelections.set(id,now);
+        for (const [id,at] of syncedSelections) if (now-at>15*60*1000) syncedSelections.delete(id);
+      } catch { /* Private review still works; retry on the next list load. */ }
+    }
+    async function loadDraftIndex() {
+      if (!cloudUser) return;
+      try {
+        const data = await read('/api/projects');
+        for (const entry of data.projects || []) if (/^ig-\d{1,32}$/.test(entry.id)) cloudDrafts.set(entry.id,entry.status || 'draft');
+      } catch { /* The local draft index is still available. */ }
     }
     function episodeName(episode) {
       const title = typeof episode.title === 'string' ? episode.title : episode.title?.es || episode.title?.en;
@@ -3345,7 +3399,7 @@
         status.textContent = decision === 'linked' ? 'Vínculo guardado. No se modificó ninguna publicación.' : 'Vínculo retirado. No se modificó ninguna publicación.';
       } catch (error) { status.textContent = error.message || 'No se pudo guardar el vínculo.'; }
       finally { pending(false); }
-      if (rowId) document.getElementById(rowId)?.focus({preventScroll:true});
+      if (rowId) (document.getElementById(rowId) || filterButtons.get(filter))?.focus({preventScroll:true});
     }
     function makeReview(post, match, isAmbiguous, eligible) {
       const details = make('details','ig-import-review');
@@ -3361,22 +3415,101 @@
         form.append(make('p','','Hay más de una coincidencia posible. Abre el original antes de elegir.'));
       }
       if (!isManual && eligible.length) {
-        const label = make('label','','Episodio del catálogo');
-        const select = make('select'); select.name = 'episode'; select.required = true;
-        select.add(new Option('Selecciona un episodio',''));
-        // Populate long catalogues only when this row is expanded.
-        details.addEventListener('toggle', () => {
-          if (!details.open || select.options.length > 1) return;
-          for (const episode of eligible) select.add(new Option(episodeName(episode),episode.id));
-          if (match) select.value = match.episode.id;
+        const LIMIT = 12;
+        const searchBox = make('div','ig-import-episode-picker');
+        const searchId = 'ig-import-episode-query-' + post.id;
+        const label = make('label','','Buscar episodio');
+        label.htmlFor = searchId;
+        const query = make('input','ig-import-episode-query');
+        query.id = searchId; query.type = 'search'; query.maxLength = 120;
+        query.placeholder = 'Número o título'; query.autocomplete = 'off';
+        query.setAttribute('autocapitalize','none'); query.setAttribute('enterkeyhint','search');
+        const clear = makeButton('Limpiar','button ig-import-episode-clear',() => resetQuery());
+        clear.setAttribute('aria-label','Limpiar búsqueda');
+        const queryRow = make('div','ig-import-episode-query-row'); queryRow.append(query,clear);
+        const feedback = make('p','ig-import-episode-feedback');
+        feedback.id = searchId + '-feedback'; feedback.setAttribute('role','status');
+        query.setAttribute('aria-describedby',feedback.id);
+        const results = make('ul','ig-import-episode-results');
+        results.setAttribute('aria-label','Episodios encontrados');
+        const choice = make('p','ig-import-episode-choice');
+        choice.id = searchId + '-choice'; choice.setAttribute('role','status');
+        const submit = make('button','button ig-import-save-link','Guardar vínculo'); submit.type = 'submit';
+        submit.setAttribute('aria-describedby',choice.id);
+        searchBox.append(label,queryRow,feedback,results,choice);
+        form.append(searchBox,submit);
+
+        let selected = null, index;
+        const tokens = input => String(input || '').normalize('NFD').replace(/\p{M}/gu,'')
+          .toLocaleLowerCase('es').match(/[\p{L}\p{N}]+/gu) || [];
+        const matchesQuery = () => {
+          index ||= eligible.map(episode => ({
+            episode, number:String(episode.episodeNumber || ''),
+            words:tokens([episode.episodeNumber, typeof episode.title === 'string' ? episode.title
+              : [episode.title?.es,episode.title?.en].filter(Boolean).join(' ')].filter(Boolean).join(' '))
+          }));
+          const terms = tokens(query.value).filter(word => !['episodio','episode','ep'].includes(word));
+          const candidates = index.filter(entry => terms.every(term => entry.words.some(word => word.includes(term))));
+          if (terms.length === 1 && /^\d+$/.test(terms[0])) {
+            candidates.sort((a,b) => Number(b.number === terms[0]) - Number(a.number === terms[0]));
+          }
+          return candidates;
+        };
+        function setSelection(episode) {
+          selected = episode;
+          choice.textContent = selected ? 'Seleccionado: ' + episodeName(selected) : 'Selecciona un resultado para guardar.';
+          submit.setAttribute('aria-disabled',String(!selected));
+          results.querySelectorAll('button').forEach(button => {
+            button.setAttribute('aria-pressed',String(button.dataset.episodeId === selected?.id));
+          });
+        }
+        function drawResults() {
+          const candidates = matchesQuery();
+          clear.hidden = !query.value; results.hidden = !candidates.length;
+          feedback.textContent = !candidates.length ? 'No hay episodios para esa búsqueda.'
+            : candidates.length > LIMIT ? `Mostrando ${LIMIT} de ${candidates.length}. Escribe más para acotar.`
+            : candidates.length === 1 ? '1 episodio encontrado.' : `${candidates.length} episodios encontrados.`;
+          results.replaceChildren();
+          for (const {episode} of candidates.slice(0,LIMIT)) {
+            const row = make('li');
+            const button = makeButton(episodeName(episode),'ig-import-episode-result',() => {
+              if (busy) return;
+              setSelection(episode); submit.focus();
+            });
+            button.dataset.episodeId = episode.id;
+            button.setAttribute('aria-pressed',String(episode.id === selected?.id));
+            row.append(button); results.append(row);
+          }
+        }
+        function resetQuery() {
+          query.value = ''; setSelection(null); drawResults(); query.focus({preventScroll:true});
+        }
+        setSelection(null);
+        details.addEventListener('toggle',() => { if (details.open && !index) drawResults(); });
+        query.addEventListener('input',() => { setSelection(null); drawResults(); });
+        query.addEventListener('keydown',event => {
+          if (event.isComposing) return;
+          if (event.key === 'Escape' && query.value) { event.preventDefault(); event.stopPropagation(); resetQuery(); return; }
+          if (!['ArrowDown','Enter'].includes(event.key)) return;
+          event.preventDefault();
+          const buttons = results.querySelectorAll('button');
+          if (event.key === 'Enter' && buttons.length === 1) buttons[0].click();
+          else buttons[0]?.focus();
         });
-        label.append(select);
-        const submit = make('button','button','Guardar vínculo'); submit.type = 'submit';
-        form.append(label,submit);
+        results.addEventListener('keydown',event => {
+          const buttons = [...results.querySelectorAll('button')], i = buttons.indexOf(event.target);
+          if (i < 0 || !['ArrowDown','ArrowUp','Home','End','Escape'].includes(event.key)) return;
+          event.preventDefault();
+          if (event.key === 'Escape') { event.stopPropagation(); query.focus(); return; }
+          if (event.key === 'ArrowUp' && i === 0) { query.focus(); return; }
+          const next = event.key === 'Home' ? 0 : event.key === 'End' ? buttons.length - 1
+            : Math.max(0,Math.min(buttons.length - 1,i + (event.key === 'ArrowDown' ? 1 : -1)));
+          buttons[next]?.focus();
+        });
         form.onsubmit = event => {
           event.preventDefault();
-          const episode = eligible.find(entry => entry.id === select.value);
-          if (episode) saveLink(post,episode,'linked');
+          if (event.submitter !== submit || !selected) { query.focus(); return; }
+          saveLink(post,selected,'linked');
         };
       }
       if (match) form.append(makeButton(isManual ? 'Desvincular' : 'Rechazar coincidencia','button ig-import-text-action',() => saveLink(post,match.episode,'rejected')));
@@ -3390,9 +3523,30 @@
       const ambiguous = new Set(result.ambiguousPosts.map(entry => String((entry.post || entry).id)));
       const assigned = new Map(links.filter(entry => entry.decision === 'linked').map(entry => [entry.episodeId,String(entry.postId)]));
       for (const entry of result.matches) if (!assigned.has(entry.episode.id)) assigned.set(entry.episode.id,String(entry.post.id));
-      const localDrafts = new Set(listProjects().map(entry => entry.id));
+      const localDrafts = new Map([...cloudDrafts,...listProjects().map(entry => [entry.id,entry.status || 'draft'])]);
+      const hasDraft = post => localDrafts.has('ig-' + post.id);
+      const isLinked = post => matched.has(String(post.id));
+      const included = values.filter(post => {
+        if (filter === 'linked') return isLinked(post);
+        if (filter === 'unlinked') return !isLinked(post);
+        if (filter === 'to-import') return !isLinked(post) && !hasDraft(post);
+        return true;
+      });
+      filters.hidden = !hasLoaded || !values.length;
+      for (const [key,button] of filterButtons) {
+        button.setAttribute('aria-pressed',String(filter === key));
+        button.disabled = busy || (!compare && key !== 'all');
+      }
+      filterCount.textContent = filter === 'all'
+        ? values.length + (values.length === 1 ? ' publicación cargada' : ' publicaciones cargadas')
+        : included.length + ' de ' + values.length + ' publicaciones cargadas';
       list.replaceChildren();
-      for (const post of values) {
+      if (values.length && !included.length) {
+        list.append(make('p','ig-import-no-filter-results',cursor
+          ? 'Ninguna publicación cargada cumple este filtro. Puedes abrir más publicaciones.'
+          : 'Ninguna publicación cumple este filtro.'));
+      }
+      for (const post of included) {
         const match = matched.get(String(post.id)), isAmbiguous = ambiguous.has(String(post.id));
         const row = make('article','ig-import-entry');
         row.dataset.postId = post.id;
@@ -3430,19 +3584,36 @@
         const caption = lines.filter((line,index) => index !== lineIndex).join('\n').trim();
         if (caption) body.append(make('p','ig-import-caption',caption));
         const matchStatus = make('p','ig-import-match');
+        const isDraft = hasDraft(post);
+        const isReleased = ['published','scheduled'].includes(localDrafts.get('ig-' + post.id));
+        const retired = links.some(entry => String(entry.postId) === String(post.id) && entry.decision === 'rejected');
         const checkedStatus = match ? (match.reason === 'manual' ? 'Vínculo confirmado' : 'Coincidencia automática')
-          : isAmbiguous ? 'Revisión necesaria' : compare ? (links.some(entry => String(entry.postId) === String(post.id) && entry.decision === 'rejected') ? 'Vínculo retirado' : 'Sin vínculo en la web') : 'Comparación no disponible';
-        matchStatus.dataset.state = match ? 'matched' : isAmbiguous ? 'ambiguous' : 'neutral';
-        matchStatus.append(make('strong','',checkedStatus));
-        if (match) matchStatus.append(make('span','ig-import-episode', episodeName(match.episode)));
+          : isAmbiguous ? 'Revisión necesaria' : compare ? (retired ? 'Vínculo retirado' : 'Sin vínculo en la web') : 'Comparación no disponible';
+        matchStatus.dataset.state = match ? 'matched' : isAmbiguous ? 'ambiguous' : retired || !compare ? 'neutral' : 'pending';
+        const badge = make('span','ig-import-state');
+        badge.innerHTML = filterIcon(match ? 'linked' : isAmbiguous || !compare ? 'review' : retired ? 'detached' : 'pending');
+        badge.append(make('strong','',checkedStatus));
+        matchStatus.append(badge);
+        if (match) {
+          const linkedTitle = make('span','ig-import-episode',episodeName(match.episode));
+          linkedTitle.title = linkedTitle.textContent;
+          matchStatus.append(linkedTitle);
+        }
         body.append(matchStatus);
+        if (isDraft) {
+          const drafted = make('p','ig-import-match ig-import-match-draft');
+          drafted.dataset.state = 'draft';
+          const draftBadge = make('span','ig-import-state');
+          draftBadge.innerHTML = filterIcon('draft');
+          draftBadge.append(make('strong','',isReleased ? 'Ya traído al Taller' : 'Borrador guardado'));
+          drafted.append(draftBadge); body.append(drafted);
+        }
 
         const actions = make('div','ig-import-choices');
         if (compare && match) {
           actions.append(makeButton('Crear copia editable','button ig-import-main-action',() => adopt(post,match.episode)));
         } else if (compare && !isAmbiguous) {
-          const already = localDrafts.has('ig-' + post.id);
-          actions.append(makeButton(already ? 'Abrir borrador' : 'Traer como borrador','button ig-import-main-action',() => adopt(post)));
+          actions.append(makeButton(isDraft ? (isReleased ? 'Abrir en el Taller' : 'Abrir borrador') : 'Traer como borrador','button ig-import-main-action',() => adopt(post)));
         }
         if (instagramPermalinkKey(post.permalink)) {
           const link = make('a','ig-import-original','Ver original');
@@ -3464,7 +3635,8 @@
       try {
         const [result, catalog] = await Promise.allSettled([
           comparisonOnly ? null : importer.list(nextCursor),
-          compare ? null : loadComparison()
+          compare ? null : loadComparison(),
+          !hasLoaded && !comparisonOnly ? loadDraftIndex() : null
         ]);
         if (result.status === 'rejected') throw result.reason;
         if (result.value) {
@@ -3479,6 +3651,8 @@
           retry.hidden = false;
         } else {
           status.textContent = posts.size ? '' : 'No encontré fotos ni carruseles en esta página.';
+          // One small batch per page, including the already loaded batch after a retry.
+          if (compare) void syncVisiblePublicLinks(result.value?.posts || [...posts.values()]);
         }
       } catch (error) {
         status.textContent = error.message || 'No se pudo leer Instagram.';
@@ -3487,7 +3661,7 @@
     }
     open.hidden = false;
     open.onclick = () => {
-      cursor = null; compare = null; episodes = []; links = []; hasLoaded = false; posts.clear();
+      cursor = null; compare = null; episodes = []; links = []; hasLoaded = false; posts.clear(); cloudDrafts.clear(); filter = 'all'; filters.hidden = true;
       more.hidden = retry.hidden = true; list.replaceChildren(); dialog.showModal(); load();
     };
     more.onclick = () => { if (cursor) load(cursor); };

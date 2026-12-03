@@ -907,3 +907,41 @@ body.hero-only-preview.hero-preview-horizontal .hero[data-featured="episode"] .h
   body:not(.hero-only-preview) .hero[data-featured="episode"] h1 { font-size:clamp(2rem,5vw,3.4rem); margin-bottom:12px; }
   body:not(.hero-only-preview) .hero[data-featured="episode"] .hero-art.hero-art-family { height:min(64vh,320px); }
 }
+
+
+/* Home episode cards share the archive's editorial hierarchy. */
+#home-featured-grid .catalog-card{display:flex;flex-direction:column;align-items:stretch}
+#home-featured-grid .catalog-card .work-copy{display:flex;flex-direction:column;flex:1;padding:17px 19px 12px;min-width:0}
+#home-featured-grid .home-episode-meta{margin:0 0 8px;display:flex;align-items:baseline;justify-content:space-between;gap:2px 10px;flex-wrap:wrap}
+#home-featured-grid .home-episode-meta time{font-size:.75rem;font-weight:500;letter-spacing:0;text-transform:none;margin:0}
+#home-featured-grid .catalog-card h3{margin:0 0 5px;overflow-wrap:anywhere}
+#home-featured-grid .home-episode-count{margin:0 0 14px;min-height:0;font-size:.83rem}
+.home-episode-footer{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0 10px;margin-top:auto;padding-top:5px;border-top:1px solid var(--line)}
+.home-episode-footer .text-button{min-height:44px;color:var(--orange-text);line-height:1.2}
+.home-episode-icons{display:flex;align-items:center;justify-content:flex-end;gap:2px;margin-left:auto}
+#home-featured-grid .home-episode-icons :is(button,a){margin:0;width:36px;height:40px;min-width:36px;min-height:40px;flex:0 0 36px;border:0;border-radius:6px;background:transparent;color:var(--ink)}
+#home-featured-grid .home-episode-icons :is(button,a):is(:hover,:focus-visible){background:var(--soft);color:var(--orange-text)}
+#home-featured-grid .home-episode-icons .home-episode-instagram svg{width:19px;height:19px}
+@media(pointer:coarse){#home-featured-grid .home-episode-icons :is(button,a){width:44px;height:44px;min-width:44px;min-height:44px;flex-basis:44px}}
+/* The archive reads like an index: art, editorial details, then interactive utility. */
+.episode-grid .catalog-card{display:flex;flex-direction:column;border-radius:16px;box-shadow:none}
+.episode-grid .catalog-card .work-image{flex:none;background:var(--soft)}
+.episode-grid .catalog-card .work-image img{object-fit:contain}
+.episode-grid .catalog-card .work-copy{flex:1;align-items:stretch;min-width:0;gap:8px;padding:clamp(14px,1.4vw,22px)}
+.episode-grid .catalog-card .archive-card-meta{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:2px 10px;margin:0;text-transform:none;letter-spacing:normal}
+.episode-grid .archive-card-number{letter-spacing:.08em;text-transform:uppercase;font-weight:700}
+.episode-grid .archive-card-meta .episode-date{margin:0;color:var(--muted);font-size:.75rem;white-space:nowrap}
+.episode-grid .catalog-card .work-copy h2{display:block;min-height:0;overflow:visible;overflow-wrap:anywhere;font-size:clamp(1.3rem,1.55vw,1.55rem);line-height:1.15}
+.episode-grid .catalog-card .work-copy > .archive-card-panel-count{font-size:.82rem;min-height:0;margin-bottom:6px}
+.archive-card-footer{display:flex;align-items:center;flex-wrap:wrap;justify-content:space-between;gap:4px 8px;margin-top:auto;padding-top:10px;border-top:1px solid var(--line)}
+.episode-grid .catalog-card .archive-card-read{display:inline-flex;align-items:center;gap:5px;min-height:44px;max-width:100%;margin:0;color:var(--orange-text);font-weight:700}
+.archive-card-read svg{width:18px;height:18px;flex:none}
+.archive-card-actions{display:flex;align-items:center;gap:1px;flex-wrap:wrap;max-width:100%}
+.episode-grid .archive-card-actions :is(.episode-share,.episode-favorite,.episode-download,.episode-instagram){position:relative;display:inline-grid;place-items:center;margin:0;width:var(--archive-icon-hit,40px);height:var(--archive-icon-hit,40px);min-width:0;min-height:0;flex:none;padding:0;border:0;border-radius:6px;background:transparent;box-shadow:none;color:var(--muted)}
+.episode-grid .archive-card-actions :is(.episode-share,.episode-favorite,.episode-download,.episode-instagram):hover{background:var(--soft);color:var(--orange-text)}
+.episode-grid .archive-card-actions .episode-favorite.is-favorite,.episode-grid .archive-card-actions .episode-instagram{color:var(--green)}
+.episode-grid .archive-card-actions svg{width:19px;height:19px}
+.archive-card-links{display:flex;flex-wrap:wrap;gap:4px 16px;min-width:0}
+.episode-grid .archive-card-links .episode-external-link{display:inline-flex;align-items:center;min-height:28px;max-width:100%;color:var(--muted);text-decoration:underline;text-underline-offset:3px;overflow-wrap:anywhere;font-size:.8rem}
+@media(min-width:641px){.episode-grid .catalog-card .work-copy h2{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}}
+@media(pointer:coarse){.archive-card-actions{--archive-icon-hit:44px}}

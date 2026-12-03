@@ -12,11 +12,11 @@
   <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
   <link rel="manifest" href="/editor.webmanifest">
   <link rel="apple-touch-icon" href="/assets/mandarinita-pwa-180.png">
-  <link rel="stylesheet" href="editor.css?v=20261203-taller-4">
+  <link rel="stylesheet" href="editor.css?v=20261203-taller-5">
   <script defer src="editor-instagram-schedule.js?v=1"></script>
   <script defer src="editor-instagram-import.js?v=2"></script>
   <script defer src="editor-instagram-publisher.js?v=production-4"></script>
-  <script defer src="editor.js?v=20261203-taller-4"></script>
+  <script defer src="editor.js?v=20261203-taller-5"></script>
 </head>
 <body>
   <section id="project-home" class="project-home" aria-labelledby="home-title">
@@ -207,6 +207,10 @@
     <div class="ig-workflow-body">
       <p id="ig-import-status" role="status" aria-live="polite"></p>
       <button id="ig-import-retry" type="button" class="button" hidden>Reintentar</button>
+      <div id="ig-import-filters" class="ig-import-filters" hidden>
+        <div class="ig-import-filter-options" role="group" aria-label="Filtrar publicaciones de Instagram"></div>
+        <p id="ig-import-filter-count" aria-live="polite"></p>
+      </div>
       <div id="ig-import-posts"></div>
       <button id="ig-import-more" type="button" class="button" hidden>Ver más publicaciones</button>
     </div>
