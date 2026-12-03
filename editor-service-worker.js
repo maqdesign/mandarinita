@@ -1,4 +1,4 @@
-const CACHE_NAME = 'mandarinita-editor-v83';
+const CACHE_NAME = 'mandarinita-editor-v84';
 const APP_SHELL = [
   '/editor.css',
   '/editor.js',
@@ -25,10 +25,14 @@ const APP_SHELL = [
   '/assets/taller-revision/regalo-lazo-22-5.webp',
   '/assets/taller-revision/sol-30-2.webp',
   '/editor.webmanifest',
+  '/workspace-install.css?v=1',
+  '/workspace-install.js?v=1',
   '/assets/mandarinita-logo.svg',
-  '/assets/mandarinita-pwa-192.png',
-  '/assets/mandarinita-pwa-512.png',
-  '/assets/mandarinita-pwa-180.png',
+  '/assets/mandarinita-workspace-192.png',
+  '/assets/mandarinita-workspace-512.png',
+  '/assets/mandarinita-workspace-maskable-512.png',
+  '/assets/mandarinita-workspace-180.png',
+  '/assets/mandarinita-workspace-shortcut-96.png',
   '/assets/fonts/baloo-2-latin.woff2',
   '/assets/fonts/bangers-latin.woff2',
   '/assets/fonts/comic-neue-regular.ttf',
@@ -69,7 +73,7 @@ const APP_SHELL = [
 ];
 
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(APP_SHELL)));
+  event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(APP_SHELL.map(url => new Request(url, { redirect: 'error' })))));
   self.skipWaiting();
 });
 
@@ -90,7 +94,7 @@ self.addEventListener('fetch', event => {
 
   if (request.mode === 'navigate') return;
 
-  const isEditorFile = /^\/(editor(?:-instagram-(?:publisher|schedule|import|matching)|-episode-recovery)?\.(?:css|js|webmanifest)|editor-art-catalog\.json|assets\/|docs\/art-review\/cutouts\/.*\.png$)/.test(url.pathname);
+  const isEditorFile = /^\/(editor(?:-instagram-(?:publisher|schedule|import|matching)|-episode-recovery)?\.(?:css|js|webmanifest)|workspace-install\.(?:css|js)|editor-art-catalog\.json|assets\/|docs\/art-review\/cutouts\/.*\.png$)/.test(url.pathname);
   if (!isEditorFile) return;
   // respondWith must be called synchronously during fetch dispatch. Check the
   // client inside that promise so this root-scoped worker leaves the public
@@ -101,7 +105,7 @@ self.addEventListener('fetch', event => {
     const cached = await caches.match(request);
     if (cached) return cached;
     const response = await fetch(request);
-    if (response.ok && response.type === 'basic') caches.open(CACHE_NAME).then(cache => cache.put(request, response.clone()));
+    if (response.ok && !response.redirected && response.type === 'basic') caches.open(CACHE_NAME).then(cache => cache.put(request, response.clone()));
     return response;
   })());
 });

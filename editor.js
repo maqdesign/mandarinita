@@ -187,7 +187,6 @@
   let pendingDeleteId = null;
   let panelDrag = null;
   let layerDragId = null;
-  let installPromptEvent = null;
   const assetClickSuppression = new WeakMap();
   let pinchZoom = null;
   let backgroundPickerItemId = null;
@@ -5772,7 +5771,7 @@
       group.forEach(selector=>$(selector).innerHTML=svgIcon(icon));
     }
     labeledIcon('#back-home','arrowLeft','Mis borradores'); labeledIcon('#download-source','fileDown','Archivo editable'); labeledIcon('#export-project','download','Exportar revisión');
-    labeledIcon('#new-project','plus','Nuevo contenido'); labeledIcon('#import-project','download','Importar archivo .mandarinita'); labeledIcon('#install-app','download','Instalar taller');
+    labeledIcon('#new-project','plus','Nuevo contenido'); labeledIcon('#import-project','download','Importar archivo .mandarinita');
     labeledIcon('#confirm-delete','trash','Borrar episodio'); labeledIcon('#delete-project-dialog [value="cancel"]','close','Cancelar');
     labeledIcon('#conflict-download-local','fileDown','Descargar mi copia editable'); labeledIcon('#conflict-use-cloud','cloudDownload','Usar la nube y reemplazar mi copia local'); labeledIcon('#conflict-overwrite-cloud','cloudUpload','Reemplazar la nube con mi copia local'); labeledIcon('#conflict-later','close','Resolver más tarde');
     labeledIcon('#upload-asset','download',''); labeledIcon('#close-library','close',''); labeledIcon('#close-inspector','close',''); labeledIcon('#focus-mode','maximize','Viñeta única');
@@ -6163,13 +6162,6 @@
     refreshFingerControls();
     $('#group-drawing').onclick = () => { if(drawingObjectId){finishDrawingObject();return;} drawingObjectId = currentItem()?.type === 'drawing' ? currentItem().id : '__new_drawing_object__'; syncDrawingLayerControls(); toast(currentItem()?.type === 'drawing' ? 'Los trazos se añadirán a la capa seleccionada.' : 'Los próximos trazos formarán una capa de dibujo.'); };
     $('#end-drawing-object').onclick = finishDrawingObject;
-    $('#install-app').onclick = async () => {
-      if (installPromptEvent) { installPromptEvent.prompt(); await installPromptEvent.userChoice; installPromptEvent=null; $('#install-app').hidden=true; }
-      else $('#install-help-dialog').showModal();
-    };
-    window.addEventListener('beforeinstallprompt', event => { event.preventDefault(); installPromptEvent=event; $('#install-app').hidden=false; });
-    window.addEventListener('appinstalled', () => { $('#install-app').hidden=true; toast('Taller Mandarinita quedó instalado.'); });
-    if (!matchMedia('(display-mode: standalone)').matches && !navigator.standalone) $('#install-app').hidden=false;
     $('#project-list').addEventListener('click', event => {
       const filter = event.target.closest('[data-project-filter]');
       if (filter) { $$('.project-filter').forEach(button => button.classList.toggle('active', button === filter)); renderProjectList(filter.dataset.projectFilter); }
@@ -6344,5 +6336,4 @@
   matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => { if (getThemeChoice() === 'system') applyTheme('system'); });
   installEvents(); setupResourceFilters(); setupComponentStudio();  loadCloudBases(); const migratedIds=migrateInvalidLocalProjectIds(); renderProjectList(); setupCloudSync(); void checkDraftPublications();
   if(migratedIds)toast('Se corrigió el identificador de un borrador antiguo. Su contenido quedó guardado en este dispositivo.');
-  if ('serviceWorker' in navigator && window.isSecureContext) navigator.serviceWorker.register('/editor-service-worker.js', { scope:'/' }).catch(() => {});
 })();
