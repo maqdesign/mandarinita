@@ -608,7 +608,7 @@ dialog.publish-channels{width:min(460px,94vw);max-width:none;padding:0;border:1p
 .component-studio-drawing{min-width:0}
 .component-studio-canvas-wrap{position:relative;overflow:hidden;border:1px solid var(--line);border-radius:13px;background:#fffdf8}
 #component-studio-canvas{display:block;width:100%;height:auto;max-height:58dvh;aspect-ratio:10/9;touch-action:pan-x pan-y;cursor:crosshair}
-#component-studio-canvas.touch-draw{touch-action:none}
+#component-studio-canvas{touch-action:none}
 #component-studio-canvas [data-layer-id]{pointer-events:none}
 .component-studio-temp{fill:none;stroke:#302d2a;stroke-width:7;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
 .component-studio-hint{display:block;padding:8px 11px;border-top:1px solid var(--line);color:var(--muted);font-size:10px;line-height:1.4}
@@ -750,3 +750,13 @@ dialog.publish-channels{width:min(460px,94vw);max-width:none;padding:0;border:1p
   .component-studio-dialog .component-studio-layer-list{flex:0 0 auto}
 }
 @media(max-width:760px){.component-studio-dialog .component-part-actions{display:grid}}
+
+/* Quick ink controls use the same order and input mode in both drawing surfaces. */
+.ink-tip-controls{display:flex;flex-direction:column;gap:4px}
+.ink-finger-control{display:inline-flex;align-items:center;justify-content:center;gap:5px;white-space:nowrap}
+.ink-finger-control .ui-icon{flex:none;width:16px;height:16px}
+.ink-finger-control[aria-pressed=true]{border-color:var(--orange);background:#fff0e2;color:#8b3900}
+#draw-touch-draw{display:flex;flex-direction:column;gap:1px;min-height:34px;padding:1px!important}
+#draw-touch-draw .ink-finger-label{font-size:8px;line-height:1.1;font-weight:700}
+.component-studio-tools .ink-finger-control{flex:none;font-weight:700}
+@media (pointer:coarse){.ink-tip-controls .draw-tool,#draw-touch-draw{min-height:38px}.component-studio-brushes button{min-height:40px!important;width:38px}}

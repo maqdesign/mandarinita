@@ -103,7 +103,11 @@
   let referenceLoad = null;
   let referenceLoadFailed = false;
   let selectedColor = PALETTE[0];
+  const DRAW_TOUCH_KEY = 'mandarinita-editor-touch-draw';
+  let drawWithFinger = false;
+  try { drawWithFinger = localStorage.getItem(DRAW_TOUCH_KEY) === '1'; } catch { /* Keep Pencil as the default. */ }
   let brushMode = 'pen';
+  let lastInkBrush = 'pen';
   let drawing = null;
   let drawingObjectId = null;
   let erasing = null;
@@ -1167,6 +1171,7 @@
       boardCanvas.setAttribute('role','application'); boardCanvas.setAttribute('aria-label',`Lienzo de viñeta ${panelIndex + 1}`);
       boardCanvas.style.width = `${LOGICAL_WIDTH}px`; boardCanvas.style.height = `${state.pageHeight}px`; boardCanvas.style.transform = `scale(${scale})`;
       boardCanvas.classList.toggle('grid-off', !state.grid); boardCanvas.classList.toggle('draw-active', $('#toggle-draw').getAttribute('aria-pressed') === 'true');
+      boardCanvas.classList.toggle('eraser-active', brushMode === 'eraser' && drawingMode);
       boardCanvas.title='Límite de publicación. Lo que sobresale sigue visible aquí y se recorta al exportar.';
       boardCanvas.addEventListener('pointerdown', beginDrawing);
       boardCanvas.addEventListener('lostpointercapture', cancelDrawing);
@@ -1681,7 +1686,7 @@
   function componentStrokeSnapshot(){return componentDraft.layers.map(layer=>({id:layer.id,strokes:JSON.parse(JSON.stringify(layer.strokes||[]))}));}
   function restoreComponentStrokeSnapshot(snapshot){for(const entry of snapshot||[]){const layer=componentDraft.layers.find(item=>item.id===entry.id);if(layer)layer.strokes=JSON.parse(JSON.stringify(entry.strokes));}}
   function componentUndoAction(redo=false,feedback=true){const source=redo?componentRedo:componentUndo,target=redo?componentUndo:componentRedo,previous=source.pop();if(!previous)return;target.push(componentStrokeSnapshot());restoreComponentStrokeSnapshot(previous);renderComponentStudio();if(feedback)componentShowFeedback(redo?'Rehecho · 3 dedos':'Deshecho · 2 dedos');}
-  function componentBeginStroke(event){const layer=componentDraft?.layers.find(item=>item.id===componentLayerId);if(componentStroke||!layer||layer.visible===false||event.button!==0)return;event.preventDefault();event.stopPropagation();componentBrush=brushMode;componentColor=selectedColor;componentStroke={...inkPointerSession(event,event.currentTarget),layerId:componentLayerId,points:[componentCanvasPoint(event)],color:selectedColor,width:Number($('#brush-size').value),brush:brushMode};captureInkPointer(componentStroke);}
+  function componentBeginStroke(event){const layer=componentDraft?.layers.find(item=>item.id===componentLayerId);if(componentStroke||!layer||layer.visible===false||!canStartInk(event))return;event.preventDefault();event.stopPropagation();componentBrush=brushMode;componentColor=selectedColor;componentStroke={...inkPointerSession(event,event.currentTarget),layerId:componentLayerId,points:[componentCanvasPoint(event)],color:selectedColor,width:Number($('#brush-size').value),brush:brushMode};captureInkPointer(componentStroke);}
   function componentMoveStroke(event){if(!belongsToInk(componentStroke,event))return;const samples = inkSamples(event,componentStroke);
     for (const sample of samples) {
       const point = componentCanvasPoint(sample), last = componentStroke.points.at(-1);
@@ -1745,10 +1750,9 @@
     $('#component-studio-save').onclick=()=>saveComponentStudio(false);$('#component-studio-save-insert').onclick=()=>saveComponentStudio(true);
     $('#component-studio-undo-stroke').onclick=()=>componentUndoAction(false,false);$('#component-studio-redo-stroke').onclick=()=>componentUndoAction(true,false);
     $('#component-studio-zoom-in').onclick=()=>setComponentZoom(componentView.scale*1.25);$('#component-studio-zoom-out').onclick=()=>setComponentZoom(componentView.scale/1.25);$('#component-studio-zoom-reset').onclick=()=>{componentView={scale:1,x:0,y:0};applyComponentView();};
-    $$('.component-studio-brushes button').forEach(button=>{button.innerHTML=svgIcon(({pen:'pen',marker:'marker',pencil:'pencil',eraser:'eraser'})[button.dataset.brush]||'pen');button.onclick=()=>{componentBrush=button.dataset.brush;componentColor=selectedColor;if(componentBrush==='eraser')setEraser(true);else setDrawingBrush(componentBrush);renderComponentStudio();};});
+    $$('.component-studio-brushes button').forEach(button=>{button.innerHTML=svgIcon(button.dataset.brush);button.onclick=()=>chooseDrawingBrush(button.dataset.brush);});
     $('#component-studio-width').addEventListener('input',()=>{$('#brush-size').value=$('#component-studio-width').value;renderComponentStudio();});
     $('#component-studio-auto-fill').onchange=event=>{autoFillContours=event.target.checked;};
-    $('#component-studio-touch-draw').onchange=event=>$('#component-studio-canvas').classList.toggle('touch-draw',event.target.checked);
     $('#component-studio-palette').addEventListener('input',event=>{if(event.target.type==='color'){componentColor=event.target.value;selectedColor=componentColor;$('#component-studio-temp').setAttribute('stroke',componentColor);$$('.color-swatch').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.color===selectedColor)));}});
     $('#component-studio-palette').addEventListener('click',event=>{const swatch=event.target.closest('.component-studio-color');if(!swatch)return;componentColor=swatch.dataset.color;selectedColor=componentColor;$$('.color-swatch').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.color===selectedColor)));});
     const canvas=$('#component-studio-canvas');
@@ -1760,7 +1764,7 @@
       if(!componentTapCandidate)componentTapCandidate={count:1,time:performance.now(),moved:false};else componentTapCandidate.count=componentPointers.size;
       try{canvas.setPointerCapture(event.pointerId);}catch{}
       if(componentPointers.size>=2){if(componentStroke){componentStroke=null;$('#component-studio-temp').setAttribute('d','');}componentTapCandidate.count=componentPointers.size;const entries=[...componentPointers.entries()].slice(0,2),a=entries[0][1].point,b=entries[1][1].point,center={x:(a.x+b.x)/2,y:(a.y+b.y)/2};componentGesture={mode:'pinch',ids:entries.map(([id])=>id),startDistance:Math.max(1,Math.hypot(a.x-b.x,a.y-b.y)),startCenter:center,startView:{...componentView},anchor:{x:(center.x-componentView.x)/componentView.scale,y:(center.y-componentView.y)/componentView.scale}};return;}
-      if($('#component-studio-touch-draw').checked)componentBeginStroke(event);else componentGesture={mode:'pan',pointerId:event.pointerId,start:point,startView:{...componentView}};
+      if(drawWithFinger)componentBeginStroke(event);else componentGesture={mode:'pan',pointerId:event.pointerId,start:point,startView:{...componentView}};
     });
     canvas.addEventListener('pointermove',event=>{
       if(event.pointerType==='touch'&&componentPointers.has(event.pointerId)){event.preventDefault();const entry=componentPointers.get(event.pointerId);entry.point=componentRawPoint(event);if(Math.hypot(event.clientX-entry.start.x,event.clientY-entry.start.y)>8&&componentTapCandidate)componentTapCandidate.moved=true;
@@ -2158,14 +2162,29 @@
     item.path = item.strokes.map(stroke => inkPath(stroke, item.x, item.y)).filter(Boolean).join(' ');
     const first = item.strokes[0]; item.color = first.color; item.strokeWidth = first.strokeWidth;
   }
-  function setEraser(enabled) {
-    brushMode = enabled ? 'eraser' : 'pen';
-    $('#eraser-tool').setAttribute('aria-pressed',String(enabled)); $('#toggle-draw').setAttribute('aria-pressed','true');
-    $('#eraser-tool').classList.toggle('active',enabled);
-    $('#canvas')?.classList.toggle('eraser-active',enabled); $$('.artboard-canvas').forEach(board => board.classList.toggle('eraser-active',enabled));
+  function canStartInk(event) {
+    return event.button === 0 && (event.pointerType === 'pen' || event.pointerType === 'mouse'
+      || (event.pointerType === 'touch' && event.isPrimary && drawWithFinger));
+  }
+  function refreshFingerControls() {
+    for (const selector of ['#draw-touch-draw', '#component-studio-touch-draw']) {
+      const control = $(selector);
+      control.setAttribute('aria-pressed', String(drawWithFinger));
+      control.title = drawWithFinger ? 'El dedo dibuja. Toca para usarlo solo para mover.' : 'El dedo mueve el lienzo. Toca para dibujar con el dedo.';
+      control.innerHTML = svgIcon(drawWithFinger ? 'pen' : 'move') + '<span class="ink-finger-label">' +
+        (selector === '#draw-touch-draw' ? 'Dedo' : drawWithFinger ? 'Dedo: dibujar' : 'Dedo: mover') + '</span>';
+    }
+    $('#component-studio-input-hint').textContent = drawWithFinger
+      ? 'Pencil, ratón o dedo dibujan. Pellizca para acercar.'
+      : 'Pencil o ratón dibujan. Un dedo mueve; pellizca para acercar.';
+  }
+  function toggleFingerDrawing() {
+    drawWithFinger = !drawWithFinger;
+    try { localStorage.setItem(DRAW_TOUCH_KEY, drawWithFinger ? '1' : '0'); } catch { /* Still applies while the editor is open. */ }
+    refreshFingerControls();
   }
   function beginDrawing(event) {
-    if ($('#toggle-draw').getAttribute('aria-pressed') !== 'true' || drawing || erasing || pinchZoom || event.button !== 0 || !event.isPrimary) return;
+    if ($('#toggle-draw').getAttribute('aria-pressed') !== 'true' || drawing || erasing || pinchZoom || !event.isPrimary || !canStartInk(event)) return;
     event.preventDefault(); event.stopPropagation();
     const target = event.currentTarget; const panelIndex = Number(target.dataset.panelIndex); if (state.active !== panelIndex) setActivePanel(panelIndex,true,false);
     const session = inkPointerSession(event, target);
@@ -3200,21 +3219,35 @@
       event.preventDefault(); setZoom((state.zoom || 1) * Math.exp(-event.deltaY * .002), event.clientX, event.clientY);
     }, { passive:false });
     let spacePanning = false; let stagePan = null;
-    window.addEventListener('keydown', event => { if (event.code === 'Space' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || '') && !document.activeElement?.isContentEditable) { spacePanning = true; viewport.classList.add('pan-ready'); event.preventDefault(); } });
+    window.addEventListener('keydown', event => { if (event.code === 'Space' && !/INPUT|TEXTAREA|SELECT|BUTTON/.test(document.activeElement?.tagName || '') && !document.activeElement?.isContentEditable) { spacePanning = true; viewport.classList.add('pan-ready'); event.preventDefault(); } });
     window.addEventListener('keyup', event => { if (event.code === 'Space') { spacePanning = false; viewport.classList.remove('pan-ready'); } });
     viewport.addEventListener('pointerdown', event => {
-      if (!(event.button === 1 || (event.button === 0 && spacePanning))) return;
-      event.preventDefault(); stagePan = { x:event.clientX, y:event.clientY, left:viewport.scrollLeft, top:viewport.scrollTop, pointerId:event.pointerId };
-      viewport.setPointerCapture(event.pointerId); viewport.classList.add('panning');
+      if (event.pointerType === 'pen' && stagePan?.pointerType === 'touch') finishStagePan();
+    }, true);
+    viewport.addEventListener('pointerdown', event => {
+      const touchPan = event.pointerType === 'touch' && event.isPrimary && !drawWithFinger && !pinchZoom
+        && $('#toggle-draw').getAttribute('aria-pressed') === 'true' && event.target.closest('.artboard-canvas');
+      if (stagePan || (event.pointerType === 'touch' && (drawing || erasing)?.pointerType === 'pen')
+        || !(touchPan || (event.pointerType === 'mouse' && (event.button === 1 || (event.button === 0 && spacePanning))))) return;
+      event.preventDefault(); stagePan = { x:event.clientX, y:event.clientY, left:viewport.scrollLeft, top:viewport.scrollTop, pointerId:event.pointerId, pointerType:event.pointerType };
+      try { viewport.setPointerCapture(event.pointerId); } catch { /* Moves on the viewport still pan. */ }
+      viewport.classList.add('panning');
     });
     viewport.addEventListener('pointermove', event => {
       if (!stagePan || event.pointerId !== stagePan.pointerId) return;
       viewport.scrollLeft = stagePan.left - (event.clientX - stagePan.x); viewport.scrollTop = stagePan.top - (event.clientY - stagePan.y);
     });
-    const finishStagePan = event => { if (!stagePan || event.pointerId !== stagePan.pointerId) return; if (viewport.hasPointerCapture(event.pointerId)) viewport.releasePointerCapture(event.pointerId); stagePan = null; viewport.classList.remove('panning'); };
-    viewport.addEventListener('pointerup', finishStagePan); viewport.addEventListener('pointercancel', finishStagePan);
+    const finishStagePan = event => {
+      if (!stagePan || (event && event.pointerId !== stagePan.pointerId)) return;
+      const { pointerId } = stagePan;
+      stagePan = null; viewport.classList.remove('panning');
+      try { if (viewport.hasPointerCapture(pointerId)) viewport.releasePointerCapture(pointerId); } catch { /* Already released */ }
+    };
+    viewport.addEventListener('pointerup', finishStagePan); viewport.addEventListener('pointercancel', finishStagePan); viewport.addEventListener('lostpointercapture', finishStagePan);
+    window.addEventListener('blur', () => finishStagePan());
     viewport.addEventListener('touchstart', event => {
       if (event.touches.length !== 2 || (drawing || erasing)?.pointerType === 'pen') return;
+      if (stagePan?.pointerType === 'touch') finishStagePan();
       // The first touch on a pinch is a gesture, not a drawing tap.
       if (drawing?.pointerType === 'touch' && [...drawing.segments.values()].every(segment => segment.points.length < 2)) {
         const current = drawing; drawing=null; captureInkPointer(current,true);
@@ -3303,11 +3336,13 @@
     };
     $('#toggle-draw').onclick = event => { const enabled = event.currentTarget.getAttribute('aria-pressed') !== 'true'; setDrawMode(enabled); };
     [['pen','Pluma','pen'],['marker','Marcador','marker'],['pencil','Lápiz','pencil']].forEach(([mode,label,icon]) => {
-      const button = $(`#brush-${mode}`); button.innerHTML = svgIcon(icon); button.title = label; button.onclick = () => setDrawingBrush(mode);
+      const button = $(`#brush-${mode}`); button.innerHTML = svgIcon(icon); button.title = label; button.onclick = () => chooseDrawingBrush(mode);
     });
     $('#eraser-tool').innerHTML = svgIcon('eraser');
     $('#group-drawing').innerHTML = svgIcon('layersPlus'); $('#end-drawing-object').innerHTML = svgIcon('fit');
-    $('#eraser-tool').onclick = () => { const enabled=$('#eraser-tool').getAttribute('aria-pressed')!=='true'; if(enabled){brushMode='eraser';$('#eraser-tool').setAttribute('aria-pressed','true');$('#eraser-tool').classList.add('active');['pen','marker','pencil'].forEach(name=>{const button=$(`#brush-${name}`);button.setAttribute('aria-pressed','false');button.classList.remove('active');});$('#toggle-draw').setAttribute('aria-pressed','true');$('#draw-toolbar').hidden=false;render();}else setDrawingBrush('pen'); };
+    $('#eraser-tool').onclick = () => chooseDrawingBrush('eraser');
+    $('#draw-touch-draw').onclick = $('#component-studio-touch-draw').onclick = toggleFingerDrawing;
+    refreshFingerControls();
     $('#group-drawing').onclick = () => { if(drawingObjectId){finishDrawingObject();return;} drawingObjectId = currentItem()?.type === 'drawing' ? currentItem().id : '__new_drawing_object__'; $('#end-drawing-object').hidden=false; $('#group-drawing').classList.add('active'); toast('Los siguientes trazos se unirán en un solo objeto.'); };
     $('#end-drawing-object').onclick = finishDrawingObject;
     $('#color-palette').addEventListener('click', event => { if (event.target.matches('.color-swatch')) { selectedColor = event.target.dataset.color; $$('.color-swatch').forEach(button => button.setAttribute('aria-pressed',String(button.dataset.color===selectedColor))); } });
@@ -3339,11 +3374,24 @@
   function setDrawMode(enabled) {
     if (!enabled) settleInk();
     $('#toggle-draw').setAttribute('aria-pressed', String(enabled)); $('#draw-toolbar').hidden = !enabled;
-    if(!enabled){drawingObjectId=null;$('#end-drawing-object').hidden=true;$('#group-drawing').classList.remove('active');$('#eraser-tool').setAttribute('aria-pressed','false');$('#eraser-tool').classList.remove('active');setDrawingBrush('pen');}
+    if(!enabled){drawingObjectId=null;$('#end-drawing-object').hidden=true;$('#group-drawing').classList.remove('active');}
     render();
   }
   function finishDrawingObject() { drawingObjectId=null; $('#end-drawing-object').hidden=true; $('#group-drawing').classList.remove('active'); toast('Objeto de dibujo cerrado.'); }
-  function setDrawingBrush(mode) { brushMode=mode; $('#eraser-tool').setAttribute('aria-pressed','false'); $('#eraser-tool').classList.remove('active'); ['pen','marker','pencil'].forEach(name=>{const button=$(`#brush-${name}`);button.setAttribute('aria-pressed',String(name===mode));button.classList.toggle('active',name===mode);}); }
+  function chooseDrawingBrush(mode) {
+    brushMode = mode === 'eraser' && brushMode === 'eraser' ? lastInkBrush : mode;
+    if (brushMode !== 'eraser') lastInkBrush = brushMode;
+    componentBrush = brushMode;
+    componentColor = selectedColor;
+    const controls = {pen:'#brush-pen', marker:'#brush-marker', pencil:'#brush-pencil', eraser:'#eraser-tool'};
+    for (const [name, selector] of Object.entries(controls)) {
+      const button = $(selector);
+      button.setAttribute('aria-pressed', String(brushMode === name));
+      button.classList.toggle('active', brushMode === name);
+    }
+    $$('.artboard-canvas').forEach(board => board.classList.toggle('eraser-active', brushMode === 'eraser'));
+    if (componentDraft) renderComponentStudio();
+  }
   function installPalette() {
     const root = $('#color-palette');
     PALETTE.forEach(color => { const button = document.createElement('button'); button.className = 'color-swatch'; button.dataset.color = color; button.style.background = color; button.title = color; button.setAttribute('aria-label', `Trazo ${color}`); if (color === '#FFFFFF') button.classList.add('white-swatch'); root.append(button); });
