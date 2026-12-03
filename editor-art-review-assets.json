@@ -1318,6 +1318,262 @@
       "originKind": "episode-crop",
       "characterId": "morita",
       "variantName": "De frente con la lengua afuera"
+    },
+    {
+      "id": "auto-sin-ocupantes-100-2",
+      "name": "Auto sin ocupantes",
+      "category": "object",
+      "aliases": [
+        "auto",
+        "carro",
+        "vehículo",
+        "coche",
+        "transporte",
+        "vacío",
+        "episodio 100",
+        "100.2"
+      ],
+      "tags": [
+        "utilería",
+        "recorte original"
+      ],
+      "src": "assets/taller-revision/auto-sin-ocupantes-100-2.webp",
+      "source": "assets/episodes/ep-100-cada-vez-que-lavo-el-auto-seguro-que-tambien-te-pasa-cue/100.2.png",
+      "episodeNumber": 100,
+      "panelOrder": 2,
+      "width": 368,
+      "height": 309,
+      "note": "Auto de la segunda viñeta, sin un personaje dentro. Conserva la sombra bajo las ruedas y el dibujo claro de la carrocería.",
+      "reviewKind": "object-cutout",
+      "reviewOnly": true,
+      "draftUsable": true,
+      "canonicalStatus": "unapproved",
+      "originKind": "episode-crop",
+      "recipe": "scripts/build-taller-review-batch-4.py"
+    },
+    {
+      "id": "greg-con-mascarilla-82-4",
+      "name": "Greg con mascarilla",
+      "category": "character",
+      "aliases": [
+        "greg",
+        "zanahorio",
+        "mascarilla",
+        "lentes",
+        "de pie",
+        "episodio 82",
+        "82.4"
+      ],
+      "tags": [
+        "pose"
+      ],
+      "src": "assets/taller-revision/greg-con-mascarilla-82-4.webp",
+      "source": "assets/episodes/ep-082-yo-como-que-te-he-visto/82.4.png",
+      "episodeNumber": 82,
+      "panelOrder": 4,
+      "width": 189,
+      "height": 435,
+      "note": "La pose conserva los lentes y la mascarilla del dibujo.",
+      "reviewKind": "character-cutout",
+      "reviewOnly": true,
+      "draftUsable": true,
+      "canonicalStatus": "unapproved",
+      "originKind": "episode-crop",
+      "recipe": "scripts/build-taller-review-batch-4.py",
+      "characterId": "greg",
+      "variantName": "Con mascarilla y lentes azules"
+    },
+    {
+      "id": "mando-aplastado-87-2",
+      "name": "Mando aplastado por el calor",
+      "category": "character",
+      "aliases": [
+        "mando",
+        "calor",
+        "agachado",
+        "aplastado",
+        "bajo",
+        "cansado",
+        "episodio 87",
+        "87.2"
+      ],
+      "tags": [
+        "pose"
+      ],
+      "src": "assets/taller-revision/mando-aplastado-87-2.webp",
+      "source": "assets/episodes/ep-087-eso-es-mental-decian-nada-facil-la-temperatura-en-la-cap/87.2.png",
+      "episodeNumber": 87,
+      "panelOrder": 2,
+      "width": 463,
+      "height": 368,
+      "note": "Dibujo deliberadamente bajo. Se mantiene el óvalo amarillo original bajo los pies.",
+      "reviewKind": "character-cutout",
+      "reviewOnly": true,
+      "draftUsable": true,
+      "canonicalStatus": "unapproved",
+      "originKind": "episode-crop",
+      "recipe": "scripts/build-taller-review-batch-4.py",
+      "characterId": "mando",
+      "variantName": "Aplastado por el calor"
+    },
+    {
+      "id": "mando-derretido-87-3",
+      "name": "Mando derretido por el calor",
+      "category": "character",
+      "aliases": [
+        "mando",
+        "calor",
+        "derretido",
+        "charco",
+        "aplastado",
+        "episodio 87",
+        "87.3"
+      ],
+      "tags": [
+        "pose"
+      ],
+      "src": "assets/taller-revision/mando-derretido-87-3.webp",
+      "source": "assets/episodes/ep-087-eso-es-mental-decian-nada-facil-la-temperatura-en-la-cap/87.3.png",
+      "episodeNumber": 87,
+      "panelOrder": 3,
+      "width": 608,
+      "height": 251,
+      "note": "El color, la deformación y el charco amarillo se toman del original.",
+      "reviewKind": "character-cutout",
+      "reviewOnly": true,
+      "draftUsable": true,
+      "canonicalStatus": "unapproved",
+      "originKind": "episode-crop",
+      "recipe": "scripts/build-taller-review-batch-4.py",
+      "characterId": "mando",
+      "variantName": "Derretido por el calor"
+    },
+    {
+      "id": "mandy-de-pie-22-9",
+      "name": "Mandy de pie junto al fregadero",
+      "category": "character",
+      "aliases": [
+        "mandy",
+        "mandarinita",
+        "de pie",
+        "cocina",
+        "fregadero",
+        "episodio 22",
+        "22.9"
+      ],
+      "tags": [
+        "pose"
+      ],
+      "src": "assets/taller-revision/mandy-de-pie-22-9.webp",
+      "source": "assets/episodes/ep-022-el-fregao/22.9.png",
+      "episodeNumber": 22,
+      "panelOrder": 9,
+      "width": 632,
+      "height": 732,
+      "note": "Solo la figura de Mandy. No incluye el otro personaje, el mueble ni el diálogo.",
+      "reviewKind": "character-cutout",
+      "reviewOnly": true,
+      "draftUsable": true,
+      "canonicalStatus": "unapproved",
+      "originKind": "episode-crop",
+      "recipe": "scripts/build-taller-review-batch-4.py",
+      "characterId": "mandy",
+      "variantName": "De pie, junto al fregadero"
+    },
+    {
+      "id": "cielo-dos-nubes-85-4",
+      "name": "Cielo con dos nubes",
+      "category": "background",
+      "aliases": [
+        "cielo",
+        "nubes",
+        "turquesa",
+        "fondo",
+        "exterior",
+        "episodio 85",
+        "85.4"
+      ],
+      "tags": [
+        "fondo",
+        "recorte original"
+      ],
+      "src": "assets/taller-revision/cielo-dos-nubes-85-4.webp",
+      "source": "assets/episodes/ep-085-lo-que-siempre-te-pasa/85.4.png",
+      "episodeNumber": 85,
+      "panelOrder": 4,
+      "width": 661,
+      "height": 169,
+      "note": "Franja de la viñeta original. No incluye globos, personajes ni marcas; conserva los bordes rectos del recorte.",
+      "reviewKind": "background-extract",
+      "reviewOnly": true,
+      "draftUsable": true,
+      "canonicalStatus": "unapproved",
+      "originKind": "episode-crop",
+      "recipe": "scripts/build-taller-review-batch-4.py"
+    },
+    {
+      "id": "franja-agua-100-4",
+      "name": "Franja de agua de lluvia",
+      "category": "background",
+      "aliases": [
+        "agua",
+        "lluvia",
+        "ondas",
+        "charco",
+        "inundación",
+        "fondo",
+        "episodio 100",
+        "100.4"
+      ],
+      "tags": [
+        "fondo",
+        "recorte original"
+      ],
+      "src": "assets/taller-revision/franja-agua-100-4.webp",
+      "source": "assets/episodes/ep-100-cada-vez-que-lavo-el-auto-seguro-que-tambien-te-pasa-cue/100.4.png",
+      "episodeNumber": 100,
+      "panelOrder": 4,
+      "width": 728,
+      "height": 138,
+      "note": "Franja de la viñeta original. No incluye globos, personajes ni marcas; conserva los bordes rectos del recorte.",
+      "reviewKind": "background-extract",
+      "reviewOnly": true,
+      "draftUsable": true,
+      "canonicalStatus": "unapproved",
+      "originKind": "episode-crop",
+      "recipe": "scripts/build-taller-review-batch-4.py",
+      "placementHint": "bottom"
+    },
+    {
+      "id": "lavado-azul-86-2",
+      "name": "Mancha azul de fondo",
+      "category": "background",
+      "aliases": [
+        "mancha",
+        "azul",
+        "acuarela",
+        "textura",
+        "fondo",
+        "episodio 86",
+        "86.2"
+      ],
+      "tags": [
+        "fondo",
+        "recorte original"
+      ],
+      "src": "assets/taller-revision/lavado-azul-86-2.webp",
+      "source": "assets/episodes/ep-086-melon-musk/86.2.png",
+      "episodeNumber": 86,
+      "panelOrder": 2,
+      "width": 206,
+      "height": 302,
+      "note": "Franja de la viñeta original. No incluye globos, personajes ni marcas; conserva los bordes rectos del recorte.",
+      "reviewKind": "background-extract",
+      "reviewOnly": true,
+      "draftUsable": true,
+      "canonicalStatus": "unapproved",
+      "originKind": "episode-crop",
+      "recipe": "scripts/build-taller-review-batch-4.py"
     }
   ]
 }
