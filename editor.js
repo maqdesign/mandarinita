@@ -752,9 +752,10 @@
     for (const word of remainder.split(/[^\p{L}\p{N}]+/u).filter(token => token && !stopWords.has(token))) groups.push([word]);
     return groups.length > 0 && groups.every(group => group.some(term => text.includes(term)));
   }
+  let lastHomeSection = 'drafts';
   function showHome() {
     settleInk();
-    $('#editor-view').hidden = true; $('#project-home').hidden = false; renderProjectList(); showHomeSection('drafts');
+    $('#editor-view').hidden = true; $('#project-home').hidden = false; renderProjectList(); showHomeSection(lastHomeSection);
   }
   function showEditor() {
     $('#project-home').hidden = true; $('#editor-view').hidden = false;
@@ -762,6 +763,30 @@
     $('#export-style').value = state.exportStyle || DEFAULT_EXPORT_STYLE;
     renderResources();
     render();
+  }
+  // Published manifests are authoritative even if the local/cloud draft index
+  // has not yet caught up with a successful web publication.
+  let webPublicationByProject = new Map();
+  let draftCatalogRequest = null;
+  const isReleased = status => status === 'published' || status === 'scheduled';
+  const draftProjects = () => listProjects().filter(record => !isReleased(webPublicationByProject.get(record.id)?.status || record.status));
+  function refreshDraftPublicationIndex(records) {
+    const before = draftProjects().map(record => record.id).join('|');
+    webPublicationByProject = new Map(records.filter(entry => entry?.sourceType === 'editor' && validProjectId(entry.projectId))
+      .map(entry => [entry.projectId,entry]));
+    if (!$('#project-list').hidden && !$('#project-home').hidden && before !== draftProjects().map(record => record.id).join('|')) renderProjectList();
+  }
+  function checkDraftPublications() {
+    if (draftCatalogRequest) return draftCatalogRequest;
+    draftCatalogRequest = (async () => {
+      try {
+        const response = await fetch('/api/editor/episodes', {credentials:'same-origin',cache:'no-store'});
+        if (!response.ok) return;
+        const data = await response.json();
+        if (Array.isArray(data.episodes)) refreshDraftPublicationIndex(data.episodes);
+      } catch { /* Keep the most recent known publication state if offline. */ }
+    })().finally(() => { draftCatalogRequest = null; });
+    return draftCatalogRequest;
   }
   const draftPreviewCache = new Map();
   const draftPreviewJobs = [];
@@ -823,7 +848,7 @@
   }
   function renderProjectList() {
     const list = $('#project-list');
-    const projects = listProjects();
+    const projects = draftProjects();
     list.innerHTML = '';
     draftPreviewObserver?.disconnect();
     draftPreviewJobs.length = 0;
@@ -849,9 +874,10 @@
       const hasLocalArt = !record.cloudOnly && draftPreviewPanel(project) >= 0;
       draftPreviewPlaceholder(preview, record.cloudOnly ? 'Borrador en la nube' : hasLocalArt ? '' : 'Sin arte todavía', record.cloudOnly ? 'cloud' : 'image');
       const main = document.createElement('div'); main.className = 'project-card-main';
-      const reviewState = record.status === 'review';
-      const publicationLabel = record.status === 'published' ? 'Publicado en la web' : record.status === 'scheduled' ? `Programado · ${project.publishedAt || ''}` : reviewState ? 'En revisión' : 'Borrador';
-      const publicationClass = record.status === 'published' ? 'published' : record.status === 'scheduled' ? 'scheduled' : reviewState ? 'ready' : '';
+      const listedStatus = webPublicationByProject.get(record.id)?.status || record.status;
+      const reviewState = listedStatus === 'review';
+      const publicationLabel = listedStatus === 'published' ? 'Publicado en la web' : listedStatus === 'scheduled' ? `Programado · ${project.publishedAt || ''}` : reviewState ? 'En revisión' : listedStatus === 'unpublished' ? 'No publicado' : 'Borrador';
+      const publicationClass = listedStatus === 'published' ? 'published' : listedStatus === 'scheduled' ? 'scheduled' : reviewState ? 'ready' : '';
       const kindLabels = {episode:'Episodio',copy:'Texto / copy',banner:'Banner',section:'Sección web',design:'Diseño gráfico',mockup:'Diseño de producto'};
       const isEpisode = (project.contentType || record.contentType || 'episode') === 'episode';
       const displayTitle=project.title&&project.title!=='Episodio sin título'?project.title:record.title;
@@ -927,7 +953,7 @@
       if (error.status === 412) await refreshVersionHistory();
     } finally { button.disabled = false; }
   }
-  async function openProject(projectId) {
+  async function openProject(projectId, publication = webPublicationByProject.get(projectId)) {
     try {
       let project=null;
       try{project=JSON.parse(localStorage.getItem(PROJECT_KEY(projectId))||'null');}catch{}
@@ -940,6 +966,16 @@
         setCloudStatus(cloudConflicts.size?'Hay versiones en conflicto. Revísalas antes de seguir.':'Sincronización al día',cloudConflicts.size?'conflict':'ready');
       }
       state = normalizeProject(project);
+      if (publication?.sourceType === 'editor' && publication.projectId === projectId) {
+        // Use the existing public identity on the next explicit update; opening
+        // the project alone does not save, publish or change any files.
+        state.publishedEpisodeId = publication.id;
+        state.episodeNumber = publication.episodeNumber;
+        state.publishedAt = publication.publishedAt;
+        state.unpublishAt = publication.unpublishAt;
+        state.episodeTitleEn = publication.title?.en || state.episodeTitleEn;
+        state.status = publication.status;
+      }
       undoStack = []; redoStack = []; showEditor();
     } catch (error) { setCloudStatus(error.message||'No pude abrir ese proyecto.','error');toast(error.message||'No pude abrir ese proyecto.'); }
   }
@@ -965,7 +1001,8 @@
     try {
       let source=null;try{source=JSON.parse(localStorage.getItem(PROJECT_KEY(projectId))||'null');}catch{}
       if(!source){const latest=await readRemoteProject(projectId);source=latest.project;}
-      const copy = normalizeProject({ ...source, projectId: id(), title: `${source.title} · copia`, createdAt: Date.now(), updatedAt: Date.now() });
+      const copy = normalizeProject({ ...source, projectId: id(), title: source.title + ' · copia', status:'draft', createdAt: Date.now(), updatedAt: Date.now() });
+      ['publishedEpisodeId','episodeNumber','publishedAt','unpublishAt','archiveListHidden'].forEach(key => delete copy[key]);
       saveProject(copy); renderProjectList();
     } catch { toast('No pude duplicar ese proyecto.'); }
   }
@@ -3200,6 +3237,9 @@
       state.editorialMetadata = editorialMetadata;
       state.episodeTitleEn = title.en;
       state.status = result.scheduled ? 'scheduled' : 'published';
+      webPublicationByProject.set(state.projectId,{
+        sourceType:'editor',id:idValue,projectId:state.projectId,episodeNumber,publishedAt,unpublishAt,title,status:state.status
+      });
       autosave();
       $('#publish-episode-dialog').close();
       $('#publish-episode-close').disabled = false;
@@ -3253,6 +3293,7 @@
   }
 
   function showHomeSection(section) {
+    lastHomeSection = section;
     const published = section === 'published';
     $('#home-heading').hidden = published;
     $('#project-list').hidden = published;
@@ -3264,20 +3305,23 @@
     else { $('#show-drafts').setAttribute('aria-current', 'page'); $('#show-published-episodes').removeAttribute('aria-current'); }
     $('.home-actions').hidden = published;
     if (published) loadPublishedEpisodes();
+    else void checkDraftPublications();
   }
 
   let showArchivedPublications = false;
   let publishedListRequest = 0;
   async function loadPublishedEpisodes() {
     const currentRequest = ++publishedListRequest;
+    const archived = showArchivedPublications;
     const status = $('#published-episode-list-status');
     status.textContent = 'Cargando catálogo…';
     try {
-      const response = await fetch('/api/editor/episodes' + (showArchivedPublications ? '?archived=1' : ''), { credentials: 'same-origin', cache: 'no-store' });
+      const response = await fetch('/api/editor/episodes' + (archived ? '?archived=1' : ''), { credentials: 'same-origin', cache: 'no-store' });
       const result = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(result.error || 'No pude cargar los episodios.');
       if (currentRequest !== publishedListRequest) return;
       publishedEpisodeRecords = Array.isArray(result.episodes) ? result.episodes : [];
+      if (!archived) refreshDraftPublicationIndex(publishedEpisodeRecords);
       renderPublishedEpisodes();
     } catch (error) {
       if (currentRequest === publishedListRequest) status.textContent = error instanceof Error ? error.message : 'No pude cargar el catálogo. Vuelve a intentarlo.';
@@ -3321,6 +3365,13 @@
       copy.append(title, status); if (tags.childElementCount) copy.append(tags);
       const button = document.createElement('button'); button.type = 'button'; button.className = 'button'; button.textContent = 'Administrar'; button.onclick = () => openManagePublishedEpisode(entry);
       const actions = document.createElement('div'); actions.className = 'published-episode-actions';
+      if (entry.sourceType === 'editor' && validProjectId(entry.projectId)) {
+        const edit = document.createElement('button'); edit.type = 'button'; edit.className = 'button';
+        edit.textContent = 'Abrir en el Taller';
+        edit.setAttribute('aria-label','Abrir en el Taller el episodio ' + entry.episodeNumber);
+        edit.onclick = () => openProject(entry.projectId,entry);
+        actions.append(edit);
+      }
       if (!entry.archiveListHidden) actions.append(button);
       if (entry.canArchive) {
         const archive = document.createElement('button'); archive.type = 'button'; archive.className = 'button';
@@ -4545,7 +4596,7 @@
   migrateLegacyProject();
   applyTheme();
   matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => { if (getThemeChoice() === 'system') applyTheme('system'); });
-  installEvents(); setupResourceFilters(); setupComponentStudio();  loadCloudBases(); const migratedIds=migrateInvalidLocalProjectIds(); renderProjectList(); setupCloudSync();
+  installEvents(); setupResourceFilters(); setupComponentStudio();  loadCloudBases(); const migratedIds=migrateInvalidLocalProjectIds(); renderProjectList(); setupCloudSync(); void checkDraftPublications();
   if(migratedIds)toast('Se corrigió el identificador de un borrador antiguo. Su contenido quedó guardado en este dispositivo.');
   if ('serviceWorker' in navigator && window.isSecureContext) navigator.serviceWorker.register('/editor-service-worker.js', { scope:'/' }).catch(() => {});
 })();
