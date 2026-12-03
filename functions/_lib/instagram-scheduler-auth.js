@@ -17,12 +17,30 @@ export async function signDispatch(secret, now = Date.now()) {
   };
 }
 export async function verifyDispatch(request, secret, now = Date.now()) {
-  if (!schedulerSecretReady(secret) || request.method !== 'POST' || request.body !== null
-    || request.url !== SITE_ORIGIN + DISPATCH_PATH) return false;
+  if (!schedulerSecretReady(secret) || request.method !== 'POST') return false;
+  const url = new URL(request.url);
+  if (url.origin !== SITE_ORIGIN || url.pathname !== DISPATCH_PATH || url.search) return false;
+  const length = request.headers.get('Content-Length');
+  if (length !== null && length !== '0') return false;
   const timestamp = request.headers.get('X-Mandarinita-Timestamp') || '';
   const signature = request.headers.get('X-Mandarinita-Signature') || '';
   if (!/^\d{13}$/.test(timestamp) || !/^[a-f0-9]{64}$/.test(signature)
     || Math.abs(now - Number(timestamp)) > DISPATCH_WINDOW_MS) return false;
   const bytes = Uint8Array.from(signature.match(/../g), pair => parseInt(pair, 16));
-  return crypto.subtle.verify('HMAC', await key(secret), bytes, payload(timestamp));
+  if (!await crypto.subtle.verify('HMAC', await key(secret), bytes, payload(timestamp))) return false;
+  // A proxy can present an empty POST as an empty readable stream instead of null.
+  // Check only authenticated requests and never accept a non-empty body.
+  if (!request.body) return true;
+  const reader = request.body.getReader();
+  try {
+    for (let i = 0; i < 2; i++) {
+      const {value,done} = await reader.read();
+      if (done) return true;
+      if (value?.byteLength) return false;
+    }
+    return false;
+  } finally {
+    void reader.cancel().catch(() => {});
+    reader.releaseLock();
+  }
 }
