@@ -49,7 +49,7 @@ La hoja [style-timeline-mando-review.webp](art-review/style-timeline-mando-revie
 
 ## Composición disponible en el Taller
 
-Componentes reúne las poses por personaje. Se puede elegir una antes de insertarla o cambiarla sin mover, girar ni duplicar la capa. Las poses y partes en revisión conservan identidad y procedencia, pero no pasan al canon al usarse en un borrador.
+Componentes reúne las poses por personaje. Se puede elegir una antes de insertarla o cambiarla sin mover, girar ni duplicar la capa. Los recortes de episodios aprobados para la biblioteca conservan su procedencia. En la tarjeta del personaje, «Ver piezas» abre el Taller de piezas filtrado a ese personaje; los brazos, ojos y accesorios no se presentan como poses completas.
 
 Taller de piezas → Biblioteca permite combinar trazos propios con regiones de arte transparentes realmente separables. Se mueven con el tirador del recorte o con las flechas y salen como capas independientes al insertarse. No se pueden editar los píxeles de un recorte con el borrador de trazos. Un antebrazo visible no es un brazo completado; no se confunde con una pose.
 

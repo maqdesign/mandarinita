@@ -1,5 +1,7 @@
 # Recortes del archivo para el Taller
 
+**Catálogo actual:** Mauricio pidió colocar estos recortes originales directamente en Objetos, Fondos y las variantes de Personajes. Las tandas de abajo documentan el trabajo histórico; ya no existe la separación «Por revisar» para estos recortes. Las partes aisladas están ligadas a su personaje en Taller de piezas. La procedencia por viñeta sigue disponible y el permiso no se extiende a arte generado.
+
 ## Qué se miró
 
 El 3 de diciembre de 2026 se cotejaron, en hojas de contacto, los **105 números** del archivo público: **371 láminas o portadas** de 100 episodios del catálogo estático, más **27 láminas** de las cinco publicaciones activas del Taller (#73, #76, #89, #104 y #105). Para #75 se revisó la portada, no se extrajeron fotogramas del video. También se compararon las fuentes estáticas alternas #73, #76 y #89. Las dos ilustraciones sin número, los borradores y las entradas retiradas no son fuentes de recortes aprobados.
@@ -65,3 +67,7 @@ El catálogo suma 41 recortes de viñetas para borradores. En `Personajes` las p
 ## Cuarta tanda: vehículos, fondos y poses
 
 Ocho recortes nuevos llevan el total a 49. El auto sin ocupantes viene de #100.2; no se borró un personaje de la ventana. La franja de agua de #100.4 solo conserva ondas sin diálogo ni auto, y se coloca inicialmente abajo. De #85.4 se recupera el cielo con dos nubes y de #86.2 una mancha azul sobre su papel original, no fondos completos ni ampliados. Las cuatro poses nuevas son Greg con mascarilla (#82.4), Mandy de pie (#22.9) y dos deformaciones de Mando por el calor (#87.2 y #87.3). Todas llevan el enlace a su viñeta para revisión.
+
+## Catálogo por categoría: cinco recortes más
+
+El catálogo suma 54 originales. Se añaden el televisor con su mueble (#9.1), una cubeta y un charco del mismo panel (#45.1), Mandy celebrando (#43.1) y Greg con uniforme de pizzería (#92.4). Los tres objetos se insertan directamente y las dos poses son variantes de sus personajes, sin pasar por «Por revisar». Los borradores que ya usaban un recorte conservan su imagen original.

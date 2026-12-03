@@ -41,18 +41,29 @@ def exercise(browser,width,height):
     expect(dialog).to_be_visible()
     assert dialog.locator('.character-variant-option').count()>=3
     expect(dialog.locator('#character-variant-source')).to_have_attribute('href',re.compile(r'ep-071-.*71\.1\.png'))
-    expect(dialog.locator('#character-variant-status')).to_contain_text('Por revisar')
+    expect(dialog.locator('#character-variant-status')).to_contain_text('Recorte del episodio original')
     assert page.evaluate(READ)==[]
     if os.environ.get('REPORT_DIR'):
         out=Path(os.environ['REPORT_DIR']);out.mkdir(exist_ok=True,parents=True)
         page.screenshot(path=out/f'pose-family-{width}.png')
     assert dialog.locator('#character-variant-art').evaluate('el=>el.decode().then(()=>el.naturalWidth>100)')
     expect(dialog.locator('#character-variant-apply')).to_be_visible()
+    dialog.get_by_role('button',name='Ver piezas de Mando Mandarinita').click()
+    expect(page.locator('#component-studio-dialog')).to_be_visible()
+    expect(page.locator('#component-library-character')).to_have_value('asset:Mando Mandarinita')
+    labels=page.locator('#component-studio-character option[value^="asset:"]').all_text_contents()
+    assert labels.count('Mando Mandarinita')==1 and not any(' · ' in label for label in labels), labels
+    expect(page.locator('#component-library-results')).to_contain_text('Hoja angulosa')
+    expect(page.locator('#component-library-results')).not_to_contain_text('Aguacatelo')
+    assert page.evaluate(READ)==[]
+    page.locator('#component-studio-close').click()
+    mando.click()
+    expect(dialog).to_be_visible()
     dialog.get_by_role('button', name='Añadir a la viñeta').click()
     expect(dialog).to_be_hidden()
     assert page.evaluate(READ), (errors,page.locator("#toast").inner_text(),page.locator("#stage .placed").count())
     [old]=page.evaluate(READ)
-    assert old['reviewSource']['assetId']=='mando-espaldas-71-1' and old['characterFamilyId']=='mando'
+    assert old['assetSource']['assetId']=='mando-espaldas-71-1' and old['characterFamilyId']=='mando'
     if width<1100 and not page.locator('#inspector-panel').evaluate("el=>el.classList.contains('open')"):
         close=page.locator('#close-library')
         if page.locator('#library-panel').evaluate("el=>el.classList.contains('open')") and close.is_visible():close.click()
@@ -74,7 +85,7 @@ def exercise(browser,width,height):
     dialog.get_by_role('button',name=re.compile('Ojos entrecerrados')).click()
     dialog.get_by_role('button',name='Usar esta pose').click()
     [after]=page.evaluate(READ)
-    assert 'reviewSource' not in after and after['src'].endswith('mando-episodio-82-3.png')
+    assert 'assetSource' not in after and 'reviewSource' not in after and after['src'].endswith('mando-episodio-82-3.png')
     assert {key:before.get(key) for key in GEOMETRY}=={key:after.get(key) for key in GEOMETRY}
     page.evaluate("""old => {
       const k=Object.keys(localStorage).find(key=>key.startsWith('mandarinita-editor-project-v1:'));
@@ -84,6 +95,8 @@ def exercise(browser,width,height):
          variants:[{name:'Retrato guardado',src:'assets/sr-mandarino-neutral.png'},
                    {name:'URL no autorizada',src:'https://external.example/img.jpg'}]
       }];
+      project.panels[0].items[0].reviewSource={...old.assetSource,status:'review'};
+      delete project.panels[0].items[0].assetSource;
       delete project.panels[0].items[0].characterFamilyId;delete project.panels[0].items[0].variantName;
       localStorage.setItem(k,JSON.stringify(project));
     }""",old)

@@ -84,12 +84,13 @@ with sync_playwright() as pw:
             record=page.evaluate('''()=>Object.keys(localStorage).filter(k=>k.startsWith("mandarinita-editor-project-v1:"))
                 .flatMap(k=>JSON.parse(localStorage.getItem(k)).panels.flatMap(p=>p.items))
                 .find(i=>i.src?.includes("auto-mando-100-3"))''')
-            assert record["reviewSource"]["episodeNumber"]==100 and record["reviewSource"]["status"]=="review",record
+            assert record["assetSource"]["episodeNumber"]==100 and record["assetSource"]["kind"]=="episode-crop",record
             if not search.is_visible(): page.locator('#mobile-library').click()
         search.fill('')
         shelf.get_by_role('button',name='Objetos',exact=True).click()
         expect(cards.filter(has_text='Ventilador de pedestal')).to_have_count(1)
         expect(cards.filter(has_text='Bocina azul')).to_have_count(1)
+        expect(cards.filter(has_text='Televisor sobre mueble')).to_have_count(1)
         search.fill('agua dispensador')
         expect(cards.filter(has_text='Dispensador')).to_have_count(1)
         shelf.get_by_role('button',name='Todo',exact=True).click()
@@ -104,18 +105,15 @@ with sync_playwright() as pw:
         shelf.get_by_role('button',name='Fondos',exact=True).click()
         expect(cards.filter(has_text='Cielo con dos nubes')).to_have_count(1)
         cards.filter(has_text='Franja de agua de lluvia').click()
-        review=page.locator('#reference-preview-dialog')
-        expect(review.locator('#reference-preview-source')).to_have_attribute('href','assets/episodes/ep-100-cada-vez-que-lavo-el-auto-seguro-que-tambien-te-pasa-cue/100.4.png')
-        review.get_by_role('button',name='Añadir al borrador').click()
         record=page.evaluate('''()=>{const id=Object.keys(localStorage).find(k=>k.startsWith('mandarinita-editor-project-v1:'));const p=JSON.parse(localStorage.getItem(id));return [p.pageHeight,p.panels[0].items.find(x=>x.src?.includes('franja-agua-100-4'))]}''')
-        assert record[1]['reviewSource']['panelOrder']==4 and record[1]['y']+record[1]['h']==record[0],record
+        assert record[1]['assetSource']['panelOrder']==4 and record[1]['y']+record[1]['h']==record[0],record
         if not search.is_visible(): page.locator('#mobile-library').click()
         search.fill('xxxxx')
         expect(cards).to_have_count(0)
         expect(shelf.locator('#asset-results-status')).to_have_text('0 coincidencias')
         search.fill('')
-        shelf.locator('[data-filter="review"]').click()
-        expect(shelf.get_by_role('button',name='Por revisar')).to_have_attribute('aria-pressed','true')
+        shelf.get_by_role('button',name='Objetos',exact=True).click()
+        expect(shelf.get_by_role('button',name='Por revisar',exact=True)).to_have_count(0)
         assert cards.count() > 0
         assert shelf.evaluate('(el)=>el.scrollWidth <= el.clientWidth + 1')
         assert not errors, errors
