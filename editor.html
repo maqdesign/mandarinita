@@ -12,11 +12,11 @@
   <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
   <link rel="manifest" href="/editor.webmanifest">
   <link rel="apple-touch-icon" href="/assets/mandarinita-pwa-180.png">
-  <link rel="stylesheet" href="editor.css?v=20261203-taller-11">
+  <link rel="stylesheet" href="editor.css?v=20261203-taller-12">
   <script defer src="editor-instagram-schedule.js?v=1"></script>
   <script defer src="editor-instagram-import.js?v=2"></script>
   <script defer src="editor-instagram-publisher.js?v=production-4"></script>
-  <script defer src="editor.js?v=20261203-taller-11"></script>
+  <script defer src="editor.js?v=20261203-taller-12"></script>
 </head>
 <body>
   <section id="project-home" class="project-home" aria-labelledby="home-title">
@@ -61,7 +61,7 @@
       </nav>
       <div class="project"><span class="eyebrow">TALLER MANDARINITA</span><strong id="project-title" contenteditable="true" aria-label="Título del episodio">Un episodio nuevo</strong><small id="save-state" role="status" aria-live="polite">Borrador local</small><small id="editor-cloud-status" role="status" aria-live="polite"></small><button id="editor-retry-cloud" class="button cloud-retry" type="button" hidden>Reintentar sincronización</button></div>
       <div class="top-actions">
-        <button id="undo" title="Deshacer" aria-label="Deshacer"></button><button id="redo" title="Rehacer" aria-label="Rehacer"></button>
+        <button id="undo" title="Deshacer · En Dibujo, toca con dos dedos" aria-label="Deshacer"></button><button id="redo" title="Rehacer · En Dibujo, toca con tres dedos" aria-label="Rehacer"></button>
         <button id="download-source" class="quiet">Archivo editable</button>
         <button id="export-project" class="primary">Exportar revisión</button>
         <button id="theme-toggle" title="Tema según el sistema" aria-label="Tema según el sistema"><span class="ui-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z"/></svg></span></button>
@@ -248,7 +248,24 @@
       <div><button id="component-studio-save" type="button">Guardar pieza</button><button id="component-studio-save-insert" class="primary" type="button">Guardar e insertar</button></div>
     </footer>
   </dialog>
-  <dialog id="resource-picker-dialog" class="resource-picker-dialog"><form method="dialog"><button class="close" aria-label="Cerrar"><span class="ui-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></span></button></form><span class="eyebrow">COMPONENTES APROBADOS</span><h2>Sustituir personaje</h2><p>El nuevo dibujo conservará el tamaño, giro y posición de esta capa.</p><div id="replace-resource-grid" class="replace-resource-grid"></div></dialog>
+  <dialog id="resource-picker-dialog" class="resource-picker-dialog"><form method="dialog"><button class="close" aria-label="Cerrar"><span class="ui-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></span></button></form><h2>Sustituir personaje</h2><p>El nuevo dibujo conservará el tamaño, giro y posición de esta capa.</p><div id="replace-resource-grid" class="replace-resource-grid"></div></dialog>
+  <dialog id="character-variants-dialog" class="character-variants-dialog" aria-labelledby="character-variants-title">
+    <header class="character-variants-header">
+      <div><h2 id="character-variants-title">Elige una pose</h2><p id="character-variants-intro"></p></div>
+      <form method="dialog"><button class="round" type="submit" aria-label="Cerrar poses">×</button></form>
+    </header>
+    <div class="character-variants-workspace">
+      <div id="character-variant-options" class="character-variant-options" role="group" aria-label="Poses disponibles"></div>
+      <figure class="character-variant-preview">
+        <img id="character-variant-art" alt="">
+        <figcaption aria-live="polite">
+          <strong id="character-variant-name"></strong><p id="character-variant-status"></p><p id="character-variant-review-note" hidden></p>
+          <a id="character-variant-source" target="_blank" rel="noopener" hidden>Ver viñeta original</a>
+        </figcaption>
+      </figure>
+    </div>
+    <footer class="character-variants-actions"><button id="character-variant-apply" class="button primary" type="button">Añadir a la viñeta</button></footer>
+  </dialog>
   <dialog id="reference-preview-dialog" class="reference-preview-dialog" aria-labelledby="reference-preview-title"><form method="dialog"><button class="close" aria-label="Cerrar"><span class="ui-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></span></button></form><span class="eyebrow" id="reference-preview-kicker">REFERENCIA · SOLO CONSULTA</span><h2 id="reference-preview-title">Referencia de personaje</h2><p id="reference-preview-subtitle"></p><img id="reference-preview-image" alt=""><dl class="reference-preview-details"><div><dt id="reference-preview-pose-label">Pose observada</dt><dd id="reference-preview-pose"></dd></div><div><dt id="reference-preview-expression-label">Expresión observable</dt><dd id="reference-preview-expression"></dd></div></dl><p id="reference-preview-note" class="reference-preview-note">La viñeta se conserva completa como referencia. No se puede insertar como componente.</p><a id="reference-preview-source" class="reference-preview-source" target="_blank" rel="noopener">Abrir imagen original</a></dialog>
   <dialog id="export-preview-dialog" class="export-preview-dialog" aria-labelledby="export-preview-title"><header class="export-preview-header"><div><span class="eyebrow">REVISIÓN ANTES DE EXPORTAR</span><h2 id="export-preview-title">Vista previa final</h2><p id="export-preview-template" role="status"></p></div><button id="export-preview-close" class="round" type="button" aria-label="Cerrar vista previa" title="Cerrar">×</button></header><div id="export-preview-pages" class="export-preview-pages" aria-label="Páginas exportadas"></div><footer class="export-preview-footer"><span>La vista usa la misma plantilla que el archivo exportado.</span><div class="export-preview-actions"><span id="export-preview-instagram-note" hidden>Descargar no envía nada a Instagram.</span><button id="export-preview-instagram" type="button" hidden>Descargar carrusel JPG</button><button id="export-preview-meta" type="button" aria-describedby="export-preview-meta-status" hidden>Elegir dónde publicar</button><button id="publish-episode" class="primary" type="button">Publicar en la web</button><button id="export-preview-download" type="button">Exportar esta revisión</button></div><p id="export-preview-meta-status" role="status" hidden></p></footer></dialog>
   <dialog id="publish-channels" class="publish-channels" aria-labelledby="publish-channels-title">

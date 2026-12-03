@@ -45,17 +45,18 @@ def exercise(browser, width, height):
     if not page.locator('#asset-search').is_visible():
         page.locator('#mobile-library').click()
     page.get_by_role('button', name='Por revisar', exact=True).click()
-    expect(page.locator('#asset-grid button')).to_have_count(6)
+    expect(page.get_by_role('button',name='Elegir pose de Aguacatelo')).to_be_visible()
     page.locator('#asset-search').fill('aguacate')
-    expect(page.locator('#asset-grid button')).to_have_count(1)
-    page.locator('#asset-grid button').first.click()
-    rev = page.locator('#reference-preview-dialog')
+    expect(page.get_by_role('button',name='Elegir pose de Aguacatelo')).to_have_count(1)
+    page.get_by_role('button',name='Elegir pose de Aguacatelo').click()
+    rev = page.locator('#character-variants-dialog')
     expect(rev).to_be_visible()
     expect(rev.locator('h2')).to_contain_text('Aguacatelo')
-    expect(rev.locator('#reference-preview-source')).to_have_attribute('href', re.compile(r'ep-080-.*80\.1\.png'))
-    image = rev.locator('#reference-preview-image')
+    rev.get_by_role('button',name=re.compile('funda de pan',re.I)).click()
+    expect(rev.locator('#character-variant-source')).to_have_attribute('href', re.compile(r'ep-080-.*80\.1\.png'))
+    image = rev.locator('#character-variant-art')
     assert image.evaluate('(element) => element.decode().then(() => element.naturalWidth > 100)')
-    rev.get_by_role('button', name='Añadir al borrador').click()
+    rev.get_by_role('button', name='Añadir a la viñeta').click()
     board = page.locator('#stage .artboard-canvas').first
     art = board.locator('img[src*="aguacatelo-funda-pan-80-1.webp"]')
     expect(art).to_be_visible()
@@ -69,7 +70,7 @@ def exercise(browser, width, height):
     assert record['reviewSource']['episodeNumber'] == 80 and record['reviewSource']['panelOrder'] == 1
     assert record['h'] and record['w'] and record['rotation'] == 0
     assert not writes and not errors, (writes, errors)
-    print(width, 'six searchable cutouts, correct source, editable layer and persisted status passed.', flush=True)
+    print(width, 'searchable review family, correct source, editable layer and persisted status passed.', flush=True)
     context.close()
 
 

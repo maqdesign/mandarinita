@@ -48,6 +48,9 @@ with sync_playwright() as pw:
         expect(cards.first.locator('img')).to_have_attribute('src','assets/characters/mando-episodio-82-3.png')
         expect(shelf.locator('#asset-results-status')).to_have_text('1 coincidencia')
         cards.first.press('Enter')
+        selector = page.get_by_role('dialog',name='Mando Mandarinita')
+        expect(selector.locator('#character-variant-name')).to_contain_text('Ojos entrecerrados')
+        selector.get_by_role('button',name='Añadir a la viñeta').click()
         expect(page.locator('.placed img[src$="mando-episodio-82-3.png"]').first).to_be_attached()
         if not search.is_visible():
             page.locator('#mobile-library').click()
@@ -66,6 +69,22 @@ with sync_playwright() as pw:
             expect(page.locator('.artboard-canvas[data-panel-index="0"] .placed img[src$="limon-agrio-transparent.webp"]')).to_be_attached()
             if not search.is_visible():
                 page.locator('#mobile-library').click()
+        search.fill('vehículo')
+        car = cards.filter(has_text='Auto')
+        expect(car).to_have_count(1)
+        if width == 1440:
+            thumb = car.bounding_box()
+            canvas = page.locator('.artboard-canvas[data-panel-index="0"]').bounding_box()
+            page.mouse.move(thumb['x']+thumb['width']/2,thumb['y']+thumb['height']/2)
+            page.mouse.down()
+            page.mouse.move(canvas['x']+canvas['width']*.66, canvas['y']+canvas['height']*.54,steps=12)
+            page.mouse.up()
+            expect(page.locator('.artboard-canvas[data-panel-index="0"] img[src*="auto-mando-100-3"]')).to_be_attached()
+            record=page.evaluate('''()=>Object.keys(localStorage).filter(k=>k.startsWith("mandarinita-editor-project-v1:"))
+                .flatMap(k=>JSON.parse(localStorage.getItem(k)).panels.flatMap(p=>p.items))
+                .find(i=>i.src?.includes("auto-mando-100-3"))''')
+            assert record["reviewSource"]["episodeNumber"]==100 and record["reviewSource"]["status"]=="review",record
+            if not search.is_visible(): page.locator('#mobile-library').click()
         search.fill('xxxxx')
         expect(cards).to_have_count(0)
         expect(shelf.locator('#asset-results-status')).to_have_text('0 coincidencias')

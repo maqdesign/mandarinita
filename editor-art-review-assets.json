@@ -28,7 +28,10 @@
       "reviewOnly": true,
       "draftUsable": true,
       "canonicalStatus": "unapproved",
-      "recipe": "scripts/build-taller-review-assets.py"
+      "recipe": "scripts/build-taller-review-assets.py",
+      "originKind": "episode-crop",
+      "characterId": "mando",
+      "variantName": "Sentado de espaldas"
     },
     {
       "id": "aguacatelo-funda-pan-80-1",
@@ -59,7 +62,10 @@
       "reviewOnly": true,
       "draftUsable": true,
       "canonicalStatus": "unapproved",
-      "recipe": "scripts/build-taller-review-assets.py"
+      "recipe": "scripts/build-taller-review-assets.py",
+      "originKind": "episode-crop",
+      "characterId": "aguacatelo",
+      "variantName": "Con una funda de pan"
     },
     {
       "id": "regalo-lazo-22-5",
@@ -88,7 +94,8 @@
       "reviewOnly": true,
       "draftUsable": true,
       "canonicalStatus": "unapproved",
-      "recipe": "scripts/build-taller-review-assets.py"
+      "recipe": "scripts/build-taller-review-assets.py",
+      "originKind": "episode-crop"
     },
     {
       "id": "cucaracha-vuelo-35-4",
@@ -118,7 +125,8 @@
       "reviewOnly": true,
       "draftUsable": true,
       "canonicalStatus": "unapproved",
-      "recipe": "scripts/build-taller-review-assets.py"
+      "recipe": "scripts/build-taller-review-assets.py",
+      "originKind": "episode-crop"
     },
     {
       "id": "sol-30-2",
@@ -147,7 +155,8 @@
       "reviewOnly": true,
       "draftUsable": true,
       "canonicalStatus": "unapproved",
-      "recipe": "scripts/build-taller-review-assets.py"
+      "recipe": "scripts/build-taller-review-assets.py",
+      "originKind": "episode-crop"
     },
     {
       "id": "cielo-turquesa-nube-30-2",
@@ -177,7 +186,369 @@
       "reviewOnly": true,
       "draftUsable": true,
       "canonicalStatus": "unapproved",
-      "recipe": "scripts/build-taller-review-assets.py"
+      "recipe": "scripts/build-taller-review-assets.py",
+      "originKind": "episode-crop"
+    },
+    {
+      "id": "mesa-cuencos-59-4",
+      "name": "Mesa con dos cuencos · 59.4",
+      "category": "object",
+      "aliases": [
+        "mesa",
+        "mesita",
+        "comedor",
+        "plato",
+        "cuenco",
+        "episodio 59",
+        "59.4"
+      ],
+      "tags": [
+        "utilería",
+        "mueble"
+      ],
+      "src": "assets/taller-revision/mesa-cuencos-59-4.webp",
+      "source": "assets/episodes/ep-059-no-juegues-asi/59.3.png",
+      "episodeNumber": 59,
+      "panelOrder": 4,
+      "width": 728,
+      "height": 408,
+      "note": "Mesa con sus cuencos tal como se dibujó. No incluye a los personajes ni el suelo.",
+      "reviewKind": "object-cutout",
+      "reviewOnly": true,
+      "draftUsable": true,
+      "canonicalStatus": "unapproved",
+      "recipe": "scripts/build-taller-review-assets.py",
+      "originKind": "episode-crop"
+    },
+    {
+      "id": "escritorio-volcado-35-4",
+      "name": "Escritorio volcado · 35.4",
+      "category": "object",
+      "aliases": [
+        "escritorio",
+        "mesa",
+        "mesita",
+        "mueble",
+        "episodio 35",
+        "35.4"
+      ],
+      "tags": [
+        "oficina",
+        "utilería",
+        "volcado"
+      ],
+      "src": "assets/taller-revision/escritorio-volcado-35-4.webp",
+      "source": "assets/episodes/ep-035-la-cucaracha/35.4.png",
+      "episodeNumber": 35,
+      "panelOrder": 4,
+      "width": 728,
+      "height": 512,
+      "note": "Se conserva la vista lateral visible. La silla, el crédito lateral y las sombras del suelo no forman parte del recorte.",
+      "reviewKind": "object-cutout",
+      "reviewOnly": true,
+      "draftUsable": true,
+      "canonicalStatus": "unapproved",
+      "recipe": "scripts/build-taller-review-assets.py",
+      "originKind": "episode-crop"
+    },
+    {
+      "id": "auto-mando-100-3",
+      "name": "Auto con Mando al volante · 100.3",
+      "category": "object",
+      "aliases": [
+        "auto",
+        "carro",
+        "automóvil",
+        "coche",
+        "vehículo",
+        "transporte",
+        "mando",
+        "episodio 100",
+        "100.3"
+      ],
+      "tags": [
+        "utilería",
+        "carro en marcha"
+      ],
+      "src": "assets/taller-revision/auto-mando-100-3.webp",
+      "source": "assets/episodes/ep-100-cada-vez-que-lavo-el-auto-seguro-que-tambien-te-pasa-cue/100.3.png",
+      "episodeNumber": 100,
+      "panelOrder": 3,
+      "width": 370,
+      "height": 310,
+      "note": "Auto original con Mando dentro y su sombra dibujada. No es un auto vacío; se separaron las letras y la nube de polvo.",
+      "reviewKind": "object-cutout",
+      "reviewOnly": true,
+      "draftUsable": true,
+      "canonicalStatus": "unapproved",
+      "recipe": "scripts/build-taller-review-assets.py",
+      "originKind": "episode-crop"
+    },
+    {
+      "id": "mando-silla-22-7",
+      "name": "Mando · en silla plegable · 22.7",
+      "category": "character",
+      "aliases": [
+        "mando",
+        "mandarino",
+        "silla",
+        "silla azul",
+        "silla plegable",
+        "sentado",
+        "episodio 22",
+        "22.7"
+      ],
+      "tags": [
+        "pose",
+        "cocina"
+      ],
+      "src": "assets/taller-revision/mando-silla-22-7.webp",
+      "source": "assets/episodes/ep-022-el-fregao/22.7.png",
+      "episodeNumber": 22,
+      "panelOrder": 7,
+      "width": 561,
+      "height": 728,
+      "note": "Pose sentada con la silla azul y el vaso del dibujo original, unidos a la escena del personaje. No es una silla vacía.",
+      "reviewKind": "character-cutout",
+      "reviewOnly": true,
+      "draftUsable": true,
+      "canonicalStatus": "unapproved",
+      "recipe": "scripts/build-taller-review-assets.py",
+      "originKind": "episode-crop",
+      "characterId": "mando",
+      "variantName": "En silla plegable"
+    },
+    {
+      "id": "aguacatelo-brazo-sujeta-80-2",
+      "name": "Aguacatelo · brazo sujetando · 80.2",
+      "category": "character",
+      "aliases": [
+        "aguacatelo",
+        "aguacate",
+        "brazo",
+        "extremidad",
+        "mano",
+        "sujetar",
+        "episodio 80",
+        "80.2"
+      ],
+      "tags": [
+        "pieza",
+        "brazo"
+      ],
+      "src": "assets/taller-revision/aguacatelo-brazo-sujeta-80-2.webp",
+      "source": "assets/episodes/ep-080-siempre-se-pierde-seguro-que-eso-no-le-pasa-a-ustedes-o-/80.2.png",
+      "episodeNumber": 80,
+      "panelOrder": 2,
+      "width": 197,
+      "height": 229,
+      "note": "Brazo derecho del encuadre, ya dibujado separado del cuerpo. Se conserva la forma visible, no se dibujó la unión oculta.",
+      "reviewKind": "character-cutout",
+      "reviewOnly": true,
+      "draftUsable": true,
+      "canonicalStatus": "unapproved",
+      "recipe": "scripts/build-taller-review-assets.py",
+      "originKind": "episode-crop",
+      "characterId": "aguacatelo",
+      "partKey": "arm",
+      "variantName": "Brazo sujetando",
+      "partSide": "right"
+    },
+    {
+      "id": "aguacatelo-brazo-pinza-80-2",
+      "name": "Aguacatelo · brazo en pinza · 80.2",
+      "category": "character",
+      "aliases": [
+        "aguacatelo",
+        "aguacate",
+        "brazo",
+        "extremidad",
+        "mano",
+        "pinza",
+        "episodio 80",
+        "80.2"
+      ],
+      "tags": [
+        "pieza",
+        "brazo"
+      ],
+      "src": "assets/taller-revision/aguacatelo-brazo-pinza-80-2.webp",
+      "source": "assets/episodes/ep-080-siempre-se-pierde-seguro-que-eso-no-le-pasa-a-ustedes-o-/80.2.png",
+      "episodeNumber": 80,
+      "panelOrder": 2,
+      "width": 199,
+      "height": 252,
+      "note": "Brazo izquierdo del encuadre, aislado del cuerpo en el dibujo. Se ha dejado fuera el cierre de la funda.",
+      "reviewKind": "character-cutout",
+      "reviewOnly": true,
+      "draftUsable": true,
+      "canonicalStatus": "unapproved",
+      "recipe": "scripts/build-taller-review-assets.py",
+      "originKind": "episode-crop",
+      "characterId": "aguacatelo",
+      "partKey": "arm",
+      "variantName": "Brazo en pinza",
+      "partSide": "left"
+    },
+    {
+      "id": "mando-hoja-angular-92-2",
+      "name": "Mando · hoja angulosa · 92.2",
+      "category": "character",
+      "aliases": [
+        "mando",
+        "mandarino",
+        "hoja",
+        "hojita",
+        "episodio 92",
+        "92.2"
+      ],
+      "tags": [
+        "pieza",
+        "hoja"
+      ],
+      "src": "assets/taller-revision/mando-hoja-angular-92-2.webp",
+      "source": "assets/episodes/ep-092-cada-vez-menos/92.2.png",
+      "episodeNumber": 92,
+      "panelOrder": 2,
+      "width": 116,
+      "height": 82,
+      "note": "Hoja del diseño angular, dibujada separada del cuerpo en este panel. Recorte directo sin prolongar la unión.",
+      "reviewKind": "character-cutout",
+      "reviewOnly": true,
+      "draftUsable": true,
+      "canonicalStatus": "unapproved",
+      "recipe": "scripts/build-taller-review-assets.py",
+      "originKind": "episode-crop",
+      "characterId": "mando",
+      "partKey": "leaf",
+      "variantName": "Hoja angulosa"
+    },
+    {
+      "id": "mando-bigote-82-3",
+      "name": "Mando · bigote del gesto de duda · 82.3",
+      "category": "character",
+      "aliases": [
+        "mando",
+        "mandarino",
+        "bigote",
+        "expresión",
+        "cara",
+        "episodio 82",
+        "82.3"
+      ],
+      "tags": [
+        "pieza",
+        "rasgos"
+      ],
+      "src": "assets/taller-revision/mando-bigote-82-3.webp",
+      "source": "assets/episodes/ep-082-yo-como-que-te-he-visto/82.3.png",
+      "episodeNumber": 82,
+      "panelOrder": 3,
+      "width": 164,
+      "height": 86,
+      "note": "Rasgo aislado de la cara. Solo contiene el bigote original, no la boca ni una expresión completa.",
+      "reviewKind": "character-cutout",
+      "reviewOnly": true,
+      "draftUsable": true,
+      "canonicalStatus": "unapproved",
+      "recipe": "scripts/build-taller-review-assets.py",
+      "originKind": "episode-crop",
+      "characterId": "mando",
+      "partKey": "accessory",
+      "variantName": "Bigote · gesto de duda"
+    },
+    {
+      "id": "mando-ojos-mirada-lateral-92-2",
+      "name": "Mando · ojos mirando al lado · 92.2",
+      "category": "character",
+      "aliases": [
+        "mando",
+        "mandarino",
+        "ojos",
+        "mirada",
+        "expresión",
+        "cara",
+        "episodio 92",
+        "92.2"
+      ],
+      "tags": [
+        "pieza",
+        "rasgos"
+      ],
+      "src": "assets/taller-revision/mando-ojos-mirada-lateral-92-2.webp",
+      "source": "assets/episodes/ep-092-cada-vez-menos/92.2.png",
+      "episodeNumber": 92,
+      "panelOrder": 2,
+      "width": 62,
+      "height": 61,
+      "note": "Solo los dos trazos originales de los ojos sobre piel naranja. Se conservó su color; no incluye cejas ni rostro completo.",
+      "reviewKind": "character-cutout",
+      "reviewOnly": true,
+      "draftUsable": true,
+      "canonicalStatus": "unapproved",
+      "recipe": "scripts/build-taller-review-assets.py",
+      "originKind": "episode-crop",
+      "characterId": "mando",
+      "partKey": "eyes",
+      "variantName": "Ojos mirando al lado"
+    },
+    {
+      "id": "bicicleta-ia",
+      "name": "Bicicleta",
+      "aliases": [
+        "bicicleta",
+        "bici",
+        "bike",
+        "vehículo",
+        "transporte",
+        "ruedas"
+      ],
+      "tags": [
+        "propuesta ia",
+        "utilería",
+        "exterior"
+      ],
+      "width": 720,
+      "height": 480,
+      "styleReference": "assets/episodes/ep-022-el-fregao/22.5.png",
+      "note": "Ilustración generada con IA, inspirada en los contornos y colores de la utilería original. No fue extraída del episodio.",
+      "category": "object",
+      "src": "assets/taller-revision/bicicleta-ia.webp",
+      "reviewKind": "ai-prop",
+      "originKind": "ai-proposal",
+      "generated": true,
+      "reviewOnly": true,
+      "draftUsable": true,
+      "canonicalStatus": "unapproved"
+    },
+    {
+      "id": "sillon-turquesa-ia",
+      "name": "Sillón turquesa",
+      "aliases": [
+        "silla",
+        "sillón",
+        "butaca",
+        "mueble",
+        "sofá",
+        "asiento"
+      ],
+      "tags": [
+        "propuesta ia",
+        "utilería",
+        "sala"
+      ],
+      "width": 720,
+      "height": 658,
+      "styleReference": "assets/episodes/ep-009-la-cena/09.1.png",
+      "note": "Propuesta IA de sillón vacío inspirada en la sala del episodio 9. No reconstruye ni reemplaza los muebles del original.",
+      "category": "object",
+      "src": "assets/taller-revision/sillon-turquesa-ia.webp",
+      "reviewKind": "ai-prop",
+      "originKind": "ai-proposal",
+      "generated": true,
+      "reviewOnly": true,
+      "draftUsable": true,
+      "canonicalStatus": "unapproved"
     }
   ]
 }

@@ -47,9 +47,15 @@ La hoja [style-timeline-mando-review.webp](art-review/style-timeline-mando-revie
 4. Usar las obras aprobadas de varios personajes y épocas como referencias seleccionables para la IA. Las variantes generadas se guardan como propuestas aisladas en `review`, con sus referencias y parámetros de origen; no se mezclan con el canon ni se habilitan como piezas aprobadas hasta que Mauricio las revise.
 5. Construir y aprobar el atlas de cada personaje antes de convertir sus recursos en componentes disponibles por defecto.
 
-## Bloqueo técnico actual
+## Composición disponible en el Taller
 
-El repositorio incluye catorce retratos transparentes utilizables como poses completas y numerosas poses aplanadas, pero no se han encontrado fuentes editables por capas para construir un rig fiel. El catálogo ya puede organizar estas obras como referencias de estilo, con la época aún por clasificar. La biblioteca de piezas anatómicas y el rig requieren los originales separados o nuevos dibujos de Mauricio. La generación asistida puede preparar propuestas, pero no sustituye esa revisión.
+Componentes reúne las poses por personaje. Se puede elegir una antes de insertarla o cambiarla sin mover, girar ni duplicar la capa. Las poses y partes en revisión conservan identidad y procedencia, pero no pasan al canon al usarse en un borrador.
+
+Taller de piezas → Biblioteca permite combinar trazos propios con regiones de arte transparentes realmente separables. Se mueven con el tirador del recorte o con las flechas y salen como capas independientes al insertarse. No se pueden editar los píxeles de un recorte con el borrador de trazos. Un antebrazo visible no es un brazo completado; no se confunde con una pose.
+
+## Bloqueo técnico del rig
+
+El repositorio incluye catorce retratos transparentes utilizables como poses completas y numerosas poses aplanadas, pero no se han encontrado fuentes editables por capas para construir un rig fiel. El catálogo ya puede organizar estas obras como referencias de estilo, con la época aún por clasificar. Una biblioteca anatómica completa, los anclajes articulados y el rig requieren los originales separados o nuevos dibujos de Mauricio. La generación asistida puede preparar propuestas, pero no sustituye esa revisión.
 
 ## Piloto: Mando Mandarinita
 
@@ -83,4 +89,4 @@ Este contrato es una especificación, no una función ya disponible en el editor
 
 El proyecto `.mandarinita` guardará la instancia del sprite y las transformaciones editables. Los datos de imagen deben viajar dentro del archivo del proyecto o de su paquete de assets; no se dependerá de rutas locales que dejen de funcionar al moverlo a otro dispositivo. Cada pose mantiene su fuente y revisión independientes. Una pose extraída no pasa a `approved` hasta que Mauricio la revise.
 
-La implementación debe esperar a una muestra real en capas para probar la importación PSD/PNG, puntos de pivote, orden delante/detrás y reapertura del archivo en otro dispositivo. Hasta entonces, las imágenes completas de episodios solo sirven como referencias y la biblioteca existente no debe mostrar partes ficticias.
+La implementación debe esperar a una muestra real en capas para probar la importación PSD/PNG, puntos de pivote, orden delante/detrás y reapertura del archivo en otro dispositivo. Las imágenes completas de episodios sirven como referencias; los recortes aislados válidos no prueban que exista un rig, ni justifican presentar partes ficticias como arte original.
