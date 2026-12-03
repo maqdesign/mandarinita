@@ -790,7 +790,6 @@ body.hero-schedule-empty .hero{display:none!important}
 .hero-art-family[data-featured="episode"] .hero-family-image[data-shadow="none"]{box-shadow:none}
 .hero-art-family[data-featured="episode"] .hero-family-image[data-shadow="soft"]{box-shadow:0 10px 18px rgba(48,34,27,.18),0 2px 4px rgba(48,34,27,.1)}
 .hero-art-family[data-featured="episode"] .hero-family-image[data-shadow="lifted"]{box-shadow:0 22px 30px rgba(48,34,27,.27),0 5px 10px rgba(48,34,27,.16)}
-.hero-art-family[data-featured="episode"][data-is-new="true"]::before{content:attr(data-new-label);position:absolute;z-index:8;top:5%;right:7%;padding:7px 11px;border:1px solid rgba(255,255,255,.82);border-radius:999px;background:#30221b;color:#fff;font:700 clamp(.48rem,.9vw,.68rem)/1.1 "Work Sans",sans-serif;letter-spacing:.09em;box-shadow:0 5px 14px rgba(48,34,27,.2)}
 @media(max-width:680px){body.hero-only-preview{overflow:auto}body.hero-only-preview .hero{height:auto;min-height:100vh;padding:42px 24px;grid-template-columns:1fr;gap:4px}body.hero-only-preview .hero h1{font-size:clamp(2.8rem,13vw,4.4rem)}body.hero-only-preview .hero-description{font-size:1rem}body.hero-only-preview .hero-art.hero-art-family{width:min(100%,390px)}}
 @media(max-width:680px){body.hero-only-preview.hero-preview-horizontal{overflow:hidden}body.hero-only-preview.hero-preview-horizontal .hero{height:100vh;min-height:440px;padding:22px 12px;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:4px}body.hero-only-preview.hero-preview-horizontal .hero .eyebrow{margin-bottom:12px;font-size:.56rem}body.hero-only-preview.hero-preview-horizontal .hero h1{font-size:clamp(1.38rem,6vw,2.3rem);line-height:1;margin-bottom:12px}body.hero-only-preview.hero-preview-horizontal .hero-description{font-size:clamp(.63rem,2.6vw,.82rem);line-height:1.4;margin-bottom:12px}body.hero-only-preview.hero-preview-horizontal .hero .button{min-height:40px;padding:0 12px;gap:6px;font-size:.67rem}body.hero-only-preview.hero-preview-horizontal .hero-art.hero-art-family{width:100%;min-height:0;margin:0;aspect-ratio:1448/1086}}
 
@@ -875,3 +874,31 @@ body.hero-only-preview.hero-preview-single .hero-carousel-arrow,body.hero-only-p
 .hero-banner-stickers{position:absolute;z-index:4;inset:0;overflow:visible;pointer-events:none}
 .hero-banner-sticker{position:absolute;display:block;max-height:62%;object-fit:contain;filter:drop-shadow(0 7px 8px rgba(48,34,27,.24));user-select:none}
 .hero-highlight{font-size:.84em;font-weight:500;letter-spacing:-.035em}
+
+/* The cover of a featured comic belongs to the editorial layout, not a floating prop. */
+.hero[data-featured="episode"] { color:#30221b; }
+.hero[data-featured="episode"]:after { display:none; }
+.hero[data-featured="episode"] h1 { font-size:clamp(2.4rem,5.1vw,4.6rem); line-height:1.02; color:#30221b; margin-bottom:clamp(14px,2vw,25px); letter-spacing:-.04em; overflow-wrap:anywhere; }
+.hero[data-featured="episode"] h1 br { display:none; }
+.hero[data-featured="episode"] h1 span { display:block; color:inherit; }
+.hero[data-featured="episode"] h1 span:first-child { font:650 .34em/1.25 "Work Sans",sans-serif; letter-spacing:.005em; margin-bottom:.55em; }
+.hero[data-featured="episode"] .hero-highlight { font-size:1em; font-weight:600; }
+.hero[data-featured="episode"] .eyebrow { margin-bottom:10px; color:#30221b; }
+.hero[data-featured="episode"][data-is-new="true"] .eyebrow span { display:inline-block; background:#30221b; color:#fff8ed; padding:6px 10px; border-radius:4px; letter-spacing:.06em; }
+.hero[data-featured="episode"] .hero-art.hero-art-family { align-self:center; justify-self:center; aspect-ratio:auto; height:clamp(290px,48vw,535px); width:100%; min-height:0; padding:0; margin:0; background:transparent; display:grid; grid-template: minmax(0,1fr) / minmax(0,1fr); place-items:center; }
+.hero[data-featured="episode"] .hero-art.hero-art-family .hero-family-image { position:relative; inset:auto; max-width:100%; max-height:100%; border:0; border-radius:8px; padding:0; }
+body.hero-only-preview .hero[data-featured="episode"] .hero-art.hero-art-family { height:clamp(180px,49vh,420px); }
+body.hero-only-preview.hero-preview-horizontal .hero[data-featured="episode"] .hero-art.hero-art-family { height:clamp(122px,42vh,420px); }
+@media(max-width:680px) {
+  body:not(.hero-only-preview) .hero[data-featured="episode"] { display:grid; grid-template-columns:minmax(0,1fr); gap:14px; padding-top:26px; }
+  body:not(.hero-only-preview) .hero[data-featured="episode"] .hero-copy { display:contents; }
+  body:not(.hero-only-preview) .hero[data-featured="episode"] :is(.eyebrow,h1,.hero-description,.hero-carousel-controls) { margin:0; }
+  body:not(.hero-only-preview) .hero[data-featured="episode"] h1 { font-size:clamp(2rem,9vw,3.6rem); }
+  body:not(.hero-only-preview) .hero[data-featured="episode"] .hero-art.hero-art-family { grid-row:3; height:clamp(160px,86vw,435px); }
+  body:not(.hero-only-preview) .hero[data-featured="episode"] .button-dark { justify-self:start; }
+}
+@media (orientation:landscape) and (min-width:681px) and (max-height:500px) {
+  body:not(.hero-only-preview) .hero[data-featured="episode"] { min-height:0; padding-block:20px 24px; }
+  body:not(.hero-only-preview) .hero[data-featured="episode"] h1 { font-size:clamp(2rem,5vw,3.4rem); margin-bottom:12px; }
+  body:not(.hero-only-preview) .hero[data-featured="episode"] .hero-art.hero-art-family { height:min(64vh,320px); }
+}

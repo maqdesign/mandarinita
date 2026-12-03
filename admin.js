@@ -277,7 +277,7 @@
         item.append(track, label, value);
         analyticsDays.append(item);
       }
-      analyticsStatus.textContent = `Datos desde el ${new Date(`${result.period.start}T12:00:00Z`).toLocaleDateString('es-DO')}; las visitas se cuentan desde que se activa esta versión.`;
+      analyticsStatus.textContent = `Datos desde el ${new Date(`${result.period.start}T12:00:00Z`).toLocaleDateString('es-DO')}; vistas de página, no visitantes únicos. El historial comienza al activarse el conteo.`;
     } catch (error) {
       analyticsStatus.textContent = error.message;
       showAdminAlert(`No se pudieron cargar las métricas: ${error.message}`);
@@ -959,6 +959,11 @@
       layout: heroPreviewLayout
     }, location.origin);
   }
+  document.querySelector('#jump-banner-preview')?.addEventListener('click', () => {
+    const preview = document.querySelector('#banner-live-preview');
+    preview?.scrollIntoView({ block: 'start' });
+    preview?.focus({ preventScroll: true });
+  });
   function setHeroPreviewLayout(layout) {
     heroPreviewLayout = layout === 'vertical' ? 'vertical' : 'horizontal';
     if (previewStage) previewStage.dataset.layout = heroPreviewLayout;

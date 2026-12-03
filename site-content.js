@@ -256,10 +256,13 @@
       heroImage.dataset.tilt = fields['hero.mediaStyle']?.es || 'straight';
       heroImage.dataset.shadow = fields['hero.mediaShadow']?.es || 'soft';
     }
+    if (hero) {
+      hero.dataset.featured = featuredEpisode ? 'episode' : 'image';
+      hero.dataset.isNew = String(isNewEpisode);
+    }
     if (heroArt) {
       heroArt.dataset.featured = featuredEpisode ? 'episode' : 'image';
       heroArt.dataset.isNew = String(isNewEpisode);
-      heroArt.dataset.newLabel = lang === 'en' ? 'NEW EPISODE' : 'NUEVO EPISODIO';
       updateEpisodeFrame();
     }
     renderBannerStickers(fields);

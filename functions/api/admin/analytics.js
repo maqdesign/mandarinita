@@ -1,3 +1,4 @@
+import { analyticsDay } from '../../_lib/analytics.js';
 import { isAuthConfigured, json, readSession } from '../../_lib/session.js';
 
 export async function onRequestGet({ request, env }) {
@@ -8,8 +9,7 @@ export async function onRequestGet({ request, env }) {
   }
   if (!env.MANDARINITA_INBOX) return json({ error: 'Las estadísticas no tienen una base de datos conectada en este entorno.' }, 503);
 
-  const end = new Date();
-  const endDay = new Date(Date.UTC(end.getUTCFullYear(), end.getUTCMonth(), end.getUTCDate()));
+  const endDay = new Date(`${analyticsDay()}T04:00:00.000Z`);
   const start = new Date(endDay.getTime() - 6 * 86400000);
   const nextDay = new Date(endDay.getTime() + 86400000);
   const startDate = start.toISOString().slice(0, 10);

@@ -1,3 +1,4 @@
+import { analyticsDay, analyticsPath } from './_lib/analytics.js';
 import { isAllowedEmail, isAuthConfigured, missingAuthSettings, readSession } from './_lib/session.js';
 
 const PRIVATE_EDITOR_PATHS = new Set([
@@ -6,7 +7,6 @@ const PRIVATE_EDITOR_PATHS = new Set([
   '/admin', '/admin/', '/admin.html', '/admin.css', '/admin.js',
   '/admin-buzon.html', '/admin-rendimiento.html', '/admin-data.js'
 ]);
-const NON_PUBLIC_PAGE_PATHS = new Set([...PRIVATE_EDITOR_PATHS, '/acceso.html', '/login.html', '/github-auth-error.html']);
 const HERO_IMAGE_PATH = /^(?:assets\/[A-Za-z0-9._/-]+\.(?:png|webp|jpe?g)|\/api\/site-content\/image\/(?:site-content\/hero\/)?[0-9a-f-]{36}\.(?:png|webp|jpg))$/i;
 
 async function updateHomeShareImage(request, env, next) {
@@ -60,13 +60,10 @@ async function updateHomeShareImage(request, env, next) {
 
 function recordPublicPageView(context, response) {
   const { request, env } = context;
-  if (!env.MANDARINITA_INBOX || request.method !== 'GET' || !response.ok) return;
-  if (!(response.headers.get('content-type') || '').toLowerCase().includes('text/html')) return;
-
-  const url = new URL(request.url);
-  if (NON_PUBLIC_PAGE_PATHS.has(url.pathname) || url.pathname.startsWith('/api/')) return;
-  const day = new Date().toISOString().slice(0, 10);
-  const path = url.pathname === '/index.html' ? '/' : url.pathname;
+  if (!env.MANDARINITA_INBOX) return;
+  const path = analyticsPath(request, response);
+  if (path === null) return;
+  const day = analyticsDay();
   const write = env.MANDARINITA_INBOX.prepare(`
     INSERT INTO public_page_views_daily (day, path, views) VALUES (?, ?, 1)
     ON CONFLICT(day, path) DO UPDATE SET views = views + 1
