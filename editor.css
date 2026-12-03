@@ -635,7 +635,7 @@ dialog.publish-channels{width:min(460px,94vw);max-width:none;padding:0;border:1p
 #component-studio-canvas{display:block;width:100%;height:auto;max-height:58dvh;aspect-ratio:10/9;touch-action:pan-x pan-y;cursor:crosshair}
 #component-studio-canvas{touch-action:none}
 #component-studio-canvas [data-layer-id]{pointer-events:none}
-.component-studio-temp{fill:none;stroke:#302d2a;stroke-width:7;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+.component-studio-temp{pointer-events:none}
 .component-studio-hint{display:block;padding:8px 11px;border-top:1px solid var(--line);color:var(--muted);font-size:10px;line-height:1.4}
 .component-studio-tools{display:flex;align-items:center;flex-wrap:wrap;gap:9px;padding-top:10px}
 .component-studio-palette{display:flex;align-items:center;gap:7px}
@@ -1393,12 +1393,12 @@ dialog.publish-channels{width:min(460px,94vw);max-width:none;padding:0;border:1p
   display:flex;flex-direction:row;align-items:center;gap:2px;min-width:0;
 }
 .ink-workbar :is(.ink-history,.ink-tip-controls){border-inline-end:1px solid var(--line);padding-inline-end:6px}
-.ink-workbar :is(.ink-history-action,[data-ink-tip],.ink-finger-control,#group-drawing,#end-drawing-object,.ink-options>summary){
+.ink-workbar :is(.ink-history-action,[data-ink-tip],.ink-finger-control,.ink-new-layer,#group-drawing,#end-drawing-object,.ink-options>summary){
   display:grid;place-items:center;flex:none;width:34px;height:36px;min-height:36px;
   padding:0!important;margin:0;font:650 11px/1 'Work Sans',sans-serif;color:var(--ink);
   background:transparent;border:1px solid transparent;border-radius:6px;
 }
-.ink-workbar :is(.ink-history-action,[data-ink-tip],.ink-finger-control,#group-drawing,#end-drawing-object,.ink-options>summary):not(:disabled):hover{background:var(--surface-soft)}
+.ink-workbar :is(.ink-history-action,[data-ink-tip],.ink-finger-control,.ink-new-layer,#group-drawing,#end-drawing-object,.ink-options>summary):not(:disabled):hover{background:var(--surface-soft)}
 .ink-workbar button[aria-pressed=true],.ink-workbar .ink-options[open]>summary{border-color:var(--orange);background:var(--surface-soft);color:var(--ink)}
 .ink-workbar :is(button,summary):focus-visible{outline:2px solid var(--orange);outline-offset:1px}
 .ink-workbar .ink-history-action:disabled{opacity:.35;cursor:default}
@@ -1409,7 +1409,7 @@ dialog.publish-channels{width:min(460px,94vw);max-width:none;padding:0;border:1p
 .ink-workbar .ink-options>summary{cursor:pointer;list-style:none}
 .ink-workbar .ink-options>summary::-webkit-details-marker{display:none}
 .ink-workbar .ink-options>summary::after{content:none}
-.ink-workbar .ink-color-trigger span{width:17px;height:17px;border-radius:50%;border:1px solid #80786f;background:var(--ink-current,#282522)}
+.ink-workbar .ink-color-trigger span{width:17px;height:17px;border-radius:50%;border:1px solid #80786f;background:var(--ink-current,#55504D)}
 .ink-workbar .ink-options .ink-options-panel{
   position:absolute;top:calc(100% + 5px);inset-inline-start:0;z-index:22;display:grid;gap:8px;
   width:184px;max-width:calc(100vw - 24px);padding:8px;border:1px solid var(--line);
@@ -1433,3 +1433,21 @@ dialog.publish-channels{width:min(460px,94vw);max-width:none;padding:0;border:1p
 .theme-dark .ink-workbar :is([data-ink-tip],.ink-finger-control,#group-drawing)[aria-pressed=true]{
   background:#563819;color:#ffe0c6
 }
+
+/* The fill bucket uses the same settings popover as width on both canvases. */
+.ink-workbar .ink-width-controls,.ink-workbar .ink-fill-settings{display:grid;gap:6px}
+.ink-workbar :is(.ink-width-controls,.ink-fill-settings)[hidden]{display:none}
+.ink-workbar .ink-fill-settings input[type=range]{width:100%}
+.ink-fill-settings small{color:var(--muted);font-size:10px;line-height:1.3}
+.ink-bucket-active :is(.artboard-canvas.draw-active,#component-studio-canvas){cursor:crosshair}
+.ink-workbar #draw-seam-mode{display:grid;place-items:center;align-content:center;gap:1px;min-width:50px;height:36px;padding:0 4px!important;border:1px solid transparent;border-radius:6px;background:transparent;color:var(--ink);font:650 8px/1 'Work Sans',sans-serif}
+.ink-workbar #draw-seam-mode:hover,.ink-workbar #draw-seam-mode[aria-pressed=true]{background:var(--surface-soft)}
+.ink-workbar #draw-seam-mode[aria-pressed=true]{border-color:var(--orange)}
+.ink-workbar #draw-seam-mode .ui-icon{width:16px;height:16px}
+
+.artboard-canvas:not(.draw-active) .continuous-ink-copy svg path{pointer-events:visiblePainted;cursor:grab}
+/* A resource can be tapped or scrolled as before. Its grip claims deliberate drags. */
+.asset-card:has(.asset-drag-grip){position:relative}
+.asset-card .asset-drag-grip{display:grid;place-items:center;position:absolute;inset:4px 4px auto auto;width:32px;height:28px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink);cursor:grab;touch-action:none}
+.asset-card .asset-drag-grip .ui-icon{width:16px;height:16px}
+.stage-wrap.drawing-active.pencil-only .artboard-canvas .placed :is(.move-handle,.resize-handle){pointer-events:auto}
