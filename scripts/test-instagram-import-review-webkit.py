@@ -20,7 +20,10 @@ POSTS = [
 ]
 EPISODES = [
     {'id':'ep-original', 'episodeNumber':104, 'status':'published', 'title':{'es':'La pieza editable'}, 'projectId':'already-published', 'instagramMediaId':'12345'},
-    {'id':'ep-fotos', 'episodeNumber':105, 'status':'published', 'title':{'es':'Solo quedan las fotos'}, 'instagramPermalink':POSTS[1]['permalink']},
+    {'id':'ep-fotos', 'episodeNumber':105, 'status':'published', 'title':{'es':'Época de la canción secreta · ' + 'Extraordinariamente' * 16}, 'instagramPermalink':POSTS[1]['permalink']},
+] + [
+    {'id':f'ep-picker-{n}', 'episodeNumber':n, 'status':'published', 'title':{'es':f'Entrada del catálogo {n}'}}
+    for n in range(200,218)
 ]
 ORIGINAL = {
     'projectId':'already-published', 'title':'La pieza editable', 'contentType':'episode','status':'published',
@@ -143,8 +146,36 @@ def run(browser, width, height):
     flat.get_by_role('button',name='Rechazar coincidencia').click()
     expect(flat.get_by_text('Vínculo retirado')).to_be_visible()
     flat.get_by_text('Vincular a un episodio',exact=True).click()
-    flat.get_by_label('Episodio del catálogo').select_option('ep-fotos')
-    flat.get_by_role('button',name='Guardar vínculo').click()
+    picker = flat.locator('.ig-import-episode-picker')
+    search = picker.get_by_role('searchbox', name='Buscar episodio')
+    results = picker.get_by_role('list', name='Episodios encontrados')
+    save = flat.get_by_role('button',name='Guardar vínculo')
+    expect(save).to_be_disabled()
+    expect(results.get_by_role('button')).to_have_count(12)
+    assert results.evaluate('(el) => el.scrollHeight > el.clientHeight && el.scrollWidth <= el.clientWidth + 1')
+    search.fill('xyz-inexistente')
+    expect(picker.get_by_text('No hay episodios para esa búsqueda.')).to_be_visible()
+    expect(results).to_be_hidden()
+    picker.get_by_role('button',name='Limpiar búsqueda').click()
+    expect(search).to_have_value('')
+    expect(search).to_be_focused()
+    search.fill('105')
+    expect(results.get_by_role('button')).to_have_count(1)
+    expect(results.get_by_role('button')).to_contain_text('Episodio 105')
+    search.fill('epoca 105 cancion')
+    result = results.get_by_role('button')
+    expect(result).to_contain_text('Época de la canción')
+    assert result.evaluate('(el) => el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight > 44')
+    assert dialog.evaluate('(el) => el.scrollWidth <= el.clientWidth + 1')
+    search.press('ArrowDown')
+    expect(result).to_be_focused()
+    result.press('ArrowUp')
+    expect(search).to_be_focused()
+    search.press('Enter')
+    expect(result).to_have_attribute('aria-pressed','true')
+    expect(save).to_be_focused()
+    assert [entry['decision'] for entry in decisions] == ['rejected']
+    save.press('Enter')
     expect(flat.get_by_text('Vínculo confirmado')).to_be_visible()
     expect(flat.get_by_role('button',name='Traer como borrador')).to_have_count(0)
     flat.get_by_text('Revisar vínculo',exact=True).click()
@@ -157,7 +188,7 @@ def run(browser, width, height):
     assert saves[-1]['projectId']=='ig-87543' and saves[-1]['instagramSource']['mediaId']=='87543'
     assert all(path.startswith('/api/projects/') or path in ('/api/editor/instagram-links','/api/editor/instagram-import') for method,path in writes), writes
     assert not errors,errors
-    print(width,'Instagram review, thumbnails, retry, isolated layered/photo copies, and link/reject/unlink passed.',flush=True)
+    print(width,'Instagram review, thumbnails, retry, isolated layered/photo copies, and keyboard episode search, and link/reject/unlink passed.',flush=True)
     context.close()
 
 with sync_playwright() as playwright:

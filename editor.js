@@ -3361,22 +3361,101 @@
         form.append(make('p','','Hay más de una coincidencia posible. Abre el original antes de elegir.'));
       }
       if (!isManual && eligible.length) {
-        const label = make('label','','Episodio del catálogo');
-        const select = make('select'); select.name = 'episode'; select.required = true;
-        select.add(new Option('Selecciona un episodio',''));
-        // Populate long catalogues only when this row is expanded.
-        details.addEventListener('toggle', () => {
-          if (!details.open || select.options.length > 1) return;
-          for (const episode of eligible) select.add(new Option(episodeName(episode),episode.id));
-          if (match) select.value = match.episode.id;
+        const LIMIT = 12;
+        const searchBox = make('div','ig-import-episode-picker');
+        const searchId = 'ig-import-episode-query-' + post.id;
+        const label = make('label','','Buscar episodio');
+        label.htmlFor = searchId;
+        const query = make('input','ig-import-episode-query');
+        query.id = searchId; query.type = 'search'; query.maxLength = 120;
+        query.placeholder = 'Número o título'; query.autocomplete = 'off';
+        query.setAttribute('autocapitalize','none'); query.setAttribute('enterkeyhint','search');
+        const clear = makeButton('Limpiar','button ig-import-episode-clear',() => resetQuery());
+        clear.setAttribute('aria-label','Limpiar búsqueda');
+        const queryRow = make('div','ig-import-episode-query-row'); queryRow.append(query,clear);
+        const feedback = make('p','ig-import-episode-feedback');
+        feedback.id = searchId + '-feedback'; feedback.setAttribute('role','status');
+        query.setAttribute('aria-describedby',feedback.id);
+        const results = make('ul','ig-import-episode-results');
+        results.setAttribute('aria-label','Episodios encontrados');
+        const choice = make('p','ig-import-episode-choice');
+        choice.id = searchId + '-choice'; choice.setAttribute('role','status');
+        const submit = make('button','button ig-import-save-link','Guardar vínculo'); submit.type = 'submit';
+        submit.setAttribute('aria-describedby',choice.id);
+        searchBox.append(label,queryRow,feedback,results,choice);
+        form.append(searchBox,submit);
+
+        let selected = null, index;
+        const tokens = input => String(input || '').normalize('NFD').replace(/\p{M}/gu,'')
+          .toLocaleLowerCase('es').match(/[\p{L}\p{N}]+/gu) || [];
+        const matchesQuery = () => {
+          index ||= eligible.map(episode => ({
+            episode, number:String(episode.episodeNumber || ''),
+            words:tokens([episode.episodeNumber, typeof episode.title === 'string' ? episode.title
+              : [episode.title?.es,episode.title?.en].filter(Boolean).join(' ')].filter(Boolean).join(' '))
+          }));
+          const terms = tokens(query.value).filter(word => !['episodio','episode','ep'].includes(word));
+          const candidates = index.filter(entry => terms.every(term => entry.words.some(word => word.includes(term))));
+          if (terms.length === 1 && /^\d+$/.test(terms[0])) {
+            candidates.sort((a,b) => Number(b.number === terms[0]) - Number(a.number === terms[0]));
+          }
+          return candidates;
+        };
+        function setSelection(episode) {
+          selected = episode;
+          choice.textContent = selected ? 'Seleccionado: ' + episodeName(selected) : 'Selecciona un resultado para guardar.';
+          submit.setAttribute('aria-disabled',String(!selected));
+          results.querySelectorAll('button').forEach(button => {
+            button.setAttribute('aria-pressed',String(button.dataset.episodeId === selected?.id));
+          });
+        }
+        function drawResults() {
+          const candidates = matchesQuery();
+          clear.hidden = !query.value; results.hidden = !candidates.length;
+          feedback.textContent = !candidates.length ? 'No hay episodios para esa búsqueda.'
+            : candidates.length > LIMIT ? `Mostrando ${LIMIT} de ${candidates.length}. Escribe más para acotar.`
+            : candidates.length === 1 ? '1 episodio encontrado.' : `${candidates.length} episodios encontrados.`;
+          results.replaceChildren();
+          for (const {episode} of candidates.slice(0,LIMIT)) {
+            const row = make('li');
+            const button = makeButton(episodeName(episode),'ig-import-episode-result',() => {
+              if (busy) return;
+              setSelection(episode); submit.focus();
+            });
+            button.dataset.episodeId = episode.id;
+            button.setAttribute('aria-pressed',String(episode.id === selected?.id));
+            row.append(button); results.append(row);
+          }
+        }
+        function resetQuery() {
+          query.value = ''; setSelection(null); drawResults(); query.focus({preventScroll:true});
+        }
+        setSelection(null);
+        details.addEventListener('toggle',() => { if (details.open && !index) drawResults(); });
+        query.addEventListener('input',() => { setSelection(null); drawResults(); });
+        query.addEventListener('keydown',event => {
+          if (event.isComposing) return;
+          if (event.key === 'Escape' && query.value) { event.preventDefault(); event.stopPropagation(); resetQuery(); return; }
+          if (!['ArrowDown','Enter'].includes(event.key)) return;
+          event.preventDefault();
+          const buttons = results.querySelectorAll('button');
+          if (event.key === 'Enter' && buttons.length === 1) buttons[0].click();
+          else buttons[0]?.focus();
         });
-        label.append(select);
-        const submit = make('button','button','Guardar vínculo'); submit.type = 'submit';
-        form.append(label,submit);
+        results.addEventListener('keydown',event => {
+          const buttons = [...results.querySelectorAll('button')], i = buttons.indexOf(event.target);
+          if (i < 0 || !['ArrowDown','ArrowUp','Home','End','Escape'].includes(event.key)) return;
+          event.preventDefault();
+          if (event.key === 'Escape') { event.stopPropagation(); query.focus(); return; }
+          if (event.key === 'ArrowUp' && i === 0) { query.focus(); return; }
+          const next = event.key === 'Home' ? 0 : event.key === 'End' ? buttons.length - 1
+            : Math.max(0,Math.min(buttons.length - 1,i + (event.key === 'ArrowDown' ? 1 : -1)));
+          buttons[next]?.focus();
+        });
         form.onsubmit = event => {
           event.preventDefault();
-          const episode = eligible.find(entry => entry.id === select.value);
-          if (episode) saveLink(post,episode,'linked');
+          if (event.submitter !== submit || !selected) { query.focus(); return; }
+          saveLink(post,selected,'linked');
         };
       }
       if (match) form.append(makeButton(isManual ? 'Desvincular' : 'Rechazar coincidencia','button ig-import-text-action',() => saveLink(post,match.episode,'rejected')));

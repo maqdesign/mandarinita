@@ -881,7 +881,7 @@ dialog.publish-channels{width:min(460px,94vw);max-width:none;padding:0;border:1p
 .theme-dark .ig-import-match[data-state="ambiguous"] strong{color:#ffba87}
 .ig-import-episode::before{content:"· ";color:var(--muted)}
 .ig-import-choices{grid-area:choices;display:flex;align-items:flex-end;flex-direction:column;gap:3px;min-width:0}
-.ig-import-main-action,.ig-import-original,.ig-import-review :is(button,select){min-height:44px}
+.ig-import-main-action,.ig-import-original,.ig-import-review :is(button,input){min-height:44px}
 .ig-import-main-action{border:1px solid var(--line);color:var(--ink);white-space:normal;font-weight:700}
 .ig-import-main-action:hover{border-color:var(--orange)}
 .ig-import-original{display:inline-flex;align-items:center;padding:0 8px;color:var(--ink);text-decoration:underline;text-underline-offset:3px}
@@ -889,8 +889,21 @@ dialog.publish-channels{width:min(460px,94vw);max-width:none;padding:0;border:1p
 .ig-import-review summary{display:list-item;min-height:36px;padding:8px 0;color:var(--ink);font-size:.85rem;font-weight:650;cursor:pointer}
 .ig-import-link-form{display:flex;align-items:flex-end;gap:6px 10px;flex-wrap:wrap;padding:0 0 4px}
 .ig-import-link-form p{width:100%;margin:0 0 2px;color:var(--muted);font-size:.84rem;line-height:1.4}
-.ig-import-link-form label{display:grid;flex:1 1 230px;gap:3px;min-width:0;color:var(--ink);font-size:.8rem;font-weight:650}
-.ig-import-link-form select{width:100%;min-width:0;padding:7px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink)}
+.ig-import-episode-picker{display:grid;flex:1 1 100%;gap:6px;min-width:0;max-width:100%}
+.ig-import-episode-picker label{color:var(--ink);font-size:.84rem;font-weight:650}
+.ig-import-episode-query-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px;min-width:0}
+.ig-import-episode-query{width:100%;min-width:0;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink);font:inherit;font-size:max(16px,1em)}
+.ig-import-episode-query::-webkit-search-cancel-button{-webkit-appearance:none}
+.ig-import-episode-picker .ig-import-episode-feedback,.ig-import-episode-picker .ig-import-episode-choice{margin:0;line-height:1.35;overflow-wrap:anywhere}
+.ig-import-episode-picker .ig-import-episode-choice{color:var(--ink)}
+.ig-import-episode-results{display:grid;gap:0;max-height:min(32dvh,14rem);min-width:0;overflow:auto;overscroll-behavior:contain;margin:0;padding:3px;list-style:none;border:1px solid var(--line);border-radius:6px;background:var(--surface)}
+.ig-import-episode-results li{min-width:0}
+.ig-import-episode-results li+li{border-top:1px solid var(--line)}
+.ig-import-episode-result{display:block;width:100%;min-width:0;padding:7px 9px;border:0;border-radius:4px;background:transparent;color:var(--ink);font:inherit;line-height:1.3;text-align:start;white-space:normal;overflow-wrap:anywhere;cursor:pointer}
+.ig-import-episode-result:hover,.ig-import-episode-result[aria-pressed="true"]{background:var(--surface-soft)}
+.ig-import-episode-result[aria-pressed="true"]{box-shadow:inset 3px 0 0 var(--orange)}
+.ig-import-episode-picker :is(input,button):focus-visible{outline:2px solid var(--green);outline-offset:-2px}
+.ig-import-save-link[aria-disabled="true"]{opacity:.6;cursor:not-allowed}
 .ig-import-review .ig-import-text-action{border-color:transparent;background:transparent;color:var(--ink);text-decoration:underline;text-underline-offset:3px}
 .ig-import-dialog :is(a,summary,button,select):focus-visible{outline:2px solid var(--green);outline-offset:2px}
 @media(max-width:600px){
