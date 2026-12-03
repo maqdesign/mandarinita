@@ -74,6 +74,15 @@ function editableRecord(record, override = null, source = 'catalog') {
   const publishedAt = override?.publishedAt || record.publishedAt || '';
   const unpublishAt = override?.unpublishAt || record.unpublishAt || '';
   const status = unpublishAt && unpublishAt <= today ? 'unpublished' : baseStatus === 'scheduled' && publishedAt <= today ? 'published' : baseStatus;
+  const cover = record.panels?.[0];
+  // Editor manifests store a revision and panel order, not a catalog asset path.
+  // Only point at an already public release. The panel handler still validates
+  // the current revision and publication window on every uncached request.
+  const publishedCover = source === 'editor' && status === 'published' && record.complete === true
+    && ID_PATTERN.test(record.id || '') && /^[a-f0-9-]{36}$/i.test(record.revision || '')
+    && Number.isInteger(cover?.order) && cover.order >= 1 && cover.order <= 20
+    ? '/api/published-episodes/' + record.id + '/' + cover.order + '.png?v=' + record.revision
+    : '';
   return {
     id: record.id,
     episodeNumber: override?.episodeNumber ?? record.episodeNumber ?? null,
@@ -84,7 +93,7 @@ function editableRecord(record, override = null, source = 'catalog') {
     type: record.type || 'comic',
     complete: record.complete === true,
     panelCount: record.panels?.length || 0,
-    thumbnail: record.panels?.[0]?.src || record.panels?.[0]?.asset || '',
+    thumbnail: source === 'editor' ? publishedCover : cover?.src || cover?.asset || '',
     characters: metadata.characters || record.characters || [],
     objects: metadata.objects || record.objects || [],
     themes: metadata.themes || [],

@@ -2,6 +2,7 @@
 
 Install Playwright WebKit, or supply WEBKIT_EXECUTABLE when using a local launcher.
 """
+import base64
 import json
 import mimetypes
 import os
@@ -36,7 +37,21 @@ local = project('art', 'La portada que sí dibujé', 400, [('#FFFFFF', []), ('#e
 ])])
 remote = project('cloud', 'Boceto en la nube', 600, [('#f6e2b5', [])])
 empty = project('empty', 'Borrador sin arte', 400, [('#FFFFFF', [])])
-drafts = [local, remote, empty]
+# An Instagram-style draft contains no drawn layers or catalog assets.
+from io import BytesIO
+from PIL import Image
+buffer = BytesIO()
+Image.new('RGB', (24, 30), (18, 115, 72)).save(buffer, format='JPEG', quality=95)
+photo = buffer.getvalue()
+photo_data = 'data:image/jpeg;base64,' + base64.b64encode(photo).decode()
+photos = project('ig-500', 'Un episodio recuperado', 750, [
+    ('#FFFFFF', [item('image', 'instagram-photo', 0, 0, 600, 750, src=photo_data, category='instagram')]),
+])
+version = '12345678-1234-1234-1234-123456789012'
+published_cover = '/api/published-episodes/ep-ig-501/1.png?v=' + version
+cover_file = BytesIO()
+Image.new('RGB', (24, 30), (18, 115, 72)).save(cover_file, format='PNG')
+drafts = [local, remote, empty, photos]
 
 
 def index(draft):
@@ -48,8 +63,8 @@ with sync_playwright() as playwright:
     browser = playwright.webkit.launch(executable_path=os.environ.get('WEBKIT_EXECUTABLE'))
     for width, height in [(390, 844), (820, 1180), (1440, 900)]:
         context = browser.new_context(viewport={'width': width, 'height': height}, service_workers='block')
-        payload = {INDEX: json.dumps([index(local), index(empty)]),
-                   STORE + 'art': json.dumps(local), STORE + 'empty': json.dumps(empty)}
+        payload = {INDEX: json.dumps([index(local), index(empty), index(photos)]),
+                   STORE + 'art': json.dumps(local), STORE + 'empty': json.dumps(empty), STORE + 'ig-500': json.dumps(photos)}
         context.add_init_script('(() => {if (!sessionStorage.fixture) { for (const [k,v] of Object.entries(' +
                                 json.dumps(payload) + ')) localStorage.setItem(k,v); sessionStorage.fixture="1"; }})()')
         writes, external, reads, errors = [], [], [], []
@@ -72,6 +87,14 @@ with sync_playwright() as playwright:
             if url.path == '/api/projects/cloud':
                 reads.append(request.url)
                 return route.fulfill(json=remote)
+            if url.path == '/api/editor/episodes':
+                # The API regression asserts the server generates this revisioned URL from a manifest.
+                return route.fulfill(json={'episodes': [
+                    {'id':'ep-ig-501', 'episodeNumber':89, 'sourceType':'editor', 'status':'published', 'title':{'es':'Recuperado y publicado'}, 'panelCount':1, 'thumbnail':published_cover},
+                    {'id':'ep-missing', 'episodeNumber':93, 'sourceType':'editor', 'status':'unpublished', 'title':{'es':'Sin portada disponible'}, 'panelCount':1, 'thumbnail':''},
+                ]})
+            if url.path == published_cover.split('?')[0] and url.query == 'v=' + version:
+                return route.fulfill(body=cover_file.getvalue(), content_type='image/png')
             if url.path == '/instagram-qa':
                 return route.fulfill(json={'publishEnabled': False})
             if url.path.startswith('/api/'):
@@ -87,7 +110,7 @@ with sync_playwright() as playwright:
         page.on('pageerror', lambda error: errors.append(str(error)))
         page.goto('https://mandarinita.art/editor')
         local_btn = page.get_by_role('button', name='Abrir La portada que sí dibujé')
-        page.wait_for_function("document.querySelectorAll('.project-card').length===3")
+        page.wait_for_function("document.querySelectorAll('.project-card').length===4")
         local_btn.scroll_into_view_if_needed()
         canvas = local_btn.locator('canvas')
         canvas.wait_for()
@@ -105,11 +128,24 @@ with sync_playwright() as playwright:
         assert rgb == [246,226,181,255]
         assert len(reads) == 1 and page.evaluate("!localStorage.getItem('mandarinita-editor-project-v1:cloud')")
         assert page.get_by_role('button', name='Abrir Borrador sin arte').get_by_text('Sin arte todavía').count() == 1
+        photo_btn = page.get_by_role('button', name='Abrir Un episodio recuperado')
+        photo_btn.scroll_into_view_if_needed()
+        photo_canvas = photo_btn.locator('canvas')
+        photo_canvas.wait_for()
+        rgb = photo_canvas.evaluate("el=>Array.from(el.getContext('2d').getImageData(el.width/2,el.height/2,1,1).data)")
+        assert all(abs(actual - expected) <= 3 for actual,expected in zip(rgb,[18,115,72,255])), (width,rgb)
+        page.locator('#show-published-episodes').click()
+        published = page.locator('.published-episode-card').filter(has_text='Recuperado y publicado')
+        cover = published.locator('img')
+        cover.scroll_into_view_if_needed()
+        page.wait_for_function("document.querySelector('.published-episode-thumb img')?.naturalWidth === 24")
+        assert cover.evaluate("(img) => getComputedStyle(img).objectFit") == 'contain'
+        assert page.locator('.published-episode-card').filter(has_text='Sin portada disponible').locator('img').count() == 0
         assert not writes and not external and not errors, (writes, external, errors)
         if os.environ.get('REPORT_DIR'):
             target = Path(os.environ['REPORT_DIR']); target.mkdir(parents=True, exist_ok=True)
             page.evaluate('scrollTo(0,0)')
             page.screenshot(path=target / f'borradores-{width}.png', full_page=True)
-        print(f'{width}px: actual art including layer nine; mobile title; private cloud thumbnail; zero writes.', flush=True)
+        print(f'{width}px: art and photo-only drafts; private cloud preview; published cover; zero writes.', flush=True)
         context.close()
     browser.close()
