@@ -95,6 +95,45 @@ assert.equal((await call({method:'POST',body})).status,413);
 changes={fakeSignature:true};
 assert.equal((await call({method:'POST',body})).status,502);
 changes={};
+
+const coverQuery = '?thumbnail='+encodeURIComponent(body.id)+'&ticket='+encodeURIComponent(body.ticket);
+before = requests.length;
+assert.equal((await call({auth:false,query:coverQuery})).status,401);
+assert.equal((await call({query:coverQuery.replace('1234','9876')})).status,403);
+assert.equal((await call({query:'?thumbnail=1234&ticket=missing'})).status,403);
+assert.equal(requests.length,before);
+response = await call({query:coverQuery});
+assert.equal(response.status,200);
+assert.equal(response.headers.get('content-type'),'image/jpeg');
+assert.equal(response.headers.get('cache-control'),'private, no-store');
+assert.equal(response.headers.get('cross-origin-resource-policy'),'same-origin');
+assert.deepEqual(Array.from(new Uint8Array(await response.arrayBuffer())),[255,216,255,16,217]);
+assert.equal(requests.length-before,3);
+assert.equal(requests.at(-2).url.searchParams.get('limit'),'1');
+assert.equal(requests.at(-1).url.href,imageUrls[0]);
+assert(!response.headers.has('location'));
+
+changes={item:{media_type:'IMAGE',media_url:imageUrls[1]}};
+before = requests.length;
+assert.equal((await call({query:coverQuery})).status,200);
+assert.equal(requests.length-before,2);
+assert.equal(requests.at(-1).url.href,imageUrls[1]);
+changes={children:{data:[{media_type:'VIDEO',media_url:imageUrls[0]}]}};
+before = requests.length;
+assert.equal((await call({query:coverQuery})).status,422);
+assert.equal(requests.length-before,2);
+changes={children:{data:[{media_type:'IMAGE',media_url:'https://cdninstagram.com.evil.example/file.jpg'}]}};
+before = requests.length;
+assert.equal((await call({query:coverQuery})).status,502);
+assert.equal(requests.length-before,2);
+changes={redirect:true};
+assert.equal((await call({query:coverQuery})).status,502);
+changes={big:true};
+assert.equal((await call({query:coverQuery})).status,413);
+changes={fakeSignature:true};
+assert.equal((await call({query:coverQuery})).status,502);
+changes={};
+
 edge = Response.json({error:{code:200,message:'private response details and tokens'}},{status:400});
 response = await call();
 assert.equal(response.status,424);
@@ -110,7 +149,7 @@ class LocalImage {
 }
 const template = await readFile(new URL('../editor-instagram-import.js',import.meta.url),'utf8');
 vm.runInNewContext(template,{
-  window,location:{origin},Image:LocalImage,crypto,Date,
+  window,location:{origin},Image:LocalImage,crypto,Date,URLSearchParams,
   document:{createElement:()=>({getContext:()=>({fillRect(){},drawImage(){}}),toDataURL:()=>'data:image/jpeg;base64,AA=='})},
   fetch: async (path,opts) => {
     assert.equal(path,testPath);
@@ -120,6 +159,9 @@ vm.runInNewContext(template,{
   }
 });
 const clientList = await window.MandarinitaInstagramImport.list();
+assert.equal(window.MandarinitaInstagramImport.thumbnail(clientList.posts[0]),testPath+coverQuery);
+assert.equal(window.MandarinitaInstagramImport.thumbnail({id:'http',ticket:body.ticket}),'');
+assert.equal(window.MandarinitaInstagramImport.thumbnail({id:'1234',ticket:'bad'}),'');
 const draft = await window.MandarinitaInstagramImport.prepare(clientList.posts[0]);
 assert.equal(draft.status,'review');
 assert.equal(draft.projectId,'ig-1234');
@@ -130,4 +172,4 @@ assert.equal(draft.panels[0].items[0].src,'data:image/jpeg;base64,AA==');
 assert.equal(draft.panels[0].items[0].w,600);
 assert.equal(draft.panels[0].items[0].h,750);
 assert(!Object.hasOwn(draft,'publishedAt'));
-console.log('Private Instagram reads, signed selections, redirect/host/cap guards and editable review project passed; no publishing calls.');
+console.log('Private Instagram reads, signed selections, private covers, redirect/host/cap guards and editable review project passed; no publishing calls.');
