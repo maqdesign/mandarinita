@@ -181,7 +181,7 @@
   let panelDrag = null;
   let layerDragId = null;
   let installPromptEvent = null;
-  let suppressAssetClickUntil = 0;
+  const assetClickSuppression = new WeakMap();
   let pinchZoom = null;
   let backgroundPickerItemId = null;
   let cloudUser = null;
@@ -1589,7 +1589,7 @@
         const resourceName = event.dataTransfer?.getData('application/x-mandarinita-resource');
         const resource = resources.find(entry => entry.name === resourceName && entry.approvedCutout);
         if (!resource) return;
-        event.preventDefault(); boardCanvas.classList.remove('drop-target'); suppressAssetClickUntil = Date.now() + 800;
+        event.preventDefault(); boardCanvas.classList.remove('drop-target');
         dropResourceAt(resource,panelIndex,boardCanvas,event.clientX,event.clientY);
       });
       boardCanvas.addEventListener('click', event => { if (event.target === boardCanvas) { setActivePanel(panelIndex); if ($('#toggle-draw').getAttribute('aria-pressed') !== 'true') selectItem(null); } });
@@ -2710,7 +2710,7 @@
         note.textContent=terms.length&&count>1 ? resource.selectedOption.name+(resource.selectedOption.review?' · Por revisar':'')
           : count+' '+(count===1?'pose':'poses')+(pendingCount?' · '+pendingCount+' por revisar':'');
         card.append(image,name,note);
-        card.onclick=()=>{if(Date.now()>=suppressAssetClickUntil)openCharacterVariantPicker(resource,{options:resource.options,initial:resource.selectedOption});};
+        card.onclick=()=>{if(Date.now()>=(assetClickSuppression.get(card)||0))openCharacterVariantPicker(resource,{options:resource.options,initial:resource.selectedOption});};
         card.title='Toca para elegir una pose o arrastra la pose visible';
         registerResourcePointerDrag(card,resource,resource.selectedOption.src);
         grid.append(card);return;
@@ -2727,14 +2727,14 @@
       card.disabled = !resource.approvedCutout && !resource.reviewOnly;
       if (resource.reviewOnly) {
         card.setAttribute('aria-label', `Revisar ${resource.name}${source}${resource.draftUsable ? '. Disponible para probar en el borrador.' : '.'}`);
-        card.onclick = () => { if(Date.now()>=suppressAssetClickUntil)openCutoutReview(resource); };
+        card.onclick = () => { if(Date.now()>=(assetClickSuppression.get(card)||0))openCutoutReview(resource); };
       } else if (resource.approvedCutout) {
         if (resource.customTemplate) card.setAttribute('aria-label', 'Insertar ' + resource.name + ' como capas editables');
         // Mouse and Apple Pencil can drag directly. On touch screens, keep the
         // vertical gesture for scrolling and start a drag only after a long press.
         card.draggable = false;
         card.onclick = () => {
-          if (Date.now() < suppressAssetClickUntil) return;
+          if (Date.now() < (assetClickSuppression.get(card)||0)) return;
           if (resource.customTemplate) insertCustomComponent(resource.component);
           else addResource(resource, resource.searchVariant || 0);
         };
@@ -2748,7 +2748,7 @@
     let pointerDrag = null;
     const startResourceDrag = (event, drag) => {
       if (!pointerDrag || pointerDrag.id !== drag.id || drag.started) return;
-      drag.started=true; suppressAssetClickUntil=Date.now()+1200;
+      drag.started=true; assetClickSuppression.set(card,Date.now()+1200);
       try { card.setPointerCapture(drag.id); } catch {}
       $('#library-panel').classList.add('dragging-from-library');
       const ghost=document.createElement('div'); ghost.className='asset-drag-ghost'; ghost.innerHTML=`<img src="${escapeHTML(thumb)}" alt=""><span>${escapeHTML(resource.name)}</span>`; document.body.append(ghost); drag.ghost=ghost;
@@ -2784,7 +2784,7 @@
           $('#library-panel').classList.remove('open','dragging-from-library');
           $('#mobile-library').setAttribute('aria-expanded','false');
         } else $('#library-panel').classList.remove('dragging-from-library');
-        suppressAssetClickUntil=Date.now()+800;
+        assetClickSuppression.set(card,Date.now()+800);
       } else $('#library-panel').classList.remove('dragging-from-library');
       $$('.artboard-canvas.drop-target').forEach(canvas=>canvas.classList.remove('drop-target'));
       pointerDrag.ghost?.remove(); pointerDrag=null;
