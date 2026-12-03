@@ -65,6 +65,27 @@ function approvedEpisodes(catalog) {
     .filter(entry => entry.panels.every((panel,i) => panel.order === i+1 && validEpisodePanelSource(entry,panel) && panel.alt?.es && panel.alt?.en));
 }
 
+function instagramLinkInfo(value) {
+  try {
+    const url = new URL(value);
+    if (url.protocol !== 'https:' || !['instagram.com', 'www.instagram.com'].includes(url.hostname)
+        || url.port || url.username || url.password) return null;
+    const pathname = url.pathname.replace(/\/+$/, '') || '/';
+    return { key: pathname, isPost: /^\/(?:p|reel|tv)\/[A-Za-z0-9_-]+$/.test(pathname) };
+  } catch { return null; }
+}
+
+function updateEpisodeInstagramLabel(anchor, lang) {
+  const context = anchor.dataset.context;
+  const action = anchor.dataset.post === 'true'
+    ? (lang === 'en' ? 'View this episode on Instagram' : 'Ver este episodio en Instagram')
+    : (lang === 'en' ? 'Open Instagram' : 'Abrir Instagram');
+  const tabHint = lang === 'en' ? 'opens in a new tab' : 'abre en otra pestaña';
+  const title = context ? (/(?:^|\s)instagram(?:$|\s)/i.test(context) ? context : `${context} · Instagram`) : action;
+  anchor.title = title;
+  anchor.setAttribute('aria-label', `${title} · ${tabHint}`);
+}
+
 function renderBatch() {
   const lang=pageLanguage();
   if(!episodes.length){status.textContent=showFavoritesOnly?(lang==='en'?'You have no saved favorites on this device yet.':'Todavía no tienes favoritos guardados en este dispositivo.'):(lang==='en'?'There are no episodes to show.':'No hay episodios para mostrar.');loadMoreButton.hidden=true;const total=document.querySelector('#episode-total');if(total)total.textContent=lang==='en'?'0 episodes':'0 episodios';return;}
@@ -78,13 +99,29 @@ function renderBatch() {
     const share=document.createElement('button');share.className='episode-share';share.type='button';share.setAttribute('aria-label',lang==='en'?'Share episode':'Compartir episodio');share.title=share.getAttribute('aria-label');share.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="m8.2 10.8 7.5-4.4M8.2 13.2l7.5 4.4"/></svg>';share.addEventListener('click',event=>{event.stopPropagation();window.shareMandarinitaEpisode?.(entry.id);});meta.append(share);const favorite=window.createMandarinitaFavoriteButton?.(entry.id);if(favorite)meta.append(favorite);
     if(entry.panels[0].watermarkedSrc){const download=document.createElement('a');download.className='episode-download';download.href=entry.panels[0].watermarkedSrc;download.download=`episodio-${entry.episodeNumber}-portada.webp`;download.setAttribute('aria-label',lang==='en'?'Download credited cover':'Descargar portada con firma');download.title=download.getAttribute('aria-label');download.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v11m0 0 4-4m-4 4-4-4M5 17v3h14v-3"/></svg>';meta.append(download);}
     const heading=document.createElement('h2');heading.textContent=title;heading.title=title;heading.dataset.es=entry.title.es;heading.dataset.en=episodeTitle(entry,'en');const summary=document.createElement('p');summary.dataset.es=`${entry.panels.length} viñetas`;summary.dataset.en=`${entry.panels.length} panels`;summary.textContent=summary.dataset[lang];
-    const instagramUrl=entry.source?.instagramPermalink;
-    if(typeof instagramUrl==='string'&&/^https:\/\/(?:www\.)?instagram\.com\/(?:p|reel|tv)\/[A-Za-z0-9_-]+\/?$/.test(instagramUrl)){
-      const instagram=document.createElement('a');instagram.className='episode-instagram';instagram.href=instagramUrl;instagram.target='_blank';instagram.rel='noopener noreferrer';instagram.setAttribute('aria-label',lang==='en'?'View this episode on Instagram':'Ver este episodio en Instagram');
-      instagram.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"></rect><circle cx="12" cy="12" r="4"></circle><circle cx="17.5" cy="6.5" r=".7"></circle></svg>';meta.append(instagram);
-    }
+    const instagramKeys = new Set();
+    const appendInstagram = (url, info, label = '') => {
+      if (instagramKeys.has(info.key)) return;
+      instagramKeys.add(info.key);
+      const instagram = document.createElement('a');
+      instagram.className = 'episode-instagram';
+      instagram.href = url;
+      instagram.target = '_blank';
+      instagram.rel = 'noopener noreferrer';
+      instagram.dataset.post = String(info.isPost);
+      const context = String(label).trim();
+      if (context && !/^instagram$/i.test(context)) instagram.dataset.context = context;
+      instagram.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"/></svg>';
+      updateEpisodeInstagramLabel(instagram, lang);
+      meta.append(instagram);
+    };
+    const instagramUrl = entry.source?.instagramPermalink;
+    const instagramSource = instagramLinkInfo(instagramUrl);
+    if (instagramSource?.isPost) appendInstagram(instagramUrl, instagramSource);
     (entry.externalLinks||entry.source?.externalLinks||[]).filter(link=>link?.label&&/^https:\/\//i.test(link.url||'')).slice(0,3).forEach(link=>{
-      if(link.url===instagramUrl)return;
+      const instagramInfo = instagramLinkInfo(link.url);
+      if (instagramInfo) { appendInstagram(link.url, instagramInfo, link.label); return; }
+      if (link.url===instagramUrl) return;
       const external=document.createElement('a');external.className='episode-external-link';external.href=link.url;external.target='_blank';external.rel='noopener noreferrer';external.textContent=link.label;external.setAttribute('aria-label',`${link.label} · ${lang==='en'?'opens in a new tab':'abre en otra pestaña'}`);meta.append(external);
     });
     const action=document.createElement('button');action.type='button';action.className='text-button';action.dataset.es='Leer episodio';action.dataset.en='Read episode';action.textContent=action.dataset[lang];action.addEventListener('click',()=>openEpisodeFromArchive(entry.id));copy.append(meta,heading,summary);
@@ -150,7 +187,7 @@ document.querySelector('.language-toggle')?.addEventListener('click',()=>{
   document.querySelectorAll('#episode-grid .catalog-card .work-image img').forEach(img=>{const entry=allEpisodes.find(item=>item.panels.some(panel=>panel.src===img.dataset.original));if(entry)img.alt=entry.panels[0].alt[lang]||entry.panels[0].alt.es;});
   document.querySelectorAll('#episode-grid .episode-share').forEach(node=>{node.setAttribute('aria-label',lang==='en'?'Share episode':'Compartir episodio');node.title=node.getAttribute('aria-label');});
   document.querySelectorAll('#episode-grid .episode-download').forEach(node=>{node.setAttribute('aria-label',lang==='en'?'Download credited cover':'Descargar portada con firma');node.title=node.getAttribute('aria-label');});
-  document.querySelectorAll('#episode-grid .episode-instagram').forEach(node=>node.setAttribute('aria-label',lang==='en'?'View this episode on Instagram':'Ver este episodio en Instagram'));
+  document.querySelectorAll('#episode-grid .episode-instagram').forEach(node=>updateEpisodeInstagramLabel(node,lang));
   syncArchiveLanguage();
 });
 const observer=new IntersectionObserver(entries=>{if(entries.some(entry=>entry.isIntersecting))renderBatch();},{rootMargin:'600px'});

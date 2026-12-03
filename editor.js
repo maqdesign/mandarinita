@@ -3197,66 +3197,121 @@
     const importer = window.MandarinitaInstagramImport;
     if (location.origin !== 'https://mandarinita.art' || !importer) return;
     const dialog = $('#ig-import-dialog'), open = $('#open-ig-import-home'), status = $('#ig-import-status');
-    const list = $('#ig-import-posts'), more = $('#ig-import-more'), close = $('#ig-import-close');
+    const list = $('#ig-import-posts'), more = $('#ig-import-more'), close = $('#ig-import-close'), retry = $('#ig-import-retry');
     const dateFormat = new Intl.DateTimeFormat('es-DO',{dateStyle:'medium',timeZone:'America/Santo_Domingo'});
-    let cursor, busy = false, known, seen = new Set();
+    const linksPath = '/api/editor/instagram-links';
+    const posts = new Map();
+    let cursor, busy = false, episodes = [], links = [], compare = null, hasLoaded = false;
+
+    function make(tag, css, content) {
+      const el = document.createElement(tag);
+      if (css) el.className = css;
+      if (content) el.textContent = content;
+      return el;
+    }
+    function makeButton(label, css, click) {
+      const button = make('button', css, label);
+      button.type = 'button'; button.onclick = click;
+      return button;
+    }
     function pending(value) {
-      busy = value; close.disabled = value; more.disabled = value;
-      list.querySelectorAll('button').forEach(button => { button.disabled = value; });
+      busy = value;
+      close.disabled = more.disabled = retry.disabled = value;
+      list.setAttribute('aria-busy', String(value));
+      list.querySelectorAll('button,select').forEach(control => { control.disabled = value; });
     }
-    async function loadWebLinks() {
-      const results = await Promise.allSettled(['/episodes.json','/api/published-episodes'].map(async path => {
-        const response = await fetch(path,{credentials:'same-origin',cache:'no-store'});
-        if (!response.ok) throw new Error('No disponible');
-        return (await response.json()).episodes || [];
-      }));
-      const links = new Set(), ids = new Set();
-      for (const r of results) if (r.status === 'fulfilled') for (const episode of r.value) {
-        if (episode.status && episode.status !== 'published') continue;
-        const source = episode.source || {};
-        const key = instagramPermalinkKey(source.instagramPermalink);
-        if (key) links.add(key);
-        if (source.instagramMediaId) ids.add(String(source.instagramMediaId));
-        for (const link of [...(episode.externalLinks || []),...(source.externalLinks || [])]) {
-          const found = instagramPermalinkKey(link?.url); if (found) links.add(found);
-        }
+    async function read(path, options = {}) {
+      const response = await fetch(path,{credentials:'same-origin',cache:'no-store',redirect:'error',...options});
+      const data = await response.json().catch(() => null);
+      if (!response.ok || !data) throw new Error(data?.error || 'No se pudo consultar el catálogo del taller.');
+      return data;
+    }
+    async function loadComparison() {
+      const [catalog, recorded, matcher] = await Promise.all([
+        read('/api/editor/episodes'), read(linksPath), import('/editor-instagram-matching.js')
+      ]);
+      if (!Array.isArray(catalog.episodes) || !Array.isArray(recorded.links) || typeof matcher.matchInstagramEpisodes !== 'function') {
+        throw new Error('No se pudo comprobar qué publicaciones ya tienen episodio.');
       }
-      return {links,ids,checked:results.every(r => r.status === 'fulfilled')};
+      episodes = catalog.episodes.filter(episode => !episode.archiveListHidden && /^ep-[A-Za-z0-9_-]{1,96}$/.test(episode.id || ''));
+      links = recorded.links;
+      compare = matcher.matchInstagramEpisodes;
     }
-    async function adopt(post) {
-      if (busy) return;
-      const projectId = 'ig-' + String(post.id);
-      if (!/^ig-\d{1,40}$/.test(projectId)) return;
-      pending(true);
-      status.textContent = 'Buscando un borrador existente…';
+    function episodeName(episode) {
+      const title = typeof episode.title === 'string' ? episode.title : episode.title?.es || episode.title?.en;
+      const availability = episode.status === 'scheduled' ? 'Programado' : episode.status === 'unpublished' ? 'No publicado' : '';
+      return [episode.episodeNumber ? 'Episodio ' + episode.episodeNumber : 'Episodio', title, availability].filter(Boolean).join(' · ');
+    }
+    function newCopy(original) {
+      const candidate = normalizeProject({
+        ...original,
+        projectId: uniqueProjectId(), title: ('Copia · ' + (original.title || 'Episodio de Instagram')).slice(0,140),
+        status:'review', contentType:'episode', active:0, selected:null, createdAt:Date.now(), updatedAt:Date.now(),
+        editorialMetadata:{...original.editorialMetadata, externalLinks:[]}
+      });
+      ['publishedEpisodeId','episodeNumber','publishedAt','unpublishAt','episodeTitleEn','archiveListHidden','scheduledAt',
+        'instagramSource','instagramMediaId','instagramPermalink','source','externalLinks'].forEach(key => delete candidate[key]);
+      return candidate;
+    }
+    async function sourceDraft(post) {
+      const draft = await importer.prepare(post);
+      if (draft.projectId !== 'ig-' + post.id || draft.status !== 'review' || draft.contentType !== 'episode') {
+        throw new Error('Instagram devolvió un borrador que no coincide.');
+      }
+      validateEditableProject(draft);
+      return draft;
+    }
+    async function existingCopySource(episode) {
+      if (!validProjectId(episode?.projectId)) return null;
+      const local = localProject(episode.projectId);
+      if (local) {
+        try {
+          validateEditableProject(local);
+          if (!local.contentType || local.contentType === 'episode') return local;
+        } catch { /* Try the synced original instead. */ }
+      }
+      if (!cloudUser) return null;
       try {
-        if (listProjects().some(item => item.id === projectId) || localProject(projectId)) {
-          dialog.close(); await openProject(projectId); return;
+        const {project} = await readRemoteProject(episode.projectId);
+        return project.contentType === 'episode' || !project.contentType ? project : null;
+      } catch { return null; }
+    }
+    async function adopt(post, episode = null) {
+      if (busy || !compare) return;
+      const importId = 'ig-' + String(post.id);
+      if (!/^ig-\d{1,32}$/.test(importId)) return;
+      pending(true);
+      status.textContent = episode ? 'Preparando una copia privada…' : 'Buscando un borrador existente…';
+      try {
+        if (!episode && (listProjects().some(item => item.id === importId) || localProject(importId))) {
+          dialog.close(); await openProject(importId); return;
         }
-        if (cloudUser) {
+        if (!episode && cloudUser) {
           try {
-            const existing = await readRemoteProject(projectId);
+            const existing = await readRemoteProject(importId);
             storeRemoteProject(existing.project,existing.etag);
-            dialog.close(); await openProject(projectId); return;
+            dialog.close(); await openProject(importId); return;
           } catch (error) { if (error.status !== 404) throw error; }
         }
-        status.textContent = 'Trayendo las viñetas de Instagram…';
-        const draft = await importer.prepare(post);
-        if (draft.projectId !== projectId || draft.status !== 'review' || draft.contentType !== 'episode') throw new Error('Instagram devolvió un borrador que no coincide.');
-        validateEditableProject(draft);
-        const candidate = normalizeProject(draft);
-        const previous = localProject(projectId);
-        if (previous) { dialog.close(); await openProject(projectId); return; }
+        const editableOriginal = episode ? await existingCopySource(episode) : null;
+        if (!editableOriginal) status.textContent = 'Trayendo las viñetas de Instagram…';
+        const original = editableOriginal || await sourceDraft(post);
+        const candidate = episode ? newCopy(original) : normalizeProject(original);
+        let projectId = candidate.projectId;
+        if (!episode && localProject(projectId)) { dialog.close(); await openProject(projectId); return; }
         if (cloudUser) {
           let cloudResult;
-          try { cloudResult = await cloudFetch('/api/projects/' + encodeURIComponent(projectId),{method:'PUT',body:JSON.stringify(candidate),headers:{'If-None-Match':'*'}}); }
-          catch (error) {
-            if (error.status === 412) {
+          for (let attempt = 0; attempt < 3; attempt++) {
+            try {
+              cloudResult = await cloudFetch('/api/projects/' + encodeURIComponent(projectId),{method:'PUT',body:JSON.stringify(candidate),headers:{'If-None-Match':'*'}});
+              break;
+            } catch (error) {
+              if (error.status !== 412 || attempt === 2) throw error;
+              if (episode) { candidate.projectId = projectId = uniqueProjectId(); continue; }
               const existing = await readRemoteProject(projectId);
               storeRemoteProject(existing.project,existing.etag);
               dialog.close(); await openProject(projectId); return;
             }
-            throw error;
           }
           saveCloudBase(projectId,cloudResult.etag,candidate.updatedAt);
           try { saveProject(candidate,{sync:false}); }
@@ -3264,49 +3319,179 @@
         } else {
           try { saveProject(candidate,{sync:false}); }
           catch {
-            status.textContent = 'No queda espacio para guardar el borrador en este navegador. Puedes descargarlo.';
-            const backup = document.createElement('button'); backup.type = 'button'; backup.className = 'button';
-            backup.textContent = 'Descargar borrador editable'; backup.onclick = () => downloadEditableProject(candidate);
-            list.prepend(backup); return;
+            status.textContent = 'No queda espacio en este navegador. Puedes descargar el borrador.';
+            list.prepend(makeButton('Descargar borrador editable','button ig-import-download',() => downloadEditableProject(candidate)));
+            return;
           }
         }
         state = candidate; undoStack = []; redoStack = []; dialog.close(); showEditor();
-        toast('Guardado para revisión. No se publicó nada.');
+        toast(episode ? (editableOriginal ? 'Copia editable guardada, sin cambiar el original.' : 'Copia guardada con las fotos como capas. El original sigue intacto.') : 'Guardado para revisión. No se publicó nada.');
       } catch (error) { if (dialog.open) status.textContent = error.message || 'No pude preparar el borrador.'; }
       finally { pending(false); }
     }
-    async function load(nextCursor) {
-      if (busy) return;
-      pending(true); status.textContent = 'Consultando publicaciones…';
+    async function saveLink(post, episode, decision) {
+      if (busy || !compare || !episode) return;
+      pending(true);
+      status.textContent = decision === 'linked' ? 'Guardando el vínculo…' : 'Retirando el vínculo…';
+      let rowId;
       try {
-        const [result,web] = await Promise.all([importer.list(nextCursor),known ? Promise.resolve(known) : loadWebLinks()]);
-        known = web;
-        for (const post of result.posts || []) {
-          if (seen.has(post.id)) continue;
-          seen.add(post.id);
-          const row = document.createElement('article'); row.className = 'instagram-queue-row';
-          const copy = document.createElement('div'), title = document.createElement('strong'), caption = document.createElement('p'), label = document.createElement('p');
-          title.textContent = Number.isFinite(Date.parse(post.publishedAt)) ? dateFormat.format(new Date(post.publishedAt)) : 'Publicación de Instagram';
-          caption.textContent = post.caption || 'Sin texto';
-          const key = instagramPermalinkKey(post.permalink);
-          const linked = known.ids.has(String(post.id)) || (key && known.links.has(key));
-          label.textContent = linked ? 'Ya vinculado en la web' : (known.checked ? 'Sin enlace identificado en la web' : 'No se pudo comprobar la web');
-          copy.append(title,caption,label);
-          const actions = document.createElement('div'); actions.className = 'ig-import-choices';
-          const button = document.createElement('button'); button.type = 'button'; button.className = 'button';
-          const already = listProjects().some(item => item.id === 'ig-' + post.id);
-          if (!linked || already) { button.textContent = already ? 'Abrir borrador' : 'Traer como borrador'; button.onclick = () => adopt(post); actions.append(button); }
-          if (key) { const link = document.createElement('a'); link.href = post.permalink; link.target = '_blank'; link.rel = 'noopener noreferrer'; link.textContent = 'Ver original'; actions.append(link); }
-          row.append(copy,actions); list.append(row);
-        }
-        cursor = result.nextCursor; more.hidden = !cursor;
-        status.textContent = seen.size ? 'Revisa el original antes de traerlo. No todos los episodios antiguos tienen enlace en la web.' : 'No encontré fotos ni carruseles en esta página.';
-      } catch (error) { status.textContent = error.message || 'No se pudo leer Instagram.'; }
+        const data = await read(linksPath,{
+          method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({postId:String(post.id),episodeId:episode.id,decision})
+        });
+        if (!data.ok || !Array.isArray(data.links)) throw new Error('No se pudo verificar el cambio.');
+        links = data.links;
+        render();
+        rowId = 'ig-import-post-' + post.id;
+        status.textContent = decision === 'linked' ? 'Vínculo guardado. No se modificó ninguna publicación.' : 'Vínculo retirado. No se modificó ninguna publicación.';
+      } catch (error) { status.textContent = error.message || 'No se pudo guardar el vínculo.'; }
       finally { pending(false); }
+      if (rowId) document.getElementById(rowId)?.focus({preventScroll:true});
+    }
+    function makeReview(post, match, isAmbiguous, eligible) {
+      const details = make('details','ig-import-review');
+      const summary = make('summary','',match ? 'Revisar vínculo' : 'Vincular a un episodio');
+      details.append(summary);
+      const form = make('form','ig-import-link-form');
+      const isManual = match?.reason === 'manual';
+      if (match) {
+        form.append(make('p','',isManual
+          ? 'Para elegir otro episodio, desvincula esta publicación primero.'
+          : 'Confirma este episodio, elige otro o rechaza la coincidencia. El cambio solo afecta al registro del taller.'));
+      } else if (isAmbiguous) {
+        form.append(make('p','','Hay más de una coincidencia posible. Abre el original antes de elegir.'));
+      }
+      if (!isManual && eligible.length) {
+        const label = make('label','','Episodio del catálogo');
+        const select = make('select'); select.name = 'episode'; select.required = true;
+        select.add(new Option('Selecciona un episodio',''));
+        // Populate long catalogues only when this row is expanded.
+        details.addEventListener('toggle', () => {
+          if (!details.open || select.options.length > 1) return;
+          for (const episode of eligible) select.add(new Option(episodeName(episode),episode.id));
+          if (match) select.value = match.episode.id;
+        });
+        label.append(select);
+        const submit = make('button','button','Guardar vínculo'); submit.type = 'submit';
+        form.append(label,submit);
+        form.onsubmit = event => {
+          event.preventDefault();
+          const episode = eligible.find(entry => entry.id === select.value);
+          if (episode) saveLink(post,episode,'linked');
+        };
+      }
+      if (match) form.append(makeButton(isManual ? 'Desvincular' : 'Rechazar coincidencia','button ig-import-text-action',() => saveLink(post,match.episode,'rejected')));
+      if (form.children.length) details.append(form);
+      return details;
+    }
+    function render() {
+      const values = [...posts.values()];
+      const result = compare ? compare(values,episodes,links) : {matches:[],ambiguousPosts:[]};
+      const matched = new Map(result.matches.map(entry => [String(entry.post.id),entry]));
+      const ambiguous = new Set(result.ambiguousPosts.map(entry => String((entry.post || entry).id)));
+      const assigned = new Map(links.filter(entry => entry.decision === 'linked').map(entry => [entry.episodeId,String(entry.postId)]));
+      for (const entry of result.matches) if (!assigned.has(entry.episode.id)) assigned.set(entry.episode.id,String(entry.post.id));
+      const localDrafts = new Set(listProjects().map(entry => entry.id));
+      list.replaceChildren();
+      for (const post of values) {
+        const match = matched.get(String(post.id)), isAmbiguous = ambiguous.has(String(post.id));
+        const row = make('article','ig-import-entry');
+        row.dataset.postId = post.id;
+        const thumbnail = make('div','ig-import-thumb');
+        const placeholder = make('div','ig-import-thumb-empty'); placeholder.innerHTML = svgIcon('image');
+        placeholder.setAttribute('aria-hidden','true'); thumbnail.append(placeholder);
+        let imageUrl;
+        try { imageUrl = importer.thumbnail?.(post); } catch { /* The original stays available with no thumbnail. */ }
+        if (imageUrl) {
+          try {
+            const url = new URL(imageUrl, location.origin);
+            if (url.origin === location.origin && url.pathname === '/api/editor/instagram-import') {
+              const img = make('img');
+              img.alt = ''; img.loading = 'lazy'; img.decoding = 'async'; img.width = 120; img.height = 120;
+              img.addEventListener('load',() => { placeholder.hidden = true; }, {once:true});
+              img.addEventListener('error',() => { img.remove(); }, {once:true});
+              img.src = url.href; thumbnail.append(img);
+            }
+          } catch { /* Ignore malformed thumbnail locations. */ }
+        }
+        const body = make('div','ig-import-entry-copy');
+        const metadata = make('p','ig-import-meta');
+        const kind = post.type === 'CAROUSEL_ALBUM' ? 'Carrusel' : 'Foto';
+        const time = make('time');
+        const date = new Date(post.publishedAt || NaN);
+        if (Number.isFinite(date.getTime())) { time.dateTime = date.toISOString(); time.textContent = dateFormat.format(date); }
+        metadata.append(kind);
+        if (time.textContent) metadata.append(' · ',time);
+        const id = 'ig-import-post-' + post.id;
+        const lines = String(post.caption || '').trim().split(/\r?\n/).map(line => line.trim());
+        const lineIndex = lines.findIndex(line => line && !line.startsWith('#'));
+        const heading = make('h3','', lineIndex >= 0 ? lines[lineIndex].slice(0,160) : match ? episodeName(match.episode) : kind + ' de Instagram');
+        heading.id = id; heading.tabIndex = -1; row.setAttribute('aria-labelledby',id);
+        body.append(metadata,heading);
+        const caption = lines.filter((line,index) => index !== lineIndex).join('\n').trim();
+        if (caption) body.append(make('p','ig-import-caption',caption));
+        const matchStatus = make('p','ig-import-match');
+        const checkedStatus = match ? (match.reason === 'manual' ? 'Vínculo confirmado' : 'Coincidencia automática')
+          : isAmbiguous ? 'Revisión necesaria' : compare ? (links.some(entry => String(entry.postId) === String(post.id) && entry.decision === 'rejected') ? 'Vínculo retirado' : 'Sin vínculo en la web') : 'Comparación no disponible';
+        matchStatus.dataset.state = match ? 'matched' : isAmbiguous ? 'ambiguous' : 'neutral';
+        matchStatus.append(make('strong','',checkedStatus));
+        if (match) matchStatus.append(make('span','ig-import-episode', episodeName(match.episode)));
+        body.append(matchStatus);
+
+        const actions = make('div','ig-import-choices');
+        if (compare && match) {
+          actions.append(makeButton('Crear copia editable','button ig-import-main-action',() => adopt(post,match.episode)));
+        } else if (compare && !isAmbiguous) {
+          const already = localDrafts.has('ig-' + post.id);
+          actions.append(makeButton(already ? 'Abrir borrador' : 'Traer como borrador','button ig-import-main-action',() => adopt(post)));
+        }
+        if (instagramPermalinkKey(post.permalink)) {
+          const link = make('a','ig-import-original','Ver original');
+          link.href = post.permalink; link.target = '_blank'; link.rel = 'noopener noreferrer';
+          actions.append(link);
+        }
+        row.append(thumbnail,body,actions);
+        if (compare) {
+          const eligible = episodes.filter(episode => !assigned.has(episode.id) || assigned.get(episode.id) === String(post.id));
+          if (match || eligible.length) row.append(makeReview(post,match,isAmbiguous,eligible));
+        }
+        list.append(row);
+      }
+    }
+    async function load(nextCursor, comparisonOnly = false) {
+      if (busy) return;
+      pending(true); retry.hidden = true;
+      status.textContent = comparisonOnly ? 'Comparando con el catálogo…' : 'Consultando publicaciones…';
+      try {
+        const [result, catalog] = await Promise.allSettled([
+          comparisonOnly ? null : importer.list(nextCursor),
+          compare ? null : loadComparison()
+        ]);
+        if (result.status === 'rejected') throw result.reason;
+        if (result.value) {
+          for (const post of result.value.posts || []) if (/^\d{1,32}$/.test(String(post.id))) posts.set(String(post.id),post);
+          cursor = result.value.nextCursor;
+          hasLoaded = true;
+        }
+        more.hidden = !cursor;
+        render();
+        if (catalog.status === 'rejected') {
+          status.textContent = 'No pude comparar con el catálogo. Puedes ver los originales; reintenta antes de crear un borrador.';
+          retry.hidden = false;
+        } else {
+          status.textContent = posts.size ? '' : 'No encontré fotos ni carruseles en esta página.';
+        }
+      } catch (error) {
+        status.textContent = error.message || 'No se pudo leer Instagram.';
+        retry.hidden = false;
+      } finally { pending(false); }
     }
     open.hidden = false;
-    open.onclick = () => { known = null; cursor = null; seen = new Set(); more.hidden = true; list.replaceChildren(); dialog.showModal(); load(); };
+    open.onclick = () => {
+      cursor = null; compare = null; episodes = []; links = []; hasLoaded = false; posts.clear();
+      more.hidden = retry.hidden = true; list.replaceChildren(); dialog.showModal(); load();
+    };
     more.onclick = () => { if (cursor) load(cursor); };
+    retry.onclick = () => load(cursor || undefined, hasLoaded && !compare);
     close.onclick = () => dialog.close();
     dialog.addEventListener('cancel',event => { if (busy) event.preventDefault(); });
   }

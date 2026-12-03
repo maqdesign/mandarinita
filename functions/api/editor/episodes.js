@@ -90,6 +90,8 @@ function editableRecord(record, override = null, source = 'catalog') {
     searchTerms: metadata.searchTerms || [],
     spokenText: metadata.spokenText || '',
     externalLinks: metadata.externalLinks || record.source?.externalLinks || [],
+    instagramMediaId: record.source?.instagramMediaId || null,
+    instagramPermalink: record.source?.instagramPermalink || null,
     sourceType: source,
     projectId: record.projectId || null,
     archiveListHidden: source === 'editor' && record.archiveListHidden === true,

@@ -854,9 +854,51 @@ dialog.publish-channels{width:min(460px,94vw);max-width:none;padding:0;border:1p
 .ig-schedule-form input{max-width:100%;min-height:44px;padding:5px 8px;border:1px solid var(--line);background:var(--surface);color:var(--ink)}
 .ig-schedule-form label{font-weight:650}.ig-schedule-form p{margin:0 0 6px;color:var(--muted);font-size:.85rem}
 .ig-workflow-dialog [hidden]{display:none!important}
-#ig-import-more{margin-top:12px}
-#ig-import-posts .instagram-queue-row p{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.ig-import-choices{display:flex;flex-direction:column;align-items:flex-start;gap:5px;flex-shrink:0}
+/* Instagram import: publication-first, one strong action, compact review below. */
+.ig-import-dialog{width:min(850px,calc(100vw - 24px))}
+.ig-import-dialog>header{position:sticky;top:0;z-index:1;background:var(--paper);border-bottom:1px solid var(--line)}
+.ig-import-dialog #ig-import-status{margin:0 0 12px;line-height:1.4}
+.ig-import-dialog #ig-import-status:empty{display:none}
+.ig-import-dialog :is(#ig-import-more,#ig-import-retry){min-height:44px}
+#ig-import-more{margin-top:14px}
+.ig-import-entry{display:grid;grid-template-columns:94px minmax(0,1fr) auto;grid-template-areas:"thumb copy choices" "thumb review review";align-items:start;column-gap:15px;row-gap:6px;padding:14px 0;border-bottom:1px solid var(--line);min-width:0}
+.ig-import-entry:first-of-type{padding-top:2px}
+.ig-import-thumb{grid-area:thumb;position:relative;display:grid;align-self:start;aspect-ratio:1;overflow:hidden;border:1px solid var(--line);border-radius:8px;background:var(--surface-soft)}
+.ig-import-thumb-empty,.ig-import-thumb img{grid-area:1/1;width:100%;height:100%}
+.ig-import-thumb-empty{display:grid;place-items:center;color:var(--muted)}
+.ig-import-thumb-empty .ui-icon{width:26px;height:26px}
+.ig-import-thumb img{display:block;object-fit:contain;color:transparent}
+.ig-import-entry-copy{grid-area:copy;min-width:0}
+.ig-import-entry-copy h3{margin:2px 0 4px;color:var(--ink);font-size:clamp(1rem,2vw,1.125rem);line-height:1.22;overflow-wrap:anywhere}
+.ig-import-entry-copy h3:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+.ig-import-meta,.ig-import-caption,.ig-import-match{margin:0;color:var(--muted);font-size:.84rem;line-height:1.35;overflow-wrap:anywhere}
+.ig-import-caption{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin:4px 0 6px;white-space:pre-line}
+.ig-import-match{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 6px;margin-top:8px}
+.ig-import-match strong{font-size:.79rem;color:var(--ink)}
+.ig-import-match[data-state="matched"] strong{color:#3c5924}
+.theme-dark .ig-import-match[data-state="matched"] strong{color:#bed68f}
+.ig-import-match[data-state="ambiguous"] strong{color:#884205}
+.theme-dark .ig-import-match[data-state="ambiguous"] strong{color:#ffba87}
+.ig-import-episode::before{content:"· ";color:var(--muted)}
+.ig-import-choices{grid-area:choices;display:flex;align-items:flex-end;flex-direction:column;gap:3px;min-width:0}
+.ig-import-main-action,.ig-import-original,.ig-import-review :is(button,select){min-height:44px}
+.ig-import-main-action{border:1px solid var(--line);color:var(--ink);white-space:normal;font-weight:700}
+.ig-import-main-action:hover{border-color:var(--orange)}
+.ig-import-original{display:inline-flex;align-items:center;padding:0 8px;color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+.ig-import-review{grid-area:review;min-width:0}
+.ig-import-review summary{display:list-item;min-height:36px;padding:8px 0;color:var(--ink);font-size:.85rem;font-weight:650;cursor:pointer}
+.ig-import-link-form{display:flex;align-items:flex-end;gap:6px 10px;flex-wrap:wrap;padding:0 0 4px}
+.ig-import-link-form p{width:100%;margin:0 0 2px;color:var(--muted);font-size:.84rem;line-height:1.4}
+.ig-import-link-form label{display:grid;flex:1 1 230px;gap:3px;min-width:0;color:var(--ink);font-size:.8rem;font-weight:650}
+.ig-import-link-form select{width:100%;min-width:0;padding:7px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink)}
+.ig-import-review .ig-import-text-action{border-color:transparent;background:transparent;color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+.ig-import-dialog :is(a,summary,button,select):focus-visible{outline:2px solid var(--green);outline-offset:2px}
+@media(max-width:600px){
+  .ig-import-dialog .ig-workflow-body{padding-inline:13px}
+  .ig-import-entry{grid-template-columns:74px minmax(0,1fr);grid-template-areas:"thumb copy" "choices choices" "review review";gap:5px 10px;padding-block:12px}
+  .ig-import-choices{flex-flow:row wrap;align-items:center;gap:7px;margin-top:5px}
+}
+@media(pointer:coarse){.ig-import-review summary{min-height:44px;padding-block:12px}}
 
 /* The workshop navigation reuses the top bar and opens above the workspace. */
 .taller-shell-trigger{grid-area:brand;flex:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;padding:5px 9px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--ink);font-size:12px;font-weight:650;cursor:pointer}
