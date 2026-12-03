@@ -52,9 +52,24 @@ export function historicalGaps(episodes = [], placeholders = [], today) {
 const EXPLICIT = /(?:^|[^\p{L}\p{N}_])(?:episodio|episode|ep\.?)(?:\s*[:.#№-]?\s*)(\d{1,4})(?![\p{L}\p{N}_])/giu;
 const HEADING = /^[^\p{L}\p{N}#]*(?:episodio|episode|ep\.?)(?:\s*[:.#№-]?\s*)(\d{1,4})(?![\p{L}\p{N}_])/iu;
 const words = value => String(value || '').normalize('NFKD').replace(/\p{M}+/gu,'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+export function isInstagramRecovery(project) {
+  if (!project) return false;
+  if (project.instagramSource || /^ig-\d{1,32}$/.test(project.projectId || '')) return true;
+  // Older files can retain an original link and imported photo layers, without
+  // the import's metadata block. Editable copies deliberately clear the link.
+  const hasImportedPhoto = project.panels?.some(panel => panel.items?.some(item => item?.type === 'image' && item.category === 'instagram'));
+  return Boolean(hasImportedPhoto && project.editorialMetadata?.externalLinks?.some(link => {
+    try {
+      const url = new URL(link.url);
+      return url.protocol === 'https:' && ['www.instagram.com','instagram.com','m.instagram.com'].includes(url.hostname)
+        && !url.username && !url.password && !url.port && /^\/(?:p|reel|tv)\/[a-zA-Z0-9_-]+\/?$/.test(url.pathname);
+    } catch { return false; }
+  }));
+}
+
 function titleKeys(title) {
   return (typeof title === 'string' ? [title] : [title?.es,title?.en])
-    .map(words).filter(s => s.length >= 5 && !/^(?:episodio|episode|mandarinita|instagram|sin titulo)(?: \d+)?$/.test(s));
+    .map(words).filter(s => s.length >= 4 && !/^\d+$/.test(s) && !/^(?:episodio|episode|mandarinita|instagram|sin titulo)(?: \d+)?$/.test(s));
 }
 
 export function suggestRecovery(post, gaps = []) {

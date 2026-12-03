@@ -200,6 +200,7 @@ export async function onRequestPost(context) {
     type: 'comic',
     complete: true,
     exportTemplate,
+    recoveredFromInstagram: previous?.recoveredFromInstagram === true || input.recoveredFromInstagram === true || /^ig-\d{1,32}$/.test(projectId),
     metadata,
     source: { kind: 'editor-publish', instagramMediaId: null, instagramPermalink: null },
     panels: checkedPanels.map(({ order, alt }) => ({ order, alt }))
