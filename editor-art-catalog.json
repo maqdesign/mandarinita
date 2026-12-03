@@ -3,6 +3,16 @@
   "generatedFrom": "episodes.json and assets/episodes; manually reviewed character-panel links; source art unmodified",
   "catalogStatus": "review",
   "policy": "No new cutout, reconstructed background, personality, relationship, or unpublished content is approved by this index.",
+  "reviewCutoutManifest": "editor-art-review-assets.json",
+  "publishedArchiveAudit": {
+    "date": "2026-12-03",
+    "numberedEpisodes": 105,
+    "staticPanelsOrPoster": 371,
+    "publishedEditorPanels": 27,
+    "publishedDynamicEpisodes": [73, 76, 89, 104, 105],
+    "reviewCutouts": {"character": 2, "object": 3, "background": 1},
+    "scope": "All active episode numbers reviewed as contact sheets; animated episode represented by its poster. Only six selected original regions were inspected and prepared at full size."
+  },
   "panels": [
     {
       "source": "assets/episodes/ep-001-la-mosca/01.1.png",

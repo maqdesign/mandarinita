@@ -1,0 +1,36 @@
+# Recortes del archivo para el Taller
+
+## Qué se miró
+
+El 3 de diciembre de 2026 se cotejaron, en hojas de contacto, los **105 números** del archivo público: **371 láminas o portadas** de 100 episodios del catálogo estático, más **27 láminas** de las cinco publicaciones activas del Taller (#73, #76, #89, #104 y #105). Para #75 se revisó la portada, no se extrajeron fotogramas del video. También se compararon las fuentes estáticas alternas #73, #76 y #89. Las dos ilustraciones sin número, los borradores y las entradas retiradas no son fuentes de recortes aprobados.
+
+Una hoja de contacto sirve para detectar candidatos, no para certificar la silueta. La tanda de abajo se revisó luego sobre sus fuentes completas y sobre fondo claro y oscuro. No se borró, modificó ni completó ningún panel original. Al catalogar se usó solo lo visible; no se dedujeron actitudes, nombres nuevos ni partes ocultas.
+
+## Primera tanda: Componentes → Por revisar
+
+| Pieza | Fuente exacta | Qué se conserva |
+| --- | --- | --- |
+| Mando sentado de espaldas | #71.1 | Contorno, hoja, patas y asiento tal como aparecen juntos |
+| Aguacatelo sosteniendo una funda de pan | #80.1 | Pose completa con la funda; sin reconstruir la mano |
+| Regalo con lazo | #22.5 | Caja y lazo de la tarjeta intermedia, sin el título exterior |
+| Cucaracha en vuelo | #35.4 | Insecto y alas, sin la onomatopeya |
+| Sol dibujado | #30.2 | Disco y rayos del original |
+| Cielo turquesa con nube | #30.2 | Región limpia de cielo, sin adivinar el resto del paisaje |
+
+Son **2 poses, 3 objetos y 1 fondo**. Cada ficha incluye términos de búsqueda, el vínculo a la viñeta y la opción **Añadir al borrador**. Se inserta una capa de imagen editable con la proporción y procedencia del recorte. No son extremidades editables por separado, no se añaden por defecto a las poses aprobadas y no se publica nada al insertarlos.
+
+El manifiesto `editor-art-review-assets.json` registra origen, dimensiones, identificador y estado editorial, sin cambiar el catálogo de episodios. La receta `scripts/build-taller-review-assets.py` solo hace recorte, selección de transparencia y reducción de tamaño. Las fichas se guardan con el editor para que buscarlas no requiera otra petición; al ampliar la tanda, mantener los datos de ambos archivos sincronizados (lo comprueba la prueba del catálogo).
+
+## Candidatos siguientes: conservar, no reconstruir
+
+| Prioridad | Referencia | Para qué sirve | ¿Hace falta un original por capas? |
+| --- | --- | --- | --- |
+| Mueble azul de la sala | #19.2–4, #26.1–3, #51.1–4 | Poses sentadas y escenas de sala | **Sí** para el sofá completo: los cuerpos y sombras cubren el asiento. No reutilizar la reconstrucción rechazada del #51. |
+| Fregadero de lado | #22.7–10, #49.1–4 | Fondo recurrente de cocina | **Sí** para fondo completo; la grifería y algunos frentes son visibles, pero el plano de cocina aparece ocluido. |
+| Cama y cobija | #21.1–4, #72.1–2, #89.1 | Dormitorio y acciones bajo la cobija | **Sí** para cama y ropa separadas. El borde y la almohada están detrás de protagonistas. |
+| Escritorio volcado | #35.4 | Escena de caída y seguimiento de movimiento | **No** para el escritorio visible; **sí** para completar la silla o su sombra, pegadas al crédito lateral en el panel. |
+| Vajilla | #40.1–4, #49.1, #57.1–4 | Utilería y acciones en la cocina | **Buscar primero un panel mejor**: los platos y tazas suelen tocar manos, rostros o mesas. |
+| Carro de lluvia | #100.1–4 | Transporte en estilo de dibujo lineal | **Sí** para un auto limpio y completo; los personajes, la espuma y la lluvia tapan partes distintas del dibujo. |
+| Giros, brazos y caras de Mando y Aguacatelo | #71.1–3, #80.1–4 | Armar poses reutilizables con cambios de gesto | **Sí**, o dibujarlos directamente en el Taller de piezas. Los cuerpos de estas escenas son planos; no cortar una silueta para inventar lo que estaría debajo. |
+
+Guía de fuentes y límites del canon: [sprites de personajes](EDITOR-CHARACTER-SPRITES.md) y [cola de componentes](EDITOR-REUSABLE-ASSET-QUEUE.md).

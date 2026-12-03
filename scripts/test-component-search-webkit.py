@@ -1,0 +1,80 @@
+"""Verify the real component shelf through WebKit; no production reads/writes."""
+import mimetypes
+import os
+from pathlib import Path
+from urllib.parse import urlparse, unquote
+from playwright.sync_api import expect, sync_playwright
+
+root = Path(__file__).resolve().parents[1]
+mounted_assets = Path(os.environ.get('MAND_ASSET_ROOT', str(root)))
+site = 'https://mandarinita.art'
+
+with sync_playwright() as pw:
+    browser = pw.webkit.launch(executable_path=os.environ.get('WEBKIT_EXECUTABLE'))
+    for width, height in [(390, 844), (820, 1180), (1440, 900)]:
+        ctx = browser.new_context(viewport={'width': width, 'height': height},
+                                  is_mobile=width < 1000, has_touch=width < 1000, service_workers='block')
+        def route(r):
+            u = urlparse(r.request.url)
+            if u.scheme in ('data','blob'):
+                return r.continue_()
+            if u.hostname != 'mandarinita.art':
+                return r.abort()
+            assert r.request.method == 'GET', r.request.url
+            if u.path == '/api/auth/session':
+                return r.fulfill(json={'configured': False, 'user': None})
+            if u.path.startswith('/api/'):
+                return r.fulfill(status=503, json={'error': 'Local test'})
+            relative = 'editor.html' if u.path in ('/', '/editor') else unquote(u.path).lstrip('/')
+            f = next((prefix/relative for prefix in (root, mounted_assets) if (prefix/relative).is_file()), None)
+            return r.fulfill(path=f, content_type=mimetypes.guess_type(f)[0] or 'application/octet-stream') if f else r.fulfill(status=404)
+        ctx.route('**/*', route)
+        page = ctx.new_page()
+        errors = []
+        page.on('pageerror', lambda e: errors.append(str(e)))
+        page.goto(site + '/editor')
+        page.locator('#new-project').click()
+        if page.locator('[data-content-type="episode"]').is_visible():
+            page.locator('[data-content-type="episode"]').click()
+        page.locator('[data-template="carousel"]').click()
+        shelf = page.locator('#components-panel')
+        search = shelf.locator('#asset-search')
+        if not search.is_visible():
+            page.locator('#mobile-library').click()
+        search.fill('82 entrecerrados MANDO')
+        cards = shelf.locator('.asset-card')
+        expect(cards).to_have_count(1)
+        expect(cards.first).to_contain_text('Ojos entrecerrados')
+        expect(cards.first.locator('img')).to_have_attribute('src','assets/characters/mando-episodio-82-3.png')
+        expect(shelf.locator('#asset-results-status')).to_have_text('1 coincidencia')
+        cards.first.press('Enter')
+        expect(page.locator('.placed img[src$="mando-episodio-82-3.png"]').first).to_be_attached()
+        if not search.is_visible():
+            page.locator('#mobile-library').click()
+        search.fill('agrio limon')
+        expect(cards).to_have_count(1)
+        expect(cards.first).to_contain_text('Limón Agrio')
+        if width == 1440:
+            thumb = cards.first.bounding_box()
+            canvas = page.locator('.artboard-canvas[data-panel-index="0"]').bounding_box()
+            start = (thumb['x'] + thumb['width']/2, thumb['y'] + thumb['height']/2)
+            end = (canvas['x'] + canvas['width']*.58, canvas['y'] + canvas['height']*.42)
+            page.mouse.move(*start)
+            page.mouse.down()
+            page.mouse.move(*end, steps=12)
+            page.mouse.up()
+            expect(page.locator('.artboard-canvas[data-panel-index="0"] .placed img[src$="limon-agrio-transparent.webp"]')).to_be_attached()
+            if not search.is_visible():
+                page.locator('#mobile-library').click()
+        search.fill('xxxxx')
+        expect(cards).to_have_count(0)
+        expect(shelf.locator('#asset-results-status')).to_have_text('0 coincidencias')
+        search.fill('')
+        shelf.locator('[data-filter="review"]').click()
+        expect(shelf.get_by_role('button',name='Por revisar')).to_have_attribute('aria-pressed','true')
+        assert cards.count() > 0
+        assert shelf.evaluate('(el)=>el.scrollWidth <= el.clientWidth + 1')
+        assert not errors, errors
+        print(f'{width}px: search by accent, reversed terms, episode and exact pose insertion passed.',flush=True)
+        ctx.close()
+    browser.close()

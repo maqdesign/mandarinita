@@ -396,19 +396,6 @@ dialog.export-preview-dialog::backdrop{background:#171411a8;backdrop-filter:blur
 .text-style-card[data-text-style="arc"] b{font:700 22px 'Comic Neue',sans-serif;color:var(--orange);transform:rotate(-5deg);letter-spacing:.04em}
 .text-style-card[data-text-style="lilita"] b{font:25px 'Lilita One',sans-serif;color:#607d3b}
 .text-style-card[data-text-style="fredoka"] b{font:600 23px Fredoka,sans-serif}
-.brand-template{background:radial-gradient(circle at 82% 18%,#fac421 0 9%,transparent 9.5%),linear-gradient(145deg,#fff8ec 0 58%,#f87209 58% 100%)}
-.brand-template i{flex:none!important;width:auto!important;height:auto!important;border:0!important;background:none!important;color:#282522;font:700 32px 'Comic Neue',sans-serif;transform:rotate(-7deg)}
-.promo-art{background:linear-gradient(165deg,#f87209 0 42%,#fff8ec 42% 74%,#607d3b 74%)}
-.promo-art i{flex:none!important;width:auto!important;height:auto!important;border:0!important;background:none!important;color:white;font:700 22px 'Comic Neue',sans-serif;transform:rotate(-5deg)}
-.quote-art{background:radial-gradient(circle at 50% 45%,#f7c843 0 34%,transparent 35%),linear-gradient(145deg,#302d2a 0 100%)}
-.quote-art i{flex:none!important;width:auto!important;height:auto!important;border:0!important;background:none!important;color:#f87209;font:700 23px 'Comic Neue',sans-serif;transform:rotate(-8deg)}
-.story-art{background:linear-gradient(155deg,#607d3b 0 60%,#f87209 60% 100%)}
-.story-art i{flex:none!important;width:auto!important;height:auto!important;border:0!important;background:none!important;color:#fff8ec;font:24px 'Baloo 2',sans-serif}
-.product-template{background:linear-gradient(145deg,#f2eee8,#ddd8d0)}
-.product-template i{position:relative;flex:none!important;width:44px!important;height:48px!important;border:1px solid #b5afa7!important;border-radius:5px!important;background:linear-gradient(#fff,#e6e2dc)!important}
-.shirt-preview i{clip-path:polygon(28% 0,42% 10%,58% 10%,72% 0,100% 25%,82% 42%,73% 35%,73% 100%,27% 100%,27% 35%,18% 42%,0 25%)}
-.tote-preview i{width:38px!important;height:48px!important;border-radius:2px!important}.tote-preview i::before{content:"";position:absolute;top:-12px;left:10px;width:16px;height:18px;border:3px solid #9e8971;border-bottom:0;border-radius:9px 9px 0 0}
-.mug-preview i{width:38px!important;height:32px!important;border-radius:3px 3px 9px 9px!important}.mug-preview i::after{content:"";position:absolute;right:-13px;top:5px;width:12px;height:15px;border:3px solid #d2ccc3;border-left:0;border-radius:0 10px 10px 0}
 .text-style-dialog .template-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 .tools #mockup-preview[hidden],.tools #export-vector[hidden]{display:none!important}
 dialog.export-preview-dialog button{min-height:40px;padding:9px 15px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--ink);font-weight:600}
@@ -1092,3 +1079,226 @@ dialog.publish-channels{width:min(460px,94vw);max-width:none;padding:0;border:1p
 .draw-toolbar .ink-settings-panel [data-erase-as]{font-size:8px;line-height:1;padding:3px 1px}
 .draw-toolbar .ink-settings-label{font-size:10px;font-variant-numeric:tabular-nums}
 .ink-eraser-cursor{position:absolute;left:0;top:0;z-index:10001;border:1px dashed #4b423a;border-radius:50%;box-shadow:0 0 0 1px #fff9;pointer-events:none}
+
+/* The asset shelf stays quiet: artwork is the thumbnail, not decoration. */
+#components-panel .asset-results-status {
+  flex: none; min-height: 1.05rem; margin: 1px 2px 5px; color: var(--muted);
+  font-size: .72rem; font-variant-numeric: tabular-nums;
+}
+#components-panel .asset-results-status[hidden] { display: none; }
+#components-panel .asset-card { min-width: 0; min-height: 86px; align-content: start; text-align: left; }
+#components-panel .asset-card img { height: 66px; max-width: 100%; object-fit: contain; }
+#components-panel .asset-card span { white-space: normal; line-height: 1.25; overflow-wrap: anywhere; }
+#components-panel .asset-card small { white-space: normal; line-height: 1.25; }
+#components-panel .asset-card:focus-visible,
+#components-panel .filters button:focus-visible,
+#components-panel #asset-search:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.draw-toolbar #group-drawing { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+.draw-toolbar .ink-layer-label { font-size: 9px; font-weight: 650; line-height: 1; }
+
+/* The graphic canvas and production preview are separate surfaces. */
+.design-template-dialog{width:min(850px,calc(100vw - 28px))}
+.design-template-grid{grid-template-columns:repeat(auto-fit,minmax(154px,1fr));gap:14px}
+.design-template-card{display:grid;grid-template-rows:auto auto auto;gap:6px;padding:0 0 11px;text-align:left;background:var(--surface);overflow:hidden}
+.design-template-card b,.design-template-card small{padding-inline:12px}
+.design-sample,.product-sample{display:block;position:relative;isolation:isolate;overflow:hidden;width:100%;height:98px;border-block-end:1px solid var(--line)}
+.design-sample{background:#fff8ec;color:#302d2a}
+.design-sample>span{position:absolute;z-index:1;left:9%;top:16%;max-width:54%;font:700 clamp(15px,2vw,22px)/.96 'Comic Neue',sans-serif;text-wrap:balance}
+.design-sample>img{position:absolute;right:2%;bottom:1%;width:59%;height:85%;object-fit:contain;object-position:bottom right}
+.design-template-card[data-design-template="story"] .design-sample{background:#f7c843}
+.design-template-card[data-design-template="quote"] .design-sample{background:#f3eee1}
+.design-template-card[data-design-template="quote"] .design-sample>span{max-width:77%;border-inline-start:2px solid #a8522b;padding-left:10px;top:22%}
+.product-sample,.print-product-scene{background:#bfb7ae url('/assets/print/product-fronts.webp') no-repeat center;background-size:300% auto}
+.product-sample[data-product="shirt"],.print-product-scene[data-product="shirt"]{background-position:left center}
+.product-sample[data-product="mug"],.print-product-scene[data-product="mug"]{background-position:right center}
+.product-template-choice .product-sample{height:clamp(115px,21vw,155px);background-size:250% auto}
+.artboard-canvas.print-artboard{background-color:#fff;background-image:conic-gradient(#edeae5 25%,#fff 0 50%,#edeae5 0 75%,#fff 0);background-size:22px 22px}
+.print-product-dialog{width:min(790px,calc(100vw - 24px));max-height:calc(100dvh - 24px);box-sizing:border-box;padding:0;overflow:auto;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:14px}
+.print-product-dialog::backdrop{background:#2c2926a8}
+.print-header{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:18px 22px 14px;border-bottom:1px solid var(--line)}
+.print-header p{margin:0 0 2px;color:var(--muted);font-size:.82rem;font-weight:650}
+.print-header h2{margin:0;font:610 1.6rem/1.08 Fredoka,sans-serif}
+.print-layout{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:24px;padding:20px 22px}
+.print-figure{margin:0}
+.print-product-scene{position:relative;aspect-ratio:512/790;max-height:420px}
+#print-scene-art{position:absolute;display:grid;place-items:center;inset:38% 24% 24%;mix-blend-mode:multiply;overflow:hidden}
+#print-scene-art canvas{display:block;width:100%;height:100%;min-height:0;object-fit:contain}
+.print-product-scene[data-product="tote"] #print-scene-art{inset:43% 19% 14%}
+.print-product-scene[data-product="mug"] #print-scene-art{inset:43% 34% 30% 30%}
+.print-figure figcaption,.print-note{font-size:.78rem;line-height:1.4;color:var(--muted);margin-top:7px}
+.print-settings{align-self:start;min-width:0}
+.print-settings h3{font:600 1.25rem/1.12 Fredoka,sans-serif;margin:0 0 6px}
+.print-settings>p{line-height:1.45;margin:6px 0 14px}
+.print-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:16px}
+.print-fields label{display:grid;gap:6px;font-size:.78rem;font-weight:700}
+.print-fields input,.print-fields select{width:100%;min-width:0;box-sizing:border-box;padding:9px 6px;color:var(--ink);background:var(--surface);border:1px solid #a49c92;border-radius:6px;min-height:42px;font:inherit}
+.print-resolution{min-height:2.8rem;color:#3b4c31;font-weight:650;font-size:.82rem}
+.print-actions{display:flex;gap:8px;flex-wrap:wrap}
+.print-product-dialog .button{min-height:42px}
+.print-product-dialog .print-primary:not(:disabled){background:#382e27;color:#fff;border-color:#382e27}
+.print-product-dialog .button:disabled{opacity:.6;cursor:not-allowed}
+.print-status{font-size:.82rem;font-weight:650}
+@media(max-width:620px){
+  .design-template-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+  .design-template-card{grid-template-columns:1fr;grid-template-rows:auto auto auto}
+  .design-template-card b,.design-template-card small{padding-inline:8px}
+  .print-header{padding:13px 15px}
+  .print-layout{grid-template-columns:minmax(0,1fr);gap:14px;padding:12px 15px 17px}
+  .print-figure{justify-self:center}
+  .print-product-scene{height:235px;width:152px;max-width:100%;margin-inline:auto}
+  .print-figure figcaption{text-align:center}
+}
+#episode-export-style[hidden]{display:none}
+.content-type-card .product-sample{height:55px}
+@media(max-width:720px){.content-type-card .product-sample{width:68px;height:38px}}
+/* Taller de piezas: the drawing board stays dominant; the rail is a working list. */
+.component-studio-dialog[open] {
+  inset:0;margin:auto;box-sizing:border-box;
+  width:min(1360px, calc(100vw - 32px));height:min(900px, calc(100dvh - 32px));
+  max-width:none;max-height:none;
+  padding:clamp(13px,1.5vw,24px);
+  border-radius:17px;
+}
+.component-studio-dialog .component-studio-header {
+  align-items:center;
+  border-bottom:1px solid var(--line);
+  padding:0 0 10px;margin:0 0 11px;
+}
+.component-studio-dialog .component-studio-header h2 {
+  font-size:clamp(21px,2.2vw,34px);line-height:1.06;margin:0 0 4px;
+}
+.component-studio-dialog .component-studio-header p {color:var(--muted);font-size:12px;line-height:1.35}
+.component-studio-dialog #component-studio-focus,.component-studio-dialog #component-studio-close {min-height:42px}
+.component-studio-dialog #component-studio-close {min-width:42px}
+.component-studio-dialog .component-studio-meta {
+  grid-template-columns:minmax(0,1fr) minmax(0,1.35fr) minmax(0,.82fr);
+  gap:8px 12px;
+}
+.component-studio-dialog .component-studio-meta label {min-width:0;font-size:12px;color:var(--ink)}
+.component-studio-dialog .component-studio-meta :is(input,select) {min-height:41px;font-size:14px}
+.component-studio-dialog .component-studio-workspace {
+  grid-template-columns:minmax(0,1fr) minmax(285px, .37fr);
+  gap:12px;
+}
+.component-studio-dialog .component-studio-canvas-wrap {
+  background:#f5ede0;border-color:#dbccbb;border-radius:9px;
+}
+.component-studio-dialog .component-studio-hint {background:var(--paper);font-size:10px}
+.component-studio-dialog .component-studio-parts {
+  display:grid;grid-template-rows:auto minmax(0,1fr);gap:0;
+  padding:0;overflow:hidden;
+  border:1px solid var(--line);border-radius:9px;background:var(--paper);
+}
+.component-studio-tabs {
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;
+  padding:0 10px;border-bottom:1px solid var(--line);
+}
+.component-studio-tabs button {
+  padding:0 10px;border:0;border-radius:0;background:transparent;color:var(--muted);
+  font-size:13px;font-weight:650;min-height:44px;border-bottom:2px solid transparent;
+}
+.component-studio-tabs button[aria-pressed=true] {color:var(--ink);border-bottom-color:var(--orange)}
+.component-studio-panel {
+  display:block;overflow-y:auto;
+  overscroll-behavior:contain;padding:10px;
+}
+.component-studio-dialog .component-studio-layer-list {
+  display:grid;grid-template-columns:minmax(0,1fr);gap:4px;
+  margin-top:0;max-height:none;overflow:visible;
+}
+.component-studio-dialog .component-layer-row {
+  grid-template-columns:minmax(0,1fr) 42px 38px;align-items:start;
+  border:1px solid transparent;border-bottom-color:var(--line);border-radius:6px 6px 0 0;
+  background:transparent;padding:3px 5px 7px;
+}
+.component-studio-dialog .component-layer-row.active {
+  border-color:var(--orange);border-radius:6px;background:var(--surface);
+}
+.component-studio-dialog .component-layer-row :is(.component-layer-visibility,.component-layer-remove) {
+  min-height:38px;width:100%;border:0;padding:0;display:grid;place-items:center;
+}
+.component-studio-dialog .component-layer-row .ui-icon {width:17px;height:17px}
+.component-studio-dialog .component-layer-row small {font-size:10px;line-height:1.35}
+.component-studio-dialog .component-layer-title {font-size:13px;white-space:normal}
+.component-studio-dialog .component-layer-variant {font-size:11px;color:var(--muted);white-space:normal}
+.component-studio-section {
+  border:0;border-top:1px solid var(--line);margin:8px 0 0;padding:0;
+}
+.component-studio-section summary {
+  cursor:pointer;font-weight:650;font-size:13px;padding:10px 2px;min-height:38px;
+}
+.component-studio-dialog .component-part-fields label {font-size:12px!important;color:var(--ink)}
+.component-studio-dialog .component-part-fields :is(select,input) {min-height:38px;font-size:12px}
+.component-studio-dialog .component-part-actions button {
+  color:var(--ink);background:var(--surface);border-color:var(--line);min-height:38px;
+}
+.component-studio-dialog .component-studio-position[open]>div {display:grid}
+.component-studio-dialog .component-studio-position small {font-size:10px;text-align:left}
+.component-library-filters {display:grid;grid-template-columns:minmax(0,1.18fr) minmax(0,.82fr);gap:7px}
+.component-library-filters label,.component-studio-reopen label {
+  display:grid;gap:4px;color:var(--ink);font-size:12px;min-width:0;
+}
+.component-library-filters select,.component-studio-reopen select {
+  min-height:37px;width:100%;padding:5px 8px;
+  border:1px solid var(--line);border-radius:7px;
+  color:var(--ink);background:var(--surface);font-size:12px;
+}
+.component-studio-reopen button {width:100%;margin-top:7px}
+.component-library-help,.component-library-empty {
+  font-size:12px;line-height:1.45;color:var(--muted);margin:9px 2px;
+}
+.component-library-empty {padding-block:10px}
+.component-library-results {display:grid}
+.component-studio-dialog .component-library-row {
+  display:grid;grid-template-columns:48px minmax(0,1fr) auto;gap:8px;align-items:center;
+  text-align:left;padding:8px 2px;width:100%;
+  border:0;border-bottom:1px solid var(--line);border-radius:0;color:var(--ink);background:transparent;min-height:56px;
+}
+.component-studio-dialog .component-library-row:hover {background:var(--surface)}
+.component-library-row img {width:48px;height:48px;padding:3px;object-fit:contain;border-radius:5px;background:#fffdf8}
+.component-library-row :is(strong,small) {display:block;overflow-wrap:anywhere}
+.component-library-row strong {font-size:13px;line-height:1.25}
+.component-library-row small {font-size:10px;line-height:1.3;color:var(--muted);margin-top:3px}
+.component-library-use {font-size:12px;font-weight:700;color:var(--ink);padding:2px 3px}
+.component-studio-dialog :is(button,select,input,summary):focus-visible {outline:2px solid var(--orange);outline-offset:2px}
+.component-studio-dialog .component-studio-footer {margin-top:8px;padding-top:8px}
+.component-studio-dialog .component-studio-footer :is(p,button) {font-size:12px;line-height:1.35}
+.component-studio-dialog .component-studio-footer button {min-height:42px}
+.component-studio-dialog.focus-drawing .component-studio-workspace {grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+
+@media(max-width:760px){
+  .component-studio-dialog[open] {width:100vw;height:100dvh;margin:0;border-radius:0;padding:10px max(10px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))}
+  .component-studio-dialog .component-studio-meta {grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 8px}
+  .component-studio-dialog .component-studio-meta label:last-child {grid-column:1/-1}
+  .component-studio-dialog .component-studio-meta :is(input,select) {min-height:35px;height:35px;font-size:12px}
+  .component-studio-dialog .component-studio-workspace {grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(88px,1fr) minmax(140px,.64fr);gap:8px}
+  .component-studio-dialog .component-studio-header {margin-bottom:7px;padding-bottom:6px}
+  .component-studio-dialog .component-studio-footer {align-items:stretch;flex-direction:column;gap:5px;margin-top:6px;padding-top:6px}
+  .component-studio-dialog .component-studio-footer p {max-width:none;min-height:1.35em}
+  .component-studio-dialog .component-studio-footer>div {justify-content:stretch}
+  .component-studio-dialog .component-studio-footer button {flex:1;min-height:42px;padding:6px}
+  .component-studio-dialog .component-studio-position[open]>div {display:grid}
+}
+/* Keep the workbench's supporting text legible against its light and dark paper. */
+.component-studio-dialog {--studio-secondary:#6a6159}
+.theme-dark .component-studio-dialog {--studio-secondary:#c8bfb5}
+.component-studio-dialog :is(.component-studio-header p,.component-studio-hint,.component-layer-row small,.component-layer-variant,.component-library-help,.component-library-empty,.component-library-row small,.component-studio-tabs button:not([aria-pressed=true])) {color:var(--studio-secondary)}
+.component-studio-dialog .component-studio-position[open] .component-studio-stack {
+  grid-template-columns:repeat(2,minmax(0,1fr));justify-content:stretch;
+}
+.component-studio-dialog .component-studio-tools {
+  flex-wrap:wrap;overflow:visible;min-height:0;touch-action:manipulation;
+}
+.component-studio-dialog .component-studio-tools .ink-settings-panel {z-index:12}
+.component-studio-dialog .component-studio-section summary {
+  display:flex;align-items:center;gap:8px;list-style:none;
+}
+.component-studio-dialog .component-studio-section summary::-webkit-details-marker {display:none}
+.component-studio-dialog .component-studio-section summary::before {
+  content:"";width:6px;height:6px;border-top:1.7px solid currentColor;border-right:1.7px solid currentColor;
+  transform:rotate(45deg);margin:0 3px 0 2px;flex:0 0 auto;
+}
+.component-studio-dialog .component-studio-section[open]>summary::before {transform:rotate(135deg);margin-bottom:3px}
+/* Actions shared by original art references and private draft cutout reviews. */
+.reference-preview-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:12px}
+.reference-preview-actions .button[hidden]{display:none}
