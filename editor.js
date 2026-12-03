@@ -1233,7 +1233,7 @@
       y: Math.round(Math.min(Math.max(0, point.y - size.h / 2), state.pageHeight - size.h))
     } : placeWithoutOverlap(size.w, size.h);
     snapshot();
-    const item = { id: id(), type: 'bubble', kind, name: kind === 'sfx' ? 'Efecto de sonido' : `Globo · ${SPEECH_COMPONENTS[kind][0]}`, text: kind === 'sfx' ? 'POW!' : '', ...pos, ...size, fontSize: kind === 'sfx' ? 42 : kind === 'shout' ? 24 : 17, align: 'center', shape:'auto', bubbleGeometry:'contour', tail: ['dialogue', 'shout', 'thought'].includes(kind), tailAngle: 90, tailLength: 34, actionStyle: 'raised', overflow: 'auto', locked: false };
+    const item = { id: id(), type: 'bubble', kind, name: kind === 'sfx' ? 'Efecto de sonido' : `Globo · ${SPEECH_COMPONENTS[kind][0]}`, text: kind === 'sfx' ? 'POW!' : '', ...pos, ...size, fontSize: kind === 'sfx' ? 42 : kind === 'shout' ? 24 : 17, align: 'center', shape:'auto', bubbleGeometry:'contour', tail: ['dialogue', 'shout', 'thought'].includes(kind), tailAngle: 90, tailLength: 34, actionStyle: 'raised', bubbleHeightFloor: size.h, locked: false };
     currentPanel().items.push(item); selectItem(item.id); commit();
   }
   const TEXT_STYLES={comic:{fontFamily:'Comic Neue',fontSize:34,fontWeight:700,color:'#302d2a'},baloo:{fontFamily:'Baloo 2',fontSize:38,fontWeight:700,color:'#282522'},lilita:{fontFamily:'Lilita One',fontSize:42,fontWeight:400,color:'#607D3B'},fredoka:{fontFamily:'Fredoka',fontSize:32,fontWeight:600,color:'#282522'},arc:{fontFamily:'Comic Neue',fontSize:38,fontWeight:700,color:'#F87209',textCurve:34}};
@@ -1444,23 +1444,79 @@
     element.classList.toggle('bubble-shape-oval',getBubbleForm(item)==='oval');
     element.classList.toggle('bubble-shape-rounded',getBubbleForm(item)==='rounded');
   }
-  function styleBubbleText(item, textarea) {
-    textarea.style.fontSize = `${item.kind === 'shout' ? Math.max(24,item.fontSize || 24) : item.kind === 'sfx' ? Math.max(30,item.fontSize || 42) : item.fontSize || 17}px`;
-    textarea.style.fontWeight = item.kind === 'shout' || item.kind === 'sfx' ? '700' : '400';
-    textarea.style.textAlign = item.align || 'center'; textarea.style.overflow = item.overflow || 'auto';
-    textarea.style.textTransform = item.kind === 'shout' || item.kind === 'sfx' ? 'uppercase' : 'none';
-    textarea.style.fontFamily = "'Comic Neue', sans-serif";
-    textarea.style.color = '#302d2a';
-    textarea.dataset.kind = item.kind;
-    if (item.kind === 'sfx') textarea.dataset.style = item.actionStyle || 'raised';
+  const bubbleMeasure = document.createElement('canvas').getContext('2d');
+  const bubbleSegmenter = typeof Intl.Segmenter==='function' ? new Intl.Segmenter('es',{granularity:'grapheme'}) : null;
+  function bubbleTypography(item) {
+    const loud=item.kind==='sfx'||item.kind==='shout';
+    const size=Math.max(item.kind==='shout'?24:item.kind==='sfx'?30:10,Number(item.fontSize)||(item.kind==='sfx'?42:17));
+    return {size,width:Math.max(24,item.w*.78),align:item.align||'center',loud,leading:size*1.2,font:(loud?'700 ':'400 ')+size+'px "Comic Neue", sans-serif'};
+  }
+  function bubbleLines(item,metrics=bubbleTypography(item)) {
+    bubbleMeasure.font=metrics.font;
+    const text=String(item.text||''),lines=[];
+    for(const paragraph of (metrics.loud?text.toLocaleUpperCase('es'):text).split('\n')){
+      let line='';
+      for(const word of paragraph.match(/[^\s]+|\s+/gu)||[]){
+        if(bubbleMeasure.measureText(line+word).width<=metrics.width){line+=word;continue;}
+        if(line.trim()){lines.push(line.trimEnd());line='';}
+        if(!word.trim())continue;
+        if(bubbleMeasure.measureText(word).width<=metrics.width){line=word;continue;}
+        const units=bubbleSegmenter?[...bubbleSegmenter.segment(word)].map(entry=>entry.segment):Array.from(word);
+        for(const unit of units){
+          if(line&&bubbleMeasure.measureText(line+unit).width>metrics.width){lines.push(line);line='';}
+          line+=unit;
+        }
+      }
+      lines.push(line.trimEnd());
+    }
+    return lines;
+  }
+  function styleBubbleText(item,textarea) {
+    const metrics=bubbleTypography(item);
+    textarea.style.font=metrics.font;
+    textarea.style.lineHeight=metrics.leading+'px';
+    textarea.style.width=metrics.width+'px';
+    textarea.style.textAlign=metrics.align;
+    textarea.style.textTransform=metrics.loud?'uppercase':'none';
+    textarea.dataset.kind=item.kind;
+    if(item.kind==='sfx')textarea.dataset.style=item.actionStyle||'raised';
+    return metrics;
+  }
+  function fitBubbleText(item,element,updateHeight=false) {
+    const textarea=element?.querySelector('textarea');
+    if(!textarea?.isConnected)return;
+    const metrics=styleBubbleText(item,textarea);
+    textarea.style.height='0px';
+    const contentHeight=Math.max(metrics.leading,textarea.scrollHeight,bubbleLines(item,metrics).length*metrics.leading);
+    textarea.style.height=Math.ceil(contentHeight)+2+'px';
+    if(updateHeight){
+      const floor=Math.max(44,Number(item.bubbleHeightFloor)||item.h);
+      item.bubbleHeightFloor=floor;
+      // Width never scales height. Only wrapped text may need more room than the intended height.
+      const padding=item.shape==='oval'||item.kind==='thought'?Math.ceil(contentHeight*.35)+18:22;
+      item.h=Math.ceil(Math.max(floor,contentHeight+padding));
+      element.style.height=item.h+'px';
+    }
+    applyBubbleShape(item,element);
+    updateBubbleAccessories(item,element);
+    element.syncContinuations?.(true);
+  }
+  function resizeBubbleTextBox(item,element,{width,height,vertical}) {
+    const floor=Math.max(44,Number(item.bubbleHeightFloor)||item.h);
+    item.w=Math.max(78,Math.min(LOGICAL_WIDTH,Number(width)||item.w));
+    item.bubbleHeightFloor=vertical?Math.max(44,Math.min(state.pageHeight,Number(height)||floor)):floor;
+    if(vertical)item.h=item.bubbleHeightFloor;
+    element.style.width=item.w+'px';
+    fitBubbleText(item,element,true);
   }
   function selectItem(itemId) {
     state.selected = itemId;
     $$('.placed').forEach(element => {
       const active = element.dataset.id === itemId;
       element.classList.toggle('selected', active && !currentPanel().items.find(item => item.id === itemId)?.locked);
-      const handle = element.querySelector('.resize-handle');
-      if (handle) handle.hidden = !active || Boolean(currentPanel().items.find(item => item.id === itemId)?.locked);
+      element.querySelectorAll('.resize-handle').forEach(handle=>{
+        handle.hidden=!active||Boolean(currentPanel().items.find(item=>item.id===itemId)?.locked);
+      });
       const move = element.querySelector('.move-handle');
       if (move) move.hidden = !active || Boolean(currentPanel().items.find(item => item.id === itemId)?.locked);
     });
@@ -1566,15 +1622,15 @@
         if(targetIndex===sourcePanelIndex)return;
         const target=panelLayers[targetIndex];if(!target)return;
         let copy=[...target.continuationLayer.children].find(node=>node.dataset.sourceId===item.id);
-        const shift=(sourcePanelIndex-targetIndex)*LOGICAL_WIDTH,reach=Math.hypot(item.w,item.h)/2,center=item.x+shift+item.w/2;
+        const shift=(sourcePanelIndex-targetIndex)*LOGICAL_WIDTH,reach=panelLayerReach(item),center=item.x+shift+item.w/2;
         if(center+reach<=0||center-reach>=LOGICAL_WIDTH){copy?.remove();return;}
-        if(!copy){copy=original.cloneNode(true);copy.classList.remove('selected','offstage','sampling-background');copy.classList.add('panel-continuation-copy');copy.dataset.id='';copy.dataset.sourceId=item.id;copy.querySelector('.move-handle')?.remove();copy.querySelector('.resize-handle')?.remove();copy.querySelectorAll('textarea').forEach((textarea,index)=>{textarea.value=original.querySelectorAll('textarea')[index]?.value??textarea.value;textarea.readOnly=true;textarea.tabIndex=-1;});if(item.continuousInk&&!item.locked){
+        if(!copy){copy=original.cloneNode(true);copy.classList.remove('selected','offstage','sampling-background');copy.classList.add('panel-continuation-copy');copy.dataset.id='';copy.dataset.sourceId=item.id;copy.querySelectorAll('.move-handle,.resize-handle').forEach(handle=>handle.remove());copy.querySelectorAll('textarea').forEach((textarea,index)=>{textarea.value=original.querySelectorAll('textarea')[index]?.value??textarea.value;textarea.readOnly=true;textarea.tabIndex=-1;});if(item.continuousInk&&!item.locked){
           copy.classList.add('continuous-ink-copy');copy.title='Seleccionar o mover el trazo completo';
           copy.onpointerdown=event=>original.onpointerdown?.(event);
           copy.onclick=event=>original.onclick?.(event);
         }
         target.wrapper.classList.add('has-incoming-continuation');target.continuationLayer.append(copy);}
-        if(refreshContent&&copy){copy.innerHTML=original.innerHTML;copy.querySelector('.move-handle')?.remove();copy.querySelector('.resize-handle')?.remove();copy.querySelectorAll('textarea').forEach((textarea,index)=>{textarea.value=original.querySelectorAll('textarea')[index]?.value??textarea.value;textarea.readOnly=true;textarea.tabIndex=-1;});}
+        if(refreshContent&&copy){copy.innerHTML=original.innerHTML;copy.querySelectorAll('.move-handle,.resize-handle').forEach(handle=>handle.remove());copy.querySelectorAll('textarea').forEach((textarea,index)=>{textarea.value=original.querySelectorAll('textarea')[index]?.value??textarea.value;textarea.readOnly=true;textarea.tabIndex=-1;});}
         copy.style.left=`${item.x+shift}px`;copy.style.top=`${item.y}px`;copy.style.width=`${item.w}px`;copy.style.height=`${item.h}px`;copy.style.transform=`rotate(${item.rotation||0}deg) scale(${item.flipX?-1:1},${item.flipY?-1:1})`;copy.style.zIndex=original.style.zIndex;
       });
     };
@@ -1669,6 +1725,132 @@
     });
     const add=document.createElement('button');add.type='button';add.className='panel-add-ghost';add.setAttribute('aria-label','Añadir viñeta al final de la historia');add.title='Añadir una viñeta al final';add.innerHTML=`${svgIcon('plus')}<span>Añadir viñeta</span>`;add.onclick=addPanel;list.append(add);
   }
+  const OBJECT_SHADOWS = { none:'Sin sombra', ground:'En el suelo', floating:'Flotando', wall:'Contra la pared' };
+  const SHADOW_SIDE = 576;
+  const objectShadowCache = new WeakMap();
+  const objectShadowMode = item => ['image','drawing'].includes(item.type)
+    && !item.mockupOnly && !item.hidden && item.visible!==false
+    && Object.hasOwn(OBJECT_SHADOWS,item.objectShadow?.mode) ? item.objectShadow.mode : 'none';
+  const objectShadowStrength = item => Math.min(1,Math.max(.15,(Number(item.objectShadow?.strength)||55)/100));
+  const objectShadowDirection = item => item.objectShadow?.direction==='left'?-1:1;
+  const objectShadowSize = item => Math.max(item.w,item.h)*3;
+  const panelLayerReach = item => objectShadowMode(item)==='none' ? Math.hypot(item.w,item.h)/2 : objectShadowSize(item)/2;
+  function newShadowCanvas() {
+    const canvas=document.createElement('canvas');
+    canvas.width=canvas.height=SHADOW_SIDE;
+    return canvas;
+  }
+  function makeObjectShadow(item, image, mode, direction) {
+    if(!(item.w>0&&item.h>0))return null;
+    const mask=newShadowCanvas(), m=mask.getContext('2d',{willReadFrequently:true});
+    const scale=SHADOW_SIDE/objectShadowSize(item);
+    m.translate(SHADOW_SIDE/2,SHADOW_SIDE/2);
+    m.scale(scale,scale);
+    m.rotate((item.rotation||0)*Math.PI/180);
+    m.scale(item.flipX?-1:1,item.flipY?-1:1);
+    if(item.type==='image'){
+      drawContained(m,image,item.w,item.h);
+    }else{
+      const frame=inkGeometry(item);
+      m.translate(-item.w/2,-item.h/2);
+      if(item.continuousInk)m.scale(item.w/frame.w,item.h/frame.h);
+      for(const stroke of drawingStrokes(item))for(const part of paintInk({...stroke,color:stroke.color||item.color},frame.x,frame.y,item.fillEnabled?(item.fillColor||stroke.fillColor||'#F87209'):'none')){
+        m.globalAlpha=part.opacity;const path=new Path2D(part.d);
+        if(part.fill!=='none'){m.fillStyle=part.fill;m.fill(path);}
+        if(part.stroke!=='none'){m.strokeStyle=part.stroke;m.lineWidth=part.width;m.lineCap=m.lineJoin='round';m.setLineDash(part.dash||[]);m.stroke(path);}
+      }
+    }
+    // Fit to painted pixels after rotation/flip, not the transparent PNG box.
+    const rgba=m.getImageData(0,0,SHADOW_SIDE,SHADOW_SIDE).data;
+    let left=SHADOW_SIDE,right=-1,top=SHADOW_SIDE,base=-1;
+    for(let y=0;y<SHADOW_SIDE;y++)for(let x=0;x<SHADOW_SIDE;x++)if(rgba[(y*SHADOW_SIDE+x)*4+3]>16){
+      left=Math.min(left,x);right=Math.max(right,x);top=Math.min(top,y);base=Math.max(base,y);
+    }
+    if(base<0)return null;
+    const height=Math.max(4,base-top), center=(left+right)/2;
+    const projection=newShadowCanvas(), projected=projection.getContext('2d');
+    const canvas=newShadowCanvas(), shadow=canvas.getContext('2d');
+    const project=(matrix,blur,alpha)=>{
+      projected.setTransform(1,0,0,1,0,0);
+      projected.clearRect(0,0,SHADOW_SIDE,SHADOW_SIDE);
+      projected.setTransform(...matrix);
+      projected.drawImage(mask,0,0);
+      // Render only the silhouette's softened alpha, not the colored source.
+      // Canvas shadowBlur is in bitmap units, so every surface shares this image.
+      shadow.shadowColor='#382D29';
+      shadow.shadowBlur=blur;
+      shadow.shadowOffsetY=-SHADOW_SIDE*2;
+      shadow.globalAlpha=alpha;
+      shadow.drawImage(projection,0,SHADOW_SIDE*2);
+    };
+    if(mode==='ground'){
+      const skew=-.52*direction;
+      project([1,0,skew,.32,-skew*base,.68*base],Math.max(1.2,height*.037),.62);
+      project([1,0,skew*.24,.065,-skew*.24*base,.935*base+1],Math.max(.9,height*.014),.42);
+    }else if(mode==='floating'){
+      const shift=direction*Math.max(4,height*.12), gap=Math.max(5,height*.16);
+      project([.82,0,-.1,.17,center*.18+shift+base*.1,base+gap-.17*top],Math.max(2,height*.072),.64);
+    }else{
+      const shift=direction*Math.max(4,height*.088);
+      project([1,0,-.10*direction,1,shift+.10*direction*base,Math.max(2,height*.025)],Math.max(1.2,height*.038),.66);
+    }
+    return {canvas,url:canvas.toDataURL('image/png')};
+  }
+  function objectShadowArtwork(item,image=null){
+    const mode=objectShadowMode(item);
+    if(mode==='none')return Promise.resolve(null);
+    const direction=objectShadowDirection(item);
+    const art=item.type==='image'?item.src:JSON.stringify([item.x,item.y,item.inkFrame,item.strokes,item.path,item.fillEnabled,item.strokeWidth]);
+    const key=JSON.stringify([mode,direction,item.w,item.h,item.rotation,item.flipX,item.flipY,art]);
+    const cached=objectShadowCache.get(item);
+    if(cached?.key===key)return cached.promise;
+    const source=item.type==='image'?(image?Promise.resolve(image):loadImage(item.src)):Promise.resolve(null);
+    // Imported external images may disallow pixel reads. Keep the original art.
+    const promise=source.then(asset=>makeObjectShadow(item,asset,mode,direction)).catch(()=>null);
+    objectShadowCache.set(item,{key,promise});
+    return promise;
+  }
+  function updateObjectShadow(element,item,image=null){
+    let shadow=element.querySelector(':scope > .object-shadow');
+    if(objectShadowMode(item)==='none'){shadow?.remove();return;}
+    if(!shadow){
+      shadow=document.createElement('span');
+      shadow.className='object-shadow';
+      shadow.setAttribute('aria-hidden','true');
+      element.prepend(shadow);
+    }
+    const size=objectShadowSize(item);
+    shadow.style.width=(size/item.w*100)+'%';
+    shadow.style.height=(size/item.h*100)+'%';
+    shadow.style.transform=`scale(${item.flipX?-1:1},${item.flipY?-1:1}) rotate(${-(item.rotation||0)}deg) translate(-50%,-50%)`;
+    shadow.style.opacity=objectShadowStrength(item);
+    const promise=objectShadowArtwork(item,image);
+    shadow.shadowArtwork=promise;
+    promise.then(art=>{
+      if(shadow.shadowArtwork!==promise||!shadow.isConnected)return;
+      if(art)shadow.style.backgroundImage=`url("${art.url}")`;
+      else shadow.style.removeProperty('background-image');
+      element.syncContinuations?.(true);
+    });
+  }
+  function objectShadowInspector(item) {
+    if(!['image','drawing'].includes(item.type)||item.mockupOnly||item.hidden||item.visible===false)return '';
+    const mode=objectShadowMode(item),strength=Math.round(objectShadowStrength(item)*100);
+    return `<div class="field object-shadow-controls"><label for="p-object-shadow">Sombra del objeto</label>
+      <select id="p-object-shadow">${Object.entries(OBJECT_SHADOWS).map(([id,label])=>`<option value="${id}" ${mode===id?'selected':''}>${label}</option>`).join('')}</select>
+      ${mode==='none'?'':`<label for="p-object-shadow-strength">Intensidad · <output id="object-shadow-strength-label">${strength}%</output></label><input id="p-object-shadow-strength" type="range" min="15" max="100" value="${strength}"><label for="p-object-shadow-direction">Dirección</label><select id="p-object-shadow-direction"><option value="right" ${objectShadowDirection(item)>0?'selected':''}>Hacia la derecha</option><option value="left" ${objectShadowDirection(item)<0?'selected':''}>Hacia la izquierda</option></select>`}</div>`;
+  }
+  function bindObjectShadowInspector(item){
+    const change=(key,value)=>{snapshot();item.objectShadow={...item.objectShadow,[key]:value};commit();};
+    $('#p-object-shadow')?.addEventListener('change',event=>change('mode',event.target.value));
+    $('#p-object-shadow-direction')?.addEventListener('change',event=>change('direction',event.target.value));
+    const strength=$('#p-object-shadow-strength');
+    strength?.addEventListener('input',event=>{
+      $('#object-shadow-strength-label').textContent=event.target.value+'%';
+      $$('[data-id="'+CSS.escape(item.id)+'"] > .object-shadow, [data-source-id="'+CSS.escape(item.id)+'"] > .object-shadow').forEach(shadow=>shadow.style.opacity=Number(event.target.value)/100);
+    });
+    strength?.addEventListener('change',event=>change('strength',Number(event.target.value)));
+  }
   function renderItem(item, index, panelIndex, boardCanvas, syncContinuationCopies) {
     const element = document.createElement('div');
     element.syncContinuations=(refreshContent=true)=>syncContinuationCopies?.(item,panelIndex,element,refreshContent);
@@ -1689,43 +1871,33 @@
       textarea.onfocus=()=>{element.classList.add('editing-curved-text');if(!item._typingSnapshot){snapshot();item._typingSnapshot=true;}};textarea.onblur=()=>{element.classList.remove('editing-curved-text');delete item._typingSnapshot;autosave();};
       textarea.oninput=()=>{item.text=textarea.value;textarea.style.height='auto';item.h=Math.max(56,Math.min(state.pageHeight-item.y,textarea.scrollHeight+12));element.style.height=`${item.h}px`;updateCurvedTextElement(item,element);element.syncContinuations(true);autosave();};element.append(textarea);
     } else {
-      applyBubbleShape(item,element);
-      updateBubbleAccessories(item, element);
       const textarea = document.createElement('textarea'); textarea.setAttribute('aria-label', `Texto: ${item.name}`); textarea.value = item.text || ''; textarea.readOnly=Boolean(item.locked); textarea.tabIndex=item.locked?-1:0;
       styleBubbleText(item, textarea);
       if(item.bubbleGeometry==='contour')textarea.placeholder='Escribe aquí…';
-      const fitText = (grow = false) => {
-        if(!textarea.isConnected)return;
-        textarea.style.height = '0px';
-        const textHeight=textarea.scrollHeight;
-        if(grow&&item.autoGrow!==false){
-          const room=Math.max(item.h,state.pageHeight-item.y);
-          item.h=Math.max(item.h,Math.min(room,textHeight+26));
-          element.style.height=`${item.h}px`;
-        }
-        textarea.style.height=`${Math.max(24,Math.min(item.h-23,textHeight+2))}px`;
-      };
       textarea.onfocus = () => { if (!item._typingSnapshot) { snapshot(); item._typingSnapshot = true; } };
       textarea.onblur = () => { delete item._typingSnapshot; autosave(); };
       textarea.oninput = () => {
-        item.text = textarea.value;
-        fitText(true);
-        applyBubbleShape(item,element); updateBubbleAccessories(item,element); element.syncContinuations(true);
+        item.text=textarea.value;
+        fitBubbleText(item,element,true);
         autosave();
       };
       element.append(textarea);
-      requestAnimationFrame(() => {
-        fitText();
-        element.syncContinuations(true);
-      });
+      requestAnimationFrame(()=>fitBubbleText(item,element,true));
     }
     const moveHandle=document.createElement('button');moveHandle.className='move-handle';moveHandle.type='button';moveHandle.innerHTML=svgIcon('move');moveHandle.hidden=item.id!==state.selected||item.locked;moveHandle.setAttribute('aria-label',`Mover capa ${item.name}`);moveHandle.title=`Arrastra para mover ${item.name}`;element.append(moveHandle);
-    const handle = document.createElement('button'); handle.className = 'resize-handle'; handle.type = 'button'; handle.setAttribute('aria-label', `Cambiar tamaño de ${item.name}`); handle.hidden = item.id !== state.selected || item.locked; element.append(handle);
-    attachResize(handle, element, item, boardCanvas, panelIndex,()=>element.syncContinuations(false));
+    for(const [axis,label] of [['corner','tamaño'],['width','ancho'],['height','alto']]){
+      const handle=document.createElement('button');
+      handle.className='resize-handle';handle.type='button';handle.dataset.resizeAxis=axis;
+      handle.setAttribute('aria-label',`Cambiar ${label} de ${item.name}`);
+      handle.title=`Arrastra para cambiar el ${label}`;
+      handle.hidden=item.id!==state.selected||Boolean(item.locked);
+      element.append(handle);
+      attachResize(handle,element,item,boardCanvas,panelIndex,axis,()=>element.syncContinuations(false));
+    }
     let longPressTimer = null; let longPressOrigin = null;
     element.addEventListener('contextmenu', event => { event.preventDefault(); event.stopPropagation(); if (!item.locked) openCanvasContextMenu(item,panelIndex,event.clientX,event.clientY); });
     element.addEventListener('pointerdown', event => {
-      if (event.pointerType !== 'touch' || item.locked || event.target.closest('.resize-handle') || event.target.tagName === 'TEXTAREA') return;
+      if (event.pointerType !== 'touch' || item.locked || event.target.closest('.resize-handle,.move-handle') || event.target.tagName === 'TEXTAREA') return;
       longPressOrigin = { x:event.clientX, y:event.clientY };
       longPressTimer = setTimeout(() => { longPressTimer = null; openCanvasContextMenu(item,panelIndex,event.clientX,event.clientY); }, 550);
     }, { capture:true });
@@ -1816,26 +1988,76 @@
     element.onclick = event => { event.stopPropagation(); if (item.locked) return; if (state.active !== panelIndex) setActivePanel(panelIndex, true); selectItem(item.id); };
     if ($('#toggle-draw').getAttribute('aria-pressed') === 'true') element.style.pointerEvents = 'none';
     boardCanvas.append(element);
+    updateObjectShadow(element,item);
   }
-  function attachResize(handle, element, item, boardCanvas, panelIndex,syncContinuationCopies) {
-    handle.onpointerdown = event => {
-      if (item.locked || ($('#toggle-draw').getAttribute('aria-pressed')==='true'
-        && (drawWithFinger||event.pointerType!=='touch'))) return;
-      event.preventDefault(); event.stopPropagation(); snapshot();
-      if (state.active !== panelIndex) setActivePanel(panelIndex, true, false);
-      const start = { x: event.clientX, y: event.clientY, w: item.w, h: item.h, ratio: item.w / item.h, scale: canvasScale(boardCanvas) };
-      handle.setPointerCapture(event.pointerId);
-      handle.onpointermove = moveEvent => {
-        if (!handle.hasPointerCapture(moveEvent.pointerId)) return;
-        const dx = (moveEvent.clientX - start.x) / start.scale; const dy = (moveEvent.clientY - start.y) / start.scale;
-        if (item.type === 'image' || item.type === 'drawing') {
-          const width = Math.max(40, start.w + (Math.abs(dx) > Math.abs(dy) ? dx : dy * start.ratio));
-          item.w = item.continuousInk ? Math.min(LOGICAL_WIDTH*state.panels.length,width) : Math.min(LOGICAL_WIDTH - item.x, width); item.h = item.w / start.ratio;
-        } else { item.w = Math.max(78, Math.min(LOGICAL_WIDTH - item.x, start.w + dx)); item.h = Math.max(58, Math.min(state.pageHeight - item.y, start.h + dy)); item.autoGrow = false; }
-        element.style.width = `${item.w}px`; element.style.height = `${item.h}px`;
-        syncContinuationCopies?.();
+  function attachResize(handle, element, item, boardCanvas, panelIndex,axis,syncContinuationCopies) {
+    const resizeFrom = (start,dx,dy) => {
+      const horizontal=axis!=='height',vertical=axis!=='width';
+      if(item.type==='image'||item.type==='drawing'){
+        const growth=axis==='width'?dx:axis==='height'?dy*start.ratio:(Math.abs(dx)>Math.abs(dy)?dx:dy*start.ratio);
+        const width=Math.max(40,start.w+growth);
+        item.w=item.continuousInk?Math.min(LOGICAL_WIDTH*state.panels.length,width):Math.min(LOGICAL_WIDTH-item.x,width);
+        item.h=item.w/start.ratio;
+      }else{
+        const width=horizontal?Math.max(78,Math.min(LOGICAL_WIDTH-item.x,start.w+dx)):start.w;
+        const height=vertical?Math.max(58,Math.min(state.pageHeight-item.y,start.h+dy)):start.h;
+        if(item.type==='bubble'&&typeof resizeBubbleTextBox==='function'){
+          resizeBubbleTextBox(item,element,{width,height,vertical});
+          return; // The balloon helper also refreshes its contour and continuations.
+        }
+        item.w=width;item.h=height;
+        if(vertical)item.autoGrow=false;
+        if(item.type==='bubble'){applyBubbleShape(item,element);updateBubbleAccessories(item,element);}
+      }
+      element.style.width=item.w+'px';element.style.height=item.h+'px';
+      syncContinuationCopies?.();
+    };
+    const size = () => ({w:item.w,h:item.h,ratio:item.w/item.h});
+    const finish=()=>{autosave();renderInspector();renderOffstage();};
+    handle.onpointerdown=event=>{
+      if(item.locked||event.button!==0||($('#toggle-draw').getAttribute('aria-pressed')==='true'&&(drawWithFinger||event.pointerType!=='touch')))return;
+      event.preventDefault();event.stopPropagation();
+      if(state.active!==panelIndex)setActivePanel(panelIndex,true,false);
+      const start={...size(),x:event.clientX,y:event.clientY,scale:canvasScale(boardCanvas)};
+      const angle=(item.rotation||0)*Math.PI/180,cos=Math.cos(angle),sin=Math.sin(angle);
+      const flipX=item.flipX?-1:1,flipY=item.flipY?-1:1;
+      const controller=new AbortController(),opts={capture:true,signal:controller.signal};
+      let before=null,previousUndo,previousRedo;
+      try{handle.setPointerCapture(event.pointerId);}catch{ /* Window listeners still track the finger. */ }
+      const move=next=>{
+        if(next.pointerId!==event.pointerId)return;
+        const rawX=next.clientX-start.x,rawY=next.clientY-start.y;
+        const dx=(rawX*cos+rawY*sin)*flipX/start.scale,dy=(-rawX*sin+rawY*cos)*flipY/start.scale;
+        const intent=axis==='width'?Math.abs(dx):axis==='height'?Math.abs(dy):Math.hypot(dx,dy);
+        if(!before){
+          if(intent*start.scale<2)return;
+          before=JSON.stringify(item);previousUndo=[...undoStack];previousRedo=[...redoStack];snapshot();
+        }
+        resizeFrom(start,dx,dy);
       };
-      handle.onpointerup = () => { if (handle.hasPointerCapture(event.pointerId)) handle.releasePointerCapture(event.pointerId); handle.onpointermove = null; autosave(); renderInspector(); renderOffstage(); };
+      const end=next=>{
+        if(next.pointerId!==event.pointerId)return;
+        controller.abort();
+        try{if(handle.hasPointerCapture(event.pointerId))handle.releasePointerCapture(event.pointerId);}catch{}
+        if(!before)return;
+        if(next.type==='pointercancel'){
+          for(const key of Object.keys(item))delete item[key];
+          Object.assign(item,JSON.parse(before));undoStack=previousUndo;redoStack=previousRedo;render();
+          return;
+        }
+        finish();
+      };
+      window.addEventListener('pointermove',move,opts);
+      window.addEventListener('pointerup',end,opts);
+      window.addEventListener('pointercancel',end,opts);
+    };
+    handle.onkeydown=event=>{
+      if(item.locked||!/^Arrow(Left|Right|Up|Down)$/.test(event.key))return;
+      const horizontal=event.key==='ArrowLeft'||event.key==='ArrowRight';
+      if((axis==='height'&&horizontal)||(axis==='width'&&!horizontal))return;
+      event.preventDefault();event.stopPropagation();
+      const delta=(event.shiftKey?10:1)*(['ArrowLeft','ArrowUp'].includes(event.key)?-1:1);
+      snapshot();resizeFrom(size(),horizontal?delta:0,horizontal?0:delta);finish();
     };
   }
   function renderInspector() {
@@ -1854,20 +2076,30 @@
     const variantControl = family ? `<div class="field character-variant-field"><span class="character-variant-caption">Pose actual</span><p>${escapeHTML(item.variantName || family.variants.find(variant=>variant.src===(item.originalSrc||item.src))?.name || family.name)}</p><button id="change-character-variant" class="button" type="button">Cambiar pose</button></div>`
       : item.variants?.length ? `<div class="field"><label>Variación del mismo personaje</label><select id="p-variant">${item.variants.map((variant, i) => `<option value="${i}" ${i === item.variantIndex ? 'selected' : ''}>${escapeHTML(variant.name)}</option>`).join('')}</select></div>` : '';
 
-    const bubbleControls = item.type === 'bubble' ? `<div class="field"><label>Tipo</label><select id="p-kind"><option value="dialogue">Diálogo</option><option value="thought">Pensamiento</option><option value="narration">Narración</option><option value="shout">Voz fuerte</option><option value="sfx">Efecto de sonido</option></select></div>${['dialogue','thought'].includes(item.kind) ? `<div class="field"><label>Forma</label><select id="p-shape"><option value="auto">Adaptar al texto</option><option value="oval">Óvalo</option><option value="rounded">Rectángulo redondeado</option></select></div>` : ''}${item.kind === 'sfx' ? `<div class="field"><label>Estilo de efecto</label><select id="p-action-style"><option value="raised">Naranja con sombra</option><option value="outline">Contorno blanco</option><option value="impact">Sombra dramática</option></select></div>` : ''}<div class="field"><label>Tamaño de letra</label><input id="p-font" type="range" min="10" max="56" value="${item.fontSize || 17}"></div><div class="field"><label>Alineación</label><select id="p-align"><option value="center">Centrada</option><option value="left">Izquierda</option><option value="right">Derecha</option></select></div>${['dialogue','thought','shout'].includes(item.kind) ? `<label class="check-field"><input id="p-tail" type="checkbox" ${item.tail ? 'checked' : ''}> ${item.kind === 'thought' ? 'Burbujas de pensamiento' : 'Cola del globo'}</label>${item.tail ? `<div class="field"><label>Dirección de la cola</label><input id="p-tail-angle" type="range" min="-180" max="180" value="${item.tailAngle ?? 90}"></div><div class="field"><label>Largo de la cola</label><input id="p-tail-length" type="range" min="16" max="90" value="${item.tailLength ?? 34}"></div>` : ''}` : ''}<label class="check-field"><input id="p-autogrow" type="checkbox" ${item.autoGrow === false ? '' : 'checked'}> Ajustar alto al texto</label>` : '';
+    const bubbleControls = item.type === 'bubble' ? `<div class="field"><label>Tipo</label><select id="p-kind"><option value="dialogue">Diálogo</option><option value="thought">Pensamiento</option><option value="narration">Narración</option><option value="shout">Voz fuerte</option><option value="sfx">Efecto de sonido</option></select></div>${['dialogue','thought'].includes(item.kind) ? `<div class="field"><label>Forma</label><select id="p-shape"><option value="auto">Adaptar al texto</option><option value="oval">Óvalo</option><option value="rounded">Rectángulo redondeado</option></select></div>` : ''}${item.kind === 'sfx' ? `<div class="field"><label>Estilo de efecto</label><select id="p-action-style"><option value="raised">Naranja con sombra</option><option value="outline">Contorno blanco</option><option value="impact">Sombra dramática</option></select></div>` : ''}<div class="field"><label>Tamaño de letra</label><input id="p-font" type="range" min="10" max="56" value="${item.fontSize || 17}"></div><div class="field"><label>Alineación</label><select id="p-align"><option value="center">Centrada</option><option value="left">Izquierda</option><option value="right">Derecha</option></select></div>${['dialogue','thought','shout'].includes(item.kind) ? `<label class="check-field"><input id="p-tail" type="checkbox" ${item.tail ? 'checked' : ''}> ${item.kind === 'thought' ? 'Burbujas de pensamiento' : 'Cola del globo'}</label>${item.tail ? `<div class="field"><label>Dirección de la cola</label><input id="p-tail-angle" type="range" min="-180" max="180" value="${item.tailAngle ?? 90}"></div><div class="field"><label>Largo de la cola</label><input id="p-tail-length" type="range" min="16" max="90" value="${item.tailLength ?? 34}"></div>` : ''}` : ''}<label class="check-field"><input id="p-autogrow" type="checkbox" ${item.autoGrow === false ? '' : 'checked'}> Reducir al quitar texto</label>` : '';
     const drawingControls = item.type === 'drawing' ? `<div class="field"><label>Relleno del contorno cerrado</label><label class="check-field"><input id="p-fill" type="checkbox" ${item.fillEnabled ? 'checked' : ''}> Aplicar relleno</label><input id="p-fill-color" type="color" value="${item.fillColor || '#F87209'}"></div><div class="field"><label>Color del trazo</label><input id="p-color" type="color" value="${item.color || '#282522'}"></div><div class="field"><label>Grosor</label><input id="p-stroke-width" type="range" min="1" max="40" value="${item.strokeWidth || 5}"></div>` : '';
     const recoverControl = isOffstage(item) ? '<button id="bring-in" class="button recovery">Recuperar dentro del lienzo</button>' : '';
     const flipControls = ['image','drawing'].includes(item.type) ? `<div class="field"><label>Voltear</label><div class="inspector-buttons flip-buttons"><button id="flip-x" aria-pressed="${!!item.flipX}">Horizontal</button><button id="flip-y" aria-pressed="${!!item.flipY}">Vertical</button></div></div>` : '';
-    box.innerHTML = `<div class="field"><label>Nombre de capa</label><input id="p-name" value=""></div><p class="placement-help">Arrastra el tirador de cuatro flechas para mover. Usa las flechas del teclado para ajustes precisos. Con capas superpuestas: clic con Alt/Opción o mantén pulsado.</p>${replaceControl}${variantControl}${originalLink}${imageControls}${bubbleControls}${textControls}${drawingControls}<div class="field-row"><div class="field"><label>X</label><input id="p-x" type="number" value="${Math.round(item.x)}"></div><div class="field"><label>Y</label><input id="p-y" type="number" value="${Math.round(item.y)}"></div></div><div class="field-row"><div class="field"><label>Ancho</label><input id="p-w" type="number" value="${Math.round(item.w)}"></div><div class="field"><label>Alto</label><input id="p-h" type="number" value="${Math.round(item.h)}"></div></div><div class="field"><label>Giro</label><input id="p-rot" type="range" min="-180" max="180" value="${item.rotation || 0}"></div>${flipControls}<div class="inspector-buttons"><button id="duplicate">Duplicar</button><button id="delete" class="danger">Borrar</button></div>${recoverControl}`;
+    box.innerHTML = `<div class="field"><label>Nombre de capa</label><input id="p-name" value=""></div><p class="placement-help">Arrastra el tirador de cuatro flechas para mover. Usa las flechas del teclado para ajustes precisos. Con capas superpuestas: clic con Alt/Opción o mantén pulsado.</p>${replaceControl}${variantControl}${originalLink}${objectShadowInspector(item)}${imageControls}${bubbleControls}${textControls}${drawingControls}<div class="field-row"><div class="field"><label>X</label><input id="p-x" type="number" value="${Math.round(item.x)}"></div><div class="field"><label>Y</label><input id="p-y" type="number" value="${Math.round(item.y)}"></div></div><div class="field-row"><div class="field"><label>Ancho</label><input id="p-w" type="number" value="${Math.round(item.w)}"></div><div class="field"><label>Alto</label><input id="p-h" type="number" value="${Math.round(item.h)}"></div></div><div class="field"><label>Giro</label><input id="p-rot" type="range" min="-180" max="180" value="${item.rotation || 0}"></div>${flipControls}<div class="inspector-buttons"><button id="duplicate">Duplicar</button><button id="delete" class="danger">Borrar</button></div>${recoverControl}`;
     [['#sample-background','eyedropper'],['#remove-background','image'],['#restore-background','undo'],['#bring-in','focus'],['#flip-x','flipH'],['#flip-y','flipV']].forEach(([selector,icon])=>{const button=box.querySelector(selector);if(!button)return;const label=button.textContent.trim();button.classList.add('has-icon');button.innerHTML=`${svgIcon(icon)}<span class="button-label">${escapeHTML(label)}</span>`;button.setAttribute('aria-label',label);});
     const setInspectorButtonLabel=(button,label)=>{const text=button.querySelector('.button-label');if(text)text.textContent=label;else button.textContent=label;};
     $('#p-name').value = item.name;
+    bindObjectShadowInspector(item);
     for (const name of ['kind', 'align']) { const input = $(`#p-${name}`); if (input) input.value = item[name] || (name === 'align' ? 'center' : 'dialogue'); }
     if ($('#p-action-style')) $('#p-action-style').value = item.actionStyle || 'raised';
     if ($('#p-shape')) $('#p-shape').value = item.shape || 'auto';
     if ($('#p-text-align')) $('#p-text-align').value=item.align||'center';
     const setProp = (selector, property, numeric = true) => $(`#p-${selector}`)?.addEventListener('change', event => { snapshot(); item[property] = numeric ? Number(event.target.value) : event.target.value; commit(); });
-    setProp('name', 'name', false); setProp('x', 'x'); setProp('y', 'y'); setProp('w', 'w'); setProp('h', 'h'); setProp('rot', 'rotation');
+    setProp('name', 'name', false); setProp('x', 'x'); setProp('y', 'y'); setProp('rot', 'rotation');
+    if(item.type==='bubble'){
+      for(const [axis,vertical] of [['w',false],['h',true]]) $('#p-'+axis).addEventListener('change',event=>{
+        const element=activeCanvas()?.querySelector('[data-id="'+item.id+'"]');
+        if(!element)return;
+        snapshot();
+        resizeBubbleTextBox(item,element,{width:vertical?item.w:event.target.value,height:vertical?event.target.value:item.h,vertical});
+        commit();
+      });
+    }else{setProp('w','w');setProp('h','h');}
     const blurInput = $('#p-blur'); let blurSnapshotTaken = false;
     blurInput?.addEventListener('pointerdown', () => { snapshot(); blurSnapshotTaken = true; });
     blurInput?.addEventListener('keydown', () => { if (!blurSnapshotTaken) { snapshot(); blurSnapshotTaken = true; } });
@@ -1921,14 +2153,20 @@
     $('#p-action-style')?.addEventListener('change', event => { snapshot(); item.actionStyle = event.target.value; commit(); });
     $('#p-shape')?.addEventListener('change', event => { snapshot(); item.shape = event.target.value; commit(); });
     $('#p-align')?.addEventListener('change', event => { snapshot(); item.align = event.target.value; commit(); });
-    $('#p-font')?.addEventListener('input', event => { item.fontSize = Number(event.target.value); const text = activeCanvas()?.querySelector(`[data-id="${item.id}"] textarea`); if (text) styleBubbleText(item,text); autosave(); });
-    $('#p-tail')?.addEventListener('change', event => { item.tail = event.target.checked; commit(); });
-    $('#p-tail-angle')?.addEventListener('input', event => { item.tailAngle = Number(event.target.value); const el = activeCanvas()?.querySelector(`[data-id="${item.id}"]`); if (el) updateBubbleAccessories(item,el); autosave(); });
-    $('#p-tail-length')?.addEventListener('input', event => { item.tailLength = Number(event.target.value); const el = activeCanvas()?.querySelector(`[data-id="${item.id}"]`); if (el) updateBubbleAccessories(item,el); autosave(); });
-    $('#p-autogrow')?.addEventListener('change', event => { item.autoGrow = event.target.checked; autosave(); });
+    const refreshBubble=(height=false)=>{
+      const element=activeCanvas()?.querySelector('[data-id="'+item.id+'"]');
+      if(element)fitBubbleText(item,element,height);
+      const heightInput=$('#p-h');if(heightInput)heightInput.value=Math.round(item.h);
+      autosave();
+    };
+    $('#p-font')?.addEventListener('input',event=>{item.fontSize=Number(event.target.value);refreshBubble(true);});
+    $('#p-tail')?.addEventListener('change',event=>{snapshot();item.tail=event.target.checked;commit();});
+    $('#p-tail-angle')?.addEventListener('input',event=>{item.tailAngle=Number(event.target.value);refreshBubble();});
+    $('#p-tail-length')?.addEventListener('input',event=>{item.tailLength=Number(event.target.value);refreshBubble();});
+    $('#p-autogrow')?.addEventListener('change',event=>{snapshot();item.autoGrow=event.target.checked;refreshBubble(true);});
     const updateInkItem=()=>{
       const element=activeCanvas()?.querySelector(`[data-id="${item.id}"]`),svg=element?.querySelector('svg');
-      if(svg){renderDrawingContents(svg,item);element.syncContinuations?.(true);}
+      if(svg){renderDrawingContents(svg,item);updateObjectShadow(element,item);element.syncContinuations?.(true);}
       autosave();
     };
     $('#p-color')?.addEventListener('input',event=>{
@@ -3747,6 +3985,7 @@
       for(const [key,value] of Object.entries({left:item.x,top:item.y,width:item.w,height:item.h}))element.style[key]=value+'px';
       svg.setAttribute('viewBox',`0 0 ${item.w} ${item.h}`);
       renderDrawingContents(svg,item);
+      updateObjectShadow(element,item);
       element.syncContinuations?.(true);
     }
     session.dirty.clear();
@@ -3935,7 +4174,7 @@
     project.panels.forEach((sourcePanel,sourcePanelIndex)=>(sourcePanel.items || []).forEach((item,layerIndex)=>{
       if(!item || (thumbnail||artwork)&&(item.hidden||item.visible===false) || artwork&&item.mockupOnly)return;
       const panelX=item.x+(sourcePanelIndex-panelIndex)*LOGICAL_WIDTH;
-      const reach=Math.hypot(item.w,item.h)/2+(item.blur||0)*2;
+      const reach=panelLayerReach(item)+(item.blur||0)*2;
       const centerX=panelX+item.w/2;
       if(centerX+reach<=0||centerX-reach>=LOGICAL_WIDTH)return;
       exportItems.push({item,panelX,sourcePanelIndex,layerIndex});
@@ -3960,9 +4199,11 @@
         try {
           const image=await loadImage(item.src);
           if(artwork?.dpi&&!/\.svg(?:[?#]|$)|^data:image\/svg\+xml/i.test(item.src)&&Math.min(item.w/image.naturalWidth,item.h/image.naturalHeight)*scale>1.01)artwork.lowResolution++;
+          await drawObjectShadowPng(ctx,item,image);
           ctx.save();ctx.filter=item.blur?`blur(${item.blur*(scale/2)}px)`:'none';drawContained(ctx,image,item.w,item.h);ctx.restore();
         } catch { if(artwork)throw new Error(`No se pudo cargar la capa «${item.name||'imagen'}».`); }
       } else if (item.type === 'drawing') {
+        await drawObjectShadowPng(ctx,item);
         const strokes = item.strokes?.length ? item.strokes : [{path:item.path,color:item.color,strokeWidth:item.strokeWidth,opacity:item.opacity,brush:'pen'}];
         const frame=inkGeometry(item);
         ctx.translate(-item.w/2,-item.h/2);
@@ -3982,9 +4223,10 @@
           const silhouette=new Path2D(organicBubblePath(item.w,item.h,item));ctx.save();ctx.translate(-item.w/2,-item.h/2);ctx.fill(silhouette);ctx.stroke(silhouette);ctx.restore();
           if(item.kind==='thought'&&item.tail)thoughtDots(item).forEach(({x,y,radius})=>{ctx.beginPath();ctx.arc(x,y,radius,0,Math.PI*2);ctx.fill();ctx.stroke();});
         }
-        ctx.fillStyle = item.kind === 'sfx' ? '#F87209' : '#302d2a'; ctx.font = `${['sfx','shout'].includes(item.kind) ? '700 ' : '400 '}${item.kind==='shout'?Math.max(24,item.fontSize||24):item.fontSize || 17}px "Comic Neue", sans-serif`; ctx.textAlign = item.align || 'center'; ctx.textBaseline = 'middle';
-        const boxWidth=item.w*.82, alignment=item.align || 'center';
-        wrapText(ctx, ['sfx','shout'].includes(item.kind)?String(item.text||'').toUpperCase():item.text, alignment==='left'?-boxWidth/2:alignment==='right'?boxWidth/2:0, 0, boxWidth, (item.fontSize || 17) * 1.2);
+        const metrics=bubbleTypography(item),lines=bubbleLines(item,metrics);
+        ctx.fillStyle=item.kind==='sfx'?'#F87209':'#302d2a';ctx.font=metrics.font;ctx.textAlign=metrics.align;ctx.textBaseline='middle';
+        const x=metrics.align==='left'?-metrics.width/2:metrics.align==='right'?metrics.width/2:0;
+        lines.forEach((line,index)=>ctx.fillText(line,x,(index-(lines.length-1)/2)*metrics.leading,metrics.width));
       }
       ctx.restore();
     }
@@ -4035,6 +4277,25 @@
     return new Promise(resolve => output.toBlob(resolve, encoding, encoding === 'image/jpeg' ? 0.94 : undefined));
   }
   function roundedRect(ctx,x,y,w,h,r) { ctx.beginPath();if (ctx.roundRect) ctx.roundRect(x,y,w,h,r); else { ctx.moveTo(x+r,y);ctx.lineTo(x+w-r,y);ctx.quadraticCurveTo(x+w,y,x+w,y+r);ctx.lineTo(x+w,y+h-r);ctx.quadraticCurveTo(x+w,y+h,x+w-r,y+h);ctx.lineTo(x+r,y+h);ctx.quadraticCurveTo(x,y+h,x,y+h-r);ctx.lineTo(x,y+r);ctx.quadraticCurveTo(x,y,x+r,y);ctx.closePath(); } }
+  async function drawObjectShadowPng(ctx,item,image=null){
+    if(objectShadowMode(item)==='none')return;
+    const art=await objectShadowArtwork(item,image);
+    if(!art)return;
+    const size=objectShadowSize(item);
+    ctx.save();
+    ctx.scale(item.flipX?-1:1,item.flipY?-1:1);
+    ctx.rotate(-(item.rotation||0)*Math.PI/180);
+    ctx.globalAlpha=objectShadowStrength(item);
+    ctx.drawImage(art.canvas,-size/2,-size/2,size,size);
+    ctx.restore();
+  }
+  async function objectShadowSvg(item,image=null){
+    if(objectShadowMode(item)==='none')return '';
+    const art=await objectShadowArtwork(item,image);
+    if(!art)return '';
+    const size=objectShadowSize(item);
+    return `<image x="${item.x+(item.w-size)/2}" y="${item.y+(item.h-size)/2}" width="${size}" height="${size}" opacity="${objectShadowStrength(item)}" href="${art.url}"/>`;
+  }
   function drawContained(ctx, image, width, height) {
     const scale = Math.min(width / image.naturalWidth, height / image.naturalHeight); const w = image.naturalWidth * scale; const h = image.naturalHeight * scale;
     ctx.drawImage(image, -w / 2, -h / 2, w, h);
@@ -4100,6 +4361,7 @@
     return `data:${blob.type||'application/octet-stream'};base64,${btoa(binary)}`;
   }
   async function renderPanelSvg(panel,printSize=null) {
+    await document.fonts?.ready;
     const hasMockup=(state.contentType||'')==='mockup';
     const fontFiles={'Fredoka':'/assets/fonts/fredoka-latin.woff2','Baloo 2':'/assets/fonts/baloo-2-latin.woff2','Bangers':'/assets/fonts/bangers-latin.woff2','Comic Neue':'/assets/fonts/comic-neue-regular.ttf','Lilita One':'/assets/fonts/lilita-one-latin.woff2'};
     const usedFonts=[...new Set(panel.items.filter(item=>(item.type==='text'&&!item.mockupOnly)||item.type==='bubble').map(item=>item.type==='bubble'?'Comic Neue':item.fontFamily).filter(font=>fontFiles[font]))];
@@ -4111,16 +4373,22 @@
       const transform=`translate(${item.x+item.w/2} ${item.y+item.h/2}) rotate(${item.rotation||0}) scale(${item.flipX?-1:1} ${item.flipY?-1:1}) translate(${-item.w/2} ${-item.h/2})`;
       if(item.type==='image'){
         const src=printSize?await base64Asset(item.src):await base64Asset(item.src).catch(()=>item.src);
+        if(objectShadowMode(item)!=='none')content.push(await objectShadowSvg(item,await loadImage(src).catch(()=>null)));
         content.push(`<image x="0" y="0" width="${item.w}" height="${item.h}" transform="${transform}" href="${svgEscape(src)}" preserveAspectRatio="xMidYMid meet" style="filter:${item.blur?`blur(${item.blur}px)`:'none'}"/>`);
       } else if(item.type==='drawing'){
         const strokes=item.strokes?.length?item.strokes:[{path:item.path,color:item.color,strokeWidth:item.strokeWidth}];
         const frame=inkGeometry(item);
         const paths=inkPathMarkup(strokes.flatMap(stroke=>paintInk({...stroke,color:stroke.color||item.color},frame.x,frame.y,item.fillEnabled?(item.fillColor||stroke.fillColor||'#F87209'):'none')));
         const scale=item.continuousInk?` scale(${item.w/frame.w} ${item.h/frame.h})`:'';
+        if(objectShadowMode(item)!=='none')content.push(await objectShadowSvg(item));
         content.push(`<g transform="${transform}${scale}">${paths}</g>`);
       } else if(item.type==='text'||item.type==='bubble'){
-        const isBubble=item.type==='bubble',size=item.fontSize||28,font=item.fontFamily||'Fredoka',align=item.align||'center',anchor=align==='left'?'start':align==='right'?'end':'middle';
-        const x=align==='left'?8:align==='right'?item.w-8:item.w/2,lines=svgLines(item.text,Math.max(8,Math.floor(item.w/(size*.53)))),leading=size*1.16,startY=(item.h-lines.length*leading)/2+size*.82;
+        const isBubble=item.type==='bubble',metrics=isBubble?bubbleTypography(item):null;
+        const size=metrics?.size||item.fontSize||28,font=item.fontFamily||'Fredoka',align=item.align||'center',anchor=align==='left'?'start':align==='right'?'end':'middle';
+        const textWidth=metrics?.width||item.w-16;
+        const x=item.w/2+(align==='left'?-textWidth/2:align==='right'?textWidth/2:0);
+        const lines=isBubble?bubbleLines(item,metrics):svgLines(item.text,Math.max(8,Math.floor(item.w/(size*.53))));
+        const leading=metrics?.leading||size*1.16,startY=isBubble?item.h/2-(lines.length-1)*leading/2:(item.h-lines.length*leading)/2+size*.82;
         let shape='';
         if(isBubble&&item.kind!=='sfx'){
           shape=`<path d="${organicBubblePath(item.w,item.h,item)}" fill="${item.kind==='narration'?'#fff5df':'#fff'}" stroke="#302d2a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`;
@@ -4128,7 +4396,7 @@
         }
         const family=isBubble?'Comic Neue':font,weight=item.fontWeight||(isBubble&&['shout','sfx'].includes(item.kind)?700:isBubble?400:700),color=item.color||(item.kind==='sfx'?'#F87209':'#302d2a');
         const effect=item.textEffect==='outline'?'stroke="#fff" stroke-width="2" paint-order="stroke fill"':item.textEffect==='shadow'?'filter="url(#text-shadow)"':'';
-        const textLines=lines.map((line,index)=>`<tspan x="${x}" y="${startY+index*leading}">${svgEscape(isBubble&&['sfx','shout'].includes(item.kind)?line.toUpperCase():line)}</tspan>`).join('');
+        const textLines=lines.map((line,index)=>`<tspan x="${x}" y="${startY+index*leading}"${isBubble?' dominant-baseline="central"':''}>${svgEscape(line)}</tspan>`).join('');
         const curveId=`curve-export-${String(item.id).replace(/[^a-zA-Z0-9_-]/g,'')}`,curveBase=item.h*.58,curvePath=`M 4 ${curveBase} Q ${item.w/2} ${curveBase-(item.textCurve||0)*1.8} ${item.w-4} ${curveBase}`;
         const curved=!isBubble&&item.textCurve?`<defs><path id="${curveId}" d="${curvePath}"/></defs><textPath href="#${curveId}" startOffset="50%" text-anchor="middle">${svgEscape(item.text)}</textPath>`:textLines;
         content.push(`<g transform="${transform}">${shape}<text text-anchor="${anchor}" font-family="'${svgEscape(family)}',sans-serif" font-size="${size}" font-weight="${weight}" fill="${svgEscape(color)}" ${effect}>${curved}</text></g>`);
