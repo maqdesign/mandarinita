@@ -52,8 +52,6 @@ La bicicleta de #17.1 y la de #17.4 se solapan con el personaje; no hay biciclet
 
 Guía de fuentes y límites del canon: [sprites de personajes](EDITOR-CHARACTER-SPRITES.md) y [cola de componentes](EDITOR-REUSABLE-ASSET-QUEUE.md).
 
-## Propuestas generadas, separadas del archivo
+## Regla tras la revisión del autor
 
-La **bicicleta** y el **sillón turquesa** no son recortes de episodio. Son arte nuevo de revisión: la bicicleta toma como referencia los contornos y la paleta de la utilería original (#22.5 y #77.3); el sillón parte del mobiliario y el sombreado de la sala (#9). Se prefirió un dibujo nuevo porque no se encontró una bicicleta ni un asiento vacío aprovechables sin inventar lo que está tapado.
-
-Aparecen como **Propuesta IA** en Componentes. Se pueden probar en un borrador, pero no rellenan poses ni modifican la guía de marca. El archivo de origen se enlaza solo como referencia de estilo. Ninguna propuesta sustituye las líneas de Mauricio ni se usa por defecto.
+La bicicleta y el sillón generados se retiraron de la biblioteca porque el acabado no corresponde a su dibujo. Las rutas antiguas se conservan para no romper borradores donde ya se hayan usado, pero no aparecen en las búsquedas. Priorizar recortes del propio archivo. Una propuesta generada va primero a revisión privada con Mauricio, no a la biblioteca del Taller. No se toma como referencia un episodio generado, ni se da por hecha la procedencia solo por su aspecto.

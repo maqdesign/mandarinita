@@ -1,4 +1,4 @@
-"""Run the real Workshop/Canvas locally with the shipped cutout and AI catalogs."""
+"""Run the real Workshop/Canvas locally with the shipped cutout catalog."""
 import json
 import mimetypes
 import os
@@ -10,7 +10,6 @@ from playwright.sync_api import expect, sync_playwright
 ROOT = Path(__file__).resolve().parents[1]
 assets = json.loads((ROOT / "editor-art-review-assets.json").read_text())["assets"]
 part = next(row for row in assets if row.get("partKey") == "arm")
-candidate = next(row for row in assets if row.get("generated") and "bicicleta" in row["aliases"])
 token = part["characterId"].split("-")[0].capitalize()
 
 
@@ -41,11 +40,9 @@ def exercise(browser, w, h):
     find = p.locator("#asset-search")
     if not find.is_visible(): p.locator("#mobile-library").click()
     find.fill("bici")
-    p.locator("#asset-grid").get_by_role("button",name="Revisar Bicicleta",exact=False).click()
-    expect(p.locator("#reference-preview-kicker")).to_contain_text("PROPUESTA IA")
-    assert "No se extrajo" in p.locator("#reference-preview-pose").inner_text()
-    assert p.locator("#reference-preview-image").evaluate("(im)=>im.decode().then(()=>im.naturalWidth)")==candidate["width"]
-    p.locator("#reference-preview-use-draft").click()
+    expect(p.locator("#asset-grid").get_by_role("button",name="Revisar Bicicleta",exact=False)).to_have_count(0)
+    find.fill("sillón turquesa")
+    expect(p.locator("#asset-grid").get_by_role("button",name="Revisar Sillón",exact=False)).to_have_count(0)
     studio = p.locator("#open-component-studio")
     if not studio.is_visible(): p.locator("#mobile-library").click()
     studio.click()
@@ -85,19 +82,18 @@ def exercise(browser, w, h):
     project = p.evaluate("""()=>{const k=Object.keys(localStorage).find(k=>k.startsWith('mandarinita-editor-project-v1:'));return JSON.parse(localStorage.getItem(k))}""")
     images = [it for it in project["panels"][0]["items"] if it["type"]=="image"]
     drawing = [it for it in project["panels"][0]["items"] if it["type"]=="drawing"]
-    assert len(images)==2 and len(drawing)==1,project["panels"][0]["items"]
-    assert images[0]["reviewSource"]=={"status":"review","kind":"ai-proposal","assetId":candidate["id"]}
-    assert images[1]["componentPartKey"]=="arm" and images[1]["resourceId"]==actual_id
-    assert images[1]["reviewSource"]["panel"].startswith("assets/episodes/")
+    assert len(images)==1 and len(drawing)==1,project["panels"][0]["items"]
+    assert images[0]["componentPartKey"]=="arm" and images[0]["resourceId"]==actual_id
+    assert images[0]["reviewSource"]["panel"].startswith("assets/episodes/")
     assert any(l.get("assetId")==actual_id for l in project["customComponents"][0]["layers"])
     if os.environ.get("REPORT_DIR"):
         out=Path(os.environ["REPORT_DIR"]);out.mkdir(parents=True,exist_ok=True)
         p.screenshot(path=out / f"composicion-{w}.png")
     p.reload()
     p.get_by_role("button",name="Abrir Fixture de composición").click()
-    expect(p.locator(f'#stage img[src*="{Path(images[1]["src"]).name}"]')).to_be_visible()
+    expect(p.locator(f'#stage img[src*="{Path(images[0]["src"]).name}"]')).to_be_visible()
     assert not errors and not writes,(errors,writes)
-    print(w,"AI explicitly provisional; cropped arm moved in Studio and inserted with a separate drawing; persistence passed.",flush=True)
+    print(w,"Generic proposals absent; cropped arm moved in Studio and inserted with a separate drawing; persistence passed.",flush=True)
     ctx.close()
 
 
