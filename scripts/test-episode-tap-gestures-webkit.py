@@ -101,7 +101,28 @@ def check(browser, label, options):
       st.begin(20,.3,.5);st.end(20);st.begin(21,.5,.5);st.end(21);
     }""")
     assert page.evaluate('[st.count(),st.actions]')==[2,['undo','redo']]
-    page.evaluate("""() => {st.begin(1,.3,.5);st.begin(2,.6,.5);st.move(1,-33,0);st.move(2,33,0);st.end(2);st.end(1)}""")
+    # Asymmetric pinch: the touch midpoint moves right while the artwork grows.
+    # The same logical point must follow it without rebuilding any artboard.
+    metrics = page.evaluate("""async selector => {
+      const board=document.querySelector(selector);
+      const anchor=()=>{const r=board.getBoundingClientRect();return r.left+r.width*.45;};
+      const before=anchor(), widthBefore=board.getBoundingClientRect().width;
+      st.begin(1,.3,.5);st.begin(2,.6,.5);st.move(1,-25,0);st.move(2,41,0);
+      const immediate=board.getBoundingClientRect().width;
+      await new Promise(requestAnimationFrame);
+      const after=anchor(), widthAfter=board.getBoundingClientRect().width;
+      st.move(1,5,0);st.move(2,5,0);
+      await new Promise(requestAnimationFrame);
+      const translated=anchor();
+      st.move(2,4,0);
+      st.end(2);st.end(1);
+      return {before,after,translated,widthBefore,widthAfter,immediate,
+        endWidth:board.getBoundingClientRect().width,sameBoard:board===document.querySelector(selector)};
+    }""",BOARD)
+    assert metrics['sameBoard'] and metrics['immediate']==metrics['widthBefore'],metrics
+    assert metrics['endWidth']>metrics['widthAfter']>metrics['widthBefore'],metrics
+    assert abs(metrics['after']-metrics['before']-8)<=2,metrics
+    assert abs(metrics['translated']-metrics['after']-5)<=2,metrics
     assert page.evaluate('st.zoom()')!=original_zoom
     assert page.evaluate('[st.count(),st.actions]')==[2,['undo','redo']]
     click('#fit')
