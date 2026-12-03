@@ -1,4 +1,4 @@
-const CACHE_NAME = 'mandarinita-editor-v76';
+const CACHE_NAME = 'mandarinita-editor-v77';
 const APP_SHELL = [
   '/editor.css',
   '/editor.js',

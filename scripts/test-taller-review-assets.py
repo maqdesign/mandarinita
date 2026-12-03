@@ -17,8 +17,13 @@ assert catalog['publishedArchiveAudit']['numberedEpisodes'] == 105
 assert len({asset['id'] for asset in records}) == len(records)
 assert len({asset['src'] for asset in records}) == len(records)
 kinds = Counter('part' if asset.get('partKey') else asset['category'] for asset in originals)
-assert kinds == {'character':3, 'part':5, 'object':6, 'background':1},kinds
-characters = {'mando','aguacatelo'}
+assert len(originals) >= 22, kinds
+assert all(kinds[k] >= n for k,n in {'character':4,'part':5,'object':12,'background':1}.items()),kinds
+assert not any(r.get('generated') or r.get('episodeNumber') in (103,104,105) for r in records), 'Keep unapproved generated or uncertain sources out of the library'
+script = (ROOT/'editor.js').read_text()
+inline = json.loads(script.split('  const reviewAssets = ',1)[1].split(';\n',1)[0])
+assert inline == [{k:v for k,v in row.items() if k not in ('recipe','canonicalStatus')} for row in records], 'Synchronize editor and manifest'
+characters = {'mando','aguacatelo','mandy','morita','greg','limon-agrio','sra-pera','champi-ñon','los-cherrys','don-guineo','don-pepino','don-manzanillo','sandy','superfreso'}
 part_keys = {'body','expression','eyes','mouth','arm','leg','leaf','accessory'}
 for record in records:
     assert record['reviewOnly'] and record['draftUsable'] and record['canonicalStatus'] == 'unapproved'
