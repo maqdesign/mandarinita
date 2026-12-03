@@ -18,6 +18,7 @@ const CURSOR = /^[A-Za-z0-9_.=-]{1,1024}$/;
 const PERMALINK = /^https:\/\/(?:www\.)?instagram\.com\/p\/[A-Za-z0-9_-]{1,80}\/?$/;
 const MAX_IMAGES = 20;
 const MAX_IMAGE_BYTES = 3 * 1024 * 1024;
+const MAX_THUMBNAIL_BYTES = 768 * 1024;
 const MAX_TOTAL_BYTES = 12 * 1024 * 1024;
 const PAGE_SIZE = 12;
 const TICKET_MS = 15 * 60 * 1000;
@@ -140,6 +141,27 @@ async function fetchPhoto(raw, max) {
   return {type,bytes};
 }
 
+async function coverOf(token,id,key,email,ticket) {
+  if (!MEDIA_ID.test(id) || !await validTicket(key,email,id,ticket)) {
+    return json({code:'invalid_selection',error:'Actualiza la lista para volver a ver la miniatura.'},403);
+  }
+  const item = await graph(token,id,{fields:'id,media_type,media_url'});
+  if (item.id !== id || ![PHOTO,CAROUSEL].includes(item.media_type)) return unsupported();
+
+  let raw = item.media_url;
+  if (item.media_type === CAROUSEL) {
+    // Use the carousel's actual first frame instead of fetching every member.
+    const {data} = await graph(token,id+'/children',{fields:'id,media_type,media_url',limit:'1'});
+    if (!Array.isArray(data) || !data.length) return invalidImage();
+    if (data[0]?.media_type !== PHOTO) return unsupported();
+    raw = data[0].media_url;
+  }
+  const {type,bytes} = await fetchPhoto(raw,MAX_THUMBNAIL_BYTES);
+  return new Response(bytes,{headers:{
+    ...HEADERS,'Content-Type':type,'Cross-Origin-Resource-Policy':'same-origin'
+  }});
+}
+
 async function photosOf(token,post) {
   if (post.media_type === PHOTO) return [post.media_url];
   if (post.media_type !== CAROUSEL) return unsupported();
@@ -162,6 +184,9 @@ export async function onRequest({request,env}) {
   try {
     const key = await tokenKey(env.SESSION_SECRET);
     if (request.method === 'GET') {
+      if (url.searchParams.has('thumbnail')) {
+        return await coverOf(token,url.searchParams.get('thumbnail') || '',key,session.email,url.searchParams.get('ticket'));
+      }
       const cursor = url.searchParams.get('cursor') || '';
       if (cursor && !CURSOR.test(cursor)) return json({code:'invalid_cursor',error:'Actualiza la lista de publicaciones.'},400);
       const {data,paging} = await graph(token,ACCOUNT+'/media',{fields:FIELDS,limit:String(PAGE_SIZE),...(cursor && {after:cursor})});
