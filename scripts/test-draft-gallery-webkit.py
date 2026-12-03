@@ -51,7 +51,9 @@ version = '12345678-1234-1234-1234-123456789012'
 published_cover = '/api/published-episodes/ep-ig-501/1.png?v=' + version
 cover_file = BytesIO()
 Image.new('RGB', (24, 30), (18, 115, 72)).save(cover_file, format='PNG')
-drafts = [local, remote, empty, photos]
+stale = project('ig-501','Versión local de un episodio publicado',750,[('#ffffff',[])])
+planned = project('scheduled-fixture','Episodio programado en la nube',750,[('#ffffff',[])])
+drafts = [local, remote, empty, photos, stale, planned]
 
 
 def index(draft):
@@ -63,8 +65,8 @@ with sync_playwright() as playwright:
     browser = playwright.webkit.launch(executable_path=os.environ.get('WEBKIT_EXECUTABLE'))
     for width, height in [(390, 844), (820, 1180), (1440, 900)]:
         context = browser.new_context(viewport={'width': width, 'height': height}, service_workers='block')
-        payload = {INDEX: json.dumps([index(local), index(empty), index(photos)]),
-                   STORE + 'art': json.dumps(local), STORE + 'empty': json.dumps(empty), STORE + 'ig-500': json.dumps(photos)}
+        payload = {INDEX: json.dumps([index(local), index(empty), index(photos), index(stale)]),
+                   STORE + 'art': json.dumps(local), STORE + 'empty': json.dumps(empty), STORE + 'ig-500': json.dumps(photos), STORE + 'ig-501': json.dumps(stale)}
         context.add_init_script('(() => {if (!sessionStorage.fixture) { for (const [k,v] of Object.entries(' +
                                 json.dumps(payload) + ')) localStorage.setItem(k,v); sessionStorage.fixture="1"; }})()')
         writes, external, reads, errors = [], [], [], []
@@ -73,7 +75,9 @@ with sync_playwright() as playwright:
             request = route.request
             url = urlparse(request.url)
             if request.method != 'GET':
-                writes.append(url.path)
+                writes.append((request.method,url.path))
+                if request.method == 'PUT' and url.path == '/api/projects/ig-501':
+                    return route.fulfill(json={'ok':True,'etag':'"preview-fixture"'})
                 return route.abort()
             if url.scheme in ('blob', 'data'):
                 return route.continue_()
@@ -90,7 +94,8 @@ with sync_playwright() as playwright:
             if url.path == '/api/editor/episodes':
                 # The API regression asserts the server generates this revisioned URL from a manifest.
                 return route.fulfill(json={'episodes': [
-                    {'id':'ep-ig-501', 'episodeNumber':89, 'sourceType':'editor', 'status':'published', 'title':{'es':'Recuperado y publicado'}, 'panelCount':1, 'thumbnail':published_cover},
+                    {'id':'ep-ig-501', 'projectId':'ig-501', 'episodeNumber':89, 'sourceType':'editor', 'status':'published', 'publishedAt':'2022-08-13', 'title':{'es':'Recuperado y publicado','en':'An existing episode'}, 'panelCount':1, 'thumbnail':published_cover},
+                    {'id':'ep-scheduled-fixture', 'projectId':'scheduled-fixture', 'episodeNumber':90, 'sourceType':'editor', 'status':'scheduled', 'publishedAt':'2070-01-01', 'title':{'es':'Programado en la nube'}, 'panelCount':1, 'thumbnail':''},
                     {'id':'ep-missing', 'episodeNumber':93, 'sourceType':'editor', 'status':'unpublished', 'title':{'es':'Sin portada disponible'}, 'panelCount':1, 'thumbnail':''},
                 ]})
             if url.path == published_cover.split('?')[0] and url.query == 'v=' + version:
@@ -141,11 +146,29 @@ with sync_playwright() as playwright:
         page.wait_for_function("document.querySelector('.published-episode-thumb img')?.naturalWidth === 24")
         assert cover.evaluate("(img) => getComputedStyle(img).objectFit") == 'contain'
         assert page.locator('.published-episode-card').filter(has_text='Sin portada disponible').locator('img').count() == 0
-        assert not writes and not external and not errors, (writes, external, errors)
+        assert page.locator('.published-episode-card').filter(has_text='Programado en la nube').get_by_text('Programado ·',exact=False).is_visible()
+        published.get_by_role('button',name='Abrir en el Taller el episodio 89').click()
+        assert page.locator('#project-title').inner_text() == stale['title']
+        assert not writes, ('Opening an editable file by itself should not save it',writes)
+        assert page.evaluate("document.documentElement.scrollWidth === innerWidth")
+        page.locator('#preview-export').evaluate('(button)=>button.click()')
+        page.locator('#publish-episode').click()
+        page.locator('#publish-episode-dialog').wait_for()
+        assert page.locator('#publish-episode-number').input_value() == '89'
+        assert page.locator('#publish-episode-date').input_value() == '2022-08-13'
+        assert page.locator('#publish-episode-submit').inner_text() == 'Actualizar publicación'
+        page.locator('#publish-episode-cancel').click()
+        page.locator('#back-home').evaluate('(button)=>button.click()')
+        assert page.locator('#show-published-episodes').get_attribute('aria-current') == 'page'
+        page.locator('#show-drafts').click()
+        assert page.get_by_role('button',name='Abrir Versión local de un episodio publicado').count() == 0
+        assert page.get_by_role('button',name='Abrir Episodio programado en la nube').count() == 0
+        assert page.evaluate("!!localStorage.getItem('mandarinita-editor-project-v1:ig-501')")
+        assert set(writes) <= {('PUT','/api/projects/ig-501')} and not external and not errors, (writes, external, errors)
         if os.environ.get('REPORT_DIR'):
             target = Path(os.environ['REPORT_DIR']); target.mkdir(parents=True, exist_ok=True)
             page.evaluate('scrollTo(0,0)')
             page.screenshot(path=target / f'borradores-{width}.png', full_page=True)
-        print(f'{width}px: art and photo-only drafts; private cloud preview; published cover; zero writes.', flush=True)
+        print(f'{width}px: art and photo-only drafts; published and scheduled removed from drafts; original stays editable; no writes.', flush=True)
         context.close()
     browser.close()

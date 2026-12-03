@@ -556,7 +556,7 @@ dialog.publish-episode-dialog::backdrop{background:#171411a8;backdrop-filter:blu
 .publish-metadata-fieldset .publish-episode-fields{margin:0}
 .publish-episode-fields small{color:var(--muted);font-size:11px;font-weight:400}
 .published-episode-empty{padding:34px 16px;border:1px dashed var(--line);border-radius:14px;text-align:center;color:var(--muted)}
-@media(max-width:640px){.home-sections{margin-inline:-14px;padding-inline:14px}.published-episodes-heading{align-items:flex-start}.published-episodes-filters{grid-template-columns:1fr}.published-episode-card{grid-template-columns:56px minmax(0,1fr);gap:10px;padding:9px}.published-episode-thumb{width:56px;height:56px}.published-episode-card>.button{grid-column:2;justify-self:start;min-height:36px}.published-episode-copy strong{font-size:13px}.publish-metadata-fieldset{padding:11px}.publish-episode-footer{gap:8px}}
+@media(max-width:640px){.home-sections{margin-inline:-14px;padding-inline:14px}.published-episodes-heading{align-items:flex-start}.published-episodes-filters{grid-template-columns:1fr}.published-episode-card{grid-template-columns:56px minmax(0,1fr);gap:10px;padding:9px}.published-episode-thumb{width:56px;height:56px}.published-episode-card>.published-episode-actions{grid-column:2;justify-self:start}.published-episode-copy strong{font-size:13px}.publish-metadata-fieldset{padding:11px}.publish-episode-footer{gap:8px}}
 @media(prefers-reduced-motion:no-preference){.published-episode-card{transition:border-color .15s ease,transform .15s ease}.published-episode-card:hover{border-color:var(--orange);transform:translateY(-1px)}}
 
 /* Cloud sync notices stay separate from the brand header and can be dismissed. */
