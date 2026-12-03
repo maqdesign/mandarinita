@@ -55,3 +55,9 @@ Guía de fuentes y límites del canon: [sprites de personajes](EDITOR-CHARACTER-
 ## Regla tras la revisión del autor
 
 La bicicleta y el sillón generados se retiraron de la biblioteca porque el acabado no corresponde a su dibujo. Las rutas antiguas se conservan para no romper borradores donde ya se hayan usado, pero no aparecen en las búsquedas. Priorizar recortes del propio archivo. Una propuesta generada va primero a revisión privada con Mauricio, no a la biblioteca del Taller. No se toma como referencia un episodio generado, ni se da por hecha la procedencia solo por su aspecto.
+
+## Tercera tanda: 26 recortes adicionales
+
+Son 8 variantes de Mando, Mandy y Morita, 2 detalles de cara y 16 objetos. Incluye ventilador, bocina, cesto, ducha, vaso, cajas, espejo, tablas, maceta, dispensador y teléfono. Se revisaron sobre fondos claros y oscuros. El espejo de #33.1 lleva el reflejo que trae el dibujo; el espejo de #53.3 es otra pieza. La ducha es el cabezal visible, no toda la instalación. Ninguno de los 26 usa generación ni completa tramos tapados.
+
+El catálogo suma 41 recortes de viñetas para borradores. En `Personajes` las poses se agrupan por personaje y en `Objetos` se ven los recortes aunque no hayas escrito una búsqueda. `Por revisar` mantiene visible su estado. Consulta el [estudio de trazo](EDITOR-ESTUDIO-DE-TRAZO.md) para los casos excluidos y las comparaciones de estilo.
