@@ -1,12 +1,12 @@
-const CACHE_NAME = 'mandarinita-editor-v72';
+const CACHE_NAME = 'mandarinita-editor-v73';
 const APP_SHELL = [
   '/editor.css',
   '/editor.js',
   '/editor-instagram-publisher.js',
   '/editor-instagram-schedule.js',
   '/editor-instagram-import.js',
-  '/editor-instagram-matching.js',
-  '/editor-episode-recovery.js?v=20261203-2',
+  '/editor-instagram-matching.js?v=20261203-2',
+  '/editor-episode-recovery.js?v=20261203-3',
   '/editor-art-catalog.json',
   '/editor.webmanifest',
   '/assets/mandarinita-logo.svg',

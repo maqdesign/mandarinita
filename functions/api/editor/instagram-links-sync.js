@@ -66,8 +66,8 @@ export async function onRequestPost(context) {
         const permalink = canonicalPermalink(post.permalink);
         if (!permalink) throw Error('invalid_canonical_permalink');
         const last = combined.get(post.id);
-        if (last?.caption === post.caption && last?.permalink === permalink) continue;
-        combined.set(post.id,{ id:post.id,caption:post.caption,permalink,verifiedAt:now });
+        if (last?.caption === post.caption && last?.permalink === permalink && (last.publishedAt || null) === post.publishedAt) continue;
+        combined.set(post.id,{ id:post.id,caption:post.caption,permalink,publishedAt:post.publishedAt,verifiedAt:now });
       }
       const posts = [...combined.values()].sort((a,b) => b.verifiedAt-a.verifiedAt || a.id.localeCompare(b.id)).slice(0,MAX_VERIFIED_POSTS);
       // A previously automatic pair stays eligible if later confirmed manually unchanged.

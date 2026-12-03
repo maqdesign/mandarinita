@@ -36,6 +36,20 @@ assert.equal(matches([{ id:'700',caption:'Episodio 8 Fruta incómoda' }],[accent
 const shared = matches([{id:'5555',caption:'Episodio 8 Fruta incómoda'},{id:'6666',caption:'Episodio 8: Fruta incómoda'}]);
 assert.equal(shared.matches.length,0);
 assert.equal(shared.ambiguousPosts.length,2);
+const recovered = {id:'ep-076-stop',episodeNumber:76,title:{es:'STOP!'},publishedAt:'2021-10-10'};
+const numbered = {id:'540',caption:'🍊 #076 · «STOP!»\nUn episodio especial.'};
+assert.deepEqual(status(matches([numbered],[recovered])),[['540',recovered.id,'number-and-title']]);
+assert.deepEqual(status(matches([{...numbered,caption:'El dibujo #76 no es STOP!'}],[recovered])),[]);
+assert.deepEqual(status(matches([{...numbered,caption:numbered.caption+' Revisa episodio 75.'}],[recovered])),[]);
+const historical = {...accent,publishedAt:'2020-04-11'};
+const sameDate = {id:'541',caption:'«FRUTA INCÓMODA» #Mandarinita\nNuevo cómic.',publishedAt:'2020-04-12T02:25:00Z'};
+assert.deepEqual(status(matches([sameDate],[historical])),[['541',historical.id,'title-and-date']]);
+for (const evidence of [{publishedAt:'2020-04-12T05:00:00Z'},{publishedAt:undefined},{caption:'Ve también Fruta incómoda'},{caption:'Fruta incómoda\nVer episodio 34'}]) {
+  assert.deepEqual(status(matches([{...sameDate,...evidence}],[historical])),[]);
+}
+assert.equal(matches([sameDate],[historical,{...historical,id:'ep-copy',episodeNumber:9}]).ambiguousPosts.length,1);
+assert.equal(matches([sameDate,{...sameDate,id:'542'}],[historical]).matches.length,0);
+assert.deepEqual(status(matches([sameDate],[historical],[{postId:'541',episodeId:historical.id,decision:'rejected'}])),[]);
 const reject = { postId:'333',episodeId:accent.id,decision:'rejected' };
 assert.deepEqual(status(matches([feed[2]],episodes,[reject])),[]);
 const manual = { ...reject,decision:'linked' };

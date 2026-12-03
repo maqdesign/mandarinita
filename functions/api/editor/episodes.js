@@ -119,7 +119,7 @@ async function readAll(context) {
       staticCatalog(request), listR2(env.MANDARINITA_PROJECTS, OVERRIDES, '.json'), listR2(env.MANDARINITA_PROJECTS, ROOT, '/manifest.json')
     ]);
     const overrideById = new Map(overrides.map(entry => [entry.id, entry]));
-    const entries = catalog.filter(entry => entry.type === 'comic' && entry.complete === true && entry.status === 'published')
+    const entries = catalog.filter(entry => ['comic','reel'].includes(entry.type) && entry.complete === true && entry.status === 'published')
       .map(entry => editableRecord(entry, overrideById.get(entry.id), 'catalog'));
     const known = new Set(entries.map(entry => entry.id));
     for (const override of overrides) {

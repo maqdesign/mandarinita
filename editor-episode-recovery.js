@@ -30,7 +30,7 @@ export function historicalGaps(episodes = [], placeholders = [], today) {
     records.push(record);
     byNumber.set(n,records);
   }
-  const visible = episodes.filter(e => !e.archiveListHidden && e.type === 'comic' && e.complete === true &&
+  const visible = episodes.filter(e => !e.archiveListHidden && ['comic','reel'].includes(e.type) && e.complete === true &&
     (e.status === 'published' || (e.status === 'scheduled' && today && e.publishedAt && e.publishedAt <= today)) &&
     (!today || ((!e.unpublishAt || e.unpublishAt > today) && (!e.publishedAt || e.publishedAt <= today))));
   const numbers = visible.map(e => episodeNumberOf(e.episodeNumber)).filter(Boolean);

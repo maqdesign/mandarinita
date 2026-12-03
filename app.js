@@ -235,7 +235,8 @@ async function loadApprovedEpisodes() {
     if (catalog.schemaVersion !== 1 || catalog.editorialPolicy !== 'manual-approval' || !Array.isArray(catalog.episodes)) throw new Error('Invalid catalog');
     const approved = [];
     for (const entry of catalog.episodes) {
-      if (entry.status !== 'published' || entry.type !== 'comic' || entry.complete !== true || !Array.isArray(entry.panels) || !entry.panels.length) continue;
+      const video = entry.type === 'reel' && (/^assets\/episodes\/[a-z0-9-]+\/[a-z0-9-]+\.mp4$/i.test(entry.videoSrc || ''));
+      if (entry.status !== 'published' || (entry.type !== 'comic' && !video) || entry.complete !== true || !Array.isArray(entry.panels) || !entry.panels.length) continue;
       const ordered = [...entry.panels].sort((a,b)=>a.order-b.order);
       if (!ordered.every((panel,i) => panel.order === i+1 && validEpisodePanelSource(entry, panel) && panel.alt?.es && panel.alt?.en)) continue;
       const staticKeys = {
@@ -253,8 +254,9 @@ async function loadApprovedEpisodes() {
         episodeId:entry.id,
         episodeNumber:entry.episodeNumber,
         publishedAt:entry.publishedAt || null,
-        kind:'HISTORIETA · ARCHIVO',
-        kindEn:'COMIC · ARCHIVE',
+        kind:video?'ANIMACIÓN':entry.format==='special'?'ESPECIAL':'HISTORIETA · ARCHIVO',
+        kindEn:video?'ANIMATION':entry.format==='special'?'SPECIAL':'COMIC · ARCHIVE',
+        videoSrc:video?entry.videoSrc:null,
         images:ordered.map(p=>{const source=p.sourceSrc||p.src;return {src:source,thumbSrc:source.replace(/([^/]+)\.(?:png|jpe?g|webp)$/i,'thumb-$1.webp'),downloadSrc:p.watermarkedSrc||null,alt:p.alt.es,altEn:p.alt.en};})
       };
       approved.push({entry,ordered,key});
@@ -309,8 +311,15 @@ async function loadApprovedEpisodes() {
       lastHomeSelection=signature;
       const cards = new Map();
       for (const {entry,ordered,key} of chosen) {
+        const actionCopy = () => entry.type === 'reel'
+          ? (language === 'es' ? 'Ver animación' : 'Watch animation')
+          : (language === 'es' ? 'Leer episodio' : 'Read episode');
+        const summaryCopy = () => entry.type === 'reel'
+          ? (language === 'es' ? 'Animación' : 'Animation')
+          : entry.format === 'special' ? (language === 'es' ? 'Especial · 2 partes' : 'Special · 2 parts')
+          : language === 'es' ? ordered.length + (ordered.length === 1 ? ' viñeta' : ' viñetas') : ordered.length + (ordered.length === 1 ? ' panel' : ' panels');
         const article=document.createElement('article');article.className='work-card catalog-card';
-        const button=document.createElement('button');button.className='work-image';button.type='button';button.setAttribute('aria-label',language==='es'?`Leer episodio ${entry.episodeNumber}: ${entry.title.es}`:`Read episode ${entry.episodeNumber}: ${catalogTitle(entry,'en')}`);
+        const button=document.createElement('button');button.className='work-image';button.type='button';button.setAttribute('aria-label',`${actionCopy()} ${entry.episodeNumber}: ${catalogTitle(entry)}`);
         const cover=document.createElement('img');const fullResolutionSrc=ordered[0].sourceSrc||ordered[0].src;cover.alt=ordered[0].alt[language]||ordered[0].alt.es;cover.loading='lazy';cover.decoding='async';window.mandarinitaSetEpisodeThumbnail(cover,fullResolutionSrc,'(min-width:1200px) 32vw, (min-width:641px) 40vw, 80vw');button.append(cover);button.addEventListener('click',()=>openReader(key));
         const copy=document.createElement('div');copy.className='work-copy';
         const meta=document.createElement('p');meta.className='work-meta home-episode-meta';
@@ -320,16 +329,16 @@ async function loadApprovedEpisodes() {
         const share=document.createElement('button');share.type='button';share.className='episode-share';share.setAttribute('aria-label',language==='es'?'Compartir episodio':'Share episode');share.title=share.getAttribute('aria-label');share.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="m8.2 10.8 7.5-4.4M8.2 13.2l7.5 4.4"/></svg>';share.addEventListener('click',event=>{event.stopPropagation();window.shareMandarinitaEpisode?.(entry.id);});controls.append(share);
         if(ordered[0].watermarkedSrc)controls.append(markedDownloadLink(ordered[0].watermarkedSrc,`episodio-${entry.episodeNumber}-portada.webp`,language==='es'?'Descargar imagen con firma':'Download credited image'));
         const heading=document.createElement('h3');heading.textContent=catalogTitle(entry);heading.title=heading.textContent;
-        const summary=document.createElement('p');summary.className='home-episode-count';summary.textContent=language==='es'?ordered.length + (ordered.length===1?' viñeta':' viñetas'):ordered.length + (ordered.length===1?' panel':' panels');
+        const summary=document.createElement('p');summary.className='home-episode-count';summary.textContent=summaryCopy();
         if (entry.publishedAt) { const date=document.createElement('time');date.className='episode-date';date.dateTime=entry.publishedAt;date.textContent=formatCatalogDate(entry.publishedAt);meta.append(date); } copy.append(meta,heading,summary);
-        const action=document.createElement('button');action.type='button';action.className='text-button';action.textContent=language==='es'?'Leer episodio':'Read episode';action.addEventListener('click',()=>openReader(key));
+        const action=document.createElement('button');action.type='button';action.className='text-button';action.textContent=actionCopy();action.addEventListener('click',()=>openReader(key));
         const footer=document.createElement('div');footer.className='home-episode-footer';footer.append(action,controls);
         copy.append(footer);article.append(button,copy);grid.append(article);
         cards.set(entry.id,controls);
         const seeded = [entry.source?.instagramPermalink,...[entry.externalLinks,entry.source?.externalLinks].flatMap(list=>(Array.isArray(list)?list:[]).map(link=>link?.url))].find(value=>normalizeInstagram(value));
         addInstagram(controls,homeInstagram.get(entry.id) || seeded);
         const languageToggle=document.querySelector('.language-toggle');
-        const syncCardLanguage=()=>{number.textContent=language==='es'?`Episodio ${entry.episodeNumber}`:`Episode ${entry.episodeNumber}`;button.setAttribute('aria-label',language==='es'?`Leer episodio ${entry.episodeNumber}: ${entry.title.es}`:`Read episode ${entry.episodeNumber}: ${catalogTitle(entry,'en')}`);cover.alt=ordered[0].alt[language]||ordered[0].alt.es;heading.textContent=catalogTitle(entry);heading.title=heading.textContent;summary.className='home-episode-count';summary.textContent=language==='es'?ordered.length + (ordered.length===1?' viñeta':' viñetas'):ordered.length + (ordered.length===1?' panel':' panels');action.textContent=language==='es'?'Leer episodio':'Read episode';if(entry.publishedAt){const date=copy.querySelector('time');if(date)date.textContent=formatCatalogDate(entry.publishedAt);}share.setAttribute('aria-label',language==='en'?'Share episode':'Compartir episodio');share.title=share.getAttribute('aria-label');const download=copy.querySelector('.episode-download');if(download){download.setAttribute('aria-label',language==='en'?'Download credited image':'Descargar imagen con firma');download.title=download.getAttribute('aria-label');}const instagram=controls.querySelector('.home-episode-instagram');if(instagram)labelInstagram(instagram);};
+        const syncCardLanguage=()=>{number.textContent=language==='es'?`Episodio ${entry.episodeNumber}`:`Episode ${entry.episodeNumber}`;button.setAttribute('aria-label',`${actionCopy()} ${entry.episodeNumber}: ${catalogTitle(entry)}`);cover.alt=ordered[0].alt[language]||ordered[0].alt.es;heading.textContent=catalogTitle(entry);heading.title=heading.textContent;summary.className='home-episode-count';summary.textContent=summaryCopy();action.textContent=actionCopy();if(entry.publishedAt){const date=copy.querySelector('time');if(date)date.textContent=formatCatalogDate(entry.publishedAt);}share.setAttribute('aria-label',language==='en'?'Share episode':'Compartir episodio');share.title=share.getAttribute('aria-label');const download=copy.querySelector('.episode-download');if(download){download.setAttribute('aria-label',language==='en'?'Download credited image':'Descargar imagen con firma');download.title=download.getAttribute('aria-label');}const instagram=controls.querySelector('.home-episode-instagram');if(instagram)labelInstagram(instagram);};
         languageToggle?.addEventListener('click',syncCardLanguage);homeLanguageListeners.push([languageToggle,syncCardLanguage]);
       }
       const need = [...cards.keys()].filter(id => !homeInstagram.has(id));
@@ -428,6 +437,21 @@ installPortraitDownloadLinks();
 
 const dialog = document.querySelector('#reader');
 const image = document.querySelector('#reader-image');
+const readerVideo = dialog ? document.createElement('video') : null;
+if (readerVideo) {
+  readerVideo.id = 'reader-video';
+  readerVideo.hidden = true;
+  readerVideo.controls = true;
+  readerVideo.playsInline = true;
+  readerVideo.preload = 'metadata';
+  image.parentElement.append(readerVideo);
+}
+function stopReaderVideo() {
+  if (!readerVideo?.hasAttribute('src')) return;
+  readerVideo.pause();
+  readerVideo.removeAttribute('src');
+  readerVideo.load();
+}
 const swipePreview = document.querySelector('#reader-swipe-preview');
 const title = document.querySelector('#reader-title');
 const kind = document.querySelector('#reader-kind');
@@ -456,15 +480,28 @@ function renderPanel() {
   const work = works[activeWork];
   const panel = work.images[panelIndex];
   const stage = document.querySelector('.reader-stage');
-  stage?.classList.add('is-loading');
-  image.src = panel.src;
+  const video = Boolean(work.videoSrc);
+  stage?.classList.toggle('is-loading', !video);
+  stage?.classList.toggle('is-video', video);
+  image.hidden = video;
+  if (readerVideo) {
+    readerVideo.hidden = !video;
+    if (video) {
+      readerVideo.setAttribute('aria-label', language === 'en' ? work.titleEn : work.title);
+      if (readerVideo.getAttribute('src') !== work.videoSrc) {
+        readerVideo.poster = panel.src;
+        readerVideo.src = work.videoSrc;
+      }
+    } else stopReaderVideo();
+  }
+  if (!video) image.src = panel.src;
   image.alt = language === 'es' ? panel.alt : panel.altEn;
   title.textContent = language === 'es' ? work.title : work.titleEn;
   const episodeLabel=work.episodeNumber?(language==='es'?`EPISODIO ${work.episodeNumber}`:`EPISODE ${work.episodeNumber}`):'';
   const baseKind=language==='es'?work.kind:work.kindEn;
   kind.textContent=episodeLabel?`${episodeLabel} · ${baseKind}`:baseKind;
   if(readerDate){readerDate.hidden=!work.publishedAt;readerDate.textContent=work.publishedAt?formatCatalogDate(work.publishedAt):'';if(work.publishedAt)readerDate.dateTime=work.publishedAt;}
-  count.textContent = `${panelIndex+1} / ${work.images.length}`;
+  count.textContent = video ? '' : `${panelIndex+1} / ${work.images.length}`;
   const downloadLink=document.querySelector('.reader-download');
   if(downloadLink){downloadLink.hidden=!panel.downloadSrc;if(panel.downloadSrc){downloadLink.href=panel.downloadSrc;downloadLink.download=`${work.episodeId||activeWork}-viñeta-${panelIndex+1}.webp`;downloadLink.setAttribute('aria-label',language==='es'?'Descargar viñeta con firma':'Download credited panel');downloadLink.title=downloadLink.getAttribute('aria-label');}}
   if (swipePreview) { swipePreview.removeAttribute('src'); swipePreview.removeAttribute('data-panel-src'); swipePreview.alt = ''; }
@@ -478,8 +515,8 @@ function renderPanel() {
   if(prevEpisodeButton){prevEpisodeButton.hidden=!hasEpisodeNavigation;prevEpisodeButton.setAttribute('aria-label',language==='en'?'Previous episode':'Episodio anterior');prevEpisodeButton.title=prevEpisodeButton.getAttribute('aria-label');}
   const nextEpisodeButton=document.querySelector('.reader-next-episode');
   if(nextEpisodeButton){const longLabel=nextEpisodeButton.querySelector('.reader-episode-label-long');const shortLabel=nextEpisodeButton.querySelector('.reader-episode-label-short');const es=atEnd?'Ir al siguiente episodio':'Siguiente episodio';const en=atEnd?'Read the next episode':'Next episode';nextEpisodeButton.hidden=!hasEpisodeNavigation;nextEpisodeButton.setAttribute('aria-label',language==='en'?en:es);nextEpisodeButton.title=nextEpisodeButton.getAttribute('aria-label');if(longLabel){longLabel.dataset.es=es;longLabel.dataset.en=en;longLabel.textContent=language==='es'?es:en;}if(shortLabel){shortLabel.dataset.es='Siguiente';shortLabel.dataset.en='Next';shortLabel.textContent=language==='es'?'Siguiente':'Next';}}
-  const prevButton=document.querySelector('.reader-prev');if(prevButton){prevButton.disabled=!multiple||panelIndex===0;prevButton.setAttribute('aria-label',language==='en'?'Previous panel':'Viñeta anterior');}
-  const nextButton=document.querySelector('.reader-next');if(nextButton){nextButton.disabled=!multiple||atEnd;nextButton.setAttribute('aria-label',language==='en'?'Next panel':'Viñeta siguiente');}
+  const prevButton=document.querySelector('.reader-prev');if(prevButton){prevButton.hidden=video;prevButton.disabled=!multiple||panelIndex===0;prevButton.setAttribute('aria-label',language==='en'?'Previous panel':'Viñeta anterior');}
+  const nextButton=document.querySelector('.reader-next');if(nextButton){nextButton.hidden=video;nextButton.disabled=!multiple||atEnd;nextButton.setAttribute('aria-label',language==='en'?'Next panel':'Viñeta siguiente');}
   const shareButton=document.querySelector('.reader-share');if(shareButton){shareButton.setAttribute('aria-label',language==='en'?'Share this episode':'Compartir este episodio');shareButton.title=shareButton.getAttribute('aria-label');}
   const randomButton=document.querySelector('.reader-random');if(randomButton){randomButton.hidden=!work.episodeId;randomButton.setAttribute('aria-label',language==='en'?'Open a random episode':'Abrir un episodio aleatorio');randomButton.title=randomButton.getAttribute('aria-label');}
 }
@@ -552,7 +589,7 @@ if (dialog) {
   const swipeThreshold=118;
   const resetSwipe=()=>{stage?.classList.remove('is-swiping','is-next-episode-pull','is-advancing-episode','is-swipe-edge','has-swipe-preview','swipe-preview-from-left');stage?.style.removeProperty('--swipe-distance');stage?.style.removeProperty('--swipe-progress');swipe=null;};
   stage?.addEventListener('pointerdown',event=>{
-    if(!['touch','pen'].includes(event.pointerType)||event.target.closest('button'))return;
+    if(!['touch','pen'].includes(event.pointerType)||works[activeWork]?.videoSrc||event.target.closest('button'))return;
     swipe={id:event.pointerId,x:event.clientX,y:event.clientY,horizontal:false,dx:0};
   });
   stage?.addEventListener('pointermove',event=>{
@@ -605,7 +642,9 @@ if (dialog) {
   image.addEventListener('error',()=>document.querySelector('.reader-stage')?.classList.remove('is-loading'));
   document.querySelector('.reader-close')?.addEventListener('click',()=>dialog.close());
   dialog.addEventListener('click',event=>{if(event.target===dialog)dialog.close()});
+  dialog.addEventListener('close',()=>{if(!dialog.open)stopReaderVideo();});
   dialog.addEventListener('keydown',event=>{
+    if (event.target === readerVideo) return;
     const interactive=event.target.closest?.('button,summary,a,input,select,textarea,[contenteditable="true"]');
     if(event.key==='ArrowLeft'&&works[activeWork]?.images.length>1){event.preventDefault();movePanel(-1);return;}
     if(event.key==='ArrowRight'&&works[activeWork]?.images.length>1){event.preventDefault();movePanel(1);return;}

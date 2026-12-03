@@ -72,6 +72,10 @@ for (const [index, ep] of (content.episodes || []).entries()) {
   if (!text(ep.title?.es)) errors.push(`${tag}: Spanish title required`);
   if (ep.episodeNumber !== null && (!Number.isInteger(ep.episodeNumber) || ep.episodeNumber < 1)) errors.push(`${tag}: episodeNumber must be null or positive integer`);
   if (!Array.isArray(ep.panels) || !ep.panels.length) errors.push(`${tag}: at least one panel required`);
+  if (ep.status === 'published' && ep.type === 'reel') {
+    if (ep.complete !== true || ep.panels?.length !== 1 || !ep.publishedAt) errors.push(`${tag}: published animation requires one poster, date and explicit approval`);
+    if (!/^assets\/episodes\/[a-z0-9-]+\/[a-z0-9-]+\.mp4$/i.test(ep.videoSrc || '') || !existsSync(join(root, ep.videoSrc))) errors.push(`${tag}: published animation is missing a local video`);
+  }
   const mediaId = ep.source?.instagramMediaId;
   if (mediaId != null) {
     if (!text(mediaId)) errors.push(`${tag}: invalid Instagram media ID`);

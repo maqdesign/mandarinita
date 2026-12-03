@@ -6,7 +6,7 @@ export const MEDIA_ID = /^\d{1,32}$/;
 export const EPISODE_ID = /^ep-[A-Za-z0-9_-]{1,96}$/;
 export const MAX_VERIFIED_POSTS = 300;
 export const MAX_PUBLIC_LINK_QUERY = 36;
-const reasons = new Set(['identity','permalink','number-and-title']);
+const reasons = new Set(['identity','permalink','number-and-title','title-and-date']);
 const type = value => value === 'editor' || value === 'catalog';
 const visibilityDate = new Intl.DateTimeFormat('sv-SE', {timeZone:'America/Santo_Domingo'});
 export const canonicalPermalink = value => {
@@ -22,7 +22,8 @@ export async function readInstagramPublicIndex(bucket) {
   if (!etag || data?.schemaVersion !== 1 || !Array.isArray(data.posts) || !Array.isArray(data.links)
     || data.posts.length > MAX_VERIFIED_POSTS || data.links.length > MAX_VERIFIED_POSTS
     || !data.posts.every(post => typeof post?.id === 'string' && MEDIA_ID.test(post.id) && post.permalink && canonicalPermalink(post.permalink) === post.permalink
-      && typeof post.caption === 'string' && post.caption.length <= 4000 && Number.isFinite(post.verifiedAt))
+      && typeof post.caption === 'string' && post.caption.length <= 4000 && Number.isFinite(post.verifiedAt)
+      && (post.publishedAt == null || (typeof post.publishedAt === 'string' && post.publishedAt.length <= 32 && Number.isFinite(Date.parse(post.publishedAt)))))
     || !data.links.every(link => typeof link?.episodeId === 'string' && EPISODE_ID.test(link.episodeId)
       && typeof link.postId === 'string' && MEDIA_ID.test(link.postId) && type(link.sourceType)
       && reasons.has(link.reason) && link.permalink && canonicalPermalink(link.permalink) === link.permalink)) {

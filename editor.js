@@ -2980,7 +2980,7 @@
     end.min=nextDay;
   }
 
-  const recoveryTools = () => import('/editor-episode-recovery.js?v=20261203-2');
+  const recoveryTools = () => import('/editor-episode-recovery.js?v=20261203-3');
   const santoDomingoToday = () => new Intl.DateTimeFormat('sv-SE', { timeZone:'America/Santo_Domingo' }).format(new Date());
 
   let webPublishOptions = {};
@@ -3668,7 +3668,7 @@
     }
     async function loadComparison() {
       const [catalog, recorded, matcher, recovery] = await Promise.all([
-        read('/api/editor/episodes'), read(linksPath), import('/editor-instagram-matching.js'), recoveryTools()
+        read('/api/editor/episodes'), read(linksPath), import('/editor-instagram-matching.js?v=20261203-2'), recoveryTools()
       ]);
       if (!Array.isArray(catalog.episodes) || !Array.isArray(recorded.links) || typeof matcher.matchInstagramEpisodes !== 'function') {
         throw new Error('No se pudo comprobar qué publicaciones ya tienen episodio.');
@@ -3941,12 +3941,15 @@
       pending(true);
       status.textContent = 'Buscando el episodio ' + number + ' en publicaciones más antiguas…';
       const seen = new Set();
+      let publicSync = Promise.resolve();
       try {
         for (let page = 0; page < 8 && cursor && !seen.has(cursor); page++) {
           seen.add(cursor);
           const batch = await importer.list(cursor);
           for (const post of batch.posts || []) if (/^\d{1,32}$/.test(String(post.id))) { posts.set(String(post.id),post); rememberInstagramPost(post); }
           cursor = batch.nextCursor;
+          // Searching the older feed should verify the same links as clicking load more.
+          if (compare) publicSync = publicSync.then(() => syncVisiblePublicLinks(batch.posts));
           const found = (batch.posts || []).some(post => recover?.(post,gaps)?.number === number);
           if (found) break;
         }
@@ -4003,7 +4006,8 @@
     }
     function render() {
       const values = [...posts.values()];
-      const result = compare ? compare(values,episodes,links) : {matches:[],ambiguousPosts:[]};
+      const comicEpisodes = episodes.filter(episode => !episode.type || episode.type === 'comic');
+      const result = compare ? compare(values,comicEpisodes,links) : {matches:[],ambiguousPosts:[]};
       const matched = new Map(result.matches.map(entry => [String(entry.post.id),entry]));
       const ambiguous = new Set(result.ambiguousPosts.map(entry => String((entry.post || entry).id)));
       const suggestions = new Map();
@@ -4123,7 +4127,7 @@
         }
         row.append(thumbnail,body,actions);
         if (compare) {
-          const eligible = episodes.filter(episode => !assigned.has(episode.id) || assigned.get(episode.id) === String(post.id));
+          const eligible = comicEpisodes.filter(episode => !assigned.has(episode.id) || assigned.get(episode.id) === String(post.id));
           if (match || eligible.length) row.append(makeReview(post,match,isAmbiguous,eligible));
         }
         list.append(row);
