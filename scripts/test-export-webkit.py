@@ -94,7 +94,7 @@ with sync_playwright() as pw:
     choices=page.locator('.channel-options button')
     assert choices.count()==4
     assert all(btn.locator('svg').count()==1 and btn.is_visible() for btn in choices.all())
-    assert 'No se programa' in choices.nth(2).inner_text()
+    assert 'No cambia la web' in choices.nth(2).inner_text()
     page.locator('#publish-channels-close').click()
    page.locator('#export-preview-close').click()
   assert not errors,errors

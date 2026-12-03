@@ -254,7 +254,7 @@
     normalized.selected = null;
     return normalized;
   }
-  function saveProject(project = state) {
+  function saveProject(project = state, { sync = true } = {}) {
     if (!validProjectId(project.projectId)) project.projectId = id();
     project.updatedAt = Math.max(Date.now(), Number(project.updatedAt)||0);
     const projectKey = PROJECT_KEY(project.projectId);
@@ -268,7 +268,7 @@
       try { if (previousIndex === null) localStorage.removeItem(PROJECTS_KEY); else localStorage.setItem(PROJECTS_KEY, previousIndex); } catch { /* Keep the original storage error visible to the caller. */ }
       throw error;
     }
-    scheduleCloudSave(project);
+    if (sync) scheduleCloudSave(project);
   }
   function setCloudStatus(message = '', syncState = 'ready') {
     const button = $('#github-sync');
@@ -2728,6 +2728,11 @@
     $('#publish-episode-number').value = state.episodeNumber || maxEpisode + 1;
     const inferred = episodeCanvasMetadata();
     const saved = state.editorialMetadata || {};
+    const instagramSource = state.instagramSource?.permalink;
+    const sourceLinks = Array.isArray(saved.externalLinks) ? saved.externalLinks.slice() : [];
+    if (instagramPermalinkKey(instagramSource) && !sourceLinks.some(link => link.url === instagramSource)) {
+      sourceLinks.push({label:'Publicación original en Instagram',url:instagramSource});
+    }
     const characterNames = saved.characters ? await characterNamesFromIds(saved.characters) : inferred.characters;
     $('#publish-characters').value = characterNames.join(', ');
     $('#publish-objects').value = (saved.objects || inferred.objects).join(', ');
@@ -2735,7 +2740,7 @@
     $('#publish-colors').value = (saved.colors || inferred.colors).join(', ');
     $('#publish-search-terms').value = (saved.searchTerms || inferred.searchTerms).join(', ');
     $('#publish-spoken-text').value = saved.spokenText || inferred.spokenText;
-    $('#publish-external-links').value = externalLinksText(saved.externalLinks || []);
+    $('#publish-external-links').value = externalLinksText(sourceLinks);
     const descriptions = $('#publish-panel-descriptions');
     descriptions.replaceChildren();
     state.panels.forEach((panel, index) => {
@@ -2910,17 +2915,21 @@
     if (published) loadPublishedEpisodes();
   }
 
+  let showArchivedPublications = false;
+  let publishedListRequest = 0;
   async function loadPublishedEpisodes() {
+    const currentRequest = ++publishedListRequest;
     const status = $('#published-episode-list-status');
     status.textContent = 'Cargando catálogo…';
     try {
-      const response = await fetch('/api/editor/episodes', { credentials: 'same-origin', cache: 'no-store' });
+      const response = await fetch('/api/editor/episodes' + (showArchivedPublications ? '?archived=1' : ''), { credentials: 'same-origin', cache: 'no-store' });
       const result = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(result.error || 'No pude cargar los episodios.');
+      if (currentRequest !== publishedListRequest) return;
       publishedEpisodeRecords = Array.isArray(result.episodes) ? result.episodes : [];
       renderPublishedEpisodes();
     } catch (error) {
-      status.textContent = error instanceof Error ? error.message : 'No pude cargar el catálogo. Vuelve a intentarlo.';
+      if (currentRequest === publishedListRequest) status.textContent = error instanceof Error ? error.message : 'No pude cargar el catálogo. Vuelve a intentarlo.';
     }
   }
 
@@ -2937,7 +2946,7 @@
     $('#published-episode-list-status').textContent = `${filtered.length} de ${publishedEpisodeRecords.length} episodios · Puedes buscar por personaje, color, tema, frase o número.`;
     if (!filtered.length) {
       const empty = document.createElement('div'); empty.className = 'published-episode-empty';
-      empty.textContent = publishedEpisodeRecords.length ? 'No encontré episodios con esa búsqueda.' : 'No hay episodios en el catálogo. Comprueba la sesión y actualiza.';
+      empty.textContent = publishedEpisodeRecords.length ? 'No encontré episodios con esa búsqueda.' : showArchivedPublications ? 'No hay publicaciones archivadas.' : 'No hay episodios en el catálogo. Comprueba la sesión y actualiza.';
       list.append(empty); return;
     }
     for (const entry of filtered) {
@@ -2953,7 +2962,34 @@
       for (const value of [...(entry.characters || []), ...(entry.themes || []), ...(entry.colors || [])].slice(0, 6)) { const tag = document.createElement('span'); tag.textContent = value; tags.append(tag); }
       copy.append(title, status); if (tags.childElementCount) copy.append(tags);
       const button = document.createElement('button'); button.type = 'button'; button.className = 'button'; button.textContent = 'Administrar'; button.onclick = () => openManagePublishedEpisode(entry);
-      card.append(thumb, copy, button); list.append(card);
+      const actions = document.createElement('div'); actions.className = 'published-episode-actions';
+      if (!entry.archiveListHidden) actions.append(button);
+      if (entry.canArchive) {
+        const archive = document.createElement('button'); archive.type = 'button'; archive.className = 'button';
+        archive.textContent = entry.archiveListHidden ? 'Volver a mostrar' : 'Archivar';
+        archive.setAttribute('aria-label', `${archive.textContent} episodio ${entry.episodeNumber}`);
+        archive.onclick = () => archivePublication(entry, archive);
+        actions.append(archive);
+      }
+      card.append(thumb, copy, actions); list.append(card);
+    }
+  }
+
+  async function archivePublication(entry, button) {
+    const archive = !entry.archiveListHidden;
+    if (archive && !window.confirm(`¿Archivar el registro del episodio ${entry.episodeNumber}? Sale de esta lista y no borra el borrador.`)) return;
+    button.disabled = true;
+    try {
+      const response = await fetch('/api/editor/episodes', { method:'PATCH', credentials:'same-origin',
+        headers:{'Content-Type':'application/json'}, body:JSON.stringify({id:entry.id,archiveListHidden:archive}) });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || 'No se pudo actualizar el archivo.');
+      await loadPublishedEpisodes();
+      $('#show-archived-publications').focus();
+      toast(archive ? 'Registro archivado. Tu borrador sigue intacto.' : 'Registro de nuevo en la lista. No se publicó nada.');
+    } catch (error) {
+      $('#published-episode-list-status').textContent = error.message;
+      button.disabled = false;
     }
   }
 
@@ -3150,6 +3186,130 @@
     ctx.putImageData(output, 0, 0);
     return { src: canvas.toDataURL('image/png'), removed, total, background: base };
   }
+  function instagramPermalinkKey(value) {
+    try {
+      const url = new URL(value);
+      if (!['www.instagram.com','instagram.com'].includes(url.hostname) || url.protocol !== 'https:') return '';
+      return url.pathname.match(/^\/(?:p|reel|tv)\/([a-zA-Z0-9_-]+)\/?$/)?.[1] || '';
+    } catch { return ''; }
+  }
+  function installInstagramImport() {
+    const importer = window.MandarinitaInstagramImport;
+    if (location.origin !== 'https://mandarinita.art' || !importer) return;
+    const dialog = $('#ig-import-dialog'), open = $('#open-ig-import-home'), status = $('#ig-import-status');
+    const list = $('#ig-import-posts'), more = $('#ig-import-more'), close = $('#ig-import-close');
+    const dateFormat = new Intl.DateTimeFormat('es-DO',{dateStyle:'medium',timeZone:'America/Santo_Domingo'});
+    let cursor, busy = false, known, seen = new Set();
+    function pending(value) {
+      busy = value; close.disabled = value; more.disabled = value;
+      list.querySelectorAll('button').forEach(button => { button.disabled = value; });
+    }
+    async function loadWebLinks() {
+      const results = await Promise.allSettled(['/episodes.json','/api/published-episodes'].map(async path => {
+        const response = await fetch(path,{credentials:'same-origin',cache:'no-store'});
+        if (!response.ok) throw new Error('No disponible');
+        return (await response.json()).episodes || [];
+      }));
+      const links = new Set(), ids = new Set();
+      for (const r of results) if (r.status === 'fulfilled') for (const episode of r.value) {
+        if (episode.status && episode.status !== 'published') continue;
+        const source = episode.source || {};
+        const key = instagramPermalinkKey(source.instagramPermalink);
+        if (key) links.add(key);
+        if (source.instagramMediaId) ids.add(String(source.instagramMediaId));
+        for (const link of [...(episode.externalLinks || []),...(source.externalLinks || [])]) {
+          const found = instagramPermalinkKey(link?.url); if (found) links.add(found);
+        }
+      }
+      return {links,ids,checked:results.every(r => r.status === 'fulfilled')};
+    }
+    async function adopt(post) {
+      if (busy) return;
+      const projectId = 'ig-' + String(post.id);
+      if (!/^ig-\d{1,40}$/.test(projectId)) return;
+      pending(true);
+      status.textContent = 'Buscando un borrador existente…';
+      try {
+        if (listProjects().some(item => item.id === projectId) || localProject(projectId)) {
+          dialog.close(); await openProject(projectId); return;
+        }
+        if (cloudUser) {
+          try {
+            const existing = await readRemoteProject(projectId);
+            storeRemoteProject(existing.project,existing.etag);
+            dialog.close(); await openProject(projectId); return;
+          } catch (error) { if (error.status !== 404) throw error; }
+        }
+        status.textContent = 'Trayendo las viñetas de Instagram…';
+        const draft = await importer.prepare(post);
+        if (draft.projectId !== projectId || draft.status !== 'review' || draft.contentType !== 'episode') throw new Error('Instagram devolvió un borrador que no coincide.');
+        validateEditableProject(draft);
+        const candidate = normalizeProject(draft);
+        const previous = localProject(projectId);
+        if (previous) { dialog.close(); await openProject(projectId); return; }
+        if (cloudUser) {
+          let cloudResult;
+          try { cloudResult = await cloudFetch('/api/projects/' + encodeURIComponent(projectId),{method:'PUT',body:JSON.stringify(candidate),headers:{'If-None-Match':'*'}}); }
+          catch (error) {
+            if (error.status === 412) {
+              const existing = await readRemoteProject(projectId);
+              storeRemoteProject(existing.project,existing.etag);
+              dialog.close(); await openProject(projectId); return;
+            }
+            throw error;
+          }
+          saveCloudBase(projectId,cloudResult.etag,candidate.updatedAt);
+          try { saveProject(candidate,{sync:false}); }
+          catch { storeRemoteProject(candidate,cloudResult.etag); }
+        } else {
+          try { saveProject(candidate,{sync:false}); }
+          catch {
+            status.textContent = 'No queda espacio para guardar el borrador en este navegador. Puedes descargarlo.';
+            const backup = document.createElement('button'); backup.type = 'button'; backup.className = 'button';
+            backup.textContent = 'Descargar borrador editable'; backup.onclick = () => downloadEditableProject(candidate);
+            list.prepend(backup); return;
+          }
+        }
+        state = candidate; undoStack = []; redoStack = []; dialog.close(); showEditor();
+        toast('Guardado para revisión. No se publicó nada.');
+      } catch (error) { if (dialog.open) status.textContent = error.message || 'No pude preparar el borrador.'; }
+      finally { pending(false); }
+    }
+    async function load(nextCursor) {
+      if (busy) return;
+      pending(true); status.textContent = 'Consultando publicaciones…';
+      try {
+        const [result,web] = await Promise.all([importer.list(nextCursor),known ? Promise.resolve(known) : loadWebLinks()]);
+        known = web;
+        for (const post of result.posts || []) {
+          if (seen.has(post.id)) continue;
+          seen.add(post.id);
+          const row = document.createElement('article'); row.className = 'instagram-queue-row';
+          const copy = document.createElement('div'), title = document.createElement('strong'), caption = document.createElement('p'), label = document.createElement('p');
+          title.textContent = Number.isFinite(Date.parse(post.publishedAt)) ? dateFormat.format(new Date(post.publishedAt)) : 'Publicación de Instagram';
+          caption.textContent = post.caption || 'Sin texto';
+          const key = instagramPermalinkKey(post.permalink);
+          const linked = known.ids.has(String(post.id)) || (key && known.links.has(key));
+          label.textContent = linked ? 'Ya vinculado en la web' : (known.checked ? 'Sin enlace identificado en la web' : 'No se pudo comprobar la web');
+          copy.append(title,caption,label);
+          const actions = document.createElement('div'); actions.className = 'ig-import-choices';
+          const button = document.createElement('button'); button.type = 'button'; button.className = 'button';
+          const already = listProjects().some(item => item.id === 'ig-' + post.id);
+          if (!linked || already) { button.textContent = already ? 'Abrir borrador' : 'Traer como borrador'; button.onclick = () => adopt(post); actions.append(button); }
+          if (key) { const link = document.createElement('a'); link.href = post.permalink; link.target = '_blank'; link.rel = 'noopener noreferrer'; link.textContent = 'Ver original'; actions.append(link); }
+          row.append(copy,actions); list.append(row);
+        }
+        cursor = result.nextCursor; more.hidden = !cursor;
+        status.textContent = seen.size ? 'Revisa el original antes de traerlo. No todos los episodios antiguos tienen enlace en la web.' : 'No encontré fotos ni carruseles en esta página.';
+      } catch (error) { status.textContent = error.message || 'No se pudo leer Instagram.'; }
+      finally { pending(false); }
+    }
+    open.hidden = false;
+    open.onclick = () => { known = null; cursor = null; seen = new Set(); more.hidden = true; list.replaceChildren(); dialog.showModal(); load(); };
+    more.onclick = () => { if (cursor) load(cursor); };
+    close.onclick = () => dialog.close();
+    dialog.addEventListener('cancel',event => { if (busy) event.preventDefault(); });
+  }
   async function importProjectFile(file) {
     if (!file) return;
     try {
@@ -3199,12 +3359,13 @@
   }
 
   function installEvents() {
+    installInstagramImport();
     document.addEventListener('click', event => { if (!event.target.closest('#canvas-context-menu')) closeCanvasContextMenu(); });
     document.addEventListener('keydown', event => { if (event.key === 'Escape') closeCanvasContextMenu(); });
     const labeledIcon = (selector, iconName, label) => { const button = $(selector); if(!button)return; button.classList.add('has-icon'); button.innerHTML = `${svgIcon(iconName)}<span class="button-label">${label}</span>`; if(label){button.title ||= label;button.setAttribute('aria-label',label);} };
     $('#undo').innerHTML = svgIcon('undo'); $('#redo').innerHTML = svgIcon('redo');
     labeledIcon('#back-home','arrowLeft','Mis borradores'); labeledIcon('#download-source','fileDown','Archivo editable'); labeledIcon('#export-project','download','Exportar revisión');
-    labeledIcon('#new-project','plus','Nuevo contenido'); labeledIcon('#import-project','upload','Importar archivo .mandarinita'); labeledIcon('#install-app','download','Instalar taller');
+    labeledIcon('#new-project','plus','Nuevo contenido'); labeledIcon('#import-project','download','Importar archivo .mandarinita'); labeledIcon('#install-app','download','Instalar taller');
     labeledIcon('#confirm-delete','trash','Borrar episodio'); labeledIcon('#delete-project-dialog [value="cancel"]','close','Cancelar');
     labeledIcon('#conflict-download-local','fileDown','Descargar mi copia editable'); labeledIcon('#conflict-use-cloud','cloudDownload','Usar la nube y reemplazar mi copia local'); labeledIcon('#conflict-overwrite-cloud','cloudUpload','Reemplazar la nube con mi copia local'); labeledIcon('#conflict-later','close','Resolver más tarde');
     labeledIcon('#upload-asset','upload',''); labeledIcon('#close-library','close',''); labeledIcon('#close-inspector','close',''); labeledIcon('#focus-mode','maximize','Viñeta única');
@@ -3225,6 +3386,14 @@
     $('#show-drafts').onclick = () => showHomeSection('drafts');
     $('#show-published-episodes').onclick = () => showHomeSection('published');
     $('#refresh-published-episodes').onclick = loadPublishedEpisodes;
+    $('#show-archived-publications').onclick = event => {
+      showArchivedPublications = !showArchivedPublications;
+      event.currentTarget.setAttribute('aria-pressed', String(showArchivedPublications));
+      $('#published-episode-status-filter').value = 'all';
+      $('#published-episode-status-filter').disabled = showArchivedPublications;
+      $('#published-episode-list').replaceChildren();
+      loadPublishedEpisodes();
+    };
     $('#published-episode-search').addEventListener('input', renderPublishedEpisodes);
     $('#published-episode-status-filter').addEventListener('change', renderPublishedEpisodes);
     $('#manage-published-episode-form').addEventListener('submit', saveManagedEpisode);

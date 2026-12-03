@@ -2,7 +2,7 @@ import { analyticsDay, analyticsPath } from './_lib/analytics.js';
 import { isAllowedEmail, isAuthConfigured, missingAuthSettings, readSession } from './_lib/session.js';
 
 const PRIVATE_EDITOR_PATHS = new Set([
-  '/editor', '/editor/', '/editor.html', '/editor.css', '/editor.js', '/editor-instagram-publisher.js',
+  '/editor', '/editor/', '/editor.html', '/editor.css', '/editor.js', '/editor-instagram-publisher.js', '/editor-instagram-schedule.js', '/editor-instagram-import.js',
   '/editor.webmanifest', '/editor-service-worker.js', '/editor-art-catalog.json',
   '/admin', '/admin/', '/admin.html', '/admin.css', '/admin.js',
   '/admin-buzon.html', '/admin-rendimiento.html', '/admin-data.js'

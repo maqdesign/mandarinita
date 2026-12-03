@@ -445,6 +445,41 @@ dialog.publish-episode-dialog::backdrop{background:#171411a8;backdrop-filter:blu
 .publish-episode-footer .primary,.export-preview-actions .primary{border-color:var(--orange);background:var(--orange);color:#fff}
 @media(max-width:620px){dialog.publish-episode-dialog{width:100vw;height:100dvh;max-height:none;margin:0;padding:18px 14px;border:0;border-radius:0;box-sizing:border-box}.publish-episode-header h2{font-size:21px}.publish-episode-fields,.publish-panel-descriptions{grid-template-columns:1fr}.publish-episode-fields label:first-child{grid-column:auto}.publish-panel-descriptions{max-height:none}.publish-episode-footer{position:sticky;bottom:-18px;margin-inline:-14px;padding:12px 14px max(12px,env(safe-area-inset-bottom));background:var(--paper)}.publish-episode-footer button{flex:1}.export-preview-actions{display:grid;width:100%;grid-template-columns:1fr}.export-preview-actions button{width:100%}}
 .library-close,.inspector-close{display:grid!important;place-items:center}
+/* Workbench chrome: quit panels without decorative circles; put the drawing first. */
+.app-shell .side-head .pane-dismiss{flex:none;display:grid;place-items:center;width:40px;height:40px;padding:0;border:0;border-radius:6px;background:transparent;box-shadow:none;color:var(--ink)}
+.app-shell .side-head .pane-dismiss .ui-icon{width:18px;height:18px}
+.app-shell .side-head .pane-dismiss:hover{background:var(--surface-soft);color:var(--ink)}
+.app-shell .side-head .pane-dismiss:focus-visible{outline:2px solid var(--orange);outline-offset:0}
+.app-shell .left-tabs{gap:10px;padding:0;border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent}
+.app-shell .left-tabs button{border-bottom:2px solid transparent;border-radius:0;background:transparent;box-shadow:none;white-space:nowrap}
+.app-shell .left-tabs button[aria-selected="true"]{border-bottom-color:var(--orange);background:transparent;box-shadow:none}
+.app-shell .left-tabs button > span:first-of-type{margin:0;padding:0;background:transparent;min-width:0}
+.app-shell .inspector-content > .empty-state b{color:var(--ink)}
+.app-shell .workspace-bar{min-height:0;gap:0;padding-block:5px}
+.app-shell .workspace-bar .breadcrumbs{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.app-shell .workspace .stage-wrap{padding-block:10px!important}
+.app-shell .stage-wrap:not(.drawing-active) .stage{padding-inline:clamp(14px,2vw,32px)!important}
+@media(min-width:1101px){
+ .editor-view .app-shell{--workbench-left:clamp(204px,16.4vw,280px);--workbench-right:clamp(224px,17.6vw,310px);grid-template-columns:var(--workbench-left) minmax(0,1fr) var(--workbench-right)}
+ .editor-view .app-shell.library-collapsed{grid-template-columns:0 minmax(0,1fr) var(--workbench-right)!important}
+ .editor-view .app-shell.inspector-collapsed{grid-template-columns:var(--workbench-left) minmax(0,1fr) 0!important}
+ .editor-view .app-shell.library-collapsed.inspector-collapsed{grid-template-columns:0 minmax(0,1fr) 0!important}
+}
+@media(min-width:641px) and (max-width:1100px){
+ .editor-view .app-shell{grid-template-columns:clamp(174px,25vw,218px) minmax(0,1fr)}
+ .app-shell .library{padding-inline:8px}
+ .app-shell .library .side-head{gap:2px}
+ .app-shell .library .side-head > div:first-child{min-width:0}
+ .app-shell .library .side-head h1{font-size:clamp(14px,2vw,17px)}
+ .app-shell .library-actions{flex:none;gap:2px}
+ .app-shell .left-tabs{gap:4px}
+ .app-shell .left-tabs button{min-width:0;padding-inline:2px;font-size:11px}
+ .app-shell .left-tabs button #layer-count-tab{margin-left:0;min-width:14px;padding-inline:2px}
+}
+@media(max-width:1100px){.app-shell .side-head .pane-dismiss{width:44px;height:44px}}
+@media(max-width:640px){.app-shell .workspace-bar{padding-block:3px}}
+@media(max-height:520px) and (orientation:landscape){.app-shell .workspace .stage-wrap{padding-block:6px!important}}
+
 .placed.bubble{border:0!important;background:transparent!important;border-radius:0!important;padding:11px 16px}
 .placed.bubble-shape-oval,.placed.bubble-shape-rounded{border-radius:0!important}
 .bubble-tail-svg{z-index:0;overflow:visible}
@@ -799,3 +834,41 @@ dialog.publish-channels{width:min(460px,94vw);max-width:none;padding:0;border:1p
 #draw-touch-draw .ink-finger-label{font-size:8px;line-height:1.1;font-weight:700}
 .component-studio-tools .ink-finger-control{flex:none;font-weight:700}
 @media (pointer:coarse){.ink-tip-controls .draw-tool,#draw-touch-draw{min-height:38px}.component-studio-brushes button{min-height:40px!important;width:38px}}
+
+/* Compact editorial actions for the private publication register. */
+.published-episodes-actions,.published-episode-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.published-episodes-actions button[aria-pressed=true]{border-color:var(--orange);background:#fff0e2;color:#8b3900}
+.published-episode-actions button{min-height:40px}
+
+.ig-workflow-dialog{width:min(580px,calc(100vw - 24px));max-height:90dvh;padding:0;border:1px solid var(--line);border-radius:14px;background:var(--paper);color:var(--ink);overflow:auto}
+.ig-workflow-dialog::backdrop{background:#23180f99}
+.ig-workflow-body{padding:12px 20px 20px}
+.compact-x{display:grid;place-items:center;flex:none;width:44px;height:44px;border:0;background:transparent;color:var(--ink);cursor:pointer}
+.compact-x svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
+.ig-queue-heading,.instagram-queue-row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.ig-queue-heading h3{margin:0;font-size:1rem}
+.instagram-queue-row{padding-block:11px;border-bottom:1px solid var(--line);min-width:0}
+.instagram-queue-row p{margin:3px 0 0;color:var(--muted);font-size:.85rem;overflow-wrap:anywhere}
+.instagram-queue-row button{flex-shrink:0}
+.ig-schedule-form{display:grid;gap:8px;justify-items:start;padding-bottom:16px;margin-bottom:16px;border-bottom:1px solid var(--line)}
+.ig-schedule-form input{max-width:100%;min-height:44px;padding:5px 8px;border:1px solid var(--line);background:var(--surface);color:var(--ink)}
+.ig-schedule-form label{font-weight:650}.ig-schedule-form p{margin:0 0 6px;color:var(--muted);font-size:.85rem}
+.ig-workflow-dialog [hidden]{display:none!important}
+#ig-import-more{margin-top:12px}
+#ig-import-posts .instagram-queue-row p{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.ig-import-choices{display:flex;flex-direction:column;align-items:flex-start;gap:5px;flex-shrink:0}
+
+/* The workshop navigation reuses the top bar and opens above the workspace. */
+.taller-shell-trigger{grid-area:brand;flex:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;padding:5px 9px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--ink);font-size:12px;font-weight:650;cursor:pointer}
+.taller-shell-trigger .ui-icon{width:17px;height:17px;flex:none}
+.taller-shell-trigger:hover{border-color:var(--orange)}
+.taller-shell-trigger:focus-visible,.taller-shell-menu :is(a,button):focus-visible{outline:2px solid var(--green);outline-offset:2px}
+.taller-shell-menu{position:fixed;inset:max(52px,env(safe-area-inset-top)) auto auto max(8px,env(safe-area-inset-left));margin:0;width:min(220px,calc(100vw - 16px));max-height:calc(100dvh - 64px);padding:6px;overflow:auto;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);box-shadow:0 8px 22px #33231526}
+.taller-shell-menu:popover-open{display:grid;gap:2px}
+.taller-shell-menu :is(a,button){display:flex;align-items:center;justify-content:space-between;min-height:42px;padding:8px 11px;border:0;border-radius:7px;background:transparent;color:var(--ink);font:inherit;text-align:start;text-decoration:none;cursor:pointer}
+.taller-shell-menu :is(a,button):hover,.taller-shell-menu [aria-current="page"]{background:var(--surface-soft);color:var(--ink)}
+@media(max-width:640px){
+ .topbar:has(.taller-shell-trigger){grid-template-columns:auto auto minmax(0,1fr);grid-template-areas:'back brand project' 'actions actions actions'}
+ .taller-shell-trigger{width:36px;min-height:36px;padding:4px}
+ .taller-shell-trigger span{display:none}
+}

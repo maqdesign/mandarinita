@@ -724,7 +724,7 @@ body[data-page="services"]{font-family:"Mandarinita Contact Work Sans",system-ui
 .inquiry-consent{grid-column:1/-1;display:grid;grid-template-columns:20px 1fr;gap:10px;align-items:start;color:var(--muted);font-size:.82rem;line-height:1.5}
 .inquiry-consent input{width:18px;height:18px;margin:1px 0;accent-color:var(--orange)}
 .inquiry-trap{position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden}
-.inquiry-submit{min-height:48px;justify-content:space-between;border:0}
+.inquiry-submit{grid-column:1/-1;justify-self:end;width:max-content;max-width:100%;min-height:48px;justify-content:center;border:0}
 .inquiry-submit:disabled{opacity:.6;cursor:wait}
 .inquiry-status{align-self:center;min-height:1.5em;margin:0;color:var(--green);font-size:.82rem;font-weight:700}
 .inquiry-privacy{grid-column:1/-1;margin:0;color:var(--muted);font-size:.78rem;line-height:1.55}

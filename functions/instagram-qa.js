@@ -83,7 +83,7 @@ export async function testCarousel(token, request = fetch, pause = ms => new Pro
   }));
   const status = await waitFor(parent);
   if (status !== 'FINISHED' || !options.beforePublish) return { parent, status };
-  options.beforePublish();
+  await options.beforePublish();
   const id = validId(await graph('/' + ACCOUNT + '/media_publish', 'publicar en Instagram', { creation_id: parent }));
   let permalink;
   try {
@@ -131,7 +131,7 @@ async function serveEpisodeImage(url, method, bucket) {
   });
 }
 
-async function readEpisode(request) {
+export async function readEpisode(request, extraFields = []) {
   const type = request.headers.get('Content-Type') ?? '';
   if (!/^multipart\/form-data;\s*boundary=/i.test(type) || !request.body) return null;
   if (Number(request.headers.get('Content-Length')) > MAX_BODY_BYTES) return null;
@@ -145,8 +145,9 @@ async function readEpisode(request) {
   }));
   const form = await new Response(bounded, { headers: { 'Content-Type': type } }).formData();
   const slides = form.getAll('slide');
-  if (slides.length < 2 || slides.length > MAX_SLIDES || [...form.keys()].some(key => !['slide', 'caption', 'confirm'].includes(key))) return null;
-  if (form.getAll('caption').length > 1 || form.getAll('confirm').length > 1) return null;
+  const allowed = new Set(['slide', 'caption', 'confirm', ...extraFields]);
+  if (slides.length < 2 || slides.length > MAX_SLIDES || [...form.keys()].some(key => !allowed.has(key))) return null;
+  if (['caption', 'confirm', ...extraFields].some(key => form.getAll(key).length > 1)) return null;
   const rawCaption = form.get('caption') ?? '';
   const caption = typeof rawCaption === 'string' ? rawCaption.replace(/\r\n?/g, '\n') : null;
   const confirmation = form.get('confirm') ?? '';
@@ -157,12 +158,18 @@ async function readEpisode(request) {
     const end = new Uint8Array(await file.slice(-2).arrayBuffer());
     if (start[0] !== 255 || start[1] !== 216 || start[2] !== 255 || end[0] !== 255 || end[1] !== 217) return null;
   }
-  return { slides, caption, confirmation };
+  return { slides, caption, confirmation, fields: Object.fromEntries(extraFields.map(key => [key, form.get(key)])) };
 }
 
 async function sha256(value) {
   const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', value));
   return Array.from(hash, n => n.toString(16).padStart(2, '0')).join('');
+}
+
+export async function episodeDigest(slides, caption) {
+  const hashes = [];
+  for (const slide of slides) hashes.push(await sha256(await slide.arrayBuffer()));
+  return sha256(new TextEncoder().encode(JSON.stringify([ACCOUNT, caption, ...hashes])));
 }
 
 const uncertain = () => json('No se pudo confirmar el resultado. Revisa @mandarinita.art antes de volver a publicar.', 409, { uncertain: true });
@@ -183,9 +190,7 @@ async function testEpisode(request, token, bucket, real = false, origin = ORIGIN
   let receiptKey, claimed = false, triedPublish = false, uploaded = false;
   try {
     if (real) {
-      const hashes = [];
-      for (const slide of slides) hashes.push(await sha256(await slide.arrayBuffer()));
-      receiptKey = RECEIPT_PREFIX + await sha256(new TextEncoder().encode(JSON.stringify([ACCOUNT, caption, ...hashes])));
+      receiptKey = RECEIPT_PREFIX + await episodeDigest(slides, caption);
       claimed = Boolean(await bucket.put(receiptKey, '{"pending":true}', { onlyIf: new Headers({ 'If-None-Match': '*' }) }));
       if (!claimed) {
         const old = await bucket.get(receiptKey);
