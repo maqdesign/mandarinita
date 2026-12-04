@@ -1,10 +1,12 @@
+import { isManagedSectionPage, renderPublicSections } from './_lib/site-sections.js';
 import { analyticsDay, analyticsPath } from './_lib/analytics.js';
 import { isAllowedEmail, isAuthConfigured, missingAuthSettings, readSession } from './_lib/session.js';
 
 const PRIVATE_EDITOR_PATHS = new Set([
   '/editor', '/editor/', '/editor.html', '/editor.css', '/editor.js', '/editor-instagram-publisher.js', '/editor-instagram-schedule.js', '/editor-instagram-import.js', '/editor-instagram-matching.js',
   '/editor.webmanifest', '/workspace-install.js', '/workspace-install.css', '/editor-service-worker.js', '/editor-art-catalog.json',
-  '/admin', '/admin/', '/admin.html', '/admin.css', '/admin.js',
+  '/admin', '/admin/', '/admin.html', '/admin.css', '/admin.js', '/admin-summary.js',
+  '/admin-secciones', '/admin-secciones/', '/admin-secciones.html', '/admin-secciones.js', '/admin-secciones.css',
   '/admin-buzon.html', '/admin-rendimiento.html', '/admin-data.js'
 ]);
 const HERO_IMAGE_PATH = /^(?:assets\/[A-Za-z0-9._/-]+\.(?:png|webp|jpe?g)|\/api\/site-content\/image\/(?:site-content\/hero\/)?[0-9a-f-]{36}\.(?:png|webp|jpg))$/i;
@@ -90,12 +92,27 @@ export async function onRequest(context) {
   const { request, env, next } = context;
   const url = new URL(request.url);
   if (!PRIVATE_EDITOR_PATHS.has(url.pathname)) {
+    const managed = Boolean(env.MANDARINITA_INBOX && isManagedSectionPage(request));
+    let readAsset = next;
+    if (managed) {
+      // Do not revalidate dynamic HTML against an ETag for the unedited static file.
+      const headers = new Headers(request.headers);
+      headers.delete('If-None-Match');
+      headers.delete('If-Modified-Since');
+      readAsset = () => next(new Request(request, { headers }));
+    }
     let response;
     if ((url.pathname === '/' || url.pathname === '/index.html') && request.method === 'GET') {
-      response = await updateHomeShareImage(request, env, next);
-    } else response = await next();
+      response = await updateHomeShareImage(request, env, readAsset);
+    } else response = await readAsset();
     await recordPublicPageView(context, response);
-    return response;
+    if (!managed || !response.ok || !response.headers.get('content-type')?.startsWith('text/html')) return response;
+    const rendered = await renderPublicSections(request, env, response);
+    const headers = new Headers(rendered.headers);
+    headers.delete('ETag');
+    headers.delete('Last-Modified');
+    headers.set('Cache-Control', 'no-cache, max-age=0');
+    return new Response(rendered.body, { status: rendered.status, statusText: rendered.statusText, headers });
   }
   if (!isAuthConfigured(env)) return unavailablePage(env);
   const session = await readSession(request, env.SESSION_SECRET);

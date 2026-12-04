@@ -1389,6 +1389,7 @@
       episodeEditorStatus.textContent = 'Cargando el editor de episodios…';
       episodeEditorFrame.src = episodeEditorFrame.dataset.src;
     }
+    if (view.id === 'resumen') window.dispatchEvent(new Event('mandarinita:admin-summary-opened'));
     if (view.id === 'sitio') loadBanners();
     if (view.id === 'buzon') loadInquiries();
     if (view.id === 'rendimiento') loadAnalytics();
