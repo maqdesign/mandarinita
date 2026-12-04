@@ -666,3 +666,29 @@
   .admin-data-main { min-width:0; }
   .admin-data-layout { overflow-x:clip; }
 }
+
+/* The overview reports real activity, with the same destinations one tap away. */
+#resumen.admin-welcome{padding:clamp(18px,3vw,36px)}
+.admin-overview-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.admin-overview-heading h2{margin:0;font-size:clamp(1.65rem,3vw,2.7rem)}
+.admin-overview-intro{max-width:42ch;margin:.4rem 0 0;color:var(--muted);font-size:.92rem}
+#reload-admin-summary{display:inline-flex;align-items:center;gap:6px;flex:none;min-height:38px}
+#reload-admin-summary .ui-icon{width:16px;height:16px}
+#resumen .admin-quick-links{margin-top:18px}
+#resumen .admin-quick-link{min-height:95px;align-items:flex-start}
+#resumen .admin-quick-link>span:nth-child(2){gap:4px}
+#resumen .admin-quick-link strong{color:var(--muted);font-size:.74rem;line-height:1.2}
+#resumen .admin-overview-value{color:var(--ink);font:650 clamp(.94rem,1.5vw,1.28rem)/1.25 Fredoka,'Work Sans',sans-serif;overflow-wrap:anywhere}
+#resumen .admin-quick-link small{font-size:.74rem}
+.admin-overview-sparkline{width:min(100%,9rem);height:24px;display:flex;gap:4px;align-items:flex-end;margin-top:4px}
+.admin-overview-sparkline[hidden]{display:none}
+.admin-overview-sparkline span{height:var(--bar-height);flex:1;min-height:2px;border-radius:3px 3px 0 0;background:var(--green)}
+#resumen .admin-overview-status{margin:12px 0 0;min-height:1.25em;font-size:.72rem;color:var(--muted)}
+@media(max-width:400px){
+ .admin-overview-heading{gap:8px}
+ #reload-admin-summary{padding-inline:8px}
+ #reload-admin-summary .ui-icon{display:none}
+}
+.admin-overview-foot{display:flex;align-items:baseline;justify-content:space-between;gap:8px 16px;flex-wrap:wrap;margin-top:12px}
+.admin-overview-foot>a{color:var(--ink);font-weight:700;font-size:.8rem;text-decoration:underline;text-underline-offset:.2em}
+#resumen .admin-overview-foot .admin-overview-status{margin:0}

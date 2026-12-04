@@ -57,6 +57,11 @@ def exercise(browser, w, h, theme):
     ctx = browser.new_context(viewport={'width': w, 'height': h}, has_touch=w<1000,
                               color_scheme=theme, service_workers='block', is_mobile=w<640)
     errors, writes, findings = [], [], {}
+    summary_requests=[]
+    summary_fails=False
+    def episode(n,date,status='published'):
+        return {'id':f'ep-{n}', 'episodeNumber':n, 'title':{'es':f'Episodio {n} de prueba'},
+                'publishedAt':date,'status':status,'type':'comic','complete':True,'panels':[{'order':1}]}
     def route(r):
         u=urlparse(r.request.url)
         if u.hostname!='mandarinita.art': return r.abort()
@@ -64,6 +69,16 @@ def exercise(browser, w, h, theme):
             writes.append(r.request.method+' '+u.path)
             return r.abort()
         if u.path=='/api/auth/session': return r.fulfill(json={'configured': True,'user': {'login':'cuenta-de-prueba'}})
+        if u.path=='/api/admin/summary':
+            summary_requests.append(u.path)
+            if summary_fails: return r.fulfill(status=503,json={'error':'No disponible'})
+            return r.fulfill(json={'banners':{'active':2,'scheduled':1},'inbox':{'new':3}})
+        if u.path=='/episodes.json':
+            return r.fulfill(json={'episodes':[episode(10,'2025-01-01'),episode(11,'2025-01-02'),episode(12,'2025-01-03')]})
+        if u.path=='/api/published-episodes':
+            return r.fulfill(json={'episodes':[episode(13,'2025-01-04'),episode(10,'2025-01-01')],'overrides':[
+                {'id':'ep-12','status':'unpublished'}, {'id':'ep-11','status':'scheduled','publishedAt':'2099-04-01'}
+            ]})
         if u.path=='/api/admin/inquiries':
             return r.fulfill(json={'inquiries':[{'id':'mock','name':'Consulta de prueba','email':'visitante@example.com','status':'new','created_at':'2026-12-03T12:00:00Z','message':'Texto ficticio para revisar el contraste.','project':'Un cartel'}]})
         if u.path=='/api/admin/analytics':
@@ -84,6 +99,13 @@ def exercise(browser, w, h, theme):
     p.goto(ORIGIN+'/admin')
     expect(p.locator('.admin-quick-link')).to_have_count(4)
     expect(p.locator('.admin-quick-link').first).to_be_visible()
+    expect(p.get_by_text('2 banners visibles',exact=True)).to_be_visible()
+    expect(p.get_by_text('3 consultas nuevas',exact=True)).to_be_visible()
+    expect(p.get_by_text('42 vistas de página',exact=True)).to_be_visible()
+    expect(p.get_by_text('Último: #13 · Episodio 13 de prueba',exact=True)).to_be_visible()
+    expect(p.get_by_text('2 episodios visibles en la web',exact=True)).to_be_visible()
+    assert len(summary_requests)==1
+    expect(p.get_by_role('link',name='Editar textos del sitio')).to_have_attribute('href','/admin-secciones.html')
     scan('resumen')
     p.keyboard.press('Tab')
     expect(p.locator('.skip')).to_be_focused()
@@ -95,8 +117,18 @@ def exercise(browser, w, h, theme):
         expect(p.locator('#admin-more-options a').first).to_be_in_viewport()
         scan('más')
         p.locator('#admin-more-toggle').click()
+    if w==390:
+        summary_fails=True
+        p.locator('#reload-admin-summary').click()
+        expect(p.get_by_text('No disponible',exact=True)).to_have_count(2)
+        expect(p.get_by_text('42 vistas de página',exact=True)).to_be_visible()
+        summary_fails=False
+        p.locator('#reload-admin-summary').click()
+        expect(p.get_by_text('3 consultas nuevas',exact=True)).to_be_visible()
+        assert len(summary_requests)==3
     p.goto(ORIGIN+'/admin#sitio')
     expect(p.locator('#site-admin-title')).to_be_visible()
+    expect(p.get_by_role('link', name='Editar otras secciones')).to_have_attribute('href','/admin-secciones.html')
     expect(p.locator('#create-banner')).to_be_enabled(timeout=10000)
     scan('portada')
     p.goto(ORIGIN+'/admin-buzon.html')
