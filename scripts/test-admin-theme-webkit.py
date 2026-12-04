@@ -60,7 +60,7 @@ def exercise(browser, w, h, theme):
     summary_requests=[]
     summary_fails=False
     def episode(n,date,status='published'):
-        return {'id':f'ep-{n}', 'episodeNumber':n, 'title':{'es':f'Episodio {n} de prueba'},
+        return {'id':f'ep-{n}', 'episodeNumber':n, 'title':{'es':f'🍊 Ep. {n} – Episodio {n} de prueba'},
                 'publishedAt':date,'status':status,'type':'comic','complete':True,'panels':[{'order':1}]}
     def route(r):
         u=urlparse(r.request.url)
@@ -106,12 +106,26 @@ def exercise(browser, w, h, theme):
     expect(p.get_by_text('2 episodios visibles en la web',exact=True)).to_be_visible()
     assert len(summary_requests)==1
     expect(p.get_by_role('link',name='Editar textos del sitio')).to_have_attribute('href','/admin-secciones.html')
+    assert p.locator('#resumen').evaluate('el => getComputedStyle(el).backgroundImage') == 'none'
+    assert p.locator('#resumen .admin-quick-link').first.evaluate('el => getComputedStyle(el).backgroundImage') == 'none'
     scan('resumen')
     p.keyboard.press('Tab')
     expect(p.locator('.skip')).to_be_focused()
     assert p.locator('.skip').bounding_box()['y'] >= 0
     p.locator('.admin-quick-link').first.focus()
     assert p.locator('.admin-quick-link').first.evaluate("e=>getComputedStyle(e).outlineStyle") == 'solid'
+    if w==390:
+        p.evaluate("dispatchEvent(new ErrorEvent('error',{message:'Script error.'}))")
+        expect(p.locator('#admin-alert')).to_be_hidden()
+        p.evaluate("dispatchEvent(new ErrorEvent('error',{message:'Error de prueba',filename:location.origin+'/admin.js'}))")
+        expect(p.locator('#admin-alert')).to_be_visible()
+        expect(p.locator('#admin-alert-message')).to_contain_text('Error de prueba')
+        p.locator('#admin-alert-dismiss').click()
+        expect(p.locator('#admin-alert')).to_be_hidden()
+        p.locator('[data-workspace-install]').click()
+        expect(p.get_by_role('dialog',name='Instalar Mandarinita')).to_be_visible()
+        p.get_by_role('button',name='Listo').click()
+        expect(p.locator('#admin-alert')).to_be_hidden()
     if w<=760:
         p.locator('#admin-more-toggle').click()
         expect(p.locator('#admin-more-options a').first).to_be_in_viewport()

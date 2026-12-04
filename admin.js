@@ -124,7 +124,12 @@
     if (!message) return;
     showAdminAlert(`La administración encontró un problema: ${String(message).slice(0, 300)}`);
   }
-  window.addEventListener('error', event => showRuntimeError(event.message || 'Error al cargar una sección.'));
+  window.addEventListener('error', event => {
+    // Browsers redact cross-origin script errors, so they don't establish that Admin failed.
+    // Don't replace working data with a prominent warning for an unattributed error.
+    if (!event.filename && !event.error && /^Script error\.?$/i.test(event.message || '')) return;
+    showRuntimeError(event.message || 'Error al cargar una sección.');
+  });
   window.addEventListener('unhandledrejection', event => showRuntimeError(event.reason?.message || event.reason || 'Falló una solicitud.'));
   const collapsedPreference = (() => { try { return localStorage.getItem('mandarinita-admin-sidebar-collapsed') === 'true'; } catch { return false; } })();
   const mobileNavigation = matchMedia('(max-width: 760px)');
