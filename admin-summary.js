@@ -20,6 +20,11 @@
   const count = n => Number.isInteger(n) && n >= 0;
   const fraction = (n, singular, plural) => `${format.format(n)} ${n === 1 ? singular : plural}`;
   const clean = value => typeof value === 'string' ? value.trim().slice(0, 120) : '';
+  // Display editorial text without decorative emoji or a duplicate episode label.
+  function overviewTitle(value, number) {
+    const text = clean(value).replace(/[\p{Extended_Pictographic}\uFE0E\uFE0F\u200D]/gu, '').trim();
+    return text.replace(new RegExp(`^(?:ep(?:isodio)?\\.?\\s*|#)0*${number}\\s*[-–—:.·]\\s*`, 'i'), '');
+  }
   const validDay = d => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(d));
   function recentEpisodes(catalog, published, today) {
     if (!Array.isArray(catalog?.episodes) || !Array.isArray(published?.episodes) || !Array.isArray(published.overrides)) throw new Error('Catálogo incompleto');
@@ -85,7 +90,7 @@
       Promise.all([get('/episodes.json'), get('/api/published-episodes')]).then(([catalog, published]) => {
         const episodes = recentEpisodes(catalog,published,sdDay.format(new Date()));
         const latest = episodes[0];
-        const title = clean(typeof latest?.title === 'string' ? latest.title : latest?.title?.es);
+        const title = overviewTitle(typeof latest?.title === 'string' ? latest.title : latest?.title?.es, latest?.episodeNumber);
         if (latest) {
           fill('episodes', `Último: #${latest.episodeNumber}${title ? ' · '+title : ''}`,
             fraction(episodes.length,'episodio visible en la web','episodios visibles en la web'));
