@@ -1500,3 +1500,44 @@ dialog.publish-channels{width:min(460px,94vw);max-width:none;padding:0;border:1p
 .object-shadow-controls select{min-height:38px}
 @media(max-width:820px){.object-shadow-controls select{min-height:44px}}
 .object-shadow-controls input[type=range]{accent-color:var(--orange)}
+
+/* Keep interface text distinct from the orange used for artwork and brand marks. */
+:root:not(.theme-dark){--muted:#6d655e;--ui-accent-text:#8a3b08;--ui-success-text:#42692c;color-scheme:light}
+.theme-dark{--ui-accent-text:#ffd3ae;--ui-success-text:#bfdb98}
+.editor-view .top-actions #export-project.primary,
+:is(.project-home,.editor-view,dialog) button.primary{color:#291a10!important}
+:is(.component-studio-dialog .component-studio-footer,.character-variants-actions) .primary{color:#fff!important}
+.eyebrow{color:var(--muted)}
+.app-shell #components-panel .filters button{color:var(--muted)}
+.app-shell #components-panel .filters .active{color:var(--ui-accent-text);background:#fff0e2}
+.theme-dark .app-shell #components-panel .filters .active{background:#563819}
+dialog .round{color:#8a3b08;background:#fff1e4}
+.theme-dark dialog .round{color:#ffd3ae;background:#4c3526}
+.component-studio-dialog #component-studio-status:not(:empty){color:var(--ui-success-text)}
+.component-studio-dialog #component-studio-status.is-error:not(:empty){color:#a62f24}
+.theme-dark .component-studio-dialog #component-studio-status.is-error:not(:empty){color:#ffb6ae}
+.view-settings:not([open]) .view-settings-panel{display:none}
+.view-settings-panel,.ink-workbar .ink-options .ink-options-panel{
+  max-inline-size:calc(100vw - 16px);
+  max-block-size:var(--control-panel-room,calc(100dvh - 112px));
+  transform:translate(var(--control-panel-x,0px),var(--control-panel-y,0px));
+  overflow:auto;overscroll-behavior:contain;
+}
+@media (max-width:359px){
+ .workspace-actions{gap:2px}
+ .workspace-actions button,.view-settings summary{padding-inline:6px;font-size:11px}
+ .workspace-actions #preview-export .ui-icon{display:none}
+}
+@media (min-width:641px) and (max-width:720px){
+ .editor-view .app-shell{display:grid;grid-template-rows:minmax(0,1fr)}
+}
+@media (max-height:520px) and (orientation:landscape){
+ .component-studio-dialog[open]{overflow:auto;grid-template-rows:auto auto minmax(180px,1fr) auto}
+ .component-studio-dialog .component-studio-workspace{grid-template-columns:minmax(0,1fr) minmax(155px,.5fr);grid-template-rows:minmax(0,1fr);overflow:visible}
+ .component-studio-dialog .component-studio-meta{grid-template-columns:minmax(0,1fr) minmax(0,1.25fr) minmax(0,1fr)}
+ .component-studio-dialog .component-studio-meta label:last-child{grid-column:auto}
+ .component-studio-dialog .component-studio-footer{flex-direction:row;align-items:center}
+ .component-studio-dialog .component-studio-footer>div{flex:none}
+}
+dialog.export-preview-dialog #export-preview-close{color:#8a3b08}
+.theme-dark dialog.export-preview-dialog #export-preview-close{color:#ffd3ae;background:#4c3526}
