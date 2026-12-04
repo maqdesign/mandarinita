@@ -6270,8 +6270,51 @@
     $$('.ink-color-custom').forEach(input=>input.value=selectedColor);
     $$('.ink-color-trigger').forEach(trigger=>trigger.style.setProperty('--ink-current',selectedColor));
   }
+  function installViewportControls() {
+    const details = $$('#view-settings, .ink-workbar .ink-options');
+    const fitOpenControls = () => {
+      const viewport = window.visualViewport;
+      const left = (viewport?.offsetLeft || 0) + 8;
+      const top = (viewport?.offsetTop || 0) + 8;
+      const right = left + (viewport?.width || innerWidth) - 16;
+      const bottom = top + (viewport?.height || innerHeight) - 16;
+      for (const entry of details) {
+        if (!entry.open || !entry.getClientRects().length) continue;
+        const panel = entry.querySelector('.view-settings-panel, .ink-options-panel');
+        const trigger = entry.querySelector('summary').getBoundingClientRect();
+        const dialog = entry.closest('dialog')?.getBoundingClientRect();
+        const minX = Math.max(left, (dialog?.left ?? left) + (dialog ? 8 : 0));
+        const maxX = Math.min(right, (dialog?.right ?? right) - (dialog ? 8 : 0));
+        const minY = Math.max(top, (dialog?.top ?? top) + (dialog ? 8 : 0));
+        const maxY = Math.min(bottom, (dialog?.bottom ?? bottom) - (dialog ? 8 : 0));
+        panel.style.removeProperty('--control-panel-x');
+        panel.style.removeProperty('--control-panel-y');
+        panel.style.removeProperty('--control-panel-room');
+        const rect = panel.getBoundingClientRect();
+        const x = Math.max(minX, Math.min(rect.left, maxX - rect.width)) - rect.left;
+        const below = maxY - rect.top;
+        const above = trigger.top - minY - 5;
+        const moveAbove = below < Math.min(panel.scrollHeight, 125) && above > below;
+        const room = Math.max(36, Math.floor(moveAbove ? above : below));
+        const y = moveAbove ? trigger.top - 5 - Math.min(room, rect.height) - rect.top : 0;
+        panel.style.setProperty('--control-panel-x', `${Math.round(x)}px`);
+        panel.style.setProperty('--control-panel-y', `${Math.round(y)}px`);
+        panel.style.setProperty('--control-panel-room', `${room}px`);
+      }
+    };
+    let frame = 0;
+    const update = () => {
+      if (frame) return;
+      frame = requestAnimationFrame(() => { frame = 0; fitOpenControls(); });
+    };
+    for (const entry of details) entry.addEventListener('toggle', update);
+    window.addEventListener('resize', update);
+    window.visualViewport?.addEventListener('resize', update);
+    window.visualViewport?.addEventListener('scroll', update);
+  }
   function installInkControls(){
     installInkBucket();
+    installViewportControls();
     document.addEventListener('pointerdown', event=>{
       for(const option of $$('.ink-options[open]'))if(!option.contains(event.target))option.open=false;
     });
