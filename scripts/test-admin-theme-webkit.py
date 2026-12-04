@@ -105,7 +105,10 @@ def exercise(browser, w, h, theme):
     expect(p.get_by_text('Último: #13 · Episodio 13 de prueba',exact=True)).to_be_visible()
     expect(p.get_by_text('2 episodios visibles en la web',exact=True)).to_be_visible()
     assert len(summary_requests)==1
-    expect(p.get_by_role('link',name='Editar textos del sitio')).to_have_attribute('href','/admin-secciones.html')
+    edit_link=p.get_by_role('link',name='Editar textos del sitio',exact=True)
+    expect(edit_link).to_have_attribute('href','/admin-secciones.html')
+    expect(edit_link.locator('svg[aria-hidden=true]')).to_be_visible()
+    expect(edit_link).to_have_text('Editar textos del sitio')
     assert p.locator('#resumen').evaluate('el => getComputedStyle(el).backgroundImage') == 'none'
     assert p.locator('#resumen .admin-quick-link').first.evaluate('el => getComputedStyle(el).backgroundImage') == 'none'
     scan('resumen')
