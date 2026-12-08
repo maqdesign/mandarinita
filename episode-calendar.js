@@ -70,17 +70,17 @@ La página en blanco salió más blanca de lo previsto.|The blank page came out 
   const choose=document.querySelector('#archive-view');
   const grid=document.querySelector('.episode-archive-layout');
   function cover(entry,small=false){
-    const frame=n('span','history-cover');const img=n('img');
+    const frame=n('span','ma-calendar-cover');const img=n('img');
     img.alt=''; img.loading=small?'lazy':'auto';img.decoding='async';img.width=104;img.height=104;
     const data=entry.panels[0]; frame.append(img);
     window.mandarinitaSetEpisodeThumbnail(img,data.src,small?'72px':'104px',()=>img.remove());
     return frame;
   }
   function episode(entry,lang){
-    const link=n('a','history-episode');
+    const link=n('a','ma-calendar-episode');
     const url=new URL(location.href);url.searchParams.set('episode',entry.id);
     link.href=url.pathname+url.search;
-    const label=n('span','history-episode-label');label.append(n('b','',titleOf(entry,lang)),n('small','', (lang==='en'?'Episode ':'Episodio ')+entry.episodeNumber));
+    const label=n('span','ma-calendar-episode-label');label.append(n('b','',titleOf(entry,lang)),n('small','', (lang==='en'?'Episode ':'Episodio ')+entry.episodeNumber));
     link.append(cover(entry),label);
     link.addEventListener('click',event=>{
       if(event.button||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
@@ -108,9 +108,9 @@ La página en blanco salió más blanca de lo previsto.|The blank page came out 
       if(!years.has(y))years.set(y,new Map());
       const months=years.get(y);if(!months.has(m))months.set(m,[]);months.get(m).push(x);
     });
-    const intro=n('p','history-note',en?'Seven years, one month at a time. Open a year to see the stories.':'Siete años, mes a mes. Abre un año para ver sus historias.');
-    const list=n('div','history-years');
-    const yearNav=n('nav','history-jump');yearNav.setAttribute('aria-label',en?'Jump to a year':'Saltar a un año');
+    const intro=n('p','ma-calendar-note',en?'Seven years, one month at a time. Open a year to see the stories.':'Siete años, mes a mes. Abre un año para ver sus historias.');
+    const list=n('div','ma-calendar-years');
+    const yearNav=n('nav','ma-calendar-jump');yearNav.setAttribute('aria-label',en?'Jump to a year':'Saltar a un año');
     const yearsSorted=[...years.keys()].sort((a,b)=>a-b);
     const monthName=new Intl.DateTimeFormat(en?'en-US':'es-DO',{month:'long',timeZone:'UTC'});
     let empty=0;
@@ -120,18 +120,18 @@ La página en blanco salió más blanca de lo previsto.|The blank page came out 
       const total=[...months.values()].reduce((count,items)=>count+items.length,0);
       const start=year===Number(begin.slice(0,4))?Number(begin.slice(5,7)):1;
       const end=year===thisYear?thisMonth:year>thisYear?0:12;
-      const item=n('details','history-year');item.dataset.year=year;
+      const item=n('details','ma-calendar-year');item.dataset.year=year;
       if(openYear===String(year))item.open=true;
-      const heading=n('summary','history-year-toggle');
-      const meta=n('span','history-year-meta');
+      const heading=n('summary','ma-calendar-year-toggle');
+      const meta=n('span','ma-calendar-year-meta');
       const plural=total===1?(en?'episode':'episodio'):(en?'episodes':'episodios');
-      meta.append(n('strong','history-year-number',String(year)),n('span','history-year-count',total?total+' '+plural:(en?'No dated episodes':'Sin episodios con fecha')));
-      const strip=n('span','history-covers');
+      meta.append(n('strong','ma-calendar-year-number',String(year)),n('span','ma-calendar-year-count',total?total+' '+plural:(en?'No dated episodes':'Sin episodios con fecha')));
+      const strip=n('span','ma-calendar-covers');
       strip.setAttribute('aria-hidden','true');
       samples.slice(0,5).forEach(entry=>strip.append(cover(entry,true)));
-      if(total>Math.min(5,samples.length))strip.append(n('span','history-more','+'+(total-Math.min(5,samples.length))));
-      if(!samples.length){const mark=n('img','history-isotipo');mark.src='assets/favicon.svg';mark.alt='';mark.width=38;mark.height=45;strip.append(mark);}
-      const arrow=n('span','history-arrow');arrow.setAttribute('aria-hidden','true');
+      if(total>Math.min(5,samples.length))strip.append(n('span','ma-calendar-more','+'+(total-Math.min(5,samples.length))));
+      if(!samples.length){const mark=n('img','ma-calendar-isotipo');mark.src='assets/favicon.svg';mark.alt='';mark.width=38;mark.height=45;strip.append(mark);}
+      const arrow=n('span','ma-calendar-arrow');arrow.setAttribute('aria-hidden','true');
       heading.append(meta,strip,arrow);item.append(heading);
       // Build the twelve cells only when the year is opened; closed years load just the covers.
       const pending=[];
@@ -140,14 +140,14 @@ La página en blanco salió más blanca de lo previsto.|The blank page came out 
         const joke=!items.length?jokes[empty++%jokes.length][en?1:0]:null;
         pending.push({m,items,joke});
       }
-      const detail=n('div','history-months');
+      const detail=n('div','ma-calendar-months');
       let populated=false;
       function populate(){
         if(populated)return;populated=true;
         pending.forEach(({m,items,joke})=>{
-          const month=n('section',items.length?'history-month':'history-month history-month-empty');
+          const month=n('section',items.length?'ma-calendar-month':'ma-calendar-month ma-calendar-month-empty');
           month.append(n('h3','',monthName.format(new Date(Date.UTC(year,m-1,1)))));
-          if(joke)month.append(n('p','history-joke',joke));
+          if(joke)month.append(n('p','ma-calendar-joke',joke));
           else items.sort(sort).forEach(entry=>month.append(episode(entry,lang)));
           detail.append(month);
         });
@@ -172,7 +172,7 @@ La página en blanco salió más blanca de lo previsto.|The blank page came out 
         }
         remember();
       });
-      const jump=n('button','history-year-jump',String(year));jump.type='button';
+      const jump=n('button','ma-calendar-year-jump',String(year));jump.type='button';
       if(openYear===String(year))jump.setAttribute('aria-current','true');
       jump.addEventListener('click',()=>{
         item.open=true;heading.focus({preventScroll:true});
@@ -182,9 +182,9 @@ La página en blanco salió más blanca de lo previsto.|The blank page came out 
     }
     root.replaceChildren(intro,yearNav,list);
     if(without.length){
-      const rest=n('details','history-undated');
+      const rest=n('details','ma-calendar-undated');
       rest.append(n('summary','',en?'Episodes without an exact date':'Episodios sin fecha confirmada'));
-      const links=n('div','history-undated-links');
+      const links=n('div','ma-calendar-undated-links');
       without.sort((a,b)=>a.episodeNumber-b.episodeNumber).forEach(entry=>links.append(episode(entry,lang)));
       rest.append(links);root.append(rest);
     }

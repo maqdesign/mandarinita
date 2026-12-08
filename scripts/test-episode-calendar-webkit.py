@@ -31,14 +31,14 @@ with sync_playwright() as driver:
         toggle.click()
         expect(toggle).to_have_attribute('aria-pressed','true')
         expect(page.locator('.episode-archive-layout')).to_be_hidden()
-        assert cal.locator('.history-year').count()==8
-        assert cal.locator('.history-year[data-year="2019"] .history-cover').count()>=2
-        expect(cal.locator('.history-year[data-year="2026"]')).to_be_visible()
-        year=cal.locator('.history-year[data-year="2019"]')
+        assert cal.locator('.ma-calendar-year').count()==8
+        assert cal.locator('.ma-calendar-year[data-year="2019"] .ma-calendar-cover').count()>=2
+        expect(cal.locator('.ma-calendar-year[data-year="2026"]')).to_be_visible()
+        year=cal.locator('.ma-calendar-year[data-year="2019"]')
         year.locator('summary').focus()
         page.keyboard.press('Enter')
         expect(year).to_have_attribute('open','')
-        expect(year.locator('.history-month')).to_have_count(2)
+        expect(year.locator('.ma-calendar-month')).to_have_count(2)
         expect(year.get_by_role('heading',name='noviembre')).to_be_visible()
         link=year.get_by_role('link',name='La mosca Episodio 1')
         link.click()
@@ -53,12 +53,12 @@ with sync_playwright() as driver:
         expect(link).to_be_focused()
         assert 'view=calendario' in page.url and 'year=2019' in page.url
         page.get_by_role('button',name='2022',exact=True).click()
-        y22=cal.locator('.history-year[data-year="2022"]')
+        y22=cal.locator('.ma-calendar-year[data-year="2022"]')
         expect(y22).to_have_attribute('open','')
         expect(year).not_to_have_attribute('open','')
-        expect(y22.locator('.history-month')).to_have_count(12)
-        assert y22.locator('.history-joke').count()>0
-        jokes=y22.locator('.history-joke').all_text_contents()
+        expect(y22.locator('.ma-calendar-month')).to_have_count(12)
+        assert y22.locator('.ma-calendar-joke').count()>0
+        jokes=y22.locator('.ma-calendar-joke').all_text_contents()
         assert len(jokes)==len(set(jokes))
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
         if SHOTS:
@@ -73,8 +73,8 @@ with sync_playwright() as driver:
     page=connect(browser,390,844,reduced_motion='reduce')
     page.goto(URL+'?view=calendario&year=2021&lang=en',wait_until='domcontentloaded')
     expect(page.get_by_role('button',name='Calendar',exact=True)).to_have_attribute('aria-pressed','true')
-    active=page.locator('.history-year[data-year="2021"]')
+    active=page.locator('.ma-calendar-year[data-year="2021"]')
     expect(active.get_by_role('heading',name='January')).to_be_visible()
-    assert active.locator('.history-months').evaluate('e=>e.getAnimations().length')==0
+    assert active.locator('.ma-calendar-months').evaluate('e=>e.getAnimations().length')==0
     print('PASS: enlace con año abierto, inglés y movimiento reducido')
     browser.close()
