@@ -1,6 +1,6 @@
 import { readInstagramLinkDecisions } from './editor/instagram-links.js';
 import { INSTAGRAM_PUBLIC_ORIGIN, EPISODE_ID, MAX_PUBLIC_LINK_QUERY, readInstagramPublicIndex,
-  privateDecisionIndex, stillPublicEpisodeLinks } from '../_lib/instagram-public-links.js';
+  publicLinkCandidates, stillPublicEpisodeLinks } from '../_lib/instagram-public-links.js';
 
 const output = links => Response.json({ links }, { headers:{ 'Cache-Control':'no-store', 'X-Content-Type-Options':'nosniff', 'X-Robots-Tag':'noindex, nofollow' } });
 
@@ -18,10 +18,9 @@ export async function onRequestGet({ request,env }) {
   try {
     const bucket = env.MANDARINITA_PROJECTS;
     const index = await readInstagramPublicIndex(bucket);
-    const shortlisted = (ids ? index.links.filter(match => ids.has(match.episodeId)) : index.links).slice(0,MAX_PUBLIC_LINK_QUERY);
+    const shortlisted = publicLinkCandidates(index,await readInstagramLinkDecisions(bucket),ids);
     if (!shortlisted.length) return output({});
-    const allowed = privateDecisionIndex(await readInstagramLinkDecisions(bucket));
-    return output(await stillPublicEpisodeLinks(env,shortlisted.filter(allowed)));
+    return output(await stillPublicEpisodeLinks(env,shortlisted));
   } catch {
     // If the current status or private decisions cannot be proven, expose no cached association.
     return output({});

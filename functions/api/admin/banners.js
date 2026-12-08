@@ -236,6 +236,7 @@ export async function onRequestPatch(context) {
   if (!current) return json({ error: 'El borrador ya no existe. Recarga los banners e inténtalo de nuevo.' }, 404);
   if (current.enabled) return json({ error: 'Este banner está publicado. Usa Guardar cambios para modificarlo.' }, 409);
   row.position = current.position;
+  if (row.media_type === 'image' && current.cta_href === '/episodios?view=calendario') row.cta_href = current.cta_href;
   row.created_at = current.created_at;
   row.updated_at = new Date().toISOString();
   const columns = COLUMNS.filter(column => !['id', 'position', 'enabled', 'created_at'].includes(column));
@@ -261,13 +262,16 @@ export async function onRequestPut(context) {
   const ids = rows.map(row => row.id);
   if (new Set(ids).size !== ids.length) return json({ error: 'Hay banners repetidos en la lista.' }, 400);
   if (!rows.some(row => row.enabled)) return json({ error: 'Deja al menos un banner publicado.' }, 400);
-  const current = await auth.db.prepare('SELECT id FROM hero_banners').all();
-  const currentIds = (current.results || []).map(row => row.id).sort();
+  const current = await auth.db.prepare('SELECT id, cta_href FROM hero_banners').all();
+  const currentRows = current.results || [];
+  const currentIds = currentRows.map(row => row.id).sort();
+  const calendarIds = new Set(currentRows.filter(row => row.cta_href === '/episodios?view=calendario').map(row => row.id));
   if (JSON.stringify([...ids].sort()) !== JSON.stringify(currentIds)) return json({ error: 'La lista cambió en otra pestaña. Recarga los banners e inténtalo de nuevo.' }, 409);
 
   const now = new Date().toISOString();
   const updates = rows.map((row, position) => {
     row.position = position;
+    if (row.media_type === 'image' && calendarIds.has(row.id)) row.cta_href = '/episodios?view=calendario';
     row.updated_at = now;
     const setColumns = [...COLUMNS].filter(column => !['id', 'created_at'].includes(column));
     return auth.db.prepare(`UPDATE hero_banners SET ${setColumns.map(column => `${column} = ?`).join(', ')} WHERE id = ?`)

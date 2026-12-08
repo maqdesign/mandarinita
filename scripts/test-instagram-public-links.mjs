@@ -129,11 +129,22 @@ assert.equal((await route(decide,'/api/editor/instagram-links',reject)).status,2
 assert.deepEqual(await visible(),{'ep-b':accepted['ep-b']});
 assert.equal((await route(decide,'/api/editor/instagram-links',{...reject,decision:'linked'})).status,200);
 assert.deepEqual(await visible(),accepted);
-assert.equal((await route(decide,'/api/editor/instagram-links',{postId:'105',episodeId:'ep-other',decision:'linked'})).status,200);
+const manual={postId:'105',episodeId:'ep-other',decision:'linked'};
+assert.equal((await route(decide,'/api/editor/instagram-links',manual)).status,200);
+// A private manual pair cannot reveal a post that has not been account-verified.
+assert.deepEqual(await visible(['ep-other']),{});
 response=await syncIt(['104','105'].map(verified));
 assert.equal(response.status,200);
 assert.deepEqual(await response.json(),{ok:true,updated:1,matched:1});
-assert.deepEqual(await visible(),{'ep-a':accepted['ep-a']});
+const manualUrl='https://www.instagram.com/p/Manual/';
+assert.deepEqual(await visible(),{'ep-a':accepted['ep-a'],'ep-other':manualUrl});
+assert.deepEqual(await visible(['ep-other']),{'ep-other':manualUrl});
+const otherKey='published/episodes/overrides/ep-other.json';
+fixture(otherKey,{id:'ep-other',archiveListHidden:true});
+assert.deepEqual(await visible(['ep-other']),{});
+drive.delete(otherKey);
+assert.equal((await route(decide,'/api/editor/instagram-links',{...manual,decision:'rejected'})).status,200);
+assert.deepEqual(await visible(['ep-other']),{});
 assert.equal(puts.every(k=>k.startsWith('users/mauricio/editor-private/')),true);
 
 const prior = drive.get(INSTAGRAM_PUBLIC_CACHE);

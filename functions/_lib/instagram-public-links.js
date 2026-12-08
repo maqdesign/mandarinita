@@ -55,6 +55,25 @@ export function privateDecisionIndex(decisions) {
   };
 }
 
+// A human-confirmed pair may differ from the automatic matcher. Require
+// the exact post in the account-verified index and fail closed on ambiguity.
+export function publicLinkCandidates(index, decisions, ids) {
+  const allowed=privateDecisionIndex(decisions);
+  const verified=new Map(index.posts.map(post=>[post.id,post.permalink]));
+  const candidates=new Map();
+  const wants=id=>!ids||ids.has(id);
+  for(const decision of decisions){
+    if(decision.decision!=='linked'||!wants(decision.episodeId)||!allowed(decision))continue;
+    const permalink=verified.get(decision.postId);
+    if(!permalink)continue;
+    candidates.set(decision.episodeId,{episodeId:decision.episodeId,postId:decision.postId,permalink,sourceType:'confirmed'});
+  }
+  for(const link of index.links){
+    if(wants(link.episodeId)&&allowed(link)&&!candidates.has(link.episodeId))candidates.set(link.episodeId,link);
+  }
+  return [...candidates.values()].slice(0,MAX_PUBLIC_LINK_QUERY);
+}
+
 async function initialCatalog(env) {
   const url = INSTAGRAM_PUBLIC_ORIGIN + '/episodes.json';
   const headers = { Accept:'application/json' };
@@ -88,7 +107,7 @@ function eligible(base, override, today) {
 export async function stillPublicEpisodeLinks(env, records, now = new Date()) {
   if (records.length > MAX_PUBLIC_LINK_QUERY) throw Error('instagram_visibility_batch_limit');
   const bucket = env.MANDARINITA_PROJECTS;
-  const catalog = records.some(entry => entry.sourceType === 'catalog') ? await initialCatalog(env) : null;
+  const catalog = records.some(entry => entry.sourceType === 'catalog' || entry.sourceType === 'confirmed') ? await initialCatalog(env) : null;
   const today = visibilityDate.format(now);
   const links = {};
   // Bounded point reads keep visitor traffic off both the private catalog listing and the Meta API.
@@ -96,7 +115,7 @@ export async function stillPublicEpisodeLinks(env, records, now = new Date()) {
     await Promise.all(records.slice(offset,offset+4).map(async record => {
       const { episodeId,sourceType } = record;
       let base, override;
-      if (sourceType === 'catalog') {
+      if (sourceType === 'catalog' || (sourceType === 'confirmed' && catalog?.has(episodeId))) {
         base = catalog?.get(episodeId);
         if (!base) return;
         const stored = await bucket.get('published/episodes/overrides/' + episodeId + '.json');

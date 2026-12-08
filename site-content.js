@@ -267,7 +267,12 @@
     }
     renderBannerStickers(fields);
     const cta = document.querySelector('.hero-copy .button-dark');
-    if (cta && (/^#[A-Za-z0-9_-]+$/.test(banner.ctaHref || '') || /^\/\?episode=[a-z0-9-]{1,100}$/i.test(banner.ctaHref || ''))) cta.href = banner.ctaHref;
+    const ctaHref = banner.ctaHref || '';
+    if (cta && ctaHref === '/episodios?view=calendario') {
+      cta.href = ctaHref + (lang === 'en' ? '&lang=en' : '');
+    } else if (cta && (/^#[A-Za-z0-9_-]+$/.test(ctaHref) || /^\/\?episode=[a-z0-9-]{1,100}$/i.test(ctaHref))) {
+      cta.href = ctaHref;
+    }
     const effect = fields['hero.effect']?.es === 'still' ? 'still' : 'orbit';
     if (orbit) {
       orbit.dataset.effect = effect;
