@@ -155,11 +155,15 @@ function setLanguage(next, updateUrl = false) {
     episodes: ['Todos los episodios — Mandarinita®', 'All episodes — Mandarinita®'],
     characters: ['Personajes originales — Mandarinita®', 'Original characters — Mandarinita®'],
     sketches: ['Bocetos — Mandarinita®', 'Sketches — Mandarinita®'],
-    services: ['Diseño web para tu proyecto — Mandarinita', 'Web design for your project — Mandarinita']
+    services: ['Diseño web para tu proyecto — Mandarinita', 'Web design for your project — Mandarinita'],
+    coloring: ['Colorea con Mando — Mandarinita®', 'Color with Mando — Mandarinita®']
   };
   document.title = pageTitles[page][next === 'es' ? 0 : 1];
   const description = document.querySelector('meta[name=description]');
-  if (description) description.content = next === 'es' ? 'Mandarinita: humor ilustrado desde República Dominicana. Historietas originales y portafolio artístico.' : 'Mandarinita: illustrated humor from the Dominican Republic. Original comics and an art portfolio.';
+  if (description && page==='coloring') description.content = next === 'es'
+    ? 'Hojas para colorear de Mandarinita. Descarga los PDF para imprimir o colorear en una tableta.'
+    : 'Mandarinita coloring sheets. Download a PDF to print or color on a tablet.';
+  else if (description) description.content = next === 'es' ? 'Mandarinita: humor ilustrado desde República Dominicana. Historietas originales y portafolio artístico.' : 'Mandarinita: illustrated humor from the Dominican Republic. Original comics and an art portfolio.';
   if (menuButton) menuButton.setAttribute('aria-label', next === 'es' ? 'Abrir navegación' : 'Open navigation');
   document.querySelectorAll('[data-es][data-en]').forEach(node => {
     node.textContent = node.dataset[next];
@@ -174,7 +178,7 @@ function syncInternalLanguageLinks() {
     try {
       const url = new URL(link.href, window.location.href);
       if (url.origin !== window.location.origin) return;
-      if (!['/', '/index.html', '/personajes', '/personajes.html', '/episodios', '/episodios.html', '/bocetos', '/bocetos.html', '/servicios', '/servicios.html'].includes(url.pathname)) return;
+      if (!['/', '/index.html', '/personajes', '/personajes.html', '/episodios', '/episodios.html', '/bocetos', '/bocetos.html', '/servicios', '/servicios.html', '/colorea', '/colorea.html'].includes(url.pathname)) return;
       url.searchParams.set('lang', language);
       link.href = url.pathname + url.search + url.hash;
     } catch (_) { /* Leave invalid or nonstandard links untouched. */ }
@@ -202,15 +206,23 @@ languageButton.addEventListener('click', () => {
   document.querySelectorAll('.portrait-download').forEach(link=>{link.setAttribute('aria-label',language==='en'?'Download credited portrait':'Descargar retrato con firma');link.title=link.getAttribute('aria-label');});
   if (activeWork && dialog.open) renderPanel();
 });
-menuButton?.addEventListener('click', () => {
-  const opened = menuButton.getAttribute('aria-expanded') !== 'true';
-  menuButton.setAttribute('aria-expanded', String(opened));
-  navigation.classList.toggle('open', opened);
+function setNavigationOpen(opened) {
+  menuButton?.setAttribute('aria-expanded', String(opened));
+  navigation?.classList.toggle('open',opened);
+  if(!opened)navigation?.querySelectorAll('.public-explore[open]').forEach(explore=>explore.open=false);
+}
+const exploreMenu=navigation?.querySelector('.public-explore');
+menuButton?.addEventListener('click',()=>setNavigationOpen(menuButton.getAttribute('aria-expanded')!=='true'));
+navigation?.querySelectorAll('a').forEach(link=>link.addEventListener('click',()=>setNavigationOpen(false)));
+document.addEventListener('pointerdown',event=>{
+  if(exploreMenu?.open&&!exploreMenu.contains(event.target))exploreMenu.open=false;
+  if(navigation?.classList.contains('open')&&!navigation.closest('.site-header')?.contains(event.target))setNavigationOpen(false);
 });
-navigation?.querySelectorAll('a').forEach(link => link.addEventListener('click', () => {
-  menuButton.setAttribute('aria-expanded', 'false');
-  navigation.classList.remove('open');
-}));
+document.addEventListener('keydown',event=>{
+  if(event.key!=='Escape'||event.defaultPrevented)return;
+  if(exploreMenu?.open){exploreMenu.open=false;exploreMenu.querySelector('summary')?.focus();event.preventDefault();}
+  else if(navigation?.classList.contains('open')){setNavigationOpen(false);menuButton?.focus();event.preventDefault();}
+});
 
 const works = {
   episode1: { title: 'La mosca · episodio 1', titleEn: 'The Fly · episode 1', kind: 'HISTORIETA · 2019', kindEn: 'COMIC · 2019', images: [{src:'assets/episodes/ep-001-la-mosca/01.1.png',alt:'Lámina A original de La mosca (2019).',altEn:'Original page A from The Fly (2019).'},{src:'assets/comic-focus-2019.webp',alt:'Lámina B original de La mosca (2019).',altEn:'Original page B from The Fly (2019).'},{src:'assets/episodes/ep-001-la-mosca/01.3.png',alt:'Lámina C original de La mosca (2019).',altEn:'Original page C from The Fly (2019).'},{src:'assets/comic-rage-2019.webp',alt:'Lámina D original de La mosca (2019).',altEn:'Original page D from The Fly (2019).'}] },
