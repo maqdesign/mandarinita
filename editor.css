@@ -1584,3 +1584,19 @@ dialog.export-preview-dialog #export-preview-close{color:#8a3b08}
 .episode-template-footer output{font-size:.875rem;color:var(--muted)}
 .episode-template-footer button{min-height:44px;padding:8px 14px;border:1px solid var(--orange);border-radius:8px;background:var(--orange);font-weight:650}
 @media(max-width:560px){.episode-template-choices{grid-template-columns:1fr}.episode-template-choice{min-height:48px}}
+
+/* Construction guides live behind ink, never in a saved layer. */
+.component-studio-dialog #component-drawing-guide[hidden]{display:none}
+.ink-workbar #component-drawing-guide>summary{width:auto;min-width:46px;padding-inline:6px!important}
+.ink-workbar #component-drawing-guide[data-active=true]>summary{border-color:var(--orange);background:var(--surface-soft)}
+.ink-workbar #component-drawing-guide .component-guide-panel{
+  inset-inline:0 auto;max-width:calc(100vw - 20px);width:292px;box-sizing:border-box;
+}
+#component-drawing-guide .component-guide-panel label{display:grid;grid-template-columns:77px minmax(0,1fr);gap:7px}
+#component-drawing-guide .component-guide-panel [hidden]{display:none}
+#component-drawing-guide :is(select,button){min-height:36px;font-size:12px}
+#component-guide-instruction{margin:3px 0;color:var(--ink);font-size:12px;line-height:1.35}
+#component-guide-overlay :is(.guide-reference,.guide-target,.guide-joint){fill:none;stroke-linecap:round;stroke-linejoin:round}
+#component-guide-overlay .guide-reference{stroke:#65778e;stroke-width:1.5;stroke-opacity:.7;stroke-dasharray:5 6}
+#component-guide-overlay .guide-target{stroke:#a74b16;stroke-width:2.8;stroke-opacity:.83;stroke-dasharray:4 4}
+#component-guide-overlay .guide-joint{stroke:#a74b16;stroke-width:2.2;fill:#fffdf8}

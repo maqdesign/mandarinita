@@ -2386,6 +2386,93 @@
     $('#component-studio-custom-part-field').hidden=select.value!=='custom';
     if(componentDraft)componentDraft.category=category;
   }
+  const componentGuideFaces = new Set(['expression','eyes','mouth']);
+  const componentGuideLimbs = new Set(['arm','leg']);
+  function componentGuideEnabled() {
+    return componentDraft?.category==='character' && $('#component-guide-view').value!=='none';
+  }
+  function componentGuideOptions() {
+    const view=$('#component-guide-view'),part=$('#component-guide-part'),expression=$('#component-guide-expression');
+    return {view:view.value,viewLabel:view.selectedOptions[0].textContent,part:part.value,partSide:componentGuideLimbs.has(part.value)?$('#component-guide-side').value:'center',expression:expression.value,expressionLabel:expression.selectedOptions[0].textContent};
+  }
+  function renderComponentGuide() {
+    const menu=$('#component-drawing-guide'),overlay=$('#component-guide-overlay');
+    const options=componentGuideOptions(),face=componentGuideFaces.has(options.part),back=options.view==='back';
+    menu.hidden=componentDraft?.category!=='character';if(menu.hidden)menu.open=false;
+    const enabled=componentGuideEnabled();
+    menu.dataset.active=String(enabled);
+    $('#component-guide-expression-field').hidden=!face||back||!enabled;
+    $('#component-guide-side-field').hidden=!enabled||!componentGuideLimbs.has(options.part);
+    const button=$('#component-guide-prepare');
+    button.disabled=!enabled||(back&&face);
+    $('#component-guide-instruction').textContent=!enabled?'Elige una vista. La guía no se guarda ni se exporta.'
+      :back&&face?'De espalda no se ve la cara. Elige otra vista para dibujarla.'
+      :{body:'Usa la silueta y sus ejes para colocar el cuerpo.',arm:'Apoya el hombro en el círculo alto y dobla el brazo por el del medio.',leg:'Sigue los puntos de cadera, rodilla y pie.',expression:'Dibuja ojos y boca siguiendo el eje de la cara.',eyes:'Usa la línea de los ojos para mantener la altura.',mouth:'Coloca la boca según el giro de la cara.'}[options.part];
+    overlay.replaceChildren();
+    if(!enabled)return;
+    const side=options.view==='left'||options.view==='right',quarter=options.view.startsWith('three');
+    const offset=side?36:quarter?25:0, cx=200-offset;
+    const d={
+      body:side?'M201 69 C137 67 102 109 105 159 Q100 174 110 190 C111 236 149 264 203 267 C259 265 289 231 289 173 C289 121 256 72 201 69Z':
+        quarter?'M192 64 C118 64 83 108 80 175 C78 236 128 275 195 275 C270 275 309 236 317 176 C323 110 265 64 192 64Z':
+        'M200 64 C127 64 81 109 81 174 C81 239 130 275 200 275 C270 275 319 239 319 174 C319 109 273 64 200 64Z',
+      eyes:options.expression==='happy'?'M-42 -12q11 -18 22 0 M20 -12q11 -18 22 0':
+        options.expression==='angry'?'M-44 -21l26 8 M18 -13l26 -8':
+        options.expression==='sad'?'M-44 -12l23 -9 M21 -21l23 9':
+        options.expression==='surprise'?'M-34 -24a7 10 0 1 0 0 20a7 10 0 1 0 0 -20 M34 -24a7 10 0 1 0 0 20a7 10 0 1 0 0 -20':
+        'M-39 -18h13 M26 -18h13',
+      mouth:options.expression==='happy'?'M-20 6q20 21 40 0':options.expression==='surprise'?'M0 5a9 13 0 1 0 0 26a9 13 0 1 0 0 -26':
+        options.expression==='angry'?'M-17 20l9 -6 17 1 8 6':options.expression==='sad'?'M-19 21q19 -15 38 0':'M-13 16q13 4 26 0'
+    };
+    const node=(tag,attrs,tone='guide-reference',parent=overlay)=>{
+      const el=document.createElementNS('http://www.w3.org/2000/svg',tag);
+      for(const [key,val] of Object.entries(attrs))el.setAttribute(key,val);
+      el.setAttribute('class',tone);parent.append(el);return el;
+    };
+    const mirrored=options.view==='right'||options.view==='three-right';
+    const group=node('g',{transform:mirrored?'translate(400 0) scale(-1 1)':'translate(0 0)'},'');
+    const path=(shape,highlight=false,parent=group)=>node('path',{d:shape},highlight?'guide-target':'guide-reference',parent);
+    const joint=(x,y)=>node('circle',{cx:x,cy:y,r:7},'guide-joint',group);
+    path(d.body,options.part==='body');
+    path('M61 299H339 M'+cx+' 52V282 M95 145Q200 '+(quarter?171:150)+' 304 145');
+    if(options.part==='arm'||options.part==='leg'){
+      const arms=options.part==='arm',ends=arms
+        ? [[87,179,65,214,76,246],[312,177,337,210,326,243]]
+        : [[150,258,141,287,122,307],[250,258,259,287,279,307]];
+      const index=(options.partSide==='right'?1:0)^(mirrored?1:0);
+      const guides=side?[ends[1]]:options.partSide==='center'?ends:[ends[index]];
+      for(const [x,y,mx,my,ex,ey] of guides){
+        const shift=side?-35:0;
+        path('M'+(x+shift)+' '+y+' L'+(mx+shift)+' '+my+' L'+(ex+shift)+' '+ey,true);
+        joint(x+shift,y);joint(mx+shift,my);joint(ex+shift,ey);
+      }
+    }
+    if(!back&&face){
+      const features=node('g',{transform:'translate('+cx+' 165) scale('+(side?.78:quarter?.89:1)+' 1)'},'',group);
+      if(options.part!=='mouth'){
+        const [left,right]=d.eyes.split(' M');
+        if(!side)path(left,true,features);path('M'+right,true,features);
+      }
+      if(options.part!=='eyes')path(d.mouth,true,features);
+    }
+  }
+  function prepareComponentGuideLayer() {
+    if(!componentGuideEnabled())return;
+    const {view,viewLabel,part,partSide,expressionLabel}=componentGuideOptions(),face=componentGuideFaces.has(part);
+    if(view==='back'&&face)return;
+    settleComponentInk();
+    const variant=face?viewLabel+' · '+expressionLabel:viewLabel;
+    const same=componentDraft.layers.find(layer=>layer.partType===part&&layer.side===partSide&&layer.variantName===variant);
+    if(same){
+      if(same.visible===false){recordComponentHistory();componentDraft.layers.forEach(layer=>{if(layer.slotKey===same.slotKey)layer.visible=layer.id===same.id;});}
+      componentLayerId=same.id;
+    }else{recordComponentHistory();addComponentLayer(part,partSide,variant);}
+    $('#component-drawing-guide').open=false;
+    renderComponentStudio();
+    $('#component-studio-status').classList.remove('is-error');
+    $('#component-studio-status').textContent='Dibuja en '+variant+'. La guía no forma parte del dibujo.';
+    $('#component-studio-canvas').focus({preventScroll:true});
+  }
   function syncComponentCharacterReference(){
     const target=$('#component-studio-character'),image=$('#component-studio-character-reference');if(!target||!image)return;
     const value=target.value;let src='';
@@ -2394,7 +2481,7 @@
       src=resource?.src||resource?.variants?.[0]?.src||'';
     }
     else if(value.startsWith('template:')){const component=state.customComponents.find(entry=>entry.id===value.slice(9));if(component)src=componentThumbnail(component);}
-    if(src){image.setAttribute('href',src);image.style.display=$('#component-studio-show-reference')?.checked===false?'none':'';}else{image.removeAttribute('href');image.style.display='none';}
+    if(src){image.setAttribute('href',src);image.style.display=componentGuideEnabled()||$('#component-studio-show-reference')?.checked===false?'none':'';}else{image.removeAttribute('href');image.style.display='none';}
   }
   function populateComponentCharacters(){
     const select=$('#component-studio-character');if(!select)return;const selected=componentDraft?.characterTarget||'new';select.replaceChildren();
@@ -2463,6 +2550,7 @@
     status.textContent = 'Las piezas se guardan en privado con el proyecto.';
     status.classList.remove('is-error');
     componentLibraryRecords=null;
+    $('#component-guide-view').value='none';$('#component-guide-part').value='body';$('#component-guide-side').value='center';$('#component-guide-expression').value='neutral';
     componentShowPanel('layers');
     $('#component-studio-new-part').open=false;
     dialog.querySelectorAll('.ink-options').forEach(option=>option.open=false);
@@ -2637,6 +2725,7 @@
     (state.customComponents||[]).forEach(component=>{const option=document.createElement('option');option.value=component.id;option.textContent=component.name;selector.append(option);});
     selector.value=(state.customComponents||[]).some(component=>component.id===selected)?selected:'';
     populateComponentCharacters();
+    renderComponentGuide();
     const list=$('#component-studio-layer-list');list.innerHTML='';
     if(!componentDraft.layers.length) { const empty=document.createElement('p');empty.className='component-library-help';empty.textContent='Añade una parte o elige una de la biblioteca.';list.append(empty); }
     componentDraft.layers.forEach(normalizeComponentLayer);
@@ -2930,6 +3019,8 @@
     $('#component-studio-category').onchange=()=>{recordComponentHistory();componentDraft.category=$('#component-studio-category').value;updateComponentCategoryUI();$('#component-studio-variant').value='';renderComponentStudio();};
     $('#component-studio-character').onchange=()=>{recordComponentHistory();componentDraft.characterTarget=$('#component-studio-character').value;renderComponentStudio();};
     $('#component-studio-show-reference').onchange=syncComponentCharacterReference;
+    for(const control of ['view','part','side','expression']) $('#component-guide-'+control).onchange=()=>{renderComponentGuide();syncComponentCharacterReference();};
+    $('#component-guide-prepare').onclick=prepareComponentGuideLayer;
     $('#component-studio-new-layer').onclick=()=>{
       settleComponentInk();
       recordComponentHistory();
