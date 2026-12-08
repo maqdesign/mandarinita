@@ -315,6 +315,7 @@ document.querySelector('.language-toggle')?.addEventListener('click',()=>{
   document.querySelectorAll('#episode-grid .episode-instagram').forEach(node=>updateEpisodeInstagramLabel(node,lang));
   document.querySelectorAll('#episode-grid .episode-external-link').forEach(node=>updateArchiveExternalLabel(node,lang));
   syncArchiveLanguage();
+  window.MandarinitaCalendar?.sync();
 });
 const observer=new IntersectionObserver(entries=>{if(entries.some(entry=>entry.isIntersecting))renderBatch();},{rootMargin:'600px'});
 observer.observe(loadMoreButton);
@@ -330,5 +331,14 @@ Promise.all([window.mandarinitaEpisodesCatalogPromise,fetch('characters.json',{c
   resetList();
   syncFavoritesFilter();
   syncArchiveLanguage();
+  // Character archives already have a narrower scope; the timeline represents the series.
+  if(!selectedCharacter)window.MandarinitaCalendar?.init(allEpisodes,{
+    language:pageLanguage,title:episodeTitle,
+    open:(id,source)=>{
+      const reader=document.querySelector('#reader');
+      reader?.addEventListener('close',()=>{if(source.isConnected)source.focus({preventScroll:true});},{once:true});
+      openEpisodeFromArchive(id);
+    }
+  });
   const requested=params.get('episode');if(requested)setTimeout(()=>openEpisodeFromArchive(requested),100);
 }).catch(()=>{status.textContent=pageLanguage()==='en'?'The archive could not load. Please refresh the page.':'No pudimos cargar el archivo. Intenta actualizar la página.';loadMoreButton.hidden=true;});
