@@ -65,6 +65,14 @@ with sync_playwright() as driver:
         assert y22.locator('.ma-calendar-joke').count()>0
         jokes=y22.locator('.ma-calendar-joke').all_text_contents()
         assert len(jokes)==len(set(jokes))
+        if w==390:
+            page.reload(wait_until='domcontentloaded')
+            expect(y22).to_have_attribute('open','')
+            y22.locator('.ma-calendar-joke').first.wait_for()
+            next_jokes=y22.locator('.ma-calendar-joke').all_text_contents()
+            assert len(next_jokes)==len(jokes)
+            assert len(next_jokes)==len(set(next_jokes))
+            assert all(a!=b for a,b in zip(jokes,next_jokes)),(jokes,next_jokes)
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
         if SHOTS:
             Path(SHOTS).mkdir(parents=True,exist_ok=True)

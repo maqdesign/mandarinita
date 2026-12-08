@@ -30,7 +30,7 @@ La mandarina salió agria y hubo que explicarle.|The mandarin came out sour. We 
 Espérate, que falta ponerle los ojos.|Hang on, we still need to draw the eyes.
 El capítulo se quedó pegado en la nevera.|The episode got stuck to the fridge.
 Nuestro calendario tenía un gajo de menos.|Our calendar was one segment short.
-Morita pidió pago en croquetas.|Morita asked to be paid in kibble.
+Morita pidió su pago en croquetas.|Morita asked to be paid in kibble.
 El final se cayó detrás del mueble. Nadie quiso moverlo.|The ending fell behind the couch. Nobody wanted to move it.
 Pusimos el lápiz a cargar. Era de madera.|We tried charging the pencil. It was wooden.
 El chiste se contó solo. Nadie lo oyó.|The joke told itself. Nobody heard it.
@@ -67,6 +67,33 @@ La página en blanco salió más blanca de lo previsto.|The blank page came out 
   const reduced=matchMedia('(prefers-reduced-motion:reduce)');
   let ready=false,visible=false,entries=[],launcher,langOf,titleOf;
   let motion=null;
+  let jokeOrder=null;
+  function shuffledJokes(){
+    if(jokeOrder)return jokeOrder;
+    const key='mandarinita-calendar-jokes-v1';
+    let previous=[];
+    try {
+      const stored=JSON.parse(localStorage.getItem(key)||'[]');
+      if(Array.isArray(stored)&&stored.length===jokes.length)previous=stored;
+    } catch { /* Storage is optional. */ }
+    jokeOrder=Array.from({length:jokes.length},(_,i)=>i);
+    for(let i=jokeOrder.length-1;i>0;i--){
+      const j=Math.floor(Math.random()*(i+1));
+      [jokeOrder[i],jokeOrder[j]]=[jokeOrder[j],jokeOrder[i]];
+    }
+    // Because the order is a permutation, swapping each match with a
+    // different slot leaves neither slot repeating its previous joke.
+    if(jokeOrder.length>1){
+      for(let i=0;i<jokeOrder.length;i++){
+        if(jokeOrder[i]!==previous[i])continue;
+        let j=Math.floor(Math.random()*(jokeOrder.length-1));
+        if(j>=i)j++;
+        [jokeOrder[i],jokeOrder[j]]=[jokeOrder[j],jokeOrder[i]];
+      }
+    }
+    try { localStorage.setItem(key,JSON.stringify(jokeOrder)); } catch { /* No prior visit when storage is off. */ }
+    return jokeOrder;
+  }
   function cancelMotion(){
     if(!motion)return;
     cancelAnimationFrame(motion.frame);
@@ -136,6 +163,7 @@ La página en blanco salió más blanca de lo previsto.|The blank page came out 
     const yearsSorted=[...years.keys()].sort((a,b)=>a-b);
     const monthName=new Intl.DateTimeFormat(en?'en-US':'es-DO',{month:'long',timeZone:'UTC'});
     let empty=0;
+    const order=shuffledJokes();
     const rows=[];
     function chooseYear(row,forceOpen){
       const wantsOpen=forceOpen||openYear!==row.year;
@@ -220,7 +248,7 @@ La página en blanco salió más blanca de lo previsto.|The blank page came out 
       const pending=[];
       for(let m=start;m<=end;m++){
         const items=months.get(m)||[];
-        const joke=!items.length?jokes[empty++%jokes.length][en?1:0]:null;
+        const joke=!items.length?jokes[order[empty++%order.length]][en?1:0]:null;
         pending.push({m,items,joke});
       }
       const wrap=n('div','ma-calendar-expand');
