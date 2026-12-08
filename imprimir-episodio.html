@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,follow">
+  <title>Imprimir episodio · Mandarinita®</title>
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600&family=Work+Sans:wght@400;500;600&display=swap">
+  <link rel="stylesheet" href="/episode-print.css">
+  <script defer src="/assets/vendor/qrcode-generator.js"></script>
+  <script defer src="/episode-print.js"></script>
+</head>
+<body>
+  <header class="print-toolbar">
+    <a class="print-back" id="print-back" href="/episodios.html">
+      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20 12H4m7 7-7-7 7-7"/></svg>
+      <span id="print-back-label">Volver a los episodios</span>
+    </a>
+    <button id="print-button" type="button" disabled>
+      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v7H6zM6 12h.01"/></svg>
+      <span id="print-button-label">Imprimir / Guardar PDF</span>
+    </button>
+  </header>
+  <main>
+    <p class="print-status" id="print-status" role="status" aria-live="polite">Preparando las viñetas…</p>
+    <div class="print-pages" id="print-pages" hidden></div>
+    <noscript><p class="print-status">Activa JavaScript para preparar las viñetas.</p></noscript>
+  </main>
+</body>
+</html>
