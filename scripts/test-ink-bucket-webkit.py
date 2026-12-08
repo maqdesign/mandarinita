@@ -50,6 +50,7 @@ def check(browser, width, height):
     tap("#new-project")
     if page.locator('[data-content-type="episode"]').is_visible():tap('[data-content-type="episode"]')
     tap('[data-template="carousel"]')
+    tap('#episode-template-form button[type="submit"]')
     tap("#toggle-draw")
     board='.artboard-canvas[data-panel-index="0"]'
     # 20 logical units between ends, safe area entirely inside the loop.

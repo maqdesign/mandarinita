@@ -59,6 +59,7 @@ with sync_playwright() as pw:
   page.locator('#new-project').click()
   if page.locator('[data-content-type="episode"]').is_visible():page.locator('[data-content-type="episode"]').click()
   page.locator('[data-template="carousel"]').click()
+  page.locator('#episode-template-form button[type="submit"]').click()
   assert page.locator('#export-style').input_value()=='bleed'
   page.locator('#text-style').evaluate('(e)=>e.click()')
   page.locator('[data-text-style="arc"]').click()

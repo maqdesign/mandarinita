@@ -84,6 +84,7 @@ def exercise(b,w,h,theme):
   click('[data-content-type="episode"]')
   inspect('plantillas','#template-dialog',shot=True)
   click('[data-template="carousel"]')
+  click('#episode-template-form button[type="submit"]')
   inspect('cabecera','.topbar',shot=True)
   inspect('controles','.workspace-bar')
   click('#view-settings summary')

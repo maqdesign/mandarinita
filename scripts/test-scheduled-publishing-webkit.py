@@ -43,6 +43,7 @@ with sync_playwright() as pw:
  p.locator('#new-project').tap(timeout=8000)
  if p.locator('[data-content-type="episode"]').is_visible(): p.locator('[data-content-type="episode"]').tap()
  p.locator('[data-template="carousel"]').tap()
+ p.locator('#episode-template-form button[type="submit"]').tap()
  p.locator('#preview-export').evaluate('(b) => b.click()')
  p.locator('#export-preview-meta').tap(timeout=10000)
  p.get_by_role('button', name='Ambos').tap()

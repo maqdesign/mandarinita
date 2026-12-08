@@ -1,7 +1,7 @@
-const CACHE_NAME = 'mandarinita-editor-v85';
+const CACHE_NAME = 'mandarinita-editor-v86';
 const APP_SHELL = [
-  '/editor.css',
-  '/editor.js',
+  '/editor.css?v=20261208-plantillas-vineta',
+  '/editor.js?v=20261208-plantillas-vineta',
   '/editor-instagram-publisher.js',
   '/editor-instagram-schedule.js',
   '/editor-instagram-import.js',

@@ -79,6 +79,7 @@ with sync_playwright() as pw:
         if page.locator('[data-content-type="episode"]').is_visible():
             page.locator('[data-content-type="episode"]').click()
         page.locator('[data-template="carousel"]').click()
+        page.locator('#episode-template-form button[type="submit"]').click()
         page.locator('#toggle-draw').evaluate('(el) => el.click()')
         page.evaluate(bootstrap)
         page.evaluate("""() => {

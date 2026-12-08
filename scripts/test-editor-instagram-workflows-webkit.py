@@ -65,6 +65,7 @@ with sync_playwright() as pw:
         page.locator('#new-project').click()
         page.locator('[data-content-type="episode"]').click()
         page.locator('[data-template="carousel"]').click()
+        page.locator('#episode-template-form button[type="submit"]').click()
         page.locator('#preview-export').evaluate('(b)=>b.click()')
         page.locator('#export-preview-meta').click()
         page.locator('[data-publish-channel="instagram"]').click()

@@ -79,6 +79,7 @@ def check(browser, options, label):
     if page.locator('[data-content-type="episode"]').is_visible():
         page.locator('[data-content-type="episode"]').click()
     page.locator('[data-template="carousel"]').click()
+    page.locator('#episode-template-form button[type="submit"]').click()
 
     tap("#toggle-draw")
     mode(False)

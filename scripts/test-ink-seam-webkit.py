@@ -43,6 +43,7 @@ with sync_playwright() as playwright:
         page.locator('#new-project').click()
         page.locator('[data-content-type=episode]').click()
         page.locator('[data-template=blank]').click()
+        page.locator('#episode-template-form button[type="submit"]').click()
         page.locator('#toggle-draw').click()
         button = page.locator('#draw-seam-mode')
         expect(button).to_have_attribute('aria-pressed', 'false')

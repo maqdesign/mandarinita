@@ -31,6 +31,7 @@ def exercise(browser,width,height):
     page.locator('#new-project').click()
     page.locator('[data-content-type=episode]').click()
     page.locator('[data-template=blank]').click()
+    page.locator('#episode-template-form button[type="submit"]').click()
     if not page.locator('#asset-search').is_visible():page.locator('#mobile-library').click()
     query=page.locator('#asset-search')
     query.fill('mando sentado')

@@ -42,6 +42,7 @@ def exercise(browser, width, height):
     page.locator('#new-project').click()
     page.locator('[data-content-type=episode]').click()
     page.locator('[data-template=blank]').click()
+    page.locator('#episode-template-form button[type="submit"]').click()
     if not page.locator('#asset-search').is_visible():
         page.locator('#mobile-library').click()
     page.get_by_role('button', name='Personajes', exact=True).click()

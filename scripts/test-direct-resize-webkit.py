@@ -41,6 +41,7 @@ def exercise(browser,label,options):
     if page.locator('[data-content-type="episode"]').is_visible():
         page.locator('[data-content-type="episode"]').click()
     page.locator('[data-template="carousel"]').click()
+    page.locator('#episode-template-form button[type="submit"]').click()
     board=page.locator('.artboard-canvas[data-panel-index="0"]')
     def selected():
         return board.locator(':scope > .placed.selected')

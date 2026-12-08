@@ -36,6 +36,7 @@ def exercise(browser, w, h):
     p.locator("#new-project").click()
     p.locator('[data-content-type="episode"]').click()
     p.locator('[data-template="blank"]').click()
+    p.locator('#episode-template-form button[type="submit"]').click()
     p.locator("#project-title").fill("Fixture de composición")
     find = p.locator("#asset-search")
     if not find.is_visible(): p.locator("#mobile-library").click()

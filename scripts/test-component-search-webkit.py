@@ -37,6 +37,7 @@ with sync_playwright() as pw:
         if page.locator('[data-content-type="episode"]').is_visible():
             page.locator('[data-content-type="episode"]').click()
         page.locator('[data-template="carousel"]').click()
+        page.locator('#episode-template-form button[type="submit"]').click()
         shelf = page.locator('#components-panel')
         search = shelf.locator('#asset-search')
         if not search.is_visible():

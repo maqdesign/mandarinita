@@ -6,11 +6,11 @@
   <meta name="theme-color" content="#fffaf3">
   <title>Taller Mandarinita · Editor de episodios</title>
   <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
-  <link rel="stylesheet" href="editor.css?v=20261204-taller-viewport-1">
+  <link rel="stylesheet" href="editor.css?v=20261208-plantillas-vineta">
   <script defer src="editor-instagram-schedule.js?v=1"></script>
   <script defer src="editor-instagram-import.js?v=2"></script>
   <script defer src="editor-instagram-publisher.js?v=production-4"></script>
-  <script defer src="editor.js?v=20261204-taller-viewport-1"></script>
+  <script defer src="editor.js?v=20261208-plantillas-vineta"></script>
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -113,7 +113,7 @@
             <details id="view-settings" class="view-settings">
               <summary><span>Formato</span></summary>
               <div class="view-settings-panel">
-                <label>Formato del lienzo<select id="export-preset"><option value="web">Web · 3:2</option><option value="square">Instagram · 1:1</option><option value="portrait">Instagram · 4:5</option></select></label>
+                <label>Formato del lienzo<select id="export-preset"><option value="web">Web · 3:2</option><option value="square">Instagram · 1:1</option><option value="portrait">Instagram · 4:5</option><option value="story">Historia / Estado · 9:16</option><option value="landscape">YouTube · 16:9</option></select></label>
                 <label id="episode-export-style">Plantilla de exportación<select id="export-style"><option value="classic">Firma · marco clásico</option><option value="cream">Firma · marco crema</option><option value="footer">Firma · pie limpio</option><option value="bleed" selected>Continuidad · firma en cada viñeta</option></select></label>
                 <div class="view-settings-controls"><button id="toggle-grid" type="button" aria-pressed="true">Guías</button><button id="zoom-out" type="button" aria-label="Alejar"></button><span id="zoom-label">100%</span><button id="zoom-in" type="button" aria-label="Acercar"></button><button id="fit" type="button" title="Ajustar al lienzo">Ajustar</button></div>
               </div>
@@ -153,7 +153,30 @@
       </aside>
     </main>
   </section>
-  <dialog id="template-dialog" class="template-dialog"><form method="dialog"><button class="close" aria-label="Cerrar"><span class="ui-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></span></button></form><span class="eyebrow">EMPEZAR UN EPISODIO</span><h2>Elige una plantilla</h2><p>Podrás cambiar el formato y el número de viñetas más adelante.</p><div class="template-grid"><button type="button" class="template-card" data-template="strip"><span class="template-art strip-template"><i></i><i></i><i></i></span><b>Tira breve</b><small>3 viñetas · Web</small></button><button type="button" class="template-card" data-template="carousel"><span class="template-art carousel-template"><i></i><i></i><i></i><i></i></span><b>Carrusel</b><small>4 viñetas · Instagram vertical</small></button><button type="button" class="template-card" data-template="square"><span class="template-art square-template"><i></i><i></i><i></i><i></i></span><b>Página cuadrada</b><small>4 viñetas · Instagram cuadrado</small></button><button type="button" class="template-card" data-template="blank"><span class="template-art blank-template"><i></i><i></i></span><b>En blanco</b><small>2 viñetas · Web</small></button></div></dialog>
+  <dialog id="template-dialog" class="template-dialog episode-template-dialog" aria-labelledby="episode-template-title">
+    <button class="close episode-template-close" type="submit" form="episode-template-dismiss" aria-label="Cerrar"><span class="ui-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></span></button>
+    <form id="episode-template-dismiss" method="dialog"></form>
+    <h2 id="episode-template-title">Nuevo episodio</h2>
+    <form id="episode-template-form">
+      <fieldset class="episode-template-choices">
+        <legend>Plantilla</legend>
+        <label class="episode-template-choice"><input type="radio" name="template" value="carousel" data-template="carousel" checked><span class="episode-template-glyph episode-template-glyph--carousel" aria-hidden="true"><i></i><i></i><i></i></span><span><strong>Carrusel de Instagram</strong><small>Recomendado · 4:5</small></span></label>
+        <label class="episode-template-choice"><input type="radio" name="template" value="story" data-template="story"><span class="episode-template-glyph episode-template-glyph--story" aria-hidden="true"><i></i></span><span><strong>Historia / Estado</strong><small>Instagram o WhatsApp · 9:16</small></span></label>
+        <label class="episode-template-choice"><input type="radio" name="template" value="strip" data-template="strip"><span class="episode-template-glyph episode-template-glyph--strip" aria-hidden="true"><i></i><i></i><i></i></span><span><strong>Tira breve</strong><small>Web · 3:2</small></span></label>
+        <label class="episode-template-choice"><input type="radio" name="template" value="youtube" data-template="youtube"><span class="episode-template-glyph episode-template-glyph--youtube" aria-hidden="true"><i></i></span><span><strong>Escena para YouTube</strong><small>Imagen fija · 16:9</small></span></label>
+        <label class="episode-template-choice"><input type="radio" name="template" value="square" data-template="square"><span class="episode-template-glyph episode-template-glyph--square" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span><strong>Página cuadrada</strong><small>Instagram · 1:1</small></span></label>
+        <label class="episode-template-choice"><input type="radio" name="template" value="blank" data-template="blank"><span class="episode-template-glyph episode-template-glyph--blank" aria-hidden="true"><i></i></span><span><strong>En blanco</strong><small>Sin composición · 3:2</small></span></label>
+      </fieldset>
+      <div class="episode-template-settings">
+        <label>Formato<select id="episode-template-format" name="format"><option value="portrait" selected>Instagram · 4:5</option><option value="story">Historia / Estado · 9:16</option><option value="web">Web · 3:2</option><option value="landscape">YouTube · 16:9</option><option value="square">Instagram · 1:1</option></select></label>
+        <label>Viñetas<input id="episode-template-count" name="count" type="number" value="4" min="1" max="20" step="1" inputmode="numeric" required></label>
+      </div>
+      <footer class="episode-template-footer">
+        <output id="episode-template-size" for="episode-template-format" aria-label="Tamaño de exportación">1080 × 1350 px</output>
+        <button class="primary" type="submit">Crear borrador</button>
+      </footer>
+    </form>
+  </dialog>
   <dialog id="new-content-dialog" class="template-dialog"><form method="dialog"><button class="close" aria-label="Cerrar"><span class="ui-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></span></button></form><span class="eyebrow">CENTRO DE CONTENIDO</span><h2>¿Qué quieres crear?</h2><p>Todo empieza como borrador local y requiere revisión antes de llegar al sitio.</p><div class="template-grid content-type-grid"><button type="button" class="template-card content-type-card" data-content-type="episode"><span class="template-art strip-template"><i></i><i></i><i></i></span><b>Episodio</b><small>Una historia con varias viñetas y orden de lectura</small></button><button type="button" class="template-card content-type-card" data-content-type="copy"><span class="template-art blank-template"><i></i></span><b>Texto o copy</b><small>Titulares, descripciones y llamadas a la acción</small></button><button type="button" class="template-card content-type-card" data-content-type="banner"><span class="template-art carousel-template"><i></i><i></i></span><b>Banner</b><small>Composición para una promoción o portada</small></button><button type="button" class="template-card content-type-card" data-content-type="section"><span class="template-art square-template"><i></i><i></i><i></i><i></i></span><b>Sección web</b><small>Un bloque visual editable para revisar</small></button><button type="button" class="template-card content-type-card" data-content-type="design"><span class="template-art square-template"><i></i><i></i><i></i></span><b>Diseño gráfico</b><small>Posts, frases y anuncios editables</small></button><button type="button" class="template-card content-type-card" data-content-type="mockup"><span class="product-sample" data-product="shirt" aria-hidden="true"></span><b>Producto impreso</b><small>Prueba un diseño en camiseta, tote o taza</small></button></div></dialog>
   <dialog id="design-template-dialog" class="template-dialog design-template-dialog" aria-labelledby="design-template-title">
     <form method="dialog"><button class="close" aria-label="Cerrar"><span class="ui-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></span></button></form>

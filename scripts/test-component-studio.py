@@ -29,6 +29,7 @@ with sync_playwright() as pw:
    page.locator('#new-project').click()
    if page.locator('[data-content-type="episode"]').is_visible():page.locator('[data-content-type="episode"]').click()
    page.locator('[data-template="carousel"]').click()
+   page.locator('#episode-template-form button[type="submit"]').click()
    page.locator('#project-title').fill(title)
   studio=page.locator('#open-component-studio')
   def open_studio():

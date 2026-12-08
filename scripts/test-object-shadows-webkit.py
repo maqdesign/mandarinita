@@ -160,6 +160,7 @@ def exercise(browser, width, height):
         page.locator('#new-project').click()
         page.locator('[data-content-type="episode"]').click()
         page.locator('[data-template="carousel"]').click()
+        page.locator('#episode-template-form button[type="submit"]').click()
         page.locator('#toggle-draw').evaluate('(e)=>e.click()')
         page.evaluate('''selector=>{
           const layer=document.querySelector(selector), box=layer.getBoundingClientRect();

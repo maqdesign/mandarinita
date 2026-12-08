@@ -8,7 +8,17 @@
   const FORMAT = {
     web: { width: 1200, height: 800, logicalHeight: 400, label: 'Web 3:2' },
     square: { width: 1080, height: 1080, logicalHeight: 600, label: 'Instagram 1:1' },
-    portrait: { width: 1080, height: 1350, logicalHeight: 750, label: 'Instagram 4:5' }
+    portrait: { width: 1080, height: 1350, logicalHeight: 750, label: 'Instagram 4:5' },
+    story: { width: 1080, height: 1920, logicalHeight: LOGICAL_WIDTH * 16 / 9, label: 'Historia / Estado 9:16' },
+    landscape: { width: 1920, height: 1080, logicalHeight: LOGICAL_WIDTH * 9 / 16, label: 'YouTube 16:9' }
+  };
+  const EPISODE_TEMPLATES = {
+    carousel: { format: 'portrait', panels: 4 },
+    strip: { format: 'web', panels: 3 },
+    square: { format: 'square', panels: 4 },
+    story: { format: 'story', panels: 1 },
+    youtube: { format: 'landscape', panels: 1 },
+    blank: { format: 'web', panels: 2 }
   };
   // Dark contour stroke used in the official assets/mandarinita-logo.svg isotipo.
   const ISOTYPE_INK = '#55504D';
@@ -816,6 +826,7 @@
   let lastHomeSection = 'drafts';
   function showHome() {
     settleInk();
+    if (panelFocusActive()) setPanelFocus(false, { refresh: false });
     $('#editor-view').hidden = true; $('#project-home').hidden = false; renderProjectList(); showHomeSection(lastHomeSection);
   }
   function showEditor() {
@@ -1043,15 +1054,26 @@
   function newProject() {
     $('#new-content-dialog').showModal();
   }
-  function createProjectFromTemplate(key) {
-    const templates = { strip: { format:'web', panels:3 }, carousel: { format:'portrait', panels:4 }, square: { format:'square', panels:4 }, blank: { format:'web', panels:2 } };
-    const template = templates[key] || templates.blank; state = makeProject('Episodio nuevo','episode'); state.format = template.format; state.pageHeight = FORMAT[template.format].logicalHeight;
-    state.panels = Array.from({length:template.panels},() => ({id:id(),items:[]})); undoStack = []; redoStack = [];
+  function updateEpisodeTemplateSummary() {
+    const format = FORMAT[$('#episode-template-format').value];
+    $('#episode-template-size').textContent = format ? `${format.width} × ${format.height} px` : '';
+  }
+  function createProjectFromTemplate({ format, count }) {
+    state = makeProject('Episodio nuevo', 'episode');
+    state.format = format;
+    state.pageHeight = FORMAT[format].logicalHeight;
+    state.panels = Array.from({length:count}, () => ({id:id(),items:[]}));
+    undoStack = []; redoStack = [];
     try { saveProject(); showEditor(); } catch { showEditor(); toast('Este navegador no permitió guardar automáticamente. Descarga el .mandarinita.'); }
   }
   let pendingDesignType = 'design', changingMockup = false;
   function createContentDraft(type) {
-    if(type==='episode'){ $('#template-dialog').showModal(); return; }
+    if(type==='episode'){
+      $('#episode-template-form').reset();
+      updateEpisodeTemplateSummary();
+      $('#template-dialog').showModal();
+      return;
+    }
     if(type==='design'||type==='mockup') { changingMockup=false;pendingDesignType=type; describeDesignPicker(type==='mockup'); $$('.product-template-choice').forEach(button=>button.hidden=type!=='mockup'); $$('.design-template-card:not(.product-template-choice)').forEach(button=>button.hidden=type==='mockup'); $('#design-template-dialog').showModal(); return; }
     const presets={copy:{title:'Texto o copy nuevo',label:'Escribe el texto o copy aquí…'},banner:{title:'Banner nuevo',label:'Escribe el titular del banner…'},section:{title:'Sección web nueva',label:'Escribe el título de la sección…'}};
     const preset=presets[type]||presets.copy; state=makeProject(preset.title,type); state.panels=[{id:id(),items:[]}]; undoStack=[];redoStack=[];
@@ -1577,10 +1599,43 @@
       if (action === 'delete') { snapshot(); currentPanel().items = currentPanel().items.filter(entry => entry.id !== item.id); state.selected = null; commit(); }
     });
   }
+  function panelFocusActive() {
+    return $('#app-shell').classList.contains('single-panel-mode');
+  }
+  function setPanelFocus(active, { refresh = true } = {}) {
+    if (active === panelFocusActive()) return;
+    settleInk();
+    const shell=$('#app-shell'), view=$('#editor-view'), button=$('#focus-mode');
+    const viewport=$('#stage-wrap');
+    if(active){
+      setPanelFocus.overview={ left:viewport.scrollLeft, top:viewport.scrollTop };
+    }
+    shell.classList.toggle('single-panel-mode',active);
+    shell.classList.toggle('focus-mode',active);
+    // Use viewport fullscreen rather than the optional native API, which is not available
+    // for ordinary elements on iPhone Safari. Dialogs keep their normal top-layer behavior.
+    view.classList.toggle('panel-fullscreen',active);
+    button.setAttribute('aria-pressed',String(active));
+    const label=active?'Volver a la tira':'Viñeta única';
+    button.innerHTML=`${svgIcon(active?'minimize':'maximize')}<span class="button-label">${label}</span>`;
+    button.title=active?'Volver a ver todas las viñetas':'Ver viñeta única a pantalla completa';
+    button.setAttribute('aria-label',button.title);
+    refreshSeamControl();
+    if(!refresh)return;
+    render();
+    if(!active && setPanelFocus.overview){
+      const {left,top}=setPanelFocus.overview;
+      viewport.scrollLeft=left;viewport.scrollTop=top;
+      setPanelFocus.overview=null;
+    }else{
+      viewport.scrollLeft=0;viewport.scrollTop=0;
+    }
+    button.focus({preventScroll:true});
+  }
   function episodeFitScale(stage, viewport, drawingMode) {
     const availableWidth = Math.max(280, viewport?.clientWidth || stage.parentElement.clientWidth || window.innerWidth - 32);
     const availableHeight = Math.max(220, viewport?.clientHeight || window.innerHeight - 250);
-    const singlePanelView = $('#app-shell').classList.contains('single-panel-mode');
+    const singlePanelView = panelFocusActive();
     const targetWidth = availableWidth * (availableWidth < 640 && drawingMode ? singlePanelView ? .78 : .62 : singlePanelView ? .94 : .72);
     return Math.min(1, Math.max(.2, targetWidth / LOGICAL_WIDTH), Math.max(.2, (availableHeight - 86) / state.pageHeight));
   }
@@ -1601,6 +1656,8 @@
     stage.innerHTML = '';
     const drawingMode=$('#toggle-draw').getAttribute('aria-pressed')==='true';
     viewport?.classList.toggle('drawing-active',drawingMode);
+    viewport?.setAttribute('aria-label',panelFocusActive()?'Viñeta en pantalla completa. El dibujo fuera del borde no se publica.':'Viñetas en tira horizontal');
+    $('#draw-seam-mode').hidden=panelFocusActive();
     showEpisodeScale(stage, episodeFitScale(stage, viewport, drawingMode), state.zoom || 1);
     stage.style.setProperty('--artboard-gap', '0px');
     const drawToolbar=$('#draw-toolbar'), workspaceBar=$('.workspace-bar');
@@ -1617,6 +1674,7 @@
     renderPanels();
     const panelLayers=[];
     const syncContinuationCopies=(item,sourcePanelIndex,original,refreshContent=false)=>{
+      if(item.isolatedInk)return;
       state.panels.forEach((_,targetIndex)=>{
         if(targetIndex===sourcePanelIndex)return;
         const target=panelLayers[targetIndex];if(!target)return;
@@ -1648,7 +1706,7 @@
       boardCanvas.style.width = `${LOGICAL_WIDTH}px`; boardCanvas.style.height = `${state.pageHeight}px`; boardCanvas.style.transform = 'scale(var(--artboard-scale))';
       boardCanvas.classList.toggle('grid-off', !state.grid); boardCanvas.classList.toggle('draw-active', $('#toggle-draw').getAttribute('aria-pressed') === 'true');
       boardCanvas.classList.toggle('eraser-active', brushMode === 'eraser' && drawingMode);
-      boardCanvas.title='Límite de publicación. Lo que sobresale sigue visible aquí y se recorta al exportar.';
+      boardCanvas.title=panelFocusActive()?'Límite de publicación. Puedes dibujar fuera sin afectar otras viñetas.':'Límite de publicación';
       boardCanvas.addEventListener('pointerdown', beginDrawing);
       boardCanvas.addEventListener('lostpointercapture', cancelDrawing);
       boardCanvas.addEventListener('dragover', event => {
@@ -1682,7 +1740,7 @@
       const sourceElement=panelLayers[sourcePanelIndex]?.canvas.querySelectorAll('.placed');
       if(!sourceElement)return;
       const original=[...sourceElement].find(element=>element.dataset.id===item.id);
-      if(!original)return;
+      if(!original||item.isolatedInk)return;
       panelLayers.forEach((target,index)=>{
         if(!target||index===sourcePanelIndex)return;
         const shift=(sourcePanelIndex-index)*LOGICAL_WIDTH;
@@ -1877,9 +1935,26 @@
       if(focused)$('#p-object-shadow-reach')?.focus({preventScroll:true});
     });
   }
+  function clipIsolatedInk(element,item) {
+    // The element rotates and flips around its center. Transform the artboard corners
+    // back into its border box, so only this ink is clipped (not regular offstage objects).
+    const centerX=item.x+item.w/2,centerY=item.y+item.h/2,angle=(item.rotation||0)*Math.PI/180;
+    const cos=Math.cos(angle),sin=Math.sin(angle),flipX=item.flipX?-1:1,flipY=item.flipY?-1:1;
+    const corners=[[0,0],[LOGICAL_WIDTH,0],[LOGICAL_WIDTH,state.pageHeight],[0,state.pageHeight]];
+    element.style.clipPath='polygon('+corners.map(([x,y])=>{
+      const dx=x-centerX,dy=y-centerY;
+      return `${item.w/2+(dx*cos+dy*sin)*flipX}px ${item.h/2+(-dx*sin+dy*cos)*flipY}px`;
+    }).join(',')+')';
+  }
   function renderItem(item, index, panelIndex, boardCanvas, syncContinuationCopies) {
     const element = document.createElement('div');
-    element.syncContinuations=(refreshContent=true)=>syncContinuationCopies?.(item,panelIndex,element,refreshContent);
+    element.syncContinuations=(refreshContent=true)=>{
+      if(item.isolatedInk){
+        if(!panelFocusActive())clipIsolatedInk(element,item);
+        return;
+      }
+      syncContinuationCopies?.(item,panelIndex,element,refreshContent);
+    };
     element.className = `placed${item.mockupOnly ? ' mockup-only' : ''}${state.selected === item.id && !item.locked ? ' selected' : ''}${item.locked ? ' locked' : ''}${backgroundPickerItemId === item.id ? ' sampling-background' : ''}${item.type === 'bubble' ? ` bubble bubble-${item.kind}${item.tail ? ' has-tail' : ''}` : ''}${item.type === 'drawing' ? ' drawing' : ''}${isFullyOffstage(item) ? ' offstage' : ''}`;
     element.dataset.id = item.id;
     element.style.cssText = `left:${item.x}px;top:${item.y}px;width:${item.w}px;height:${item.h}px;transform:rotate(${item.rotation || 0}deg) scale(${item.flipX ? -1 : 1},${item.flipY ? -1 : 1});--tail-x:${item.tailX ?? 28}%;z-index:${index + 1};`;
@@ -1995,7 +2070,7 @@
           const sourceIndex = source.items.findIndex(entry => entry.id === item.id);
           if (sourceIndex >= 0) {
             source.items.splice(sourceIndex,1);
-            if(item.continuousInk&&targetCanvas){
+            if(item.continuousInk&&!item.isolatedInk&&targetCanvas){
               item.x+=(panelIndex-targetIndex)*LOGICAL_WIDTH;
             }else if(targetCanvas){
               const rect = targetCanvas.getBoundingClientRect(); const scale = canvasScale(targetCanvas);
@@ -2014,6 +2089,7 @@
     element.onclick = event => { event.stopPropagation(); if (item.locked) return; if (state.active !== panelIndex) setActivePanel(panelIndex, true); selectItem(item.id); };
     if ($('#toggle-draw').getAttribute('aria-pressed') === 'true') element.style.pointerEvents = 'none';
     boardCanvas.append(element);
+    if(item.isolatedInk&&!panelFocusActive())clipIsolatedInk(element,item);
     updateObjectShadow(element,item);
   }
   function attachResize(handle, element, item, boardCanvas, panelIndex,axis,syncContinuationCopies) {
@@ -3859,7 +3935,7 @@
     state?.panels.forEach((panel,owner)=>{
       const shift=(panelIndex-owner)*LOGICAL_WIDTH;
       for(const item of [...panel.items].reverse()){
-        if(item.type!=='drawing'||item.locked||item.hidden||!item.strokes?.length||(shift&&!item.continuousInk))continue;
+        if(item.type!=='drawing'||item.locked||item.hidden||!item.strokes?.length||(shift&&(!item.continuousInk||item.isolatedInk||panelFocusActive())))continue;
         const local=projectPointToInk(item,{...point,x:point.x+shift});
         const frame=inkGeometry(item);
         if(local.x<frame.x||local.y<frame.y||local.x>frame.x+frame.w||local.y>frame.y+frame.h)continue;
@@ -3881,10 +3957,12 @@
     const canvasId='#component-studio-canvas,#stage .artboard-canvas.draw-active';
     const visibleCanvas=canvas=>canvas?.isConnected && Boolean(canvas.getClientRects().length) &&
       (canvas.id!=='component-studio-canvas'||Boolean(componentDraft&&$('#component-studio-dialog').open));
+    const canvasAt=target=>target.closest?.(canvasId) ||
+      (panelFocusActive()&&target.closest?.('#stage-wrap') ? activeCanvas() : null);
     window.addEventListener('pointerdown',event=>{
       if(contact&&contact.id!==event.pointerId){contact=null;return;}
       if(brushMode!=='bucket'||event.isPrimary===false||!canStartInk(event))return;
-      const canvas=event.target.closest?.(canvasId);
+      const canvas=canvasAt(event.target);
       if(!visibleCanvas(canvas))return;
       contact={id:event.pointerId,canvas,x:event.clientX,y:event.clientY,layerId:componentLayerId,projectId:state?.projectId};
     },true);
@@ -3894,7 +3972,7 @@
     window.addEventListener('pointerup',event=>{
       if(!contact||event.pointerId!==contact.id)return;
       const {canvas,layerId,projectId}=contact;
-      const valid=brushMode==='bucket'&&!moved(event)&&event.target.closest?.(canvasId)===canvas&&visibleCanvas(canvas)&&
+      const valid=brushMode==='bucket'&&!moved(event)&&canvasAt(event.target)===canvas&&visibleCanvas(canvas)&&
         projectId===state?.projectId&&(canvas.id!=='component-studio-canvas'||layerId===componentLayerId);
       contact=null;
       if(valid)paintBucketTap(canvas,event);
@@ -3916,16 +3994,16 @@
     button.innerHTML = svgIcon(continuousDraw ? 'joinedPanels' : 'columns') + `<span aria-hidden="true">${continuousDraw ? 'Continuo' : 'Separado'}</span>`;
   }
   const STAGE_TAP_DRIFT = 9;
-  function beginDrawing(event) {
+  function beginDrawing(event, board = event.currentTarget) {
     if (brushMode==='bucket'||$('#toggle-draw').getAttribute('aria-pressed') !== 'true' || pinchZoom || !event.isPrimary || !canStartInk(event)) return;
     $('#stage-wrap').focus({preventScroll:true});
-    const panelIndex = Number(event.currentTarget.dataset.panelIndex), pending=erasing||drawing;
+    const panelIndex = Number(board.dataset.panelIndex), pending=erasing||drawing;
     if(pending){
       if(event.pointerType!=='pen'||event.timeStamp<=pending.lastTime)return;
       // Recover an orphaned stroke instead of refusing every later contact.
       settleInk();
     }
-    const target=event.currentTarget.isConnected ? event.currentTarget : $('#stage .artboard-canvas[data-panel-index="'+panelIndex+'"]');
+    const target=board.isConnected ? board : $('#stage .artboard-canvas[data-panel-index="'+panelIndex+'"]');
     if(!target)return;
     event.preventDefault();event.stopPropagation();
     if (state.active !== panelIndex) setActivePanel(panelIndex,true,false);
@@ -3938,7 +4016,8 @@
       return;
     }
     const first = pointOnCanvas(event,target);
-    drawing = { ...session, continuous:continuousDraw, segments:new Map([[panelIndex,{canvas:target,points:[first]}]]), color:selectedColor, size:tipSizes[brushMode], brush:brushMode, panelIndex, objectId:drawingObjectId, lastClient:{...first,x:event.clientX,y:event.clientY} };
+    const isolated=panelFocusActive();
+    drawing = { ...session, isolated, continuous:!isolated&&continuousDraw, segments:new Map([[panelIndex,{canvas:target,points:[first]}]]), color:selectedColor, size:tipSizes[brushMode], brush:brushMode, panelIndex, objectId:drawingObjectId, lastClient:{...first,x:event.clientX,y:event.clientY} };
     captureInkPointer(drawing);
     scheduleInkPreview();
   }
@@ -3946,7 +4025,7 @@
     if (!erasing) return;
     const {panelIndex,radius,mode,lastPoint}=erasing;
     const targets=state.panels.flatMap((panel,anchorIndex)=>panel.items
-      .filter(item=>item.type==='drawing'&&!item.locked&&!item.hidden&&(anchorIndex===panelIndex||item.continuousInk))
+      .filter(item=>item.type==='drawing'&&!item.locked&&!item.hidden&&(anchorIndex===panelIndex||(!panelFocusActive()&&item.continuousInk&&!item.isolatedInk)))
       .map(item=>({item,anchorIndex,items:panel.items})));
     inkSweep(lastPoint,point,radius,cursor=>{
       for(const {item,anchorIndex,items} of targets){
@@ -4047,6 +4126,15 @@
       const distance = board => Math.min(Math.abs(to.x-board.rect.left),Math.abs(to.x-board.rect.right));
       return !best || distance(entry) < distance(best) ? entry : best;
     }, null);
+    if (drawing.isolated && boards.length) {
+      const board=boards.find(entry=>entry.index===drawing.panelIndex);
+      if(board){
+        const scale=board.rect.width/LOGICAL_WIDTH;
+        appendDrawingPoint(board.index,board.canvas,{...to,x:(to.x-board.rect.left)/scale,y:(to.y-board.rect.top)/scale});
+      }
+      drawing.lastClient=to;
+      return;
+    }
     if (drawing.continuous && boards.length) {
       const board = boards.find(entry=>to.x>=entry.rect.left&&to.x<=entry.rect.right) || nearest();
       const scale = board.rect.width / LOGICAL_WIDTH;
@@ -4092,7 +4180,7 @@
     for(const segment of drawing.segments.values()){
       if (!segment.preview) {
         const svg = document.createElementNS('http://www.w3.org/2000/svg','svg'); svg.classList.add('temporary-stroke'); svg.setAttribute('viewBox',`0 0 ${LOGICAL_WIDTH} ${state.pageHeight}`);
-        if(drawing.continuous)svg.style.overflow='visible';
+        if(drawing.continuous||drawing.isolated)svg.style.overflow='visible';
         segment.canvas.append(svg);segment.preview=svg;
       }
       segment.liveInk=updateLiveInk(segment.preview,freshInk(drawing.brush,drawing.color,drawing.size,segment.points),segment.liveInk);
@@ -4128,7 +4216,12 @@
     for(const {panelIndex,stroke} of strokes){
       const panel=state.panels[panelIndex];
       const grouped=current.objectId && panel.items.find(entry=>entry.id===current.objectId&&entry.type==='drawing');
-      let item=grouped && !grouped.locked && !grouped.hidden && Array.isArray(grouped.strokes) ? grouped : null;
+      const compatibleLayer=grouped&&(!grouped.strokes?.length||(current.isolated?grouped.isolatedInk:!current.continuous||!grouped.isolatedInk));
+      let item=compatibleLayer && !grouped.locked && !grouped.hidden && Array.isArray(grouped.strokes) ? grouped : null;
+      if(current.isolated&&item&&!item.isolatedInk){
+        item.isolatedInk=true;
+        item.continuousInk=true;
+      }
       if(item){
         if(current.continuous && !item.continuousInk){
           item.continuousInk=true;
@@ -4143,7 +4236,9 @@
         updateDrawingBounds(item);
       }else{
         item={id:id(),type:'drawing',name:current.objectId?'Dibujo':current.continuous?'Trazo continuo':'Trazo',x:0,y:0,w:1,h:1,path:'',strokes:[stroke],color:stroke.color,strokeWidth:stroke.strokeWidth,fillEnabled:false,fillColor:'#F87209',locked:false,rotation:0};
-        if(current.continuous)item.continuousInk=true;
+        if(current.continuous||current.isolated)item.continuousInk=true;
+        // Keep the real bounds for margin ink while preventing inter-panel copies.
+        if(current.isolated)item.isolatedInk=true;
         updateDrawingBounds(item);
         panel.items.push(item);
         if(current.objectId && panelIndex===current.panelIndex) drawingObjectId=item.id;
@@ -4199,6 +4294,7 @@
     const exportItems=[];
     project.panels.forEach((sourcePanel,sourcePanelIndex)=>(sourcePanel.items || []).forEach((item,layerIndex)=>{
       if(!item || (thumbnail||artwork)&&(item.hidden||item.visible===false) || artwork&&item.mockupOnly)return;
+      if(item.isolatedInk&&sourcePanelIndex!==panelIndex)return;
       const panelX=item.x+(sourcePanelIndex-panelIndex)*LOGICAL_WIDTH;
       const reach=panelLayerReach(item)+(item.blur||0)*2;
       const centerX=panelX+item.w/2;
@@ -4207,7 +4303,11 @@
     }));
     exportItems.sort((a,b)=>a.sourcePanelIndex-b.sourcePanelIndex||a.layerIndex-b.layerIndex);
     for (const {item,panelX} of exportItems) {
-      ctx.save(); ctx.translate(offsetX + (panelX + item.w / 2) * scale, offsetY + (item.y + item.h / 2) * scale); ctx.rotate((item.rotation || 0) * Math.PI / 180); ctx.scale(item.flipX ? -1 : 1, item.flipY ? -1 : 1); ctx.scale(scale, scale);
+      ctx.save();
+      if(item.isolatedInk){
+        ctx.beginPath();ctx.rect(offsetX,offsetY,LOGICAL_WIDTH*scale,logicalHeight*scale);ctx.clip();
+      }
+      ctx.translate(offsetX + (panelX + item.w / 2) * scale, offsetY + (item.y + item.h / 2) * scale); ctx.rotate((item.rotation || 0) * Math.PI / 180); ctx.scale(item.flipX ? -1 : 1, item.flipY ? -1 : 1); ctx.scale(scale, scale);
       if (item.type === 'image') {
         if (thumbnail) {
           // Gallery must not trigger requests to an imported third-party image host.
@@ -4406,8 +4506,9 @@
         const frame=inkGeometry(item);
         const paths=inkPathMarkup(strokes.flatMap(stroke=>paintInk({...stroke,color:stroke.color||item.color},frame.x,frame.y,item.fillEnabled?(item.fillColor||stroke.fillColor||'#F87209'):'none')));
         const scale=item.continuousInk?` scale(${item.w/frame.w} ${item.h/frame.h})`:'';
-        if(objectShadowMode(item)!=='none')content.push(await objectShadowSvg(item));
-        content.push(`<g transform="${transform}${scale}">${paths}</g>`);
+        const shadow=objectShadowMode(item)!=='none'?await objectShadowSvg(item):'';
+        const drawingMarkup=`${shadow}<g transform="${transform}${scale}">${paths}</g>`;
+        content.push(item.isolatedInk?`<g clip-path="url(#isolated-ink-clip)">${drawingMarkup}</g>`:drawingMarkup);
       } else if(item.type==='text'||item.type==='bubble'){
         const isBubble=item.type==='bubble',metrics=isBubble?bubbleTypography(item):null;
         const size=metrics?.size||item.fontSize||28,font=item.fontFamily||'Fredoka',align=item.align||'center',anchor=align==='left'?'start':align==='right'?'end':'middle';
@@ -4428,7 +4529,7 @@
         content.push(`<g transform="${transform}">${shape}<text text-anchor="${anchor}" font-family="'${svgEscape(family)}',sans-serif" font-size="${size}" font-weight="${weight}" fill="${svgEscape(color)}" ${effect}>${curved}</text></g>`);
       }
     }
-    const svg=`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${printSize?`${printSize.widthMm}mm`:LOGICAL_WIDTH*2}" height="${printSize?`${printSize.heightMm}mm`:state.pageHeight*2}" viewBox="0 0 ${LOGICAL_WIDTH} ${state.pageHeight}"><defs><filter id="text-shadow" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="2" dy="3" stdDeviation="1" flood-opacity=".25"/></filter></defs><style>${fontFaces.join('')}</style>${printSize?`<clipPath id="print-artboard-clip"><rect width="${LOGICAL_WIDTH}" height="${state.pageHeight}"/></clipPath><g clip-path="url(#print-artboard-clip)">${content.join('')}</g>`:content.join('')}</svg>`;
+    const svg=`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${printSize?`${printSize.widthMm}mm`:LOGICAL_WIDTH*2}" height="${printSize?`${printSize.heightMm}mm`:state.pageHeight*2}" viewBox="0 0 ${LOGICAL_WIDTH} ${state.pageHeight}"><defs><clipPath id="isolated-ink-clip"><rect width="${LOGICAL_WIDTH}" height="${state.pageHeight}"/></clipPath><filter id="text-shadow" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="2" dy="3" stdDeviation="1" flood-opacity=".25"/></filter></defs><style>${fontFaces.join('')}</style>${printSize?`<clipPath id="print-artboard-clip"><rect width="${LOGICAL_WIDTH}" height="${state.pageHeight}"/></clipPath><g clip-path="url(#print-artboard-clip)">${content.join('')}</g>`:content.join('')}</svg>`;
     return svg;
   }
   async function exportPanelSvg() {
@@ -5825,7 +5926,24 @@
     $('#print-png').onclick=()=>savePrintArtwork('png');
     $('#print-svg').onclick=()=>savePrintArtwork('svg');
     $('#export-vector').onclick=()=>exportPanelSvg();
-    $$('#template-dialog .template-card').forEach(button => button.onclick = () => { $('#template-dialog').close(); createProjectFromTemplate(button.dataset.template); });
+    const episodeTemplateForm = $('#episode-template-form');
+    episodeTemplateForm.addEventListener('change', event => {
+      if (event.target.name === 'template') {
+        const template = EPISODE_TEMPLATES[event.target.value];
+        if (!template) return;
+        $('#episode-template-format').value = template.format;
+        $('#episode-template-count').value = template.panels;
+      }
+      updateEpisodeTemplateSummary();
+    });
+    episodeTemplateForm.addEventListener('submit', event => {
+      event.preventDefault();
+      const format = $('#episode-template-format').value;
+      const count = $('#episode-template-count').valueAsNumber;
+      if (!Object.hasOwn(FORMAT, format) || !Number.isInteger(count) || count < 1 || count > 20) return;
+      $('#template-dialog').close();
+      createProjectFromTemplate({ format, count });
+    });
     $('#import-project').onclick = () => $('#project-file').click();
     $('#project-file').onchange = event => importProjectFile(event.target.files[0]);
     $('#back-home').onclick = showHome;
@@ -5904,7 +6022,8 @@
     window.addEventListener('blur', settleInk);
     window.addEventListener('scroll',()=>{inkLayoutRevision++;},{capture:true,passive:true});
     const layerControl = target => target.closest?.('.move-handle,.resize-handle');
-    installInkTouchGuard(viewport,event=>Boolean(event.target.closest?.('.artboard-canvas.draw-active'))&&!layerControl(event.target));
+    const stageInkTarget=target=>Boolean(target.closest?.('.artboard-canvas,.panel-fullscreen .stage-wrap'));
+    installInkTouchGuard(viewport,event=>viewport.classList.contains('drawing-active')&&stageInkTarget(event.target)&&!layerControl(event.target));
     let resizeFrame = 0;
     window.addEventListener('resize', () => { if (!state) return; cancelAnimationFrame(resizeFrame); resizeFrame=requestAnimationFrame(() => { settleInk(); render(); }); });
     viewport.addEventListener('wheel', event => {
@@ -5938,7 +6057,7 @@
         takeOverFingerInk();
         return;
       }
-      if(event.pointerType!=='touch'||!tapMode()||(!stageTap&&(layerControl(event.target)||!event.target.closest?.('.artboard-canvas'))))return;
+      if(event.pointerType!=='touch'||!tapMode()||(!stageTap&&(layerControl(event.target)||!stageInkTarget(event.target))))return;
       stageTap ||= {contacts:new Map(),started:event.timeStamp,peak:0,total:0,moved:false,invalid:false,projectId:state.projectId};
       if(pencilActive())stageTap.invalid=true;
       if(stageTap.contacts.has(event.pointerId))return;
@@ -5973,8 +6092,13 @@
     window.addEventListener('pointerup',endTouch,true);
     window.addEventListener('pointercancel',endTouch,true);
     viewport.addEventListener('pointerdown', event => {
+      if(!panelFocusActive() || event.target.closest('.artboard-canvas,button,input,textarea'))return;
+      const board=activeCanvas();
+      if(board)beginDrawing(event,board);
+    });
+    viewport.addEventListener('pointerdown', event => {
       const touchPan = event.pointerType === 'touch' && event.isPrimary && !drawWithFinger && !pinchZoom
-        && tapMode() && !layerControl(event.target) && event.target.closest('.artboard-canvas');
+        && tapMode() && !layerControl(event.target) && stageInkTarget(event.target);
       if (stagePan || (event.pointerType === 'touch' && pencilActive())
         || !(touchPan || (event.pointerType === 'mouse' && (event.button === 1 || (event.button === 0 && spacePanning))))) return;
       event.preventDefault(); stagePan = { x:event.clientX, y:event.clientY, left:viewport.scrollLeft, top:viewport.scrollTop, pointerId:event.pointerId, pointerType:event.pointerType };
@@ -6118,17 +6242,7 @@
     };
     $('#mobile-properties').onclick = () => {const drawer=matchMedia('(max-width:1100px)').matches;setInspectorOpen(drawer?!$('#inspector-panel').classList.contains('open'):$('#app-shell').classList.contains('inspector-collapsed'));};
     $('#close-inspector').onclick = () => setInspectorOpen(false);
-    $('#focus-mode').onclick = event => {
-      const active=$('#app-shell').classList.toggle('single-panel-mode');
-      $('#app-shell').classList.toggle('focus-mode',active);
-      event.currentTarget.setAttribute('aria-pressed',String(active));
-      const label=active?'Volver a la tira':'Viñeta única';
-      event.currentTarget.innerHTML=`${svgIcon(active?'minimize':'maximize')}<span class="button-label">${label}</span>`;
-      event.currentTarget.title=active?'Volver a ver todas las viñetas':'Ver viñeta única a pantalla completa';
-      event.currentTarget.setAttribute('aria-label',event.currentTarget.title);
-      render();
-      if(!active)requestAnimationFrame(()=>activeCanvas()?.closest('.artboard-wrap')?.scrollIntoView({behavior:'smooth',block:'nearest',inline:'center'}));
-    };
+    $('#focus-mode').onclick = () => setPanelFocus(!panelFocusActive());
     $('#theme-toggle').onclick = () => {
       const choices = ['system','dark','light']; const current = getThemeChoice(); const next = choices[(choices.indexOf(current) + 1) % choices.length];
       localStorage.setItem('mandarinita-editor-theme', next); applyTheme(next);
@@ -6185,6 +6299,7 @@
       }
       if (event.key === 'Delete' && state?.selected && !['TEXTAREA', 'INPUT'].includes(document.activeElement.tagName)) $('#delete')?.click();
       if (event.key === 'Escape') {
+        if(panelFocusActive()){event.preventDefault();setPanelFocus(false);return;}
         if ($('#library-panel').classList.contains('open') || !$('#app-shell').classList.contains('library-collapsed')) setLibraryOpen(false);
         else $('#library-panel').classList.remove('dragging-from-library');
         if ($('#inspector-panel').classList.contains('open') || !$('#app-shell').classList.contains('inspector-collapsed')) setInspectorOpen(false);

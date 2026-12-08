@@ -49,6 +49,7 @@ def exercise(browser, width, height):
     page.locator('#new-project').click()
     page.locator('[data-content-type=episode]').click()
     page.locator('[data-template=blank]').click()
+    page.locator('#episode-template-form button[type="submit"]').click()
 
     stage = page.locator('#stage-wrap').bounding_box()
     rail = page.locator('.workbench-rail').bounding_box()
