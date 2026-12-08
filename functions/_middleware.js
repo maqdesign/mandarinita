@@ -91,6 +91,20 @@ function unavailablePage(env) {
 export async function onRequest(context) {
   const { request, env, next } = context;
   const url = new URL(request.url);
+  // This preview is for the public visual walkthrough. Do not use the Pages
+  // project's shared production API/database, analytics or private workspace.
+  if (url.hostname.endsWith('.mandarinita-bbb.pages.dev')) {
+    const headers = { 'X-Robots-Tag': 'noindex, nofollow', 'Cache-Control': 'no-store' };
+    if (PRIVATE_EDITOR_PATHS.has(url.pathname) || url.pathname === '/instagram-qa' || !['GET','HEAD'].includes(request.method)) {
+      return new Response('Solo se puede revisar la portada pública en esta vista previa.', { status: 403, headers });
+    }
+    if (url.pathname === '/api/published-episodes') return Response.json({episodes:[],overrides:[]}, { headers });
+    if (url.pathname.startsWith('/api/')) return Response.json({error:'API desactivada en la vista previa.'}, { status: 403, headers });
+    const response = await next();
+    const previewHeaders = new Headers(response.headers);
+    previewHeaders.set('X-Robots-Tag', 'noindex, nofollow');
+    return new Response(response.body, {status:response.status,statusText:response.statusText,headers:previewHeaders});
+  }
   if (!PRIVATE_EDITOR_PATHS.has(url.pathname)) {
     const managed = Boolean(env.MANDARINITA_INBOX && isManagedSectionPage(request));
     let readAsset = next;
