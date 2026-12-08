@@ -1,0 +1,21 @@
+.home-greeting-replay {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 7px 10px;
+  margin: 9px auto 0;
+  color: #f4ede8;
+  font-size: .77rem;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.home-greeting-replay:hover { text-decoration: underline; text-underline-offset: .2em; }
+.home-greeting-replay:focus-visible { outline: 2px solid var(--yellow, #ffdb71); outline-offset: 1px; }
+.home-greeting-replay svg { width: 1em; height: 1em; }
+.home-greeting-replay[hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .home-greeting-replay { display: none !important; }
+}
