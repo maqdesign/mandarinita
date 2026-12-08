@@ -952,3 +952,41 @@ body.hero-only-preview.hero-preview-horizontal .hero[data-featured="episode"] .h
 .reader-stage.is-video #reader-image,
 .reader-stage.is-video .reader-arrow,
 .reader-stage #reader-video[hidden] { display: none !important; }
+
+/* A compact public index: reading stays one tap away; extras have one home. */
+.public-explore{position:relative}
+.public-explore summary{display:flex;align-items:center;gap:6px;min-height:44px;cursor:pointer;list-style:none;font-size:.9rem;font-weight:600}
+.public-explore summary::-webkit-details-marker{display:none}
+.public-explore summary:hover,.public-explore[data-explore-current] summary,.public-explore .public-explore-links a[aria-current=page]{color:var(--orange-text)}
+.public-explore[open] summary svg{transform:rotate(180deg)}
+.public-explore:not([open]) .public-explore-links{display:none}
+.public-explore-links{display:grid;position:absolute;z-index:4;top:100%;left:0;min-width:222px;width:max-content;max-width:calc(100vw - 32px);padding:5px 10px;border:1px solid var(--line);border-radius:10px;background:var(--paper);box-shadow:0 8px 18px #30221b25}
+.main-nav .public-explore-links a{padding:11px 10px;border-radius:5px;min-height:44px;display:flex;align-items:center;color:var(--ink)}
+.main-nav .public-explore-links a:hover{color:var(--orange-text);text-decoration:underline;text-underline-offset:3px}
+.main-nav :is(a,summary):focus-visible,.coloring-page a:focus-visible,.home-coloring-note a:focus-visible{outline:2px solid var(--orange-text);outline-offset:3px}
+@media(max-width:1080px){
+  .public-explore summary{padding:0 2px;border-bottom:1px solid var(--line);justify-content:space-between}
+  .public-explore-links{position:static;width:100%;min-width:0;margin-top:3px;padding:0 0 0 11px;border:0;border-left:2px solid var(--line);border-radius:0;box-shadow:none;background:transparent}
+  .main-nav .public-explore-links a{padding:10px 6px;border-bottom:0}
+}
+@media(max-width:1080px) and (prefers-color-scheme:dark){.site-header .main-nav{background:var(--paper)}}
+.home-coloring-note{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;margin:0 auto;padding-block:clamp(24px,5vw,52px);border-top:1px solid var(--line)}
+.home-coloring-note .eyebrow{margin-block:0 5px}
+.home-coloring-note h2{font-size:clamp(1.8rem,4vw,2.8rem);margin:0}
+.home-coloring-note .text-button{min-height:44px;display:inline-flex;align-items:center}
+.coloring-page{width:min(100%,1100px);margin-inline:auto;padding-block:clamp(38px,8vw,96px)}
+.coloring-intro{max-width:630px;margin-bottom:clamp(22px,4.5vw,46px)}
+.coloring-intro h1{font-size:clamp(2.25rem,7.2vw,5rem);line-height:.98;margin:10px 0 14px}
+.coloring-intro p:last-child,.coloring-sheet-copy>p:not(.eyebrow){color:var(--muted);font-size:clamp(.97rem,2vw,1.12rem);line-height:1.55}
+.coloring-sheet{display:grid;grid-template-columns:minmax(0,365px) minmax(0,1fr);align-items:center;gap:clamp(23px,6vw,78px);padding:clamp(18px,5vw,54px) 0;border-block:1px solid var(--line)}
+.coloring-sheet-preview{margin:0;display:grid;place-items:center;background:#eee5d5;border-radius:7px;padding:clamp(13px,3vw,22px)}
+.coloring-sheet-preview img{width:min(100%,275px);height:auto;border:1px solid #d8cdbd;background:#fff}
+.coloring-sheet-copy h2{font-size:clamp(1.7rem,3.4vw,2.6rem);max-width:16ch;margin:8px 0 12px}
+.coloring-downloads{display:flex;flex-wrap:wrap;align-items:center;gap:5px 20px;margin-top:18px}
+.coloring-downloads a{min-height:46px;display:inline-flex;align-items:center;gap:9px}
+.coloring-downloads svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.coloring-note{margin-top:20px;max-width:65ch;color:var(--muted);font-size:.94rem;line-height:1.55}
+@media(max-width:650px){.coloring-sheet{grid-template-columns:minmax(0,1fr)}.coloring-sheet-preview{max-width:430px}.coloring-sheet-preview img{width:min(72%,240px)}}
+@media(prefers-color-scheme:dark){.coloring-sheet-preview{background:#42352b}}
+body[data-page=coloring]{font-family:"Mandarinita Contact Work Sans","Work Sans",sans-serif}
+.coloring-page :is(h1,h2){font-family:"Mandarinita Contact Fredoka",Fredoka,"Arial Rounded MT Bold",sans-serif}
