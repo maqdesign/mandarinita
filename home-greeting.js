@@ -35,6 +35,9 @@
       || (!replay && (location.hash || window.scrollY>8))) return clean();
     clean();
     const sequence=run;
+    // Footer replay may still have native scroll momentum. Pointer, wheel and
+    // keyboard still interrupt; ignore the inertial and programmatic scroll events.
+    quietScrollUntil=replay?performance.now()+duration.fill+350:0;
     root.dataset.homeGreeting='filling';
     fail=setTimeout(clean,3200);
     try {
@@ -48,7 +51,7 @@
     } catch { if(sequence===run)clean(); return; }
     if(sequence!==run)return;
     if(replay && scrollY>0){
-      quietScrollUntil=performance.now()+150;
+      quietScrollUntil=Math.max(quietScrollUntil,performance.now()+200);
       window.scrollTo({top:0,behavior:'instant'});
     }
     // Keep the banner in layout, but hold back its orange until the impact.

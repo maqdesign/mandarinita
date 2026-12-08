@@ -98,7 +98,17 @@ export async function onRequest(context) {
     if (PRIVATE_EDITOR_PATHS.has(url.pathname) || url.pathname === '/instagram-qa' || !['GET','HEAD'].includes(request.method)) {
       return new Response('Solo se puede revisar la portada pública en esta vista previa.', { status: 403, headers });
     }
-    if (url.pathname === '/api/published-episodes') return Response.json({episodes:[],overrides:[]}, { headers });
+    // Read-only public snapshot for testing imported comics, without using shared bindings.
+    if (url.pathname === '/api/published-episodes' || url.pathname.startsWith('/api/published-episodes/')) {
+      const source = await env.ASSETS.fetch(new Request(new URL('/preview-published-catalog.json',url.origin)));
+      if (!source.ok) return Response.json({episodes:[],overrides:[]}, { headers });
+      const catalog = await source.json();
+      if (url.pathname === '/api/published-episodes') return Response.json(catalog, { headers });
+      if (catalog.episodes.some(episode => episode.panels.some(panel => panel.src === url.pathname+url.search))) {
+        return new Response(null,{status:302,headers:{...headers,Location:'https://mandarinita.art'+url.pathname+url.search}});
+      }
+      return Response.json({error:'Viñeta no disponible en esta vista previa.'},{status:404,headers});
+    }
     if (url.pathname.startsWith('/api/')) return Response.json({error:'API desactivada en la vista previa.'}, { status: 403, headers });
     const response = await next();
     const previewHeaders = new Headers(response.headers);

@@ -1,0 +1,349 @@
+{
+  "episodes": [
+    {
+      "id": "ep-ig-17910253977235652",
+      "episodeNumber": 105,
+      "type": "comic",
+      "status": "published",
+      "title": {
+        "es": "🍊 Ep. 105 – Memecidio en primer grado",
+        "en": "🍊 Ep. 105 – First Grade Memecide"
+      },
+      "complete": true,
+      "publishedAt": "2025-10-08",
+      "panels": [
+        {
+          "order": 1,
+          "src": "/api/published-episodes/ep-ig-17910253977235652/1.png?v=8a3b169b-0112-43bd-8f66-fd799f837515",
+          "alt": {
+            "es": "Viñeta 1 del episodio 105: 🍊 Ep. 105 – Memecidio en primer grado. Aparecen Foto de Instagram 1.",
+            "en": "Panel 1 of episode 105: 🍊 Ep. 105 – Memecidio en primer grado. Featuring Foto de Instagram 1."
+          }
+        },
+        {
+          "order": 2,
+          "src": "/api/published-episodes/ep-ig-17910253977235652/2.png?v=8a3b169b-0112-43bd-8f66-fd799f837515",
+          "alt": {
+            "es": "Viñeta 2 del episodio 105: 🍊 Ep. 105 – Memecidio en primer grado. Aparecen Foto de Instagram 2.",
+            "en": "Panel 2 of episode 105: 🍊 Ep. 105 – Memecidio en primer grado. Featuring Foto de Instagram 2."
+          }
+        },
+        {
+          "order": 3,
+          "src": "/api/published-episodes/ep-ig-17910253977235652/3.png?v=8a3b169b-0112-43bd-8f66-fd799f837515",
+          "alt": {
+            "es": "Viñeta 3 del episodio 105: 🍊 Ep. 105 – Memecidio en primer grado. Aparecen Foto de Instagram 3.",
+            "en": "Panel 3 of episode 105: 🍊 Ep. 105 – Memecidio en primer grado. Featuring Foto de Instagram 3."
+          }
+        },
+        {
+          "order": 4,
+          "src": "/api/published-episodes/ep-ig-17910253977235652/4.png?v=8a3b169b-0112-43bd-8f66-fd799f837515",
+          "alt": {
+            "es": "Viñeta 4 del episodio 105: 🍊 Ep. 105 – Memecidio en primer grado. Aparecen Foto de Instagram 4.",
+            "en": "Panel 4 of episode 105: 🍊 Ep. 105 – Memecidio en primer grado. Featuring Foto de Instagram 4."
+          }
+        },
+        {
+          "order": 5,
+          "src": "/api/published-episodes/ep-ig-17910253977235652/5.png?v=8a3b169b-0112-43bd-8f66-fd799f837515",
+          "alt": {
+            "es": "Viñeta 5 del episodio 105: 🍊 Ep. 105 – Memecidio en primer grado. Aparecen Foto de Instagram 5.",
+            "en": "Panel 5 of episode 105: 🍊 Ep. 105 – Memecidio en primer grado. Featuring Foto de Instagram 5."
+          }
+        },
+        {
+          "order": 6,
+          "src": "/api/published-episodes/ep-ig-17910253977235652/6.png?v=8a3b169b-0112-43bd-8f66-fd799f837515",
+          "alt": {
+            "es": "Viñeta 6 del episodio 105: 🍊 Ep. 105 – Memecidio en primer grado. Aparecen Foto de Instagram 6.",
+            "en": "Panel 6 of episode 105: 🍊 Ep. 105 – Memecidio en primer grado. Featuring Foto de Instagram 6."
+          }
+        },
+        {
+          "order": 7,
+          "src": "/api/published-episodes/ep-ig-17910253977235652/7.png?v=8a3b169b-0112-43bd-8f66-fd799f837515",
+          "alt": {
+            "es": "Viñeta 7 del episodio 105: 🍊 Ep. 105 – Memecidio en primer grado. Aparecen Foto de Instagram 7.",
+            "en": "Panel 7 of episode 105: 🍊 Ep. 105 – Memecidio en primer grado. Featuring Foto de Instagram 7."
+          }
+        }
+      ],
+      "characters": [],
+      "themes": [
+        "amistad",
+        "memes",
+        "sensible"
+      ],
+      "externalLinks": [
+        {
+          "label": "Instagram",
+          "url": "https://www.instagram.com/p/DPkAFl1Ex0q/"
+        }
+      ]
+    },
+    {
+      "id": "ep-ig-17910331569168126",
+      "episodeNumber": 104,
+      "type": "comic",
+      "status": "published",
+      "title": {
+        "es": "Ep. 104 – Navega seguro con el equipo más jugoso de las redes 🍊🥑🥕",
+        "en": "Ep. 104 – Browse safely with the juiciest team on the whole network 🍊🥑🥕"
+      },
+      "complete": true,
+      "publishedAt": "2025-06-23",
+      "panels": [
+        {
+          "order": 1,
+          "src": "/api/published-episodes/ep-ig-17910331569168126/1.png?v=957d7a4d-3fb2-44b7-9919-2027b12da735",
+          "alt": {
+            "es": "Viñeta 1 del episodio 104: Ep. 104 – Navega seguro con el equipo más jugoso de las redes 🍊🥑🥕. Aparecen Foto de Instagram 1.",
+            "en": "Panel 1 of episode 104: Ep. 104 – Navega seguro con el equipo más jugoso de las redes 🍊🥑🥕. Featuring Foto de Instagram 1."
+          }
+        },
+        {
+          "order": 2,
+          "src": "/api/published-episodes/ep-ig-17910331569168126/2.png?v=957d7a4d-3fb2-44b7-9919-2027b12da735",
+          "alt": {
+            "es": "Viñeta 2 del episodio 104: Ep. 104 – Navega seguro con el equipo más jugoso de las redes 🍊🥑🥕. Aparecen Foto de Instagram 2.",
+            "en": "Panel 2 of episode 104: Ep. 104 – Navega seguro con el equipo más jugoso de las redes 🍊🥑🥕. Featuring Foto de Instagram 2."
+          }
+        },
+        {
+          "order": 3,
+          "src": "/api/published-episodes/ep-ig-17910331569168126/3.png?v=957d7a4d-3fb2-44b7-9919-2027b12da735",
+          "alt": {
+            "es": "Viñeta 3 del episodio 104: Ep. 104 – Navega seguro con el equipo más jugoso de las redes 🍊🥑🥕. Aparecen Foto de Instagram 3.",
+            "en": "Panel 3 of episode 104: Ep. 104 – Navega seguro con el equipo más jugoso de las redes 🍊🥑🥕. Featuring Foto de Instagram 3."
+          }
+        },
+        {
+          "order": 4,
+          "src": "/api/published-episodes/ep-ig-17910331569168126/4.png?v=957d7a4d-3fb2-44b7-9919-2027b12da735",
+          "alt": {
+            "es": "Viñeta 4 del episodio 104: Ep. 104 – Navega seguro con el equipo más jugoso de las redes 🍊🥑🥕. Aparecen Foto de Instagram 4.",
+            "en": "Panel 4 of episode 104: Ep. 104 – Navega seguro con el equipo más jugoso de las redes 🍊🥑🥕. Featuring Foto de Instagram 4."
+          }
+        },
+        {
+          "order": 5,
+          "src": "/api/published-episodes/ep-ig-17910331569168126/5.png?v=957d7a4d-3fb2-44b7-9919-2027b12da735",
+          "alt": {
+            "es": "Viñeta 5 del episodio 104: Ep. 104 – Navega seguro con el equipo más jugoso de las redes 🍊🥑🥕. Aparecen Foto de Instagram 5.",
+            "en": "Panel 5 of episode 104: Ep. 104 – Navega seguro con el equipo más jugoso de las redes 🍊🥑🥕. Featuring Foto de Instagram 5."
+          }
+        },
+        {
+          "order": 6,
+          "src": "/api/published-episodes/ep-ig-17910331569168126/6.png?v=957d7a4d-3fb2-44b7-9919-2027b12da735",
+          "alt": {
+            "es": "Viñeta 6 del episodio 104: Ep. 104 – Navega seguro con el equipo más jugoso de las redes 🍊🥑🥕. Aparecen Foto de Instagram 6.",
+            "en": "Panel 6 of episode 104: Ep. 104 – Navega seguro con el equipo más jugoso de las redes 🍊🥑🥕. Featuring Foto de Instagram 6."
+          }
+        }
+      ],
+      "characters": [],
+      "themes": [
+        "Seguridad en internet"
+      ],
+      "externalLinks": [
+        {
+          "label": "Instagram",
+          "url": "https://www.instagram.com/p/DLRIGjQuais/"
+        }
+      ]
+    },
+    {
+      "id": "ep-ig-17963171416848630",
+      "episodeNumber": 89,
+      "type": "comic",
+      "status": "published",
+      "title": {
+        "es": "Ep. 89 - ¿Persiguiendo tus sueños o ellos a ti?. “Mando” (Sr. Mandarino) y su lucha contra el sueño",
+        "en": "Ep. 89 - Chasing your dreams or them chasing you? “Mando” (Mr. Mandarino) and his fight against sleep"
+      },
+      "complete": true,
+      "publishedAt": "2022-08-13",
+      "panels": [
+        {
+          "order": 1,
+          "src": "/api/published-episodes/ep-ig-17963171416848630/1.png?v=becd7d8c-816c-42a4-9790-509fa15743eb",
+          "alt": {
+            "es": "Viñeta 1 del episodio 106: Ep. 89 - ¿Persiguiendo tus sueños o ellos a ti?. “Mando” (Sr. Mandarino) y su lucha contra. Aparecen Foto de Instagram 1.",
+            "en": "Panel 1 of episode 106: Ep. 89 - ¿Persiguiendo tus sueños o ellos a ti?. “Mando” (Sr. Mandarino) y su lucha contra. Featuring Foto de Instagram 1."
+          }
+        },
+        {
+          "order": 2,
+          "src": "/api/published-episodes/ep-ig-17963171416848630/2.png?v=becd7d8c-816c-42a4-9790-509fa15743eb",
+          "alt": {
+            "es": "Viñeta 2 del episodio 106: Ep. 89 - ¿Persiguiendo tus sueños o ellos a ti?. “Mando” (Sr. Mandarino) y su lucha contra. Aparecen Foto de Instagram 2.",
+            "en": "Panel 2 of episode 106: Ep. 89 - ¿Persiguiendo tus sueños o ellos a ti?. “Mando” (Sr. Mandarino) y su lucha contra. Featuring Foto de Instagram 2."
+          }
+        },
+        {
+          "order": 3,
+          "src": "/api/published-episodes/ep-ig-17963171416848630/3.png?v=becd7d8c-816c-42a4-9790-509fa15743eb",
+          "alt": {
+            "es": "Viñeta 3 del episodio 106: Ep. 89 - ¿Persiguiendo tus sueños o ellos a ti?. “Mando” (Sr. Mandarino) y su lucha contra. Aparecen Foto de Instagram 3.",
+            "en": "Panel 3 of episode 106: Ep. 89 - ¿Persiguiendo tus sueños o ellos a ti?. “Mando” (Sr. Mandarino) y su lucha contra. Featuring Foto de Instagram 3."
+          }
+        },
+        {
+          "order": 4,
+          "src": "/api/published-episodes/ep-ig-17963171416848630/4.png?v=becd7d8c-816c-42a4-9790-509fa15743eb",
+          "alt": {
+            "es": "Viñeta 4 del episodio 106: Ep. 89 - ¿Persiguiendo tus sueños o ellos a ti?. “Mando” (Sr. Mandarino) y su lucha contra. Aparecen Foto de Instagram 4.",
+            "en": "Panel 4 of episode 106: Ep. 89 - ¿Persiguiendo tus sueños o ellos a ti?. “Mando” (Sr. Mandarino) y su lucha contra. Featuring Foto de Instagram 4."
+          }
+        },
+        {
+          "order": 5,
+          "src": "/api/published-episodes/ep-ig-17963171416848630/5.png?v=becd7d8c-816c-42a4-9790-509fa15743eb",
+          "alt": {
+            "es": "Viñeta 5 del episodio 106: Ep. 89 - ¿Persiguiendo tus sueños o ellos a ti?. “Mando” (Sr. Mandarino) y su lucha contra. Aparecen Foto de Instagram 5.",
+            "en": "Panel 5 of episode 106: Ep. 89 - ¿Persiguiendo tus sueños o ellos a ti?. “Mando” (Sr. Mandarino) y su lucha contra. Featuring Foto de Instagram 5."
+          }
+        }
+      ],
+      "characters": [],
+      "themes": [
+        "Sueño",
+        "somnolencia",
+        "lucha"
+      ],
+      "externalLinks": [
+        {
+          "label": "Instagram",
+          "url": "https://www.instagram.com/p/ChNI2ohuDXT/"
+        }
+      ]
+    },
+    {
+      "id": "ep-ig-17937060241658674",
+      "episodeNumber": 76,
+      "type": "comic",
+      "status": "published",
+      "title": {
+        "es": "EP. 76 - ¡Stop! 🛑 ¿Verdad que hay momentos que hay que detenerse y respirar? Este episodi",
+        "en": "EP. 76 - Stop! 🛑 Isn't there times when you have to stop and breathe?"
+      },
+      "complete": true,
+      "publishedAt": "2021-10-10",
+      "panels": [
+        {
+          "order": 1,
+          "src": "/api/published-episodes/ep-ig-17937060241658674/1.png?v=58c08d72-bc77-4a16-8358-d5141da0562f",
+          "alt": {
+            "es": "Viñeta 1 del episodio 76: EP. 76 - ¡Stop! 🛑 ¿Verdad que hay momentos que hay que detenerse y respirar? Este episodi. Aparecen Foto de Instagram 1.",
+            "en": "Panel 1 of episode 76: EP. 76 - ¡Stop! 🛑 ¿Verdad que hay momentos que hay que detenerse y respirar? Este episodi. Featuring Foto de Instagram 1."
+          }
+        },
+        {
+          "order": 2,
+          "src": "/api/published-episodes/ep-ig-17937060241658674/2.png?v=58c08d72-bc77-4a16-8358-d5141da0562f",
+          "alt": {
+            "es": "Viñeta 2 del episodio 76: EP. 76 - ¡Stop! 🛑 ¿Verdad que hay momentos que hay que detenerse y respirar? Este episodi. Aparecen Foto de Instagram 2.",
+            "en": "Panel 2 of episode 76: EP. 76 - ¡Stop! 🛑 ¿Verdad que hay momentos que hay que detenerse y respirar? Este episodi. Featuring Foto de Instagram 2."
+          }
+        },
+        {
+          "order": 3,
+          "src": "/api/published-episodes/ep-ig-17937060241658674/3.png?v=58c08d72-bc77-4a16-8358-d5141da0562f",
+          "alt": {
+            "es": "Viñeta 3 del episodio 76: EP. 76 - ¡Stop! 🛑 ¿Verdad que hay momentos que hay que detenerse y respirar? Este episodi. Aparecen Foto de Instagram 3.",
+            "en": "Panel 3 of episode 76: EP. 76 - ¡Stop! 🛑 ¿Verdad que hay momentos que hay que detenerse y respirar? Este episodi. Featuring Foto de Instagram 3."
+          }
+        },
+        {
+          "order": 4,
+          "src": "/api/published-episodes/ep-ig-17937060241658674/4.png?v=58c08d72-bc77-4a16-8358-d5141da0562f",
+          "alt": {
+            "es": "Viñeta 4 del episodio 76: EP. 76 - ¡Stop! 🛑 ¿Verdad que hay momentos que hay que detenerse y respirar? Este episodi. Aparecen Foto de Instagram 4.",
+            "en": "Panel 4 of episode 76: EP. 76 - ¡Stop! 🛑 ¿Verdad que hay momentos que hay que detenerse y respirar? Este episodi. Featuring Foto de Instagram 4."
+          }
+        },
+        {
+          "order": 5,
+          "src": "/api/published-episodes/ep-ig-17937060241658674/5.png?v=58c08d72-bc77-4a16-8358-d5141da0562f",
+          "alt": {
+            "es": "Viñeta 5 del episodio 76: EP. 76 - ¡Stop! 🛑 ¿Verdad que hay momentos que hay que detenerse y respirar? Este episodi. Aparecen Foto de Instagram 5.",
+            "en": "Panel 5 of episode 76: EP. 76 - ¡Stop! 🛑 ¿Verdad que hay momentos que hay que detenerse y respirar? Este episodi. Featuring Foto de Instagram 5."
+          }
+        },
+        {
+          "order": 6,
+          "src": "/api/published-episodes/ep-ig-17937060241658674/6.png?v=58c08d72-bc77-4a16-8358-d5141da0562f",
+          "alt": {
+            "es": "Viñeta 6 del episodio 76: EP. 76 - ¡Stop! 🛑 ¿Verdad que hay momentos que hay que detenerse y respirar? Este episodi. Aparecen Foto de Instagram 6.",
+            "en": "Panel 6 of episode 76: EP. 76 - ¡Stop! 🛑 ¿Verdad que hay momentos que hay que detenerse y respirar? Este episodi. Featuring Foto de Instagram 6."
+          }
+        },
+        {
+          "order": 7,
+          "src": "/api/published-episodes/ep-ig-17937060241658674/7.png?v=58c08d72-bc77-4a16-8358-d5141da0562f",
+          "alt": {
+            "es": "Viñeta 7 del episodio 76: EP. 76 - ¡Stop! 🛑 ¿Verdad que hay momentos que hay que detenerse y respirar? Este episodi. Aparecen Foto de Instagram 7.",
+            "en": "Panel 7 of episode 76: EP. 76 - ¡Stop! 🛑 ¿Verdad que hay momentos que hay que detenerse y respirar? Este episodi. Featuring Foto de Instagram 7."
+          }
+        },
+        {
+          "order": 8,
+          "src": "/api/published-episodes/ep-ig-17937060241658674/8.png?v=58c08d72-bc77-4a16-8358-d5141da0562f",
+          "alt": {
+            "es": "Viñeta 8 del episodio 76: EP. 76 - ¡Stop! 🛑 ¿Verdad que hay momentos que hay que detenerse y respirar? Este episodi. Aparecen Foto de Instagram 8.",
+            "en": "Panel 8 of episode 76: EP. 76 - ¡Stop! 🛑 ¿Verdad que hay momentos que hay que detenerse y respirar? Este episodi. Featuring Foto de Instagram 8."
+          }
+        }
+      ],
+      "characters": [],
+      "themes": [
+        "pareja",
+        "descanso",
+        "bloqueo"
+      ],
+      "externalLinks": [
+        {
+          "label": "Instagram",
+          "url": "https://www.instagram.com/p/CU3KaPmLNnw/"
+        }
+      ]
+    },
+    {
+      "id": "ep-ig-17881792685360440",
+      "episodeNumber": 73,
+      "type": "comic",
+      "status": "published",
+      "title": {
+        "es": "Ep. 73 ¡Qué calor! Parte 2. Si del cielo te cae... fuego!",
+        "en": "Ep. 73 How hot! Part 2. If is falling from the sky... fire!"
+      },
+      "complete": true,
+      "publishedAt": "2021-06-19",
+      "panels": [
+        {
+          "order": 1,
+          "src": "/api/published-episodes/ep-ig-17881792685360440/1.png?v=cc9fc5af-27e3-4d34-8021-e27d7c7ee39e",
+          "alt": {
+            "es": "Viñeta 1 del episodio 73: Ep. 73 ¡Qué calor! Parte 2. Si del cielo te cae... fuego!. Aparecen Foto de Instagram 1.",
+            "en": "Panel 1 of episode 73: Ep. 73 ¡Qué calor! Parte 2. Si del cielo te cae... fuego!. Featuring Foto de Instagram 1."
+          }
+        }
+      ],
+      "characters": [],
+      "themes": [
+        "calor",
+        "clima",
+        "tropical"
+      ],
+      "externalLinks": [
+        {
+          "label": "Instagram",
+          "url": "https://www.instagram.com/p/CQSam-kFhns/"
+        }
+      ]
+    }
+  ],
+  "overrides": []
+}

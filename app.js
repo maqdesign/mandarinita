@@ -490,6 +490,7 @@ function preloadNeighborPanels(work, index) {
 }
 function renderPanel() {
   const work = works[activeWork];
+  window.MandarinitaPrintReader?.update(dialog,work,language);
   const panel = work.images[panelIndex];
   const stage = document.querySelector('.reader-stage');
   const video = Boolean(work.videoSrc);
