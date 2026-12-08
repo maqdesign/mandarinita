@@ -6,7 +6,7 @@ from playwright.sync_api import sync_playwright
 base=Path(sys.argv[1]).resolve() if len(sys.argv)>1 else Path(__file__).resolve().parents[1]
 with sync_playwright() as pw:
  browser=pw.webkit.launch(executable_path=os.environ.get('MAND_WEBKIT'))
- for width,height in [(390,844),(820,1180),(1440,900)]:
+ for width,height in [(320,640),(390,844),(1180,820),(1440,900)]:
   ctx=browser.new_context(viewport={'width':width,'height':height},is_mobile=width<=820,has_touch=width<=820,color_scheme='dark' if width==390 else 'light',service_workers='block')
   page=ctx.new_page(); errors=[]; attempted=[]
   page.set_default_timeout(8500)
@@ -40,41 +40,86 @@ with sync_playwright() as pw:
   page.locator('#component-studio-name').fill('Sorpresa de perfil')
   menu=page.locator('#component-drawing-guide')
   trigger=menu.locator('summary')
+  title_context=page.locator('.component-studio-header')
+  assert title_context.get_by_text('Dibujar con guía',exact=True).is_visible()
+  assert page.locator('#studio-ink-toolbar #component-drawing-guide').count()==0
+  assert page.locator('#component-studio-new-part').evaluate('el=>el.nextElementSibling.id')=='component-studio-layer-list'
+  if width==1180: page.screenshot(path='/tmp/mandarinita-guia-encabezado-ipad.png',animations='disabled')
   trigger.click()
-  view=page.locator('#component-guide-view')
+  trigger.focus();page.keyboard.press('Escape')
+  assert not menu.evaluate('el=>el.open') and page.locator('#component-studio-dialog').is_visible()
+  trigger.click()
+  sheet=page.locator('#component-guide-sheet')
+  fruit=page.locator('#component-guide-fruit')
+  def view(v): return sheet.locator(f'[data-view="{v}"]')
+  assert sheet.locator('button:visible').count()==6
+  angles=page.locator('#component-guide-count')
+  angles.select_option('8')
+  assert sheet.locator('button:visible').count()==8
+  assert view('high').is_visible() and view('low').is_visible()
+  angles.select_option('10')
+  assert sheet.locator('button:visible').count()==10
+  assert view('rear-left').is_visible() and view('rear-right').is_visible()
+  assert view('high').locator('svg g g').first.get_attribute('transform') != view('low').locator('svg g g').first.get_attribute('transform')
+  view('low').click();angles.select_option('6')
+  assert not view('low').is_visible() and page.locator('#component-guide-prepare').is_disabled()
+  assert page.locator('#component-guide-progress').inner_text()=='0 de 6 dibujadas'
+  shapes=set()
+  for shape in ['mandarin','avocado','berry','watermelon']:
+   fruit.select_option(shape)
+   for v in ['front','left','right','back','three-left','three-right']:
+    assert view(v).locator('svg g .guide-target').count()==1
+   shapes.add(view('front').locator('svg .guide-target').first.get_attribute('d'))
+  assert len(shapes)==4
+  fruit.select_option('free')
+  assert view('front').locator('svg .guide-target').count()==0
+  fruit.select_option('avocado')
+  if width==1180:
+   angles.select_option('10')
+   page.screenshot(path='/tmp/mandarinita-ficha-aguacate-10.png',animations='disabled')
+   angles.select_option('6')
   part=page.locator('#component-guide-part')
   expression=page.locator('#component-guide-expression')
   prep=page.locator('#component-guide-prepare')
   overlay=page.locator('#component-guide-overlay')
   stack=page.locator('#component-studio-layer-stack')
   assert prep.is_disabled()
-  view.select_option('front')
+  view('front').click()
   part.select_option('arm')
   page.locator('#component-guide-side').select_option('left')
   assert overlay.locator('.guide-joint').count()==3
-  view.select_option('back')
+  view('back').click()
   part.select_option('expression')
-  assert prep.is_disabled() and expression.is_hidden()
-  assert 'De espalda' in page.locator('#component-guide-instruction').inner_text()
+  assert prep.is_disabled() and expression.is_visible() and view('back').is_disabled()
   for orientation in ['front','left','right','three-left','three-right']:
-   view.select_option(orientation)
+   view(orientation).click()
    assert overlay.locator('.guide-target').count()==(2 if orientation in ('left','right') else 3)
-  view.select_option('right')
+  view('right').click()
   expression.select_option('surprise')
   assert overlay.locator('.guide-target').first.get_attribute('d').startswith('M34')
   assert stack.locator('[data-ink-trace]').count()==0
+  page.wait_for_function("document.querySelector('.component-guide-panel').style.getPropertyValue('--control-panel-room')")
   box=page.locator('.component-guide-panel').bounding_box()
   assert box and box['x']>=0 and box['y']>=0 and box['x']+box['width']<=width+1 and box['y']+box['height']<=height+1,box
   assert box['width']>=240,box
-  if width==390: page.screenshot(path='/tmp/mandarinita-selector-guia.png',animations='disabled')
+  if width==390: page.screenshot(path='/tmp/mandarinita-guia-modular-movil.png',animations='disabled')
   prep.click()
   assert 'Perfil derecho · Sorpresa' in page.locator('#component-studio-context').inner_text()
   assert not menu.evaluate('el=>el.open')
+  assert trigger.inner_text()=='Editar guía'
+  trigger.click()
+  page.locator('#component-guide-hide').click()
+  assert trigger.inner_text()=='Dibujar con guía' and overlay.locator('.guide-target').count()==0
+  trigger.click();view('right').click();prep.click()
   assert overlay.locator('.guide-target').count()==2
   ghost=overlay.inner_html()
   page.locator('#component-studio-focus').click()
   assert overlay.inner_html()==ghost
-  if width==820: page.screenshot(path='/tmp/mandarinita-guia-perfil.png',animations='disabled')
+  style=page.locator('#component-studio-ink-style')
+  assert style.input_value()=='manual'
+  style.select_option('line')
+  assert page.locator('#component-brush-bucket').is_disabled()
+  assert 'no se aplican rellenos' in page.locator('#component-studio-status').inner_text()
   canvas=page.locator('#component-studio-canvas')
   canvas.evaluate("""el=>{
    const fire=(type,x,y)=>{const p=el.createSVGPoint();p.x=x;p.y=y;const a=p.matrixTransform(el.getScreenCTM());el.dispatchEvent(new PointerEvent(type,{bubbles:true,pointerId:11,pointerType:'pen',button:type==='pointermove'?-1:0,pressure:.4,clientX:a.x,clientY:a.y}))};
@@ -85,11 +130,25 @@ with sync_playwright() as pw:
   assert stack.locator('[data-ink-trace]').count()==0 and overlay.locator('.guide-target').count()==2
   page.keyboard.press('Control+Shift+z')
   assert stack.locator('[data-ink-trace]').count()==1
+  trigger.click()
+  assert view('right').get_attribute('data-drawn')=='true'
+  assert page.locator('#component-guide-progress').inner_text()=='1 de 5 dibujadas'
+  view('front').click();prep.click()
+  assert stack.locator('[data-layer-id]:visible [data-ink-trace]').count()==0
+  canvas.evaluate('''el=>{
+   const fire=(type,x,y)=>{const p=el.createSVGPoint();p.x=x;p.y=y;const a=p.matrixTransform(el.getScreenCTM());el.dispatchEvent(new PointerEvent(type,{bubbles:true,pointerId:12,pointerType:'pen',button:type==='pointermove'?-1:0,pressure:.4,clientX:a.x,clientY:a.y}))};
+   fire('pointerdown',115,122);fire('pointermove',172,135);fire('pointerup',201,143);
+  }''')
+  trigger.click()
+  assert view('front').get_attribute('data-drawn')=='true' and view('right').get_attribute('data-drawn')=='true'
+  assert page.locator('#component-guide-progress').inner_text()=='2 de 5 dibujadas'
+  view('right').click();prep.click()
+  assert stack.locator('[data-layer-id]:visible [data-ink-trace]').count()==1
   page.locator('#component-studio-save-insert').click()
   assert page.locator('#component-studio-dialog').is_hidden()
   assert page.locator('.artboard-canvas .placed.drawing').count()==1
   copies=page.evaluate("""()=>Object.values(localStorage).join(' ')""")
-  assert 'Sorpresa de perfil' in copies and 'Perfil derecho · Sorpresa' in copies
+  assert all(fragment in copies for fragment in ['Sorpresa de perfil','Perfil derecho · Sorpresa','De frente · Sorpresa','avocado'])
   assert 'guide-target' not in copies and 'component-guide-overlay' not in copies
   assert not attempted and not errors,(attempted,errors)
   page.close();ctx.close()

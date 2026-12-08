@@ -117,6 +117,64 @@ def check(browser, width, height):
     # Open curve is over the threshold, even though it has an implied interior.
     pointer(studio,[(280,250),(280,250)])
     assert page.locator(studio_fill).count()==1
+    # Explicit bucket is usable by touch even while the finger can't draw.
+    tap("#component-studio-touch-draw")
+    assert page.locator("#component-studio-touch-draw").get_attribute("aria-pressed")=="false"
+    tap('#component-studio-palette [data-color="#F7C843"]')
+    pointer(studio,spot,mode="touch")
+    layer="#component-studio-layer-stack"
+    assert page.locator(f'{layer} path[fill="#F7C843"]:not([data-ink-trace])').count()==1
+    tap("#component-brush-pen")
+    # The visible cap, not its center, is what sets the gap of a hand-drawn loop.
+    set_value("#component-studio-width",18)
+    pointer(studio,[(65,100),(90,77),(128,82),(145,111),(139,143),(107,158),(75,145),(56,126),(58,119)])
+    set_value("#component-studio-width-fill-gap",14)
+    cap_spot=[(100,115),(100,115)]
+    tap("#component-brush-bucket")
+    pointer(studio,cap_spot)
+    assert page.locator(f'{layer} path[fill="#F7C843"]:not([data-ink-trace])').count()==2
+    # One complete loop with the Pencil lifting just beyond the starting edge.
+    tap("#component-brush-pen")
+    set_value("#component-studio-width",5)
+    pointer(studio,[(179,234),(213,207),(245,213),(262,238),(260,275),(236,300),(203,298),(180,277),(166,251),(179,234),(185,224)])
+    before=page.locator(f'{layer} [data-ink-trace]').count()
+    def open_colors():
+        page.locator('#component-studio-dialog .ink-colors').evaluate("(details)=>details.open=true")
+    def to_screen(x,y):
+        return page.locator("#component-studio-view").evaluate("(svg,[x,y])=>new DOMPoint(x,y).matrixTransform(svg.getScreenCTM()).toJSON()",[x,y])
+    def drag_color(color,x,y,mode):
+        open_colors()
+        swatch=page.locator(f'#component-studio-palette [data-color="{color}"]')
+        target=to_screen(x,y)
+        box=swatch.bounding_box()
+        sx,sy=box['x']+box['width']/2,box['y']+box['height']/2
+        if mode=="mouse":
+            page.mouse.move(sx,sy)
+            page.mouse.down()
+            page.mouse.move(target["x"],target["y"],steps=8)
+            assert page.locator(".studio-color-drag-preview").count()==1
+            page.mouse.up()
+        else:
+            swatch.evaluate("""(el,{x,y,sx,sy})=>{
+                for(const [type,cx,cy] of [['pointerdown',sx,sy],['pointermove',x,y],['pointerup',x,y]])
+                  el.dispatchEvent(new PointerEvent(type,{bubbles:true,cancelable:true,clientX:cx,clientY:cy,pointerId:217,isPrimary:true,pointerType:'touch',button:type==='pointermove'?-1:0}));
+            }""", {"x":target["x"],"y":target["y"],"sx":sx,"sy":sy})
+        assert page.locator(".studio-color-drag-preview").count()==0
+    # Keep the previous pen active and do not change its selected color.
+    drag_color("#B7B2E7",218,251,"mouse")
+    lilac=f'{layer} path[fill="#B7B2E7"]:not([data-ink-trace])'
+    assert page.locator(lilac).count()==1, page.locator("#component-studio-gesture-feedback").inner_text()
+    assert page.locator(lilac).get_attribute("d").endswith(" Z")
+    assert page.locator(f'{layer} [data-ink-trace]').count()==before
+    assert page.locator("#component-brush-pen").get_attribute("aria-pressed")=="true"
+    drag_color("#F5B6A8",218,251,"touch")
+    assert page.locator(lilac).count()==0
+    assert page.locator(f'{layer} path[fill="#F5B6A8"]:not([data-ink-trace])').count()==1
+    tap("#component-studio-undo-stroke")
+    assert page.locator(lilac).count()==1
+    open_colors()
+    page.locator('#component-studio-palette [data-color="#6CA8A4"]').click()
+    assert page.locator('#component-studio-palette [data-color="#6CA8A4"]').get_attribute("aria-pressed")=="true"
     # Stage draft fill still persists and Studio writes nothing outside its sheet.
     assert page.locator(fill).count()==1
     assert not writes and not errors,(writes,errors)

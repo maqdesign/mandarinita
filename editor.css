@@ -1586,17 +1586,96 @@ dialog.export-preview-dialog #export-preview-close{color:#8a3b08}
 @media(max-width:560px){.episode-template-choices{grid-template-columns:1fr}.episode-template-choice{min-height:48px}}
 
 /* Construction guides live behind ink, never in a saved layer. */
-.component-studio-dialog #component-drawing-guide[hidden]{display:none}
-.ink-workbar #component-drawing-guide>summary{width:auto;min-width:46px;padding-inline:6px!important}
-.ink-workbar #component-drawing-guide[data-active=true]>summary{border-color:var(--orange);background:var(--surface-soft)}
-.ink-workbar #component-drawing-guide .component-guide-panel{
-  inset-inline:0 auto;max-width:calc(100vw - 20px);width:292px;box-sizing:border-box;
+#component-drawing-guide{position:relative}
+#component-drawing-guide[hidden],#component-drawing-guide [hidden]{display:none}
+#component-drawing-guide:not([open]) .component-guide-panel{display:none}
+#component-drawing-guide>summary{
+  min-height:40px;display:flex;align-items:center;gap:9px;white-space:nowrap;
+  padding:5px 11px;border:1px solid var(--orange);border-radius:9px;
+  color:var(--ink);background:var(--surface-soft);font-size:12px;font-weight:750;
+  list-style:none;cursor:pointer
 }
-#component-drawing-guide .component-guide-panel label{display:grid;grid-template-columns:77px minmax(0,1fr);gap:7px}
-#component-drawing-guide .component-guide-panel [hidden]{display:none}
-#component-drawing-guide :is(select,button){min-height:36px;font-size:12px}
-#component-guide-instruction{margin:3px 0;color:var(--ink);font-size:12px;line-height:1.35}
+#component-drawing-guide>summary::-webkit-details-marker{display:none}
+#component-drawing-guide>summary::after{content:none}
+#component-drawing-guide>summary i{width:6px;height:6px;border-bottom:1.6px solid currentColor;border-right:1.6px solid currentColor;transform:rotate(45deg);margin-block-end:3px}
+#component-drawing-guide[open]>summary i{transform:rotate(225deg);margin-block-end:0}
+#component-drawing-guide>summary:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+#component-drawing-guide .component-guide-panel{
+  position:absolute;inset-block-start:calc(100% + 6px);inset-inline-end:0;z-index:32;
+  width:340px;max-width:calc(100vw - 20px);box-sizing:border-box;
+  display:grid;gap:9px;padding:13px;border:1px solid var(--line);border-radius:9px;
+  color:var(--ink);background:var(--surface);box-shadow:0 6px 16px #20170e29
+}
+.component-studio-dialog .component-studio-header:has(#component-drawing-guide[open]){z-index:40}
+#component-drawing-guide .component-guide-panel label:not(.component-studio-reference-toggle){display:grid;align-items:center;grid-template-columns:74px minmax(0,1fr);gap:7px;font-size:12px}
+#component-drawing-guide .component-guide-panel label[hidden]{display:none}
+#component-drawing-guide .component-guide-panel select{width:100%}
+#component-drawing-guide :is(select,button){min-height:38px;font-size:12px}
+#component-drawing-guide .component-guide-intro p,#component-guide-instruction{margin:2px 0;color:var(--ink);font-size:12px;line-height:1.35}
+#component-drawing-guide .component-guide-intro p{color:var(--muted);margin-top:4px}
+#component-drawing-guide .component-guide-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px}
+#component-drawing-guide .component-studio-reference-toggle{display:flex;align-items:center;gap:7px;font-size:12px;padding-top:7px;border-top:1px solid var(--line)}
+#component-drawing-guide .component-studio-reference-toggle[hidden]{display:none}
+.component-studio-dialog #component-studio-new-part{margin:0 0 8px}
+@media(max-width:580px){
+  .component-studio-dialog .component-studio-header{display:grid;grid-template-columns:1fr auto auto;row-gap:6px}
+  .component-studio-dialog .component-studio-header>div:first-child{grid-column:1/3}
+  .component-studio-dialog .component-studio-header-actions{display:contents}
+  .component-studio-dialog #component-drawing-guide{grid-row:2;grid-column:1;justify-self:start}
+  .component-studio-dialog #component-studio-focus{grid-row:2;grid-column:2/4;justify-self:end}
+  .component-studio-dialog #component-studio-close{grid-row:1;grid-column:3}
+  #component-drawing-guide .component-guide-panel{inset-inline:0 auto}
+  #component-drawing-guide>summary{min-height:36px}
+  .component-studio-dialog .component-studio-header:has(#component-drawing-guide[hidden]) #component-studio-focus{grid-row:1;grid-column:2}
+  .component-studio-dialog .component-studio-header:has(#component-drawing-guide[hidden])>div:first-child{grid-column:1}
+}
 #component-guide-overlay :is(.guide-reference,.guide-target,.guide-joint){fill:none;stroke-linecap:round;stroke-linejoin:round}
 #component-guide-overlay .guide-reference{stroke:#65778e;stroke-width:1.5;stroke-opacity:.7;stroke-dasharray:5 6}
 #component-guide-overlay .guide-target{stroke:#a74b16;stroke-width:2.8;stroke-opacity:.83;stroke-dasharray:4 4}
 #component-guide-overlay .guide-joint{stroke:#a74b16;stroke-width:2.2;fill:#fffdf8}
+
+#component-drawing-guide .component-guide-panel{width:392px}
+.component-view-sheet-heading{display:flex;justify-content:space-between;align-items:center;gap:5px;margin-top:2px;font-size:12px}
+.component-view-sheet-heading output{color:var(--muted);font-size:11px}
+.component-view-sheet{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+#component-drawing-guide .component-view-sheet>button{
+  display:grid;justify-items:start;align-content:start;gap:3px;min-width:0;text-align:start;padding:5px;
+  background:var(--surface-soft);color:var(--ink);border:1px solid var(--line);border-radius:6px;
+  font-size:11px;line-height:1.15
+}
+#component-drawing-guide .component-view-sheet>button[aria-pressed=true]{border-color:var(--orange);box-shadow:inset 0 0 0 1px var(--orange)}
+.component-view-sheet button:focus-visible{outline:2px solid var(--ink);outline-offset:1px}
+.component-view-sheet button svg{display:block;width:100%;height:49px;background:#fffdf8;border-radius:3px}
+.component-view-sheet button small{color:var(--muted);font-size:10px}
+.component-view-sheet button[data-drawn=true] small{color:var(--ui-success-text)}
+.component-view-sheet button:disabled svg{opacity:.5}
+#component-guide-overlay :is(.guide-reference,.guide-target,.guide-joint),
+.component-view-sheet :is(.guide-reference,.guide-target,.guide-joint){fill:none;stroke-linecap:round;stroke-linejoin:round}
+.component-view-sheet .guide-reference{stroke:#65778e;stroke-width:1.45;stroke-opacity:.6;vector-effect:non-scaling-stroke}
+.component-view-sheet .guide-target,.component-view-sheet .guide-joint{stroke:#a74b16;stroke-width:1.5;stroke-opacity:.85;vector-effect:non-scaling-stroke}
+@media(max-width:345px){.component-view-sheet{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.component-exit-dialog{width:min(420px,calc(100vw - 32px));color:var(--ink);background:var(--surface,#fff)}
+.component-exit-dialog p{line-height:1.5}
+.component-exit-dialog [role=status]:not(:empty){color:#963828;font-weight:600}
+.component-exit-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+.component-exit-actions button{min-height:44px}
+
+#component-drawing-guide .component-guide-actions button:disabled{cursor:default;opacity:.5}
+
+#component-drawing-guide .component-view-sheet>button[hidden]{display:none}
+.component-studio-fill select{font:inherit;min-height:32px;max-width:150px;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:6px}
+#component-drawing-guide .component-guide-panel{
+  max-block-size:min(var(--control-panel-room,520px),calc(100dvh - 125px));min-block-size:0;
+  transform:translate(var(--control-panel-x,0px),var(--control-panel-y,0px));
+  overscroll-behavior:contain;overflow:auto
+}
+
+.theme-dark .component-exit-dialog [role=status]:not(:empty){color:#ffb6ae}
+#component-studio-palette button[data-color]{touch-action:none;cursor:grab}
+.studio-color-drag-preview{position:fixed;top:0;left:0;width:22px;height:22px;border:2px solid #fff;border-radius:50%;box-shadow:0 0 0 1px #302d2a80;pointer-events:none;z-index:20}
+#component-studio-canvas.studio-color-drop{cursor:crosshair}
+@media(min-width:760px){
+  #component-drawing-guide:has(.component-view-sheet button[data-depth="8"]:not([hidden])) .component-guide-panel{width:500px}
+  .component-view-sheet:has(button[data-depth="8"]:not([hidden])){grid-template-columns:repeat(4,minmax(0,1fr))}
+  .component-view-sheet:has(button[data-depth="10"]:not([hidden])){grid-template-columns:repeat(5,minmax(0,1fr))}
+}
