@@ -22,7 +22,7 @@
 .ma-calendar-cover img{width:100%;height:100%;object-fit:cover;object-position:center top}
 .ma-calendar-more{white-space:nowrap;font-size:.75rem;font-variant-numeric:tabular-nums;font-weight:660;margin-left:3px}
 .ma-calendar-arrow{width:12px;height:12px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);justify-self:center;transition:transform 150ms}
-.ma-calendar-year[open] .ma-calendar-arrow{transform:rotate(225deg)}
+.ma-calendar-year[data-expanded=true] .ma-calendar-arrow{transform:rotate(225deg)}
 .ma-calendar-months{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:24px;padding:0 0 20px}
 .ma-calendar-month{border-top:1px solid var(--calendar-rule);padding:13px 0 14px;min-width:0}
 .ma-calendar-month h3{margin:0 0 10px;font-size:1.16rem;line-height:1.25;text-transform:capitalize;letter-spacing:-.015em}
@@ -46,3 +46,7 @@
 }
 @media(max-width:345px){.ma-calendar-months{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){.ma-calendar-arrow{transition:none}}
+
+.episode-calendar.is-moving-year{overflow-anchor:none}
+.ma-calendar-expand{display:flow-root}
+.episode-calendar.is-moving-year .ma-calendar-expand{overflow:hidden}

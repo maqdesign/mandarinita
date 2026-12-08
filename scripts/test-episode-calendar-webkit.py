@@ -57,6 +57,11 @@ with sync_playwright() as driver:
         expect(y22).to_have_attribute('open','')
         expect(year).not_to_have_attribute('open','')
         expect(y22.locator('.ma-calendar-month')).to_have_count(12)
+        page.wait_for_function("!document.querySelector('#episode-calendar').classList.contains('is-moving-year')")
+        offset=y22.locator('summary').evaluate(
+            "el=>el.getBoundingClientRect().top-document.querySelector('.site-header').getBoundingClientRect().bottom")
+        assert 7<=offset<=14, (w,offset)
+        assert y22.locator('.ma-calendar-month').first.bounding_box()['y']>0
         assert y22.locator('.ma-calendar-joke').count()>0
         jokes=y22.locator('.ma-calendar-joke').all_text_contents()
         assert len(jokes)==len(set(jokes))
@@ -65,6 +70,25 @@ with sync_playwright() as driver:
             Path(SHOTS).mkdir(parents=True,exist_ok=True)
             y22.locator('summary').scroll_into_view_if_needed()
             page.screenshot(path=Path(SHOTS)/f'calendar-{w}.png')
+        # Close a large year and open a later one before the close settles.
+        # Both directions should pass through a genuine intermediate height.
+        y22.locator('summary').evaluate('el=>el.click()')
+        page.wait_for_function('''() => {
+          const box=document.querySelector('[data-year="2022"] .ma-calendar-expand');
+          return box.offsetHeight>4 && box.offsetHeight<box.scrollHeight-4;
+        }''',timeout=2200)
+        y26=cal.locator('.ma-calendar-year[data-year="2026"]')
+        y26.locator('summary').evaluate('el=>el.click()')
+        page.wait_for_function('''() => {
+          const box=document.querySelector('[data-year="2026"] .ma-calendar-expand');
+          return box.offsetHeight>4 && box.offsetHeight<box.scrollHeight-4;
+        }''',timeout=2200)
+        page.wait_for_function("!document.querySelector('#episode-calendar').classList.contains('is-moving-year')")
+        expect(y22).not_to_have_attribute('open','')
+        expect(y26).to_have_attribute('open','')
+        offset26=y26.locator('summary').evaluate(
+            "el=>el.getBoundingClientRect().top-document.querySelector('.site-header').getBoundingClientRect().bottom")
+        assert 7<=offset26<=14,(w,offset26)
         page.get_by_role('button',name='Cuadrícula',exact=True).click()
         expect(page.locator('#episode-grid .catalog-card').first).to_be_visible()
         expect(cal).to_be_hidden()
@@ -76,5 +100,9 @@ with sync_playwright() as driver:
     active=page.locator('.ma-calendar-year[data-year="2021"]')
     expect(active.get_by_role('heading',name='January')).to_be_visible()
     assert active.locator('.ma-calendar-months').evaluate('e=>e.getAnimations().length')==0
+    active.locator('summary').click()
+    expect(active).not_to_have_attribute('open','')
+    page.locator('[data-year="2022"] summary').click()
+    assert not page.locator('#episode-calendar').evaluate("e=>e.classList.contains('is-moving-year')")
     print('PASS: enlace con año abierto, inglés y movimiento reducido')
     browser.close()

@@ -4,9 +4,9 @@
   const jokes=`La mandarina estaba a precio de aguacate.|Mandarins cost as much as avocados.
 Morita se comió el guion. Otra vez.|Morita ate the script. Again.
 Mando dijo «ahora mismo». Se acabó el mes.|Mando said “any minute now.” The month ended.
-Mandy mandó a corregir el mandado.|Mandy sent the grocery list back for edits.
+Mandy corrigió el guion. Mando dice que se lo cambió entero.|Mandy edited the script. Mando says she rewrote the whole thing.
 El mueble pidió vacaciones.|The couch asked for vacation.
-La impresora no aceptó pulpa.|The printer refused to take pulp.
+La impresora no aceptó la pulpa.|The printer wouldn’t take the pulp.
 Nos quedamos esperando el remate.|We were still waiting for the punch line.
 La idea estaba verde. Literalmente.|The idea wasn't ripe. Literally.
 El chiste se fue sin avisar.|The joke left without saying goodbye.
@@ -14,7 +14,7 @@ Morita se sentó encima del boceto.|Morita sat on the sketch.
 El lápiz salió a comprar lápices.|The pencil went out to buy pencils.
 Grabamos el silencio en alta definición.|We recorded the silence in high definition.
 Mando confundió el guion con la lista del súper.|Mando mistook the script for the shopping list.
-Se pinchó una goma de la inspiración.|Inspiration got a flat tire.
+Se nos pinchó una goma. Y eso que íbamos a pie.|We got a flat tire. We were on foot.
 La última viñeta no quiso ser la última.|The last panel refused to go last.
 Mandy dijo «eso se arregla ahorita».|Mandy said, “I'll fix it in a bit.”
 Greg vendió el final por separado.|The ending was sold separately.
@@ -24,18 +24,18 @@ Hasta el borrador se borró.|Even the draft erased itself.
 La mosca llegó, pero no trajo el guion.|The fly showed up without the script.
 Teníamos un plan. Morita tenía otro.|We had a plan. Morita had another.
 Se cayó el internet. El mueble no.|The internet went down. The couch didn't.
-El remate estaba en la otra gaveta.|The punch line was in the other drawer.
+El remate estaba en la otra gaveta. La que no abre.|The punch line was in the other drawer. The one that’s stuck.
 Este mes se coló entre dos viñetas.|This month slipped between two panels.
 La mandarina salió agria y hubo que explicarle.|The mandarin came out sour. We had to talk.
 Espérate, que falta ponerle los ojos.|Hang on, we still need to draw the eyes.
 El capítulo se quedó pegado en la nevera.|The episode got stuck to the fridge.
 Nuestro calendario tenía un gajo de menos.|Our calendar was one segment short.
 Morita pidió pago en croquetas.|Morita asked to be paid in kibble.
-El final hizo mutis por el mueble.|The ending quietly slipped behind the couch.
+El final se cayó detrás del mueble. Nadie quiso moverlo.|The ending fell behind the couch. Nobody wanted to move it.
 Pusimos el lápiz a cargar. Era de madera.|We tried charging the pencil. It was wooden.
 El chiste se contó solo. Nadie lo oyó.|The joke told itself. Nobody heard it.
 La tinta cogió un día libre. Se quedó el mes.|The ink took a day off. It stayed out all month.
-Abrimos el diálogo y salió un bostezo.|We opened the dialogue and got a yawn.
+Mando abrió la boca para hablar y le salió un bostezo.|Mando opened his mouth to speak and yawned instead.
 Se fue la luz justo en el «había una vez».|The lights went out right at “once upon a time.”
 El episodio cogió la guagua equivocada.|The episode got on the wrong bus.
 Estábamos buscando una silla para el invitado.|We were looking for a chair for our guest.
@@ -43,13 +43,13 @@ La punta del lápiz se fue en protesta.|The pencil tip walked out in protest.
 Se nos fue la mano haciendo la siesta.|We got a little carried away with our nap.
 Este mes venía sin instrucciones.|This month came with no instructions.
 Aguacatelo dijo que necesitaba madurar.|Aguacatelo said he needed more time to ripen.
-Le dimos al chiste hasta que pidió cacao.|We worked the joke until it cried uncle.
+Contamos el chiste tantas veces que Morita nos mandó a callar.|We told the joke so many times Morita told us to hush.
 Ese globo de diálogo se nos voló.|That speech bubble flew away.
-La portada llegó peinada. Faltaba el episodio.|The cover looked great. The episode was missing.
+La portada quedó chula. El episodio… ¿cuál episodio?|The cover looked great. The episode… what episode?
 Mando buscó el final debajo del cojín.|Mando looked for the ending under the cushion.
 La historia salió por un juguito.|The story stepped out for juice.
 El calendario nos cogió fuera de base.|The calendar caught us off guard.
-Se armó un rodaje. Nadie rodó.|We set up a shoot. Nobody rolled.
+Mando gritó «¡Acción!». Morita siguió durmiendo.|Mando yelled “Action!” Morita went right on sleeping.
 La excusa también se quedó en borrador.|Even the excuse stayed in drafts.
 Mandy encontró la idea. Ahora falta el papel.|Mandy found the idea. Now we need paper.
 El guion estaba en un audio de doce minutos.|The script was in a twelve-minute voice note.
@@ -66,6 +66,27 @@ La página en blanco salió más blanca de lo previsto.|The blank page came out 
   const sort=(a,b)=>a.publishedAt.localeCompare(b.publishedAt)||a.episodeNumber-b.episodeNumber;
   const reduced=matchMedia('(prefers-reduced-motion:reduce)');
   let ready=false,visible=false,entries=[],launcher,langOf,titleOf;
+  let motion=null;
+  function cancelMotion(){
+    if(!motion)return;
+    cancelAnimationFrame(motion.frame);
+    motion=null;
+    root.classList.remove('is-moving-year');
+  }
+  function stopFollowing(){
+    if(motion)motion.follow=false;
+  }
+  // User scrolling wins over automatic positioning; height transitions can finish.
+  window.addEventListener('wheel',stopFollowing,{passive:true});
+  window.addEventListener('touchstart',stopFollowing,{passive:true});
+  window.addEventListener('keydown',event=>{
+    if(['PageUp','PageDown','Home','End','ArrowUp','ArrowDown','Tab'].includes(event.key))stopFollowing();
+  });
+  function yearTop(heading){
+    const header=document.querySelector('.site-header');
+    const stickyEdge=header?.getBoundingClientRect().bottom||0;
+    return Math.max(0,scrollY+heading.getBoundingClientRect().top-Math.max(0,stickyEdge)-10);
+  }
   let openYear=new URLSearchParams(location.search).get('year');
   const choose=document.querySelector('#archive-view');
   const grid=document.querySelector('.episode-archive-layout');
@@ -95,6 +116,7 @@ La página en blanco salió más blanca de lo previsto.|The blank page came out 
     history.replaceState(history.state,'',url.pathname+url.search+url.hash);
   }
   function paint(){
+    cancelMotion();
     const lang=langOf(),en=lang==='en';
     const nowParts=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Santo_Domingo',year:'numeric',month:'numeric'}).formatToParts(new Date());
     const thisYear=Number(nowParts.find(x=>x.type==='year').value),thisMonth=Number(nowParts.find(x=>x.type==='month').value);
@@ -114,6 +136,66 @@ La página en blanco salió más blanca de lo previsto.|The blank page came out 
     const yearsSorted=[...years.keys()].sort((a,b)=>a-b);
     const monthName=new Intl.DateTimeFormat(en?'en-US':'es-DO',{month:'long',timeZone:'UTC'});
     let empty=0;
+    const rows=[];
+    function chooseYear(row,forceOpen){
+      const wantsOpen=forceOpen||openYear!==row.year;
+      if(forceOpen&&openYear===row.year&&!motion){
+        row.heading.focus({preventScroll:true});
+        window.scrollTo({top:yearTop(row.heading),behavior:reduced.matches?'instant':'smooth'});
+        return;
+      }
+      const fromScroll=scrollY;
+      cancelMotion();
+      openYear=wantsOpen?row.year:null;
+      row.heading.focus({preventScroll:true});
+      const changes=[];
+      for(const card of rows){
+        const show=card.year===openYear;
+        const changed=card.item.open!==show||card.wrap.style.height!=='';
+        card.item.dataset.expanded=String(show);
+        card.wrap.inert=!show;
+        if(card.jump){
+          if(show)card.jump.setAttribute('aria-current','true');
+          else card.jump.removeAttribute('aria-current');
+        }
+        if(!changed)continue;
+        const start=card.item.open?card.wrap.getBoundingClientRect().height:0;
+        if(show){card.populate();card.item.open=true;}
+        const end=show?card.detail.getBoundingClientRect().height:0;
+        card.wrap.style.height=start+'px';
+        changes.push({card,start,end,show});
+      }
+      remember();
+      function finish(){
+        for(const {card,show} of changes){
+          card.item.open=show;
+          card.wrap.style.height='';
+        }
+      }
+      if(reduced.matches||!changes.length){
+        finish();
+        if(wantsOpen)window.scrollTo({top:yearTop(row.heading),behavior:'instant'});
+        return;
+      }
+      const state={frame:0,follow:wantsOpen};
+      root.classList.add('is-moving-year');
+      motion=state;
+      const start=performance.now(), duration=wantsOpen?330:240;
+      function frame(now){
+        if(motion!==state)return;
+        const t=Math.min(1,Math.max(0,(now-start)/duration));
+        const eased=t<0.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
+        for(const {card,start,end} of changes){
+          card.wrap.style.height=Math.max(0,start+(end-start)*eased)+'px';
+        }
+        if(t===1)finish();
+        // A previous open year can change this title's position as it closes.
+        if(state.follow)window.scrollTo({top:fromScroll+(yearTop(row.heading)-fromScroll)*eased,behavior:'instant'});
+        if(t===1)cancelMotion();
+        else state.frame=requestAnimationFrame(frame);
+      }
+      state.frame=requestAnimationFrame(frame);
+    }
     for(const year of yearsSorted){
       const months=years.get(year);
       const samples=[...months.values()].map(month=>[...month].sort(sort)[0]).sort(sort);
@@ -121,7 +203,8 @@ La página en blanco salió más blanca de lo previsto.|The blank page came out 
       const start=year===Number(begin.slice(0,4))?Number(begin.slice(5,7)):1;
       const end=year===thisYear?thisMonth:year>thisYear?0:12;
       const item=n('details','ma-calendar-year');item.dataset.year=year;
-      if(openYear===String(year))item.open=true;
+      item.open=openYear===String(year);
+      item.dataset.expanded=String(item.open);
       const heading=n('summary','ma-calendar-year-toggle');
       const meta=n('span','ma-calendar-year-meta');
       const plural=total===1?(en?'episode':'episodio'):(en?'episodes':'episodios');
@@ -140,7 +223,10 @@ La página en blanco salió más blanca de lo previsto.|The blank page came out 
         const joke=!items.length?jokes[empty++%jokes.length][en?1:0]:null;
         pending.push({m,items,joke});
       }
+      const wrap=n('div','ma-calendar-expand');
       const detail=n('div','ma-calendar-months');
+      wrap.inert=!item.open;
+      wrap.append(detail);
       let populated=false;
       function populate(){
         if(populated)return;populated=true;
@@ -152,32 +238,14 @@ La página en blanco salió más blanca de lo previsto.|The blank page came out 
           detail.append(month);
         });
       }
-      item.append(detail);list.append(item);
+      item.append(wrap);list.append(item);
       if(item.open)populate();
-      item.addEventListener('toggle',()=>{
-        if(!root.contains(item)||!visible)return;
-        if(item.open){
-          openYear=String(year);
-          for(const other of list.querySelectorAll('details[open]'))if(other!==item)other.open=false;
-          populate();
-          if(!reduced.matches){
-            const h=detail.scrollHeight;
-            detail.getAnimations().forEach(animation=>animation.cancel());
-            detail.animate([{height:'0px',opacity:.25,overflow:'clip'},{height:h+'px',opacity:1,overflow:'clip'}],{duration:310,easing:'cubic-bezier(.22,.68,.3,1)'});
-          }
-        }else if(openYear===String(year)){openYear=null;}
-        for(const control of yearNav.querySelectorAll('button')){
-          if(control.textContent===openYear)control.setAttribute('aria-current','true');
-          else control.removeAttribute('aria-current');
-        }
-        remember();
-      });
       const jump=n('button','ma-calendar-year-jump',String(year));jump.type='button';
       if(openYear===String(year))jump.setAttribute('aria-current','true');
-      jump.addEventListener('click',()=>{
-        item.open=true;heading.focus({preventScroll:true});
-        item.scrollIntoView({block:'start',behavior:reduced.matches?'instant':'smooth'});
-      });
+      const row={year:String(year),item,heading,wrap,detail,populate,jump};
+      rows.push(row);
+      heading.addEventListener('click',event=>{event.preventDefault();chooseYear(row,false);});
+      jump.addEventListener('click',()=>chooseYear(row,true));
       yearNav.append(jump);
     }
     root.replaceChildren(intro,yearNav,list);
@@ -191,6 +259,7 @@ La página en blanco salió más blanca de lo previsto.|The blank page came out 
   }
   function switchTo(next){
     if(!ready)return;
+    if(!next)cancelMotion();
     visible=next;grid.hidden=visible;root.hidden=!visible;
     for(const button of choose.querySelectorAll('button'))button.setAttribute('aria-pressed',String((button.dataset.view==='calendar')===visible));
     if(visible)paint();
