@@ -91,6 +91,28 @@ function unavailablePage(env) {
 export async function onRequest(context) {
   const { request, env, next } = context;
   const url = new URL(request.url);
+  // This integration preview shares the Pages project with production. Keep
+  // its editor authenticated, but never read or write the shared workspace.
+  const localQa = url.hostname.endsWith('.mandarinita-bbb.pages.dev');
+  if (localQa && url.pathname === '/api/auth/session') {
+    return Response.json({ configured: false, user: null, preview: true }, {
+      headers: { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow' }
+    });
+  }
+  if (localQa && (/^\/api\//.test(url.pathname) || url.pathname === '/instagram-qa')) {
+    if (!['/api/auth/github', '/api/auth/github/callback', '/api/auth/logout'].includes(url.pathname)) {
+      return Response.json({ error: 'Vista previa local: no usa la nube ni publica.' }, {
+        status: 403, headers: { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow' }
+      });
+    }
+  }
+  if (localQa && !PRIVATE_EDITOR_PATHS.has(url.pathname)) {
+    // Do not render from the production database or record analytics in QA.
+    const response = await next();
+    const headers = new Headers(response.headers);
+    headers.set('X-Robots-Tag', 'noindex, nofollow');
+    return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+  }
   if (!PRIVATE_EDITOR_PATHS.has(url.pathname)) {
     const managed = Boolean(env.MANDARINITA_INBOX && isManagedSectionPage(request));
     let readAsset = next;

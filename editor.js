@@ -722,6 +722,14 @@
     loadCloudBases();
     try {
       const session = await cloudFetch('/api/auth/session');
+      if (session.preview) {
+        cloudConfigured = false;
+        cloudUser = null;
+        button.hidden = true;
+        setCloudStatus('Vista de prueba · los borradores se guardan solo en este navegador.', 'signed-out');
+        if (new URLSearchParams(location.search).has('github')) history.replaceState({}, '', location.pathname + location.hash);
+        return;
+      }
       cloudConfigured = session.configured;
       cloudUser = session.user;
       cloudAuthExpired=false;
