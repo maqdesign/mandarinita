@@ -6,17 +6,19 @@
   const eye = stage?.querySelector('.home-greeting-eye');
   const leaf = stage?.querySelector('svg > path[fill="#607D3B"]');
   const target = document.querySelector('.site-header .brand img');
+  const hero = document.querySelector('.hero');
   const footer = document.querySelector('.site-footer');
   const script = document.currentScript;
-  if (!eye || !target || !footer || !script || !Element.prototype.animate) {
+  if (!eye || !target || !hero || !footer || !script || !Element.prototype.animate) {
     delete root.dataset.homeGreeting;
     return;
   }
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-  const duration = { wink:860, retract:475, dock:550, impact:240 };
+  const duration = { fill:390, wink:790, retract:415, dock:515, impact:225, reveal:295 };
   let animations = [];
   let run = 0;
   let fail;
+  let quietScrollUntil=0;
   function clean() {
     run++;
     clearTimeout(fail);
@@ -27,13 +29,30 @@
     backdrop.hidden=false;
     mark.removeAttribute('style');
   }
-  function play() {
+  async function play(replay=false) {
     if (reduced.matches || document.hidden || !target.getClientRects().length
-      || document.body.classList.contains('hero-only-preview')) return clean();
+      || document.body.classList.contains('hero-only-preview')
+      || (!replay && (location.hash || window.scrollY>8))) return clean();
     clean();
     const sequence=run;
+    root.dataset.homeGreeting='filling';
+    fail=setTimeout(clean,3200);
+    try {
+      // The crest is an opaque SVG edge. Only the water moves, not the page.
+      const fill=backdrop.animate([
+        {transform:'translateY(calc(100% + 72px))'},
+        {transform:'translateY(0)'}
+      ],{duration:duration.fill,easing:'cubic-bezier(.48,.08,.24,1)',fill:'both'});
+      animations.push(fill);
+      await fill.finished;
+    } catch { if(sequence===run)clean(); return; }
+    if(sequence!==run)return;
+    if(replay && scrollY>0){
+      quietScrollUntil=performance.now()+150;
+      window.scrollTo({top:0,behavior:'instant'});
+    }
+    // Keep the banner in layout, but hold back its orange until the impact.
     root.dataset.homeGreeting='playing';
-    fail=setTimeout(clean,2500);
     const large=mark.getBoundingClientRect(), dock=target.getBoundingClientRect();
     const endScale=Math.min(dock.width/405,dock.height/151);
     const endX=dock.left+(dock.width-405*endScale)/2;
@@ -108,15 +127,37 @@
       animations.push(impact);
       return impact.finished;
     }).then(()=>{
+      if(sequence!==run)return;
+      root.dataset.homeGreeting='reveal';
+      const reveal=hero.animate([
+        {clipPath:'inset(0 0 100% 0)'},
+        {clipPath:'inset(0 0 0% 0)'}
+      ],{duration:duration.reveal,easing:'cubic-bezier(.22,.72,.26,1)',fill:'both'});
+      animations.push(reveal);
+      return reveal.finished;
+    }).then(()=>{
       if(sequence===run)clean();
     }).catch(()=>{
       if(sequence===run)clean();
     });
   }
   for(const event of ['pointerdown','keydown','wheel','scroll','resize','pagehide'])
-    window.addEventListener(event,()=>{if(root.dataset.homeGreeting)clean();},{passive:true,capture:true});
+    window.addEventListener(event,()=>{
+      if(event==='scroll' && performance.now()<quietScrollUntil)return;
+      if(root.dataset.homeGreeting)clean();
+    },{passive:true,capture:true});
   document.addEventListener('visibilitychange',()=>{if(document.hidden)clean();});
-  if(root.dataset.homeGreeting==='opening')play();
+  if(root.dataset.homeGreeting==='opening')play(location.hash==='#inicio');
+  window.addEventListener('pageshow',event=>{if(event.persisted)play(location.hash==='#inicio');});
+  for(const link of document.querySelectorAll('a.brand[href$="#inicio"], a.footer-logo[href$="#inicio"]')){
+    link.addEventListener('click',event=>{
+      if(reduced.matches || event.defaultPrevented || event.button!==0 ||
+        event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)return;
+      if(location.hash && location.hash!=='#inicio')history.pushState(null,'',location.pathname+location.search);
+      event.preventDefault();
+      play(true);
+    });
+  }
 
   const style=document.createElement('link');
   style.rel='stylesheet';
@@ -126,7 +167,7 @@
     replay.type='button';
     replay.className='home-greeting-replay';
     replay.innerHTML='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10a9 9 0 1 1 2 8m-2-8V4m0 6h6"/></svg><span></span>';
-    replay.onclick=play;
+    replay.onclick=()=>play(true);
     const update=()=>{
       replay.hidden=reduced.matches;
       replay.querySelector('span').textContent=root.lang.startsWith('en')?'Replay the wink':'Ver el guiño otra vez';
