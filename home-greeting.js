@@ -13,7 +13,7 @@
     return;
   }
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-  const duration = { wink:860, retract:475, dock:550 };
+  const duration = { wink:860, retract:475, dock:550, impact:240 };
   let animations = [];
   let run = 0;
   let fail;
@@ -33,7 +33,7 @@
     clean();
     const sequence=run;
     root.dataset.homeGreeting='playing';
-    fail=setTimeout(clean,2200);
+    fail=setTimeout(clean,2500);
     const large=mark.getBoundingClientRect(), dock=target.getBoundingClientRect();
     const endScale=Math.min(dock.width/405,dock.height/151);
     const endX=dock.left+(dock.width-405*endScale)/2;
@@ -93,6 +93,20 @@
       const dockMotion=mark.animate(frames,{duration:duration.dock,easing:'cubic-bezier(.58,.09,.23,1)',fill:'both'});
       animations.push(dockMotion);
       return dockMotion.finished;
+    }).then(()=>{
+      if(sequence!==run)return;
+      // Swap the overlay out only when it sits exactly on the real mark.
+      // The existing header logo takes the impact without moving its layout box.
+      mark.style.visibility='hidden';
+      const origin='15% 65%';
+      const impact=target.animate([
+        {transform:'translate(0,0) scale(1)',transformOrigin:origin,offset:0,easing:'ease-out'},
+        {transform:'translate(2px,1px) scale(.956,.94)',transformOrigin:origin,offset:.28,easing:'ease-in-out'},
+        {transform:'translate(-.5px,0) scale(1.017,1.012)',transformOrigin:origin,offset:.65,easing:'ease-in-out'},
+        {transform:'translate(0,0) scale(1)',transformOrigin:origin,offset:1}
+      ],{duration:duration.impact});
+      animations.push(impact);
+      return impact.finished;
     }).then(()=>{
       if(sequence===run)clean();
     }).catch(()=>{

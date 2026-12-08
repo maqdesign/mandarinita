@@ -79,9 +79,22 @@ with sync_playwright() as playwright:
         replay=page.get_by_role('button',name='Ver el guiño otra vez')
         expect(replay).to_be_visible()
         expect(greeting).to_be_hidden()
+        header=page.locator('.site-header')
+        site_nav=header.locator('#main-nav')
+        geometry=site_nav.bounding_box()
         replay.click()
         expect(greeting).to_be_visible()
+        logo=header.locator('.brand img')
+        page.wait_for_function("document.querySelector('.site-header .brand img').getAnimations().length>0")
+        check=logo.evaluate('''el=>{
+          const frames=el.getAnimations()[0].effect.getKeyframes().map(key=>new DOMMatrix(key.transform));
+          return [frames[1].a,frames[1].d,frames[2].a,frames.at(-1).a];
+        }''')
+        assert check[0]<1 and check[1]<1 and check[2]>1 and check[-1]==1,check
+        assert mark.evaluate("el=>getComputedStyle(el).visibility")== 'hidden'
+        assert site_nav.bounding_box()==geometry
         expect(greeting).to_be_hidden()
+        assert logo.evaluate("el=>el.getAnimations().length")==0
         page.evaluate("document.documentElement.lang='en'")
         expect(page.get_by_role('button',name='Replay the wink')).to_be_visible()
         page.emulate_media(reduced_motion='reduce')
