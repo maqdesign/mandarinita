@@ -109,6 +109,13 @@ export async function onRequest(context) {
       }
       return Response.json({error:'Viñeta no disponible en esta vista previa.'},{status:404,headers});
     }
+    if (url.pathname === '/api/instagram-episode-links' && ['GET','HEAD'].includes(request.method)) {
+      const snapshot = await env.ASSETS.fetch(new Request(new URL('/preview-instagram-links.json',url.origin)));
+      const known = snapshot.ok ? await snapshot.json() : {};
+      const ids = (url.searchParams.get('ids') || '').split(',').slice(0,50);
+      const links = Object.fromEntries(ids.filter(id=>/^[a-z0-9_-]{1,100}$/i.test(id) && Object.hasOwn(known,id)).map(id=>[id,known[id]]));
+      return Response.json({links},{headers});
+    }
     if (url.pathname.startsWith('/api/')) return Response.json({error:'API desactivada en la vista previa.'}, { status: 403, headers });
     const response = await next();
     const previewHeaders = new Headers(response.headers);

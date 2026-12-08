@@ -266,6 +266,7 @@ async function loadApprovedEpisodes() {
         episodeId:entry.id,
         episodeNumber:entry.episodeNumber,
         publishedAt:entry.publishedAt || null,
+        instagramLinks:[entry.source?.instagramPermalink,...(Array.isArray(entry.externalLinks)?entry.externalLinks:Array.isArray(entry.source?.externalLinks)?entry.source.externalLinks:[]).map(link=>link?.url)].filter(Boolean),
         kind:video?'ANIMACIÓN':entry.format==='special'?'ESPECIAL':'HISTORIETA · ARCHIVO',
         kindEn:video?'ANIMATION':entry.format==='special'?'SPECIAL':'COMIC · ARCHIVE',
         videoSrc:video?entry.videoSrc:null,
@@ -491,6 +492,7 @@ function preloadNeighborPanels(work, index) {
 function renderPanel() {
   const work = works[activeWork];
   window.MandarinitaPrintReader?.update(dialog,work,language);
+  window.MandarinitaInstagramReader?.update(dialog,work,language);
   const panel = work.images[panelIndex];
   const stage = document.querySelector('.reader-stage');
   const video = Boolean(work.videoSrc);
