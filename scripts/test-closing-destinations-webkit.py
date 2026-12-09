@@ -8,8 +8,8 @@ from playwright.sync_api import sync_playwright, expect
 root=Path(__file__).resolve().parents[1]
 with sync_playwright() as pw:
     browser=pw.webkit.launch(executable_path=os.environ.get('WEBKIT_EXECUTABLE'))
-    for device in ('iPad Mini','iPhone 13','Desktop'):
-        opts=pw.devices[device] if device!='Desktop' else dict(viewport=dict(width=1440,height=900))
+    for device in ('Windowed iPad','iPhone 13','Desktop'):
+        opts=dict(viewport=dict(width=1100,height=650),has_touch=True) if device=='Windowed iPad' else pw.devices[device] if device!='Desktop' else dict(viewport=dict(width=1440,height=900))
         ctx=browser.new_context(**opts,service_workers='block')
         published=[]
         def serve(route):
@@ -50,6 +50,17 @@ with sync_playwright() as pw:
         expect(page.locator('#stage img[src="/assets/favicon.svg"]').last).to_have_js_property('complete',True)
         page.locator('#preview-export').evaluate('b=>b.click()')
         expect(page.locator('#export-preview-pages .export-preview-page')).to_have_count(5,timeout=15000)
+        assert page.locator('#export-preview-dialog').evaluate('''d=>{
+            const r=d.getBoundingClientRect();
+            const a=[...d.querySelectorAll('.export-preview-actions button:not([hidden])')];
+            return a.length===3 && a.every(b=>{
+                const q=b.getBoundingClientRect();
+                return q.top>=r.top && q.bottom<=Math.min(r.bottom,innerHeight) &&
+                       q.left>=r.left && q.right<=Math.min(r.right,innerWidth) &&
+                       b.contains(document.elementFromPoint(q.left+q.width/2,q.top+q.height/2));
+            });
+        }'''), 'Preview actions must remain inside the visible window'
+
         if device=='Desktop':
             page.locator('#export-preview-pages .export-preview-page').last.locator('img').screenshot(path='/tmp/mand-cierre-art.png')
         page.locator('#export-preview-destination').select_option('web')

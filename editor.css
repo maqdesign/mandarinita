@@ -1905,3 +1905,13 @@ button.view-reset-rotation:disabled{opacity:.55;cursor:default}
 .preview-destination select{max-width:100%;padding:.3rem .55rem;background:var(--surface,#fff);color:inherit;border:1px solid var(--line);border-radius:6px}
 #closing-legacy[hidden],.preview-destination[hidden]{display:none}
 .asset-card.brand-card-on-dark > img{background:#30251f;padding:8px;border-radius:5px}
+
+/* Fade the artwork, not the selection outline or manipulation handles. */
+.placed[style*="--layer-alpha"] > :is(img,svg,canvas):not(.layer-blur-source-hidden){opacity:var(--layer-alpha,1)}
+
+/* Keep preview actions in view even when the PWA window is short. */
+dialog.export-preview-dialog[open]{display:flex;flex-direction:column}
+.export-preview-dialog > :is(.export-preview-header,.preview-destination,.export-preview-footer){flex:none}
+.export-preview-dialog > .export-preview-pages{flex:1 1 auto;min-height:0}
+.export-preview-dialog .export-preview-actions{min-width:0;flex-wrap:wrap}
+@media(max-height:440px){dialog.export-preview-dialog[open]{overflow-y:auto}.export-preview-dialog > .export-preview-pages{flex-shrink:0;min-height:100px}}

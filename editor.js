@@ -2413,7 +2413,7 @@
           copyLayerBlurPreview(original,copy);
           const effectCanvas=copy.querySelector(':scope > canvas.placed-layer-blur');if(effectCanvas)effectCanvas.dataset.painted='true';
         }
-        copy.style.left=`${item.x+shift}px`;copy.style.top=`${item.y}px`;copy.style.width=`${item.w}px`;copy.style.height=`${item.h}px`;copy.style.transform=`rotate(${item.rotation||0}deg) scale(${item.flipX?-1:1},${item.flipY?-1:1})`;copy.style.zIndex=original.style.zIndex;
+        copy.style.left=`${item.x+shift}px`;copy.style.top=`${item.y}px`;copy.style.width=`${item.w}px`;copy.style.height=`${item.h}px`;copy.style.transform=`rotate(${item.rotation||0}deg) scale(${item.flipX?-1:1},${item.flipY?-1:1})`;copy.style.zIndex=original.style.zIndex;copy.style.setProperty('--layer-alpha',original.style.getPropertyValue('--layer-alpha'));
       });
     };
     state.panels.forEach((panel, panelIndex) => {
@@ -2889,6 +2889,36 @@
       control.addEventListener('input',preview);control.addEventListener('change',change);
     }
   }
+  function layerOpacity(item) {
+    if(!['image','drawing'].includes(item.type)||item.mockupOnly||!Number.isFinite(item.opacity))return 100;
+    return Math.max(0,Math.min(100,Math.round(item.opacity)));
+  }
+  function bindLayerOpacity(item) {
+    const slider=$('#p-opacity'),value=$('#p-opacity-value');
+    if(!slider)return;
+    const renderValue=()=>{
+      const percent=slider.valueAsNumber;
+      value.textContent=percent+' %';
+      slider.setAttribute('aria-valuetext',percent+' %');
+      const selector='[data-id="'+CSS.escape(item.id)+'"]';
+      const element=activeCanvas()?.querySelector(selector);
+      element?.style.setProperty('--layer-alpha',String(percent/100));
+      element?.syncContinuations(false);
+    };
+    slider.addEventListener('input',renderValue);
+    slider.addEventListener('change',()=>{
+      const percent=slider.valueAsNumber;
+      if(!Number.isFinite(percent)||percent===layerOpacity(item))return;
+      const focus=document.activeElement===slider;
+      const previousScroll=$('#inspector-content').scrollTop;
+      snapshot();
+      if(percent===100)delete item.opacity;
+      else item.opacity=percent;
+      commit();
+      $('#inspector-content').scrollTop=previousScroll;
+      if(focus)$('#p-opacity')?.focus({preventScroll:true});
+    });
+  }
   function renderItem(item, index, panelIndex, boardCanvas, syncContinuationCopies) {
     const element = document.createElement('div');
     element.syncContinuations=(refreshContent=true)=>{
@@ -2901,6 +2931,7 @@
     element.className = `placed${item.mockupOnly ? ' mockup-only' : ''}${state.selected === item.id && !item.locked ? ' selected' : ''}${item.locked ? ' locked' : ''}${backgroundPickerItemId === item.id ? ' sampling-background' : ''}${item.type === 'bubble' ? ` bubble bubble-${item.kind}${item.tail ? ' has-tail' : ''}` : ''}${item.type === 'drawing' ? ' drawing' : ''}${isFullyOffstage(item) ? ' offstage' : ''}`;
     element.dataset.id = item.id;
     element.style.cssText = `left:${item.x}px;top:${item.y}px;width:${item.w}px;height:${item.h}px;transform:rotate(${item.rotation || 0}deg) scale(${item.flipX ? -1 : 1},${item.flipY ? -1 : 1});--tail-x:${item.tailX ?? 28}%;z-index:${index + 1};`;
+    if(layerOpacity(item)<100) element.style.setProperty('--layer-alpha',String(layerOpacity(item)/100));
     if (item.type === 'image') {
       const img = document.createElement('img'); img.src = item.src; img.alt = item.mockupOnly ? '' : item.name; if(item.mockupOnly&&state.mockupPreview===false)element.hidden=true;element.append(img);
       if(layerBlurMargin(item)){
@@ -3175,7 +3206,10 @@
     const drawingControls = item.type === 'drawing' ? `<div class="field"><label>Relleno del contorno cerrado</label><label class="check-field"><input id="p-fill" type="checkbox" ${item.fillEnabled ? 'checked' : ''}> Aplicar relleno</label><input id="p-fill-color" type="color" value="${item.fillColor || '#F87209'}"></div><div class="field"><label>Color del trazo</label><input id="p-color" type="color" value="${item.color || '#282522'}"></div><div class="field"><label>Grosor</label><input id="p-stroke-width" type="range" min="1" max="40" value="${item.strokeWidth || 5}"></div>` : '';
     const recoverControl = isOffstage(item) ? '<button id="bring-in" class="button recovery">Recuperar dentro del lienzo</button>' : '';
     const flipControls = ['image','drawing'].includes(item.type) ? `<div class="field"><label>Voltear</label><div class="inspector-buttons flip-buttons"><button id="flip-x" aria-pressed="${!!item.flipX}">Horizontal</button><button id="flip-y" aria-pressed="${!!item.flipY}">Vertical</button></div></div>` : '';
-    box.innerHTML = `<div class="field"><label>Nombre de capa</label><input id="p-name" value=""></div><p class="placement-help">Arrastra el tirador de cuatro flechas para mover. Usa las flechas del teclado para ajustes precisos. Con capas superpuestas: clic con Alt/Opción o mantén pulsado.</p>${characterControls}${objectShadowInspector(item)}${layerBlurInspector(item)}${imageControls}${bubbleLetteringControl}${bubbleControls}${textControls}${drawingControls}<div class="field-row"><div class="field"><label>X</label><input id="p-x" type="number" value="${Math.round(item.x)}"></div><div class="field"><label>Y</label><input id="p-y" type="number" value="${Math.round(item.y)}"></div></div><div class="field-row"><div class="field"><label>Ancho</label><input id="p-w" type="number" value="${Math.round(item.w)}"></div><div class="field"><label>Alto</label><input id="p-h" type="number" value="${Math.round(item.h)}"></div></div><div class="field"><label for="p-rot">Giro de la capa · ${Math.round(item.rotation || 0)}°</label><input id="p-rot" type="range" min="-180" max="180" value="${item.rotation || 0}"></div>${flipControls}<div class="inspector-buttons"><button id="duplicate">Duplicar</button><button id="delete" class="danger">Borrar</button></div>${recoverControl}`;
+    const opacity=layerOpacity(item);
+    const opacityControl=['image','drawing'].includes(item.type)&&!item.mockupOnly
+      ? `<div class="field"><label for="p-opacity">Opacidad · <span id="p-opacity-value">${opacity} %</span></label><input id="p-opacity" type="range" min="0" max="100" step="1" value="${opacity}" aria-valuetext="${opacity} %" aria-describedby="p-opacity-help"><small id="p-opacity-help">0 % invisible, 100 % sólido.</small></div>` : '';
+    box.innerHTML = `<div class="field"><label>Nombre de capa</label><input id="p-name" value=""></div><p class="placement-help">Arrastra el tirador de cuatro flechas para mover. Usa las flechas del teclado para ajustes precisos. Con capas superpuestas: clic con Alt/Opción o mantén pulsado.</p>${characterControls}${opacityControl}${objectShadowInspector(item)}${layerBlurInspector(item)}${imageControls}${bubbleLetteringControl}${bubbleControls}${textControls}${drawingControls}<div class="field-row"><div class="field"><label>X</label><input id="p-x" type="number" value="${Math.round(item.x)}"></div><div class="field"><label>Y</label><input id="p-y" type="number" value="${Math.round(item.y)}"></div></div><div class="field-row"><div class="field"><label>Ancho</label><input id="p-w" type="number" value="${Math.round(item.w)}"></div><div class="field"><label>Alto</label><input id="p-h" type="number" value="${Math.round(item.h)}"></div></div><div class="field"><label for="p-rot">Giro de la capa · ${Math.round(item.rotation || 0)}°</label><input id="p-rot" type="range" min="-180" max="180" value="${item.rotation || 0}"></div>${flipControls}<div class="inspector-buttons"><button id="duplicate">Duplicar</button><button id="delete" class="danger">Borrar</button></div>${recoverControl}`;
     [['#sample-background','eyedropper'],['#remove-background','image'],['#restore-background','undo'],['#bring-in','focus'],['#flip-x','flipH'],['#flip-y','flipV']].forEach(([selector,icon])=>{const button=box.querySelector(selector);if(!button)return;const label=button.textContent.trim();button.classList.add('has-icon');button.innerHTML=`${svgIcon(icon)}<span class="button-label">${escapeHTML(label)}</span>`;button.setAttribute('aria-label',label);});
     const setInspectorButtonLabel=(button,label)=>{const text=button.querySelector('.button-label');if(text)text.textContent=label;else button.textContent=label;};
     $('#p-name').value = item.name;
@@ -3196,6 +3230,7 @@
       });
     }else{setProp('w','w');setProp('h','h');}
     bindLayerBlurInspector(item);
+    bindLayerOpacity(item);
     $('#sample-background')?.addEventListener('click', event => {
       if (backgroundPickerItemId === item.id) {
         clearBackgroundPicker(); event.currentTarget.setAttribute('aria-pressed', 'false');
@@ -6183,7 +6218,8 @@
     const thumbnailScale = 540 / Math.max(logicalHeight,LOGICAL_WIDTH);
     output.width = artwork ? artwork.width : thumbnail ? Math.max(1,Math.round(LOGICAL_WIDTH*thumbnailScale)) : preset.width;
     output.height = artwork ? artwork.height : thumbnail ? Math.max(1,Math.round(logicalHeight*thumbnailScale)) : preset.height;
-    const ctx = output.getContext('2d');
+    const mainCtx = output.getContext('2d');
+    let ctx=mainCtx,alphaSurface=null;
     const bounds = style === 'bleed'
       ? {x:0,y:0,w:output.width,h:output.height}
       : style === 'classic'
@@ -6217,6 +6253,19 @@
     }));
     exportItems.sort((a,b)=>a.sourcePanelIndex-b.sourcePanelIndex||a.layerIndex-b.layerIndex);
     for (const {item,panelX} of exportItems) {
+      const alpha=layerOpacity(item)/100;
+      if(alpha===0)continue;
+      ctx=mainCtx;
+      // Compose all strokes, shadows and filters at full strength, then apply
+      // layer opacity once. Overlapping strokes must not darken each other.
+      if(alpha<1){
+        if(!alphaSurface){
+          alphaSurface=document.createElement('canvas');
+          alphaSurface.width=output.width;alphaSurface.height=output.height;
+        }
+        ctx=alphaSurface.getContext('2d');
+        ctx.clearRect(0,0,output.width,output.height);
+      }
       ctx.save();
       if(item.isolatedInk){
         ctx.beginPath();ctx.rect(offsetX,offsetY,LOGICAL_WIDTH*scale,logicalHeight*scale);ctx.clip();
@@ -6265,7 +6314,14 @@
         if(!paintBubbleRichText(ctx,item,metrics))lines.forEach((line,index)=>ctx.fillText(line,x,(index-(lines.length-1)/2)*metrics.leading,metrics.width));
       }
       ctx.restore();
+      if(alpha<1){
+        mainCtx.save();
+        mainCtx.globalAlpha=alpha;
+        mainCtx.drawImage(alphaSurface,0,0);
+        mainCtx.restore();
+      }
     }
+    ctx=mainCtx;
     ctx.restore();
     if(thumbnail||artwork)return output;
     if(project.contentType==='design'||brandedClosing)return new Promise(resolve=>output.toBlob(resolve,encoding,encoding==='image/jpeg'?.94:undefined));
@@ -6409,6 +6465,9 @@
     if(!hasMockup&&panel.backgroundColor)content.push(`<rect width="${LOGICAL_WIDTH}" height="${state.pageHeight}" fill="${svgEscape(panel.backgroundColor)}"/>`);
     for(const item of panel.items){
       if(item.mockupOnly||printSize&&(item.hidden||item.visible===false))continue;
+      const opacity=layerOpacity(item);
+      if(!opacity)continue;
+      const start=content.length;
       const transform=`translate(${item.x+item.w/2} ${item.y+item.h/2}) rotate(${item.rotation||0}) scale(${item.flipX?-1:1} ${item.flipY?-1:1}) translate(${-item.w/2} ${-item.h/2})`;
       if(item.type==='image'){
         const src=printSize?await base64Asset(item.src):await base64Asset(item.src).catch(()=>item.src);
@@ -6447,6 +6506,7 @@
         const lettering=isBubble?bubbleRichSvg(item,metrics):'';
         content.push(`<g transform="${transform}">${shape}${lettering||`<text text-anchor="${anchor}" font-family="'${svgEscape(family)}',sans-serif" font-size="${size}" font-weight="${weight}" fill="${svgEscape(color)}" ${effect}>${curved}</text>`}</g>`);
       }
+      if(opacity<100)content.push(`<g opacity="${opacity/100}">${content.splice(start).join('')}</g>`);
     }
     const svg=`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${printSize?`${printSize.widthMm}mm`:LOGICAL_WIDTH*2}" height="${printSize?`${printSize.heightMm}mm`:state.pageHeight*2}" viewBox="0 0 ${LOGICAL_WIDTH} ${state.pageHeight}"><defs><clipPath id="isolated-ink-clip"><rect width="${LOGICAL_WIDTH}" height="${state.pageHeight}"/></clipPath><filter id="text-shadow" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="2" dy="3" stdDeviation="1" flood-opacity=".25"/></filter></defs><style>${fontFaces.join('')}</style>${printSize?`<clipPath id="print-artboard-clip"><rect width="${LOGICAL_WIDTH}" height="${state.pageHeight}"/></clipPath><g clip-path="url(#print-artboard-clip)">${content.join('')}</g>`:content.join('')}</svg>`;
     return svg;
