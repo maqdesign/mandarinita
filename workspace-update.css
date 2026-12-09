@@ -1,5 +1,5 @@
 .workspace-update{
-  position:fixed;z-index:45;inset:auto max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) auto;
+  position:fixed;z-index:980;inset:auto max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) auto;
   width:min(430px,calc(100vw - 24px));max-width:100%;display:flex;align-items:center;justify-content:space-between;
   flex-wrap:wrap;gap:8px 14px;padding:11px 12px;border:1px solid #e9ba91;border-inline-start:3px solid #ee721b;
   border-radius:9px;background:#fff8ee;color:#362118;box-shadow:0 3px 16px #21170f24;
@@ -19,3 +19,6 @@
 :is(.theme-dark,[data-theme="dark"]) .workspace-update button:hover{background:#49372b}
 :is(.theme-dark,[data-theme="dark"]) .workspace-update button:focus-visible{outline-color:#e6b58c}
 @media(pointer:coarse){.workspace-update button{min-height:44px}}
+@media(max-width:760px){
+  body:has(.admin-header) .workspace-update{inset-block-end:calc(62px + env(safe-area-inset-bottom))}
+}
