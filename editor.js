@@ -2620,7 +2620,7 @@
       element.prepend(shadow);
     }
     const size=objectShadowSize(item);
-    shadow.style.opacity=objectShadowStrength(item);
+    shadow.style.setProperty('--object-shadow-strength',String(objectShadowStrength(item)));
     const promise=objectShadowArtwork(item,image);
     shadow.shadowArtwork=promise;
     promise.then(art=>{
@@ -2650,7 +2650,7 @@
     const strength=$('#p-object-shadow-strength');
     strength?.addEventListener('input',event=>{
       $('#object-shadow-strength-label').textContent=event.target.value+'%';
-      $$('[data-id="'+CSS.escape(item.id)+'"] > .object-shadow, [data-source-id="'+CSS.escape(item.id)+'"] > .object-shadow').forEach(shadow=>shadow.style.opacity=Number(event.target.value)/100);
+      $$('[data-id="'+CSS.escape(item.id)+'"] > .object-shadow, [data-source-id="'+CSS.escape(item.id)+'"] > .object-shadow').forEach(shadow=>shadow.style.setProperty('--object-shadow-strength',String(Number(event.target.value)/100)));
     });
     strength?.addEventListener('change',event=>change('strength',Number(event.target.value)));
     const reach=$('#p-object-shadow-reach');

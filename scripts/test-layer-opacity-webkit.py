@@ -61,6 +61,8 @@ with sync_playwright() as pw:
             assert abs(color[0]-240)<=5 and abs(color[1]-128)<=5 and abs(color[2]-128)<=5,color
         p.locator('#export-preview-close').click()
         p.locator('#stage .placed[data-id="alpha-fixture"]').evaluate('el=>el.click()')
+        p.locator('#p-object-shadow').select_option('floating')
+        expect(p.locator('#stage .placed[data-id="alpha-fixture"] > .object-shadow')).to_have_css('opacity','0.275')
         opacity.evaluate("s=>{s.value=0;s.dispatchEvent(new Event('input',{bubbles:true}));s.dispatchEvent(new Event('change',{bubbles:true}));}")
         expect(p.locator('#stage .placed[data-id="alpha-fixture"] > img')).to_have_css('opacity','0')
         expect(p.locator('#stage .placed[data-id="alpha-fixture"] > .move-handle')).to_be_visible()
