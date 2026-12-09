@@ -1,3 +1,4 @@
+import { episodeMoment, publicEpisodeAvailable, santoDomingoMinute, validEpisodeTime } from '../_lib/episode-schedule.js';
 import { authorizeProjectRequest, isValidProjectId } from '../_lib/projects.js';
 import { json } from '../_lib/session.js';
 import { isRecoveryPlaceholder } from '../../editor-episode-recovery.js';
@@ -13,19 +14,6 @@ function validDate(value) {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const date = new Date(`${value}T00:00:00.000Z`);
   return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
-}
-
-function santoDomingoToday() {
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'America/Santo_Domingo', year: 'numeric', month: '2-digit', day: '2-digit'
-  }).formatToParts(new Date());
-  const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
-  return `${values.year}-${values.month}-${values.day}`;
-}
-
-function visible(manifest, today) {
-  return manifest?.complete === true && (manifest.status === 'published' || manifest.status === 'scheduled' && manifest.publishedAt <= today)
-    && (!manifest.unpublishAt || manifest.unpublishAt > today);
 }
 
 async function listOverrides(bucket) {
@@ -70,6 +58,8 @@ function publicEpisode(record) {
     title: record.title,
     publishedAt: record.publishedAt,
     unpublishAt: record.unpublishAt || null,
+    publishTime: record.publishTime || null,
+    unpublishTime: record.unpublishTime || null,
     status: 'published',
     type: 'comic',
     complete: true,
@@ -93,12 +83,12 @@ function publicEpisode(record) {
 export async function onRequestGet({ env }) {
   if (!env.MANDARINITA_PROJECTS) return json({ episodes: [] });
   try {
-    const today = santoDomingoToday();
+    const now = santoDomingoMinute();
     const [records, overrides] = await Promise.all([listManifests(env.MANDARINITA_PROJECTS), listOverrides(env.MANDARINITA_PROJECTS)]);
-    const episodes = records.filter(record => visible(record, today) && Number.isInteger(record.episodeNumber) && Array.isArray(record.panels))
+    const episodes = records.filter(record => publicEpisodeAvailable(record, now) && Number.isInteger(record.episodeNumber) && Array.isArray(record.panels))
       .map(publicEpisode)
       .sort((a, b) => (b.publishedAt || '').localeCompare(a.publishedAt || '') || b.episodeNumber - a.episodeNumber);
-    return json({ schemaVersion: 1, episodes, overrides }, 200, { 'Cache-Control': 'public, max-age=30, s-maxage=60' });
+    return json({ schemaVersion: 1, episodes, overrides }, 200, { 'Cache-Control': records.some(record => record.status === 'scheduled' || record.unpublishAt) ? 'no-store' : 'public, max-age=30, s-maxage=60' });
   } catch (error) {
     console.error('Published episodes could not be read', { name: error?.name || 'Error' });
     return json({ episodes: [] }, 200, { 'Cache-Control': 'no-store' });
@@ -125,11 +115,14 @@ export async function onRequestPost(context) {
   const panels = input?.panels;
   const metadata = normalizeMetadata(input?.metadata);
   const unpublishAt = input?.unpublishAt || null;
+  const publishTime = input?.publishTime || null;
+  const unpublishTime = input?.unpublishTime || null;
   if (!PUBLIC_ID.test(id || '') || !isValidProjectId(projectId) || id !== `ep-${projectId}`) return json({ error: 'El identificador del episodio no es válido.' }, 400);
   if (!Number.isInteger(episodeNumber) || episodeNumber < 1 || episodeNumber > 9999) return json({ error: 'El número de episodio no es válido.' }, 400);
   if (!title.es || title.es.length > 180 || !title.en || title.en.length > 180) return json({ error: 'Escribe el título del episodio en español e inglés (máximo 180 caracteres).' }, 400);
   if (!validDate(publishedAt)) return json({ error: 'Elige una fecha de publicación válida.' }, 400);
-  if (unpublishAt && (!validDate(unpublishAt) || unpublishAt <= publishedAt)) return json({ error: 'La fecha para retirar el episodio debe ser posterior a la fecha de publicación.' }, 400);
+  if ((publishTime && !validEpisodeTime(publishTime)) || (unpublishTime && (!unpublishAt || !validEpisodeTime(unpublishTime)))) return json({ error: 'Elige horas válidas para el horario de Santo Domingo.' }, 400);
+  if (unpublishAt && (!validDate(unpublishAt) || episodeMoment(unpublishAt, unpublishTime) <= episodeMoment(publishedAt, publishTime))) return json({ error: 'El retiro debe ser posterior a la publicación.' }, 400);
   if (!Array.isArray(panels) || panels.length < 1 || panels.length > MAX_PANELS) return json({ error: `El episodio debe tener entre 1 y ${MAX_PANELS} viñetas.` }, 400);
 
   const checkedPanels = [];
@@ -182,8 +175,8 @@ export async function onRequestPost(context) {
   const duplicate = existingRecords.find(record => record.id !== id && !(record.archiveListHidden === true && record.status === 'unpublished') && Number(record.episodeNumber) === episodeNumber);
   if (duplicate) return json({ error: `El episodio ${episodeNumber} ya está publicado o programado. Elige otro número.` }, 409);
 
-  const today = santoDomingoToday();
-  const status = publishedAt > today ? 'scheduled' : 'published';
+  const now = santoDomingoMinute();
+  const status = episodeMoment(publishedAt, publishTime) > now ? 'scheduled' : 'published';
   const revision = crypto.randomUUID();
   const exportTemplate = ['classic', 'cream', 'footer', 'bleed'].includes(input.exportTemplate) ? input.exportTemplate : 'classic';
   const next = {
@@ -197,6 +190,8 @@ export async function onRequestPost(context) {
     publishedAt,
     status,
     unpublishAt,
+    publishTime,
+    unpublishTime,
     type: 'comic',
     complete: true,
     exportTemplate,

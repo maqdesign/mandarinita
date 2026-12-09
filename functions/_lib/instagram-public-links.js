@@ -1,3 +1,4 @@
+import { episodeMoment, santoDomingoMinute } from './episode-schedule.js';
 import { normalizedInstagramPermalink } from '../../editor-instagram-matching.js';
 
 export const INSTAGRAM_PUBLIC_CACHE = 'users/mauricio/editor-private/instagram-public-links.v1.json';
@@ -8,7 +9,6 @@ export const MAX_VERIFIED_POSTS = 300;
 export const MAX_PUBLIC_LINK_QUERY = 36;
 const reasons = new Set(['identity','permalink','number-and-title','title-and-date']);
 const type = value => value === 'editor' || value === 'catalog';
-const visibilityDate = new Intl.DateTimeFormat('sv-SE', {timeZone:'America/Santo_Domingo'});
 export const canonicalPermalink = value => {
   const code = normalizedInstagramPermalink(value);
   return code ? 'https://www.instagram.com/p/' + code + '/' : '';
@@ -91,7 +91,7 @@ async function initialCatalog(env) {
   return map;
 }
 
-function eligible(base, override, today) {
+function eligible(base, override, minute) {
   if (!base || base.complete !== true || base.type !== 'comic'
     || !Array.isArray(base.panels) || !base.panels.length || base.archiveListHidden === true
     || override?.archiveListHidden === true || (override && override.id !== base.id)) return false;
@@ -99,16 +99,18 @@ function eligible(base, override, today) {
   const published = override?.publishedAt || base.publishedAt;
   const retire = override?.unpublishAt || base.unpublishAt;
   if ((published && !/^\d{4}-\d\d-\d\d$/.test(published)) || (retire && !/^\d{4}-\d\d-\d\d$/.test(retire))) return false;
-  if (retire && retire <= today) return false;
-  return (status === 'published' && (!published || published <= today))
-    || (status === 'scheduled' && !!published && published <= today);
+  const start = episodeMoment(published, override?.publishTime || base.publishTime);
+  const end = episodeMoment(retire, override?.unpublishTime || base.unpublishTime);
+  if (end && end <= minute) return false;
+  return (status === 'published' && (!start || start <= minute))
+    || (status === 'scheduled' && !!start && start <= minute);
 }
 
 export async function stillPublicEpisodeLinks(env, records, now = new Date()) {
   if (records.length > MAX_PUBLIC_LINK_QUERY) throw Error('instagram_visibility_batch_limit');
   const bucket = env.MANDARINITA_PROJECTS;
   const catalog = records.some(entry => entry.sourceType === 'catalog' || entry.sourceType === 'confirmed') ? await initialCatalog(env) : null;
-  const today = visibilityDate.format(now);
+  const minute = santoDomingoMinute(now);
   const links = {};
   // Bounded point reads keep visitor traffic off both the private catalog listing and the Meta API.
   for (let offset = 0; offset < records.length; offset += 4) {
@@ -124,7 +126,7 @@ export async function stillPublicEpisodeLinks(env, records, now = new Date()) {
         const stored = await bucket.get('published/episodes/' + episodeId + '/manifest.json');
         if (stored) base = await stored.json();
       }
-      if (base?.id === episodeId && eligible(base,override,today)) links[episodeId] = record.permalink;
+      if (base?.id === episodeId && eligible(base,override,minute)) links[episodeId] = record.permalink;
     }));
   }
   return links;

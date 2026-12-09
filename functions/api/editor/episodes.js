@@ -1,3 +1,4 @@
+import { episodeMoment, episodeWindowStatus, santoDomingoMinute, validEpisodeTime } from '../../_lib/episode-schedule.js';
 import { authorizeProjectRequest } from '../../_lib/projects.js';
 import { json } from '../../_lib/session.js';
 import { isRecoveryPlaceholder } from '../../../editor-episode-recovery.js';
@@ -6,13 +7,6 @@ const ROOT = 'published/episodes/';
 const OVERRIDES = `${ROOT}overrides/`;
 const ID_PATTERN = /^ep-[a-zA-Z0-9_-]{1,96}$/;
 const STATUSES = new Set(['published', 'scheduled', 'unpublished']);
-
-function todayInSantoDomingo() {
-  const values = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'America/Santo_Domingo', year: 'numeric', month: '2-digit', day: '2-digit'
-  }).formatToParts(new Date()).map(part => [part.type, part.value]));
-  return `${values.year}-${values.month}-${values.day}`;
-}
 
 function validDate(value) {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
@@ -69,11 +63,12 @@ async function staticCatalog(request) {
 
 function editableRecord(record, override = null, source = 'catalog') {
   const metadata = { ...(record.metadata || {}), ...(override?.metadata || {}) };
-  const today = todayInSantoDomingo();
   const baseStatus = override?.status || record.status || 'unpublished';
   const publishedAt = override?.publishedAt || record.publishedAt || '';
   const unpublishAt = override?.unpublishAt || record.unpublishAt || '';
-  const status = unpublishAt && unpublishAt <= today ? 'unpublished' : baseStatus === 'scheduled' && publishedAt <= today ? 'published' : baseStatus;
+  const publishTime = source === 'editor' ? record.publishTime || null : null;
+  const unpublishTime = source === 'editor' ? record.unpublishTime || null : null;
+  const status = episodeWindowStatus({ status:baseStatus, publishedAt, unpublishAt, publishTime, unpublishTime });
   const cover = record.panels?.[0];
   // Editor manifests store a revision and panel order, not a catalog asset path.
   // Only point at an already public release. The panel handler still validates
@@ -90,6 +85,8 @@ function editableRecord(record, override = null, source = 'catalog') {
     status,
     publishedAt,
     unpublishAt,
+    publishTime,
+    unpublishTime,
     type: record.type || 'comic',
     complete: record.complete === true,
     panelCount: record.panels?.length || 0,
@@ -178,15 +175,21 @@ export async function onRequestPatch(context) {
   if (!target) return json({ error: 'No encontramos el episodio en el catálogo actual.' }, 404);
   if (target.archiveListHidden) return json({ error: 'Devuelve el registro a la lista antes de editarlo.' }, 409);
   const publishedAt = requestedPublishedAt || target.publishedAt || '';
-  if (status === 'scheduled' && (!validDate(publishedAt) || publishedAt <= todayInSantoDomingo())) return json({ error: 'Para programarlo, elige una fecha futura.' }, 400);
-  if (unpublishAt && (!validDate(unpublishAt) || (publishedAt && unpublishAt <= publishedAt))) return json({ error: 'La fecha para retirar el episodio debe ser posterior a la fecha de publicación.' }, 400);
+  const editorSource = target.sourceType === 'editor';
+  const publishTime = editorSource ? (Object.hasOwn(input, 'publishTime') ? input.publishTime || null : target.publishTime) : null;
+  const unpublishTime = editorSource && unpublishAt ? (Object.hasOwn(input, 'unpublishTime') ? input.unpublishTime || null : target.unpublishTime) : null;
+  if ((publishTime && (!publishedAt || !validEpisodeTime(publishTime))) || (unpublishTime && !validEpisodeTime(unpublishTime))) return json({ error: 'Revisa las horas en Santo Domingo.' }, 400);
+  const now = santoDomingoMinute();
+  const start = episodeMoment(publishedAt, publishTime);
+  if (status === 'scheduled' && (!validDate(publishedAt) || start <= now)) return json({ error: 'Para programarlo, elige una fecha y hora futuras.' }, 400);
+  if (unpublishAt && (!validDate(unpublishAt) || (start && episodeMoment(unpublishAt, unpublishTime) <= start))) return json({ error: 'El retiro debe ser posterior a la publicación.' }, 400);
   const duplicate = data.entries.find(entry => entry.id !== id && !entry.archiveListHidden && Number(entry.episodeNumber) === episodeNumber);
   if (duplicate) return json({ error: `El episodio ${episodeNumber} ya está asignado a «${duplicate.title.es}».` }, 409);
 
-  const today = todayInSantoDomingo();
-  const effectiveStatus = status === 'scheduled' && publishedAt <= today ? 'published' : status;
+  const effectiveStatus = editorSource && status === 'published' && publishTime && start > now ? 'scheduled' : status;
   const update = {
     id, episodeNumber, title, status: effectiveStatus, publishedAt, unpublishAt,
+    ...(editorSource ? {publishTime, unpublishTime} : {}),
     metadata: normalizeMetadata(input?.metadata), updatedAt: new Date().toISOString()
   };
   const key = target.sourceType === 'editor' ? `${ROOT}${id}/manifest.json` : `${OVERRIDES}${id}.json`;

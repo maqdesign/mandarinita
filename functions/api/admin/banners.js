@@ -1,3 +1,4 @@
+import { santoDomingoScheduleISO } from '../../_lib/episode-schedule.js';
 import { isAuthConfigured, json, readSession } from '../../_lib/session.js';
 
 const FIELD_COLUMNS = [
@@ -189,8 +190,8 @@ async function createEpisodeBanner(context, db, input) {
   const descriptionEn = String((allowDescription && input.descriptionEn) || (isNew
     ? 'A new Mandarinita comic, episode ' + episodeNumber + '.'
     : 'Revisit Mandarinita episode ' + episodeNumber + '.')).trim().slice(0, 420);
-  const startsAt = manifest.publishedAt ? `${manifest.publishedAt}T04:00:00.000Z` : '';
-  const endsAt = manifest.unpublishAt ? `${manifest.unpublishAt}T04:00:00.000Z` : '';
+  const startsAt = santoDomingoScheduleISO(manifest.publishedAt, manifest.publishTime);
+  const endsAt = santoDomingoScheduleISO(manifest.unpublishAt, manifest.unpublishTime);
   const fields = {
     'hero.eyebrow': { es: isNew ? 'Nuevo episodio' : 'Episodio destacado', en: isNew ? 'New episode' : 'Featured episode' },
     'hero.title.first': { es: `Episodio ${episodeNumber}`, en: `Episode ${episodeNumber}` },
