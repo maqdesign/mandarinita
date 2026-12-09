@@ -304,6 +304,11 @@ html.session-ended body{visibility:hidden!important}
 .background-palette-heading{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
 .background-palette-heading strong{font:600 12px Fredoka,sans-serif}
 .background-palette-heading small,.background-palette-empty{color:var(--muted);font-size:9px;line-height:1.35}
+.background-color-scope{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:5px 8px;font-size:11px;color:var(--ink)}
+.background-color-scope[hidden]{display:none}
+.background-color-scope select{max-width:100%;min-height:36px;border:1px solid var(--line);border-radius:7px;padding:3px 5px;background:var(--surface-soft);color:var(--ink);font:inherit}
+@media(pointer:coarse){.background-color-scope select{min-height:44px}}
+.background-color-scope select:focus-visible{outline:2px solid var(--orange);outline-offset:2px}
 .background-color-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
 .background-color-card{display:flex;align-items:center;gap:6px;min-width:0;min-height:45px;padding:5px;border:1px solid var(--line);border-radius:8px;background:var(--surface-soft);text-align:left}
 .background-color-card[aria-pressed=true]{border-color:var(--orange);box-shadow:0 0 0 1px var(--orange)}
@@ -497,6 +502,29 @@ dialog.publish-episode-dialog::backdrop{background:#171411a8;backdrop-filter:blu
  .app-shell.library-collapsed #mobile-library{display:inline-flex!important}
 }
 @media(max-width:720px){.stage{padding-inline:6vw!important}.artboard-wrap{padding:0!important}.design-template-grid{grid-template-columns:1fr}.text-style-dialog .template-grid{grid-template-columns:1fr}.text-style-card{min-height:58px}.artboard-heading{margin-bottom:5px!important}}
+/* The layer list stays quiet; actions apply to the selected layer. */
+#layer-list{position:relative;overflow-anchor:none;overscroll-behavior:contain}
+.layer-commands{display:flex;flex:none;justify-content:flex-end;gap:3px;padding:2px 0 5px;border-bottom:1px solid var(--line);margin:0 0 3px}
+.layer-commands[hidden]{display:none}
+.layer-commands button,.layer-row .lock{display:grid;place-items:center;min-width:36px;min-height:36px;background:none;border:0;border-radius:5px;color:var(--ink)}
+.layer-commands button:hover:not(:disabled),.layer-row .lock:hover{background:var(--surface-soft)}
+.layer-commands button:disabled{opacity:.38;cursor:default}
+.layer-order-message{position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#layer-list .layer-row{min-height:46px;gap:2px;padding:2px 4px}
+#layer-list .layer-grip{flex:none;min-width:36px;min-height:40px;touch-action:none;-webkit-user-select:none;user-select:none}
+#layer-list button.layer-name{display:flex;align-items:center;justify-content:flex-start;gap:7px;background:transparent;border:0;min-height:40px;min-width:0;text-align:left;padding:3px 5px;font-size:12px;line-height:1.3;color:var(--ink)}
+#layer-list button.layer-name:hover{background:var(--surface-soft)}
+#layer-list .layer-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#layer-list .layer-icon{display:flex;flex:none;color:var(--muted)}
+#layer-list .layer-row.layer-drag-placeholder{opacity:.32;border:1px dashed var(--orange)}
+#layer-list.layer-reordering{user-select:none}
+.layer-drag-ghost{position:fixed;z-index:100;top:0;pointer-events:none;display:flex;align-items:center;
+  color:var(--ink);background:var(--surface);border:1px solid var(--orange);border-radius:6px;box-shadow:0 4px 12px #0003;
+  padding:0 10px;font-size:12px;font-weight:650;overflow:hidden;white-space:nowrap}
+@media(pointer:coarse){
+  #layer-list .layer-row :is(.layer-grip,.layer-name,.lock),.layer-commands button{min-height:44px}
+  #layer-list .layer-row :is(.layer-grip,.lock),.layer-commands button{min-width:44px}
+}
 @media(max-width:720px){.tools .button-label,.filters .button-label{display:none}.tools .has-icon{min-width:36px;min-height:36px;padding:7px}.filters .has-icon{min-width:34px;justify-content:center}.layer-row .layer-grip,.layer-row .layer-rename{width:34px;height:36px}.layer-row .layer-order,.layer-row .lock{min-width:34px;min-height:34px}}
 @media(max-width:720px){.filters{display:flex;align-items:center;gap:5px;flex-wrap:wrap}.filters button{display:inline-flex;flex:1 1 auto;align-items:center;justify-content:center;gap:5px;min-height:40px;padding:7px 9px}.filters .button-label{display:inline;white-space:nowrap}.filters .ui-icon{width:15px;height:15px}.filters button[aria-pressed="true"]{box-shadow:inset 0 0 0 1px currentColor}}
 .panel-add-ghost{display:flex;flex:0 0 142px;align-items:center;justify-content:center;flex-direction:column;gap:3px;height:78px;min-height:0;padding:4px;border:1.5px dashed var(--orange);border-radius:8px;background:transparent;color:var(--orange);font-weight:700;cursor:pointer;transition:background .15s,border-color .15s,transform .15s}
@@ -1760,3 +1788,17 @@ dialog.export-preview-dialog #export-preview-close{color:#8a3b08}
 #component-draw-sheet [data-sheet-pick]:focus-visible{outline:none;fill:#f8720920;stroke:#76390e;stroke-width:1}
 .component-studio-dialog[data-draw-sheet=true] .component-studio-drawing{grid-template-rows:auto auto minmax(0,1fr) auto}
 .component-studio-dialog[data-draw-sheet=true].focus-drawing[open]{grid-template-rows:auto minmax(0,1fr) auto}
+
+
+/* Order and edit actions stay in one left-aligned column in each section. */
+.canvas-context-menu{min-inline-size:min(205px,calc(100vw - 16px));overscroll-behavior:contain}
+.canvas-context-group:not(:first-child){border-block-start:1px solid var(--line);margin-block-start:3px;padding-block-start:3px}
+.canvas-context-menu .canvas-context-group>button.has-icon{
+  display:grid;grid-template-columns:17px minmax(0,1fr);gap:8px;
+  justify-items:start;align-items:center;justify-content:start;text-align:start;
+  min-block-size:44px;
+}
+.canvas-context-menu .canvas-context-group>button .ui-icon{width:17px;height:17px}
+.canvas-context-menu .canvas-context-group>button>span{white-space:normal;overflow-wrap:anywhere}
+.canvas-context-menu .canvas-context-group>button:disabled{color:var(--muted);cursor:default;background:transparent}
+.theme-dark .canvas-context-menu button.danger{color:#ffb6ae}

@@ -129,6 +129,11 @@
       updateButtons();
     }
   });
+  window.addEventListener('mandarinita:before-workspace-refresh', event => {
+    if (!(saving || sections.some(changed))) return;
+    event.preventDefault();
+    event.detail.block('Guarda tus cambios antes de recargar.');
+  });
   window.addEventListener('beforeunload', event => {
     if (!saving && !sections.some(changed)) return;
     event.preventDefault();

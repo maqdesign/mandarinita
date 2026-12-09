@@ -21,25 +21,27 @@ BOOTSTRAP = """selector => {
     Object.defineProperty(event,'timeStamp',{value:++stamp*10});
     board().dispatchEvent(event);
   }
-  function native(type,changed){
-    const touches=[...active].map(([identifier,{x,y}])=>({identifier,clientX:x,clientY:y,touchType:'direct'}));
+  function native(type,id,changed){
+    const sample=(identifier,{x,y,radius=8})=>({identifier,clientX:x,clientY:y,touchType:'direct',radiusX:radius});
+    const touches=[...active].map(([identifier,p])=>sample(identifier,p));
     const event=new Event(type,{bubbles:true,cancelable:true});
-    Object.defineProperties(event,{touches:{value:touches},changedTouches:{value:[changed]}});
+    Object.defineProperties(event,{touches:{value:touches},changedTouches:{value:[sample(id,changed)]},timeStamp:{value:stamp*10}});
     board().dispatchEvent(event);
   }
   window.st = {
     actions,
-    begin(id,x,y) {
-      const p=position(x,y),primary=!active.size;
-      active.set(id,p);send('pointerdown',id,p,'touch',primary);native('touchstart',p);
+    begin(id,x,y,radius=8) {
+      const p={...position(x,y),radius},primary=!active.size;
+      active.set(id,p);send('pointerdown',id,p,'touch',primary);native('touchstart',id,p);
     },
     move(id,dx,dy) {
       const point=active.get(id),p={x:point.x+dx,y:point.y+dy};
-      active.set(id,p);send('pointermove',id,p);native('touchmove',p);
+      active.set(id,p);send('pointermove',id,p);native('touchmove',id,p);
     },
     end(id,cancelled=false){
-      const p=active.get(id);send(cancelled?'pointercancel':'pointerup',id,p);active.delete(id);native(cancelled?'touchcancel':'touchend',p);
+      const p=active.get(id);send(cancelled?'pointercancel':'pointerup',id,p);active.delete(id);native(cancelled?'touchcancel':'touchend',id,p);
     },
+    dropPointer(id){send('pointercancel',id,active.get(id));},
     tap(n,mode) {
       for(let i=1;i<=n;i++)this.begin(i,.17+.14*i,.48);
       if(mode==='jitter')this.move(2,2,1);
@@ -155,6 +157,24 @@ def check(browser, label, options):
     }""")
     assert page.evaluate('st.count()')==n+1
     assert page.evaluate('st.actions')==['undo','redo','undo','redo','undo','redo']
+    click('#toggle-draw')
+    before=page.evaluate('st.count()')
+    page.evaluate("() => {st.begin(1,.35,.40);st.begin(2,.47,.40);st.end(1)}")
+    assert page.evaluate('st.count()')==before
+    page.evaluate("() => {st.move(2,18,0);st.end(2)}")
+    assert page.evaluate('st.count()')==before, 'moving the last finger vetoes undo'
+    page.evaluate("() => {st.begin(1,.35,.42);st.begin(2,.47,.42,36);st.end(1);st.end(2)}")
+    assert page.evaluate('st.count()')==before, 'broad hand contact is not an undo tap'
+    page.evaluate("() => {st.begin(1,.35,.40);st.move(1,11,1);st.begin(2,.47,.40);st.end(1);st.end(2)}")
+    assert page.evaluate('st.count()')==before, 'an established pan is not undo'
+    click('#fit')
+    page.evaluate("() => {st.begin(1,.35,.40);st.begin(2,.47,.40);st.dropPointer(1);st.end(1);st.move(2,10,0);st.end(2)}")
+    assert page.evaluate('[st.count(),st.actions.at(-1)]')==[before-1,'undo'], 'native release survives PointerEvent cancellation'
+    page.evaluate("() => {st.begin(1,.30,.40);st.begin(2,.43,.40);st.begin(3,.57,.40);st.end(2);st.end(1)}")
+    assert page.evaluate('st.count()')==before-1
+    page.evaluate("st.end(3)")
+    assert page.evaluate('[st.count(),st.actions.at(-1)]')==[before,'redo']
+
     if browser.browser_type.name=='chromium':
         # Browser-generated touch events confirm real PointerEvent/TouchEvent order.
         client=context.new_cdp_session(page)
@@ -168,10 +188,13 @@ def check(browser, label, options):
             for active in range(1,count+1):
                 client.send('Input.dispatchTouchEvent',{'type':'touchStart','touchPoints':points[:active]})
             client.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]})
-        native_tap(2)
-        assert page.evaluate('[st.count(),st.actions.at(-1)]')==[n-1,'undo']
-        native_tap(3)
-        assert page.evaluate('[st.count(),st.actions.at(-1)]')==[n,'redo']
+        for mode in ['select','draw']:
+            if mode=='draw':
+                click('#toggle-draw')
+            native_tap(2)
+            assert page.evaluate('[st.count(),st.actions.at(-1)]')==[n-1,'undo'], mode
+            native_tap(3)
+            assert page.evaluate('[st.count(),st.actions.at(-1)]')==[n,'redo'], mode
     assert not errors and not writes,(errors,writes)
     print(label+': stationary 2/3 finger undo/redo, cancel/long/pinch/Pencil isolation, finger ink and eraser passed.',flush=True)
     context.close()
@@ -184,6 +207,6 @@ with sync_playwright() as playwright:
         check(browser,label,options)
     browser.close()
     if executable:=os.environ.get('CHROMIUM_EXECUTABLE'):
-        browser=playwright.chromium.launch(executable_path=executable)
+        browser=playwright.chromium.launch(executable_path=executable,args=["--no-sandbox"])
         check(browser,'Chromium native touch emulation',dict(playwright.devices['Pixel 7']))
         browser.close()

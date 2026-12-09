@@ -1327,6 +1327,11 @@
     event.preventDefault();
     void saveBanners();
   });
+  window.addEventListener('mandarinita:before-workspace-refresh', event => {
+    if (!(bannerDirty || draftAutosaveInFlight.size || heroImageFile.disabled || siteContentForm.querySelector('[type=submit]')?.dataset.busy === 'true')) return;
+    event.preventDefault();
+    event.detail.block('Guarda tus cambios antes de recargar.');
+  });
   window.addEventListener('beforeunload', event => {
     if (!bannerDirty) return;
     event.preventDefault();

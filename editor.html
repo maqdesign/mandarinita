@@ -19,6 +19,9 @@
   <link rel="apple-touch-icon" sizes="180x180" href="/assets/mandarinita-workspace-180.png">
   <link rel="stylesheet" href="/workspace-install.css?v=1">
   <script defer src="/workspace-install.js?v=1"></script>
+  <meta name="mandarinita-release" content="development">
+  <link rel="stylesheet" href="/workspace-update.css?v=1">
+  <script defer src="/workspace-update.js?v=1"></script>
 </head>
 <body>
   <section id="project-home" class="project-home" aria-labelledby="home-title">
@@ -63,7 +66,7 @@
       </nav>
       <div class="project"><span class="eyebrow">TALLER MANDARINITA</span><strong id="project-title" contenteditable="true" aria-label="Título del episodio">Un episodio nuevo</strong><small id="save-state" role="status" aria-live="polite">Borrador local</small><small id="editor-cloud-status" role="status" aria-live="polite"></small><button id="editor-retry-cloud" class="button cloud-retry" type="button" hidden>Reintentar sincronización</button></div>
       <div class="top-actions">
-        <button id="undo" title="Deshacer · En Dibujo, toca con dos dedos" aria-label="Deshacer"></button><button id="redo" title="Rehacer · En Dibujo, toca con tres dedos" aria-label="Rehacer"></button>
+        <button id="undo" title="Deshacer · Toca el lienzo con dos dedos" aria-label="Deshacer"></button><button id="redo" title="Rehacer · Toca el lienzo con tres dedos" aria-label="Rehacer"></button>
         <button id="download-source" class="quiet">Archivo editable</button>
         <button id="export-project" class="primary">Exportar revisión</button>
         <button id="theme-toggle" title="Tema según el sistema" aria-label="Tema según el sistema"><span class="ui-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z"/></svg></span></button>
@@ -96,13 +99,13 @@
           <label id="reference-character-filter" class="reference-character-filter" hidden><span>Personaje</span><select id="reference-character-select" aria-label="Filtrar referencias por personaje"><option value="">Todos los personajes</option></select></label>
           <p id="asset-results-status" class="asset-results-status" role="status" aria-live="polite"></p>
           <div id="asset-grid" class="asset-grid" role="region" aria-label="Recursos disponibles; desliza para explorar" tabindex="0"></div>
-          <div id="background-note" class="library-note" hidden>Elige un fondo transparente o un color para aplicarlo a la viñeta activa.</div>
+          <div id="background-note" class="library-note" hidden>Las ilustraciones de fondo se insertan en la viñeta activa.</div>
           <div id="component-note" class="library-note">Toca una pieza para añadirla o arrástrala a la viñeta.</div>
           <div id="reference-note" class="library-note" hidden></div>
         </section>
         <section id="layers-panel" class="left-tab-panel layers-tab-panel" role="tabpanel" aria-labelledby="tab-layers" hidden>
           <div id="offstage-panel" class="offstage-panel" hidden><div class="layer-title"><span class="eyebrow">FUERA DEL LIENZO</span><span id="offstage-count">0</span></div><div id="offstage-list"></div></div>
-          <div class="layers"><div class="layer-title"><span class="eyebrow">VIÑETA ACTIVA</span><span id="layer-count">0 capas</span></div><p class="layers-hint">Arrastra el asa para ordenar. Pulsa el lápiz o haz doble clic en el nombre para renombrar.</p><div id="layer-list"></div></div>
+          <div class="layers"><div class="layer-title"><span class="eyebrow">VIÑETA ACTIVA</span><span id="layer-count">0 capas</span></div><div id="layer-commands" class="layer-commands" role="group" aria-label="Acciones de la capa seleccionada" hidden><button type="button" id="layer-command-up" aria-label="Subir capa" title="Subir capa"></button><button type="button" id="layer-command-down" aria-label="Bajar capa" title="Bajar capa"></button><button type="button" id="layer-command-rename" aria-label="Renombrar capa" title="Renombrar capa (F2)"></button></div><span id="layer-order-message" class="layer-order-message" role="status" aria-live="polite"></span><div id="layer-list" role="list" aria-label="Capas de la viñeta"></div></div>
         </section>
       </aside>
       <section class="workspace">
