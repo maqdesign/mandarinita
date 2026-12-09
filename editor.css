@@ -1391,8 +1391,26 @@ dialog.publish-channels{width:min(460px,94vw);max-width:none;padding:0;border:1p
 .character-variants-actions .button {min-height:43px}
 .character-variants-actions .button[disabled] {opacity:.7;cursor:default}
 .character-variants-dialog :is(a,button):focus-visible {outline:2px solid var(--orange);outline-offset:2px}
-.character-variant-field p {margin:0 0 4px;line-height:1.4}
-.character-variant-field .character-variant-caption {font-weight:650}
+/* Character and shadow controls must take both columns of the inspector. */
+.inspector-content > .inspector-character,.inspector-content > .object-shadow-controls,.inspector-content > .layer-source-link{
+  grid-column:1/-1;min-width:0
+}
+.inspector-character{
+  display:grid;gap:8px;margin:2px 0 9px;padding:10px 0;
+  border-top:1px solid var(--line);color:var(--ink)
+}
+.inspector-character h3{font-size:12px;font-weight:750;line-height:1.3;margin:0}
+.inspector-character-pose{min-width:0;margin:0}
+.inspector-character-pose dt{font-size:11px;color:var(--muted);line-height:1.4}
+.inspector-character-pose dd{font-size:13px;line-height:1.4;font-weight:650;margin:2px 0 0;overflow-wrap:anywhere}
+.inspector-character-actions{display:flex;flex-wrap:wrap;gap:6px;min-width:0}
+.inspector-character-actions .button{
+  display:flex;align-items:center;justify-content:center;flex:1 1 138px;width:auto;min-width:0;min-height:40px;
+  text-align:center;white-space:normal;overflow-wrap:anywhere;margin:0;padding:6px 8px;font-size:11px;line-height:1.3
+}
+.inspector-character-actions .button-label{display:inline;min-width:0;white-space:normal}
+.inspector-character .layer-source-link{margin:0;overflow-wrap:anywhere}
+@media(pointer:coarse){.inspector-character-actions .button{min-height:44px}}
 @media(max-width:590px){
   .character-variants-header {padding:12px}
   .character-variants-workspace {grid-template-columns:minmax(0,1fr);gap:11px;padding:12px}
@@ -1782,7 +1800,8 @@ dialog.export-preview-dialog #export-preview-close{color:#8a3b08}
 
 /* Own the two-finger sequence before WebKit latches a native scroll;
    one-finger navigation, wheel/trackpad scroll and keyboard still work. */
-#stage-wrap,#stage-wrap .artboard-canvas{touch-action:none!important}
+#stage-wrap,#stage-wrap .stage,#stage-wrap .artboard-wrap,#stage-wrap .artboard-frame,#stage-wrap .artboard-canvas{touch-action:none!important}
+#stage-wrap{overflow-anchor:none;overscroll-behavior:none;-webkit-touch-callout:none}
 
 #component-draw-sheet [data-sheet-pick]{cursor:pointer;fill:transparent;stroke:none}
 #component-draw-sheet [data-sheet-pick]:focus-visible{outline:none;fill:#f8720920;stroke:#76390e;stroke-width:1}
@@ -1803,6 +1822,14 @@ dialog.export-preview-dialog #export-preview-close{color:#8a3b08}
 .canvas-context-menu .canvas-context-group>button:disabled{color:var(--muted);cursor:default;background:transparent}
 .theme-dark .canvas-context-menu button.danger{color:#ffb6ae}
 
+/* Straighten the workspace without resetting the artist’s zoom or drawings. */
+button.view-reset-rotation{display:inline-flex;align-items:center;justify-content:center;gap:4px;white-space:nowrap}
+button.view-reset-rotation svg{width:16px;height:16px;flex:none}
+button.view-reset-rotation:disabled{opacity:.55;cursor:default}
+.component-studio-header-actions .view-reset-rotation{min-height:36px;padding:4px 7px;border:1px solid var(--line);border-radius:8px;background:var(--surface);font:600 11px "Work Sans",sans-serif}
+@media(pointer:coarse){button.view-reset-rotation{min-height:44px;min-width:44px}}
+@media(max-width:520px){.component-studio-header-actions .view-reset-rotation span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}
+@media(max-width:360px){.workspace-actions .view-reset-rotation svg{display:none}}
 .placed > .placed-layer-blur{
   position:absolute;left:calc(-1 * var(--layer-blur-pad));top:calc(-1 * var(--layer-blur-pad));
   width:calc(100% + 2 * var(--layer-blur-pad));height:calc(100% + 2 * var(--layer-blur-pad));
@@ -1814,3 +1841,10 @@ dialog.export-preview-dialog #export-preview-close{color:#8a3b08}
 .layer-blur-inspector .field[hidden]{display:none}
 .layer-blur-help{margin:4px 0 8px;color:var(--muted);font-size:11px;line-height:1.4}
 @media(pointer:coarse){.layer-blur-inspector summary{min-height:44px;padding-block:12px}}
+
+/* The image effects drawer follows the same full-width inspector rhythm. */
+.inspector-content > .layer-blur-inspector{grid-column:1/-1;width:100%;min-width:0}
+.layer-blur-inspector summary{display:flex;align-items:center;justify-content:space-between;gap:8px;list-style:none}
+.layer-blur-inspector summary::-webkit-details-marker{display:none}
+.layer-blur-inspector summary::after{content:"";width:7px;height:7px;flex:none;margin-inline-end:4px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}
+.layer-blur-inspector[open] summary::after{transform:rotate(225deg)}

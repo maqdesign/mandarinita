@@ -905,6 +905,7 @@
   }
   let lastHomeSection = 'drafts';
   function showHome() {
+    stopEpisodeRotation();
     settleInk();
     if (panelFocusActive()) setPanelFocus(false, { refresh: false });
     episodeView={x:0,y:0,angle:0};applyEpisodeView();
@@ -1843,6 +1844,7 @@
   }
   function setPanelFocus(active, { refresh = true } = {}) {
     if (active === panelFocusActive()) return;
+    stopEpisodeRotation();
     settleInk();
     const shell=$('#app-shell'), view=$('#editor-view'), button=$('#focus-mode');
     const viewport=$('#stage-wrap');
@@ -1874,10 +1876,59 @@
     }
     button.focus({preventScroll:true});
   }
+  function makeRotationCoast() {
+    let frame = 0;
+    return {
+      stop() { if (frame) cancelAnimationFrame(frame); frame = 0; },
+      play(gesture, releaseTime, paint, valid) {
+        this.stop();
+        const samples = gesture?.turnSamples || [];
+        if (samples.length < 2 || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        const last = samples.at(-1), first = samples.find(sample => last.time - sample.time >= 12);
+        if (!first || releaseTime - last.time > 85 || releaseTime < last.time) return;
+        const velocity = Math.max(-.5,Math.min(.5,wrapAngle(last.angle-first.angle)/(last.time-first.time)));
+        if (Math.abs(velocity) < .075) return;
+        const travel = Math.max(-22,Math.min(22,velocity*115));
+        let start;
+        const tick = time => {
+          frame = 0;
+          if (!valid()) return;
+          start ??= time;
+          const transition = Math.min(1,(time-start)/260);
+          paint(wrapAngle(last.angle+travel*(1-Math.pow(1-transition,3))));
+          if (transition<1) frame=requestAnimationFrame(tick);
+        };
+        frame=requestAnimationFrame(tick);
+      }
+    };
+  }
+  function rememberViewTurn(gesture,angle,time) {
+    if (!Number.isFinite(time)) return;
+    const samples = (gesture.turnSamples ||= []);
+    if (samples.length && time<=samples.at(-1).time) return;
+    samples.push({angle,time});
+    while (samples.length>6 || (samples.length>1 && time-samples[0].time>100)) samples.shift();
+  }
+  const episodeRotationMotion = makeRotationCoast();
+  const componentRotationMotion = makeRotationCoast();
+  const stopEpisodeRotation = () => episodeRotationMotion.stop();
+  const stopComponentRotation = () => componentRotationMotion.stop();
+  function coastEpisodeRotation(gesture,sample,releaseTime) {
+    if (!sample||!gesture?.anchor?.board?.isConnected) return;
+    episodeRotationMotion.play(gesture,releaseTime,angle=>{
+      applyEpisodeViewport(gesture.stage,gesture.fitScale,gesture.anchor,sample.x,sample.y,state.zoom||1,angle);
+    },()=>Boolean(gesture.anchor.board.isConnected&&gesture.projectId===state?.projectId&&!$('#editor-view').hidden&&!document.querySelector('dialog[open]')));
+  }
+  function enderezarEpisodeView(){
+    stopEpisodeRotation();
+    if (!state||!episodeView.angle) return;
+    rotateEpisodeView(-episodeView.angle);
+  }
   function applyEpisodeView(stage=$('#stage')){
     const {x,y,angle}=episodeView;
     stage.style.transform=x||y||angle?`translate(${x}px,${y}px) rotate(${angle}deg)`:'';
     $('#episode-view-angle').value=`${Math.round(angle)}°`;
+    $('#episode-reset-rotation').disabled=Math.abs(angle)<.05;
     inkLayoutRevision++;
   }
   function chooseEpisodeAnchor(stage,x,y){
@@ -1902,6 +1953,7 @@
     }
   }
   function rotateEpisodeView(delta){
+    stopEpisodeRotation();
     if(!state)return;
     settleInk();
     const viewport=$('#stage-wrap'),stage=$('#stage'),rect=viewport.getBoundingClientRect();
@@ -1910,6 +1962,7 @@
       chooseEpisodeAnchor(stage,x,y),x,y,state.zoom||1,wrapAngle(episodeView.angle+delta));
   }
   function resetEpisodeView(){
+    stopEpisodeRotation();
     if(!state)return;
     settleInk();
     const viewport=$('#stage-wrap'),stage=$('#stage');
@@ -2702,18 +2755,26 @@
     const original = item.type==='image' ? archiveBySource.get((item.originalSrc||item.src||'').replace(/^\//,'')) : null;
     const originalLink = original ? `<a class="reference-preview-source layer-source-link" href="${escapeHTML(original.source)}" target="_blank" rel="noopener">Ver viñeta original · ${original.episodeNumber}.${original.panelOrder}</a>` : '';
     const characterResource = item.type === 'image' && !item.partKey && (item.category === 'character' || resources.some(resource => resource.name === item.resourceId && resource.category === 'character'));
-    const replaceControl = characterResource ? `<button id="replace-character" class="button replace-character has-icon">${svgIcon('replace')}<span class="button-label">Sustituir personaje</span></button>` : '';
+    const replaceControl = characterResource ? `<button type="button" id="replace-character" class="button replace-character has-icon">${svgIcon('replace')}<span class="button-label">Sustituir personaje</span></button>` : '';
     const sampleHex = item.backgroundSample ? `#${item.backgroundSample.map(value => value.toString(16).padStart(2, '0')).join('')}`.toUpperCase() : '';
     const imageControls = item.type === 'image' ? `<div class="field bg-remove-tools"><label for="p-bg-tolerance">Quitar fondo blanco o plano</label><input id="p-bg-tolerance" aria-label="Tolerancia del recorte de fondo" type="range" min="8" max="100" step="2" value="36"><small>Elige el color directamente sobre el dibujo para quitar fondos blancos u otros tonos planos. Se conserva el original para poder restaurarlo.</small><button id="sample-background" type="button" class="button" aria-pressed="${backgroundPickerItemId === item.id}">${backgroundPickerItemId === item.id ? 'Cancelar selección' : sampleHex ? `Cambiar color · ${sampleHex}` : '1 · Elegir color en el dibujo'}</button><button id="remove-background" type="button" class="button">2 · Quitar fondo</button><p id="bg-remove-status" class="bg-remove-status" role="status" aria-live="polite" ${item.backgroundSample ? '' : 'hidden'}>${item.backgroundSample ? `Color ${sampleHex} seleccionado. Pulsa “2 · Quitar fondo”.` : ''}</p>${item.originalSrc ? '<button id="restore-background" type="button" class="button">Restaurar imagen original</button>' : ''}</div>` : '';
     const textControls = item.type === 'text' ? `<div class="field"><label>Contenido</label><textarea id="p-text" rows="4">${escapeHTML(item.text||'')}</textarea></div><div class="field"><label>Tamaño de letra</label><input id="p-text-font" type="range" min="10" max="100" value="${item.fontSize||28}"></div><div class="field"><label>Tipografía</label><select id="p-text-family">${['Comic Neue','Fredoka','Baloo 2','Lilita One'].map(font=>`<option value="${font}" ${item.fontFamily===font?'selected':''}>${font}</option>`).join('')}</select></div><div class="field"><label>Arco · <span id="curve-value">${item.textCurve||0}px</span></label><input id="p-text-curve" type="range" min="-70" max="70" value="${item.textCurve||0}"><small>Curva el titular para sellos, títulos y anuncios.</small></div><div class="field"><label>Tratamiento</label><select id="p-text-effect"><option value="none">Limpio</option><option value="outline" ${item.textEffect==='outline'?'selected':''}>Contorno blanco</option><option value="shadow" ${item.textEffect==='shadow'?'selected':''}>Sombra suave</option></select></div><div class="field"><label>Alineación</label><select id="p-text-align"><option value="left">Izquierda</option><option value="center">Centrada</option><option value="right">Derecha</option></select></div><div class="field"><label>Color</label><input id="p-text-color" type="color" value="${item.color||'#292725'}"></div>` : '';
-    const variantControl = family ? `<div class="field character-variant-field"><span class="character-variant-caption">Pose actual</span><p>${escapeHTML(item.variantName || family.variants.find(variant=>variant.src===(item.originalSrc||item.src))?.name || family.name)}</p><button id="change-character-variant" class="button" type="button">Cambiar pose</button></div>`
-      : item.variants?.length ? `<div class="field"><label>Variación del mismo personaje</label><select id="p-variant">${item.variants.map((variant, i) => `<option value="${i}" ${i === item.variantIndex ? 'selected' : ''}>${escapeHTML(variant.name)}</option>`).join('')}</select></div>` : '';
+    const fallbackVariant = !family && item.variants?.length ? `<div class="field"><label for="p-variant">Variación del mismo personaje</label><select id="p-variant">${item.variants.map((variant, i) => `<option value="${i}" ${i === item.variantIndex ? 'selected' : ''}>${escapeHTML(variant.name)}</option>`).join('')}</select></div>` : '';
+    const pose = family ? (item.variantName || family.variants.find(variant=>variant.src===(item.originalSrc||item.src))?.name || family.name) : '';
+    const poseStatus=family?`<dl class="inspector-character-pose"><dt>Pose actual</dt><dd>${escapeHTML(pose)}</dd></dl>`:fallbackVariant;
+    const poseButton=family?`<button id="change-character-variant" class="button" type="button">Cambiar pose</button>`:'';
+    const characterControls=family||characterResource
+      ? `<section class="inspector-character" aria-labelledby="inspector-character-title">
+        <h3 id="inspector-character-title">Personaje</h3>${poseStatus}
+        <div class="inspector-character-actions">${poseButton}${replaceControl}</div>${originalLink}
+      </section>` : fallbackVariant+originalLink;
+
 
     const bubbleControls = item.type === 'bubble' ? `<div class="field"><label>Tipo</label><select id="p-kind"><option value="dialogue">Diálogo</option><option value="thought">Pensamiento</option><option value="narration">Narración</option><option value="shout">Voz fuerte</option><option value="sfx">Efecto de sonido</option></select></div>${['dialogue','thought'].includes(item.kind) ? `<div class="field"><label>Forma</label><select id="p-shape"><option value="auto">Adaptar al texto</option><option value="oval">Óvalo</option><option value="rounded">Rectángulo redondeado</option></select></div>` : ''}${item.kind === 'sfx' ? `<div class="field"><label>Estilo de efecto</label><select id="p-action-style"><option value="raised">Naranja con sombra</option><option value="outline">Contorno blanco</option><option value="impact">Sombra dramática</option></select></div>` : ''}<div class="field"><label>Tamaño de letra</label><input id="p-font" type="range" min="10" max="56" value="${item.fontSize || 17}"></div><div class="field"><label>Alineación</label><select id="p-align"><option value="center">Centrada</option><option value="left">Izquierda</option><option value="right">Derecha</option></select></div>${['dialogue','thought','shout'].includes(item.kind) ? `<label class="check-field"><input id="p-tail" type="checkbox" ${item.tail ? 'checked' : ''}> ${item.kind === 'thought' ? 'Burbujas de pensamiento' : 'Cola del globo'}</label>${item.tail ? `<div class="field"><label>Dirección de la cola</label><input id="p-tail-angle" type="range" min="-180" max="180" value="${item.tailAngle ?? 90}"></div><div class="field"><label>Largo de la cola</label><input id="p-tail-length" type="range" min="16" max="90" value="${item.tailLength ?? 34}"></div>` : ''}` : ''}<label class="check-field"><input id="p-autogrow" type="checkbox" ${item.autoGrow === false ? '' : 'checked'}> Reducir al quitar texto</label>` : '';
     const drawingControls = item.type === 'drawing' ? `<div class="field"><label>Relleno del contorno cerrado</label><label class="check-field"><input id="p-fill" type="checkbox" ${item.fillEnabled ? 'checked' : ''}> Aplicar relleno</label><input id="p-fill-color" type="color" value="${item.fillColor || '#F87209'}"></div><div class="field"><label>Color del trazo</label><input id="p-color" type="color" value="${item.color || '#282522'}"></div><div class="field"><label>Grosor</label><input id="p-stroke-width" type="range" min="1" max="40" value="${item.strokeWidth || 5}"></div>` : '';
     const recoverControl = isOffstage(item) ? '<button id="bring-in" class="button recovery">Recuperar dentro del lienzo</button>' : '';
     const flipControls = ['image','drawing'].includes(item.type) ? `<div class="field"><label>Voltear</label><div class="inspector-buttons flip-buttons"><button id="flip-x" aria-pressed="${!!item.flipX}">Horizontal</button><button id="flip-y" aria-pressed="${!!item.flipY}">Vertical</button></div></div>` : '';
-    box.innerHTML = `<div class="field"><label>Nombre de capa</label><input id="p-name" value=""></div><p class="placement-help">Arrastra el tirador de cuatro flechas para mover. Usa las flechas del teclado para ajustes precisos. Con capas superpuestas: clic con Alt/Opción o mantén pulsado.</p>${replaceControl}${variantControl}${originalLink}${objectShadowInspector(item)}${layerBlurInspector(item)}${imageControls}${bubbleControls}${textControls}${drawingControls}<div class="field-row"><div class="field"><label>X</label><input id="p-x" type="number" value="${Math.round(item.x)}"></div><div class="field"><label>Y</label><input id="p-y" type="number" value="${Math.round(item.y)}"></div></div><div class="field-row"><div class="field"><label>Ancho</label><input id="p-w" type="number" value="${Math.round(item.w)}"></div><div class="field"><label>Alto</label><input id="p-h" type="number" value="${Math.round(item.h)}"></div></div><div class="field"><label for="p-rot">Giro de la capa · ${Math.round(item.rotation || 0)}°</label><input id="p-rot" type="range" min="-180" max="180" value="${item.rotation || 0}"></div>${flipControls}<div class="inspector-buttons"><button id="duplicate">Duplicar</button><button id="delete" class="danger">Borrar</button></div>${recoverControl}`;
+    box.innerHTML = `<div class="field"><label>Nombre de capa</label><input id="p-name" value=""></div><p class="placement-help">Arrastra el tirador de cuatro flechas para mover. Usa las flechas del teclado para ajustes precisos. Con capas superpuestas: clic con Alt/Opción o mantén pulsado.</p>${characterControls}${objectShadowInspector(item)}${layerBlurInspector(item)}${imageControls}${bubbleControls}${textControls}${drawingControls}<div class="field-row"><div class="field"><label>X</label><input id="p-x" type="number" value="${Math.round(item.x)}"></div><div class="field"><label>Y</label><input id="p-y" type="number" value="${Math.round(item.y)}"></div></div><div class="field-row"><div class="field"><label>Ancho</label><input id="p-w" type="number" value="${Math.round(item.w)}"></div><div class="field"><label>Alto</label><input id="p-h" type="number" value="${Math.round(item.h)}"></div></div><div class="field"><label for="p-rot">Giro de la capa · ${Math.round(item.rotation || 0)}°</label><input id="p-rot" type="range" min="-180" max="180" value="${item.rotation || 0}"></div>${flipControls}<div class="inspector-buttons"><button id="duplicate">Duplicar</button><button id="delete" class="danger">Borrar</button></div>${recoverControl}`;
     [['#sample-background','eyedropper'],['#remove-background','image'],['#restore-background','undo'],['#bring-in','focus'],['#flip-x','flipH'],['#flip-y','flipV']].forEach(([selector,icon])=>{const button=box.querySelector(selector);if(!button)return;const label=button.textContent.trim();button.classList.add('has-icon');button.innerHTML=`${svgIcon(icon)}<span class="button-label">${escapeHTML(label)}</span>`;button.setAttribute('aria-label',label);});
     const setInspectorButtonLabel=(button,label)=>{const text=button.querySelector('.button-label');if(text)text.textContent=label;else button.textContent=label;};
     $('#p-name').value = item.name;
@@ -3870,11 +3931,14 @@
     $('#component-studio-view').setAttribute('transform',`translate(${x} ${y})${angle?` rotate(${angle})`:""} scale(${scale})`);
     $('#component-studio-zoom-value').value=`${Math.round(scale*100)}%`;
     $('#component-studio-view-angle').value=`${Math.round(angle)}°`;
+    $('#component-studio-reset-rotation').disabled=Math.abs(angle)<.05;
   }
   function setComponentZoom(scale,center={x:200,y:180}) {
+    stopComponentRotation();
     transformComponentView(componentViewAnchor(center),center,Math.max(.5,Math.min(4,scale)),componentView.angle);
   }
   function rotateComponentView(delta){
+    stopComponentRotation();
     settleComponentInk();
     const center={x:200,y:180};
     transformComponentView(componentViewAnchor(center),center,componentView.scale,wrapAngle(componentView.angle+delta));
@@ -4156,7 +4220,7 @@
     setupComponentExitGuard();
     $('#open-component-studio').onclick=()=>openComponentStudio();
     $('#component-studio-close').onclick=()=>requestComponentExit(()=>$('#component-studio-dialog').close());
-    $('#component-studio-dialog').addEventListener('close',()=>{if($('#component-studio-dialog').open)return;componentDraft=null;componentStroke=null;componentPointers.clear();componentGesture=null;clearComponentInkPreview();});
+    $('#component-studio-dialog').addEventListener('close',()=>{if($('#component-studio-dialog').open)return;stopComponentRotation();componentDraft=null;componentStroke=null;componentPointers.clear();componentGesture=null;clearComponentInkPreview();});
     $('#component-studio-focus').onclick=()=>{
       componentFocusMode=!componentFocusMode;
       $('#component-studio-dialog').classList.toggle('focus-drawing',componentFocusMode);
@@ -4242,7 +4306,8 @@
     $('#component-studio-undo-stroke').onclick=()=>componentUndoAction(false,false);$('#component-studio-redo-stroke').onclick=()=>componentUndoAction(true,false);
     $('#component-studio-view-left').onclick=()=>rotateComponentView(-15);
     $('#component-studio-view-right').onclick=()=>rotateComponentView(15);
-    $('#component-studio-zoom-in').onclick=()=>setComponentZoom(componentView.scale*1.25);$('#component-studio-zoom-out').onclick=()=>setComponentZoom(componentView.scale/1.25);$('#component-studio-zoom-reset').onclick=()=>{componentView={scale:1,x:0,y:0,angle:0};applyComponentView();};
+    $('#component-studio-reset-rotation').onclick=()=>rotateComponentView(-componentView.angle);
+    $('#component-studio-zoom-in').onclick=()=>setComponentZoom(componentView.scale*1.25);$('#component-studio-zoom-out').onclick=()=>setComponentZoom(componentView.scale/1.25);$('#component-studio-zoom-reset').onclick=()=>{stopComponentRotation();componentView={scale:1,x:0,y:0,angle:0};applyComponentView();};
     $('#component-studio-ink-style').onchange=event=>{
       if(!componentDraft||!componentInkStyles.has(event.target.value))return;
       settleComponentInk();recordComponentHistory();componentDraft.inkStyle=event.target.value;
@@ -4266,6 +4331,7 @@
     };
     canvas.addEventListener('pointerdown',event=>{
       if(!componentDraft||event.target.closest?.('[data-sheet-pick]'))return;
+      stopComponentRotation();
       if(event.pointerType!=='touch'){
         if(event.pointerType==='pen'){
           if(componentStroke&&event.timeStamp<=componentStroke.lastTime)return;
@@ -4291,6 +4357,8 @@
             const center={x:(a.x+b.x)/2,y:(a.y+b.y)/2};
             const scale=Math.max(.5,Math.min(4,componentGesture.startView.scale*Math.hypot(a.x-b.x,a.y-b.y)/componentGesture.startDistance));
             const angle=wrapAngle(componentGesture.startView.angle+degrees(Math.atan2(b.y-a.y,b.x-a.x))-componentGesture.startAngle);
+            rememberViewTurn(componentGesture,angle,event.timeStamp);
+            componentGesture.lastCenter=center;
             transformComponentView(componentGesture.anchor,center,scale,angle);
           }
         }
@@ -4303,7 +4371,19 @@
       if(componentStroke?.pointerId===event.pointerId){componentMoveStroke(event);componentFinishStroke(event);}
       if(event.pointerType!=='touch')return;
       componentPointers.delete(event.pointerId);try{if(canvas.hasPointerCapture(event.pointerId))canvas.releasePointerCapture(event.pointerId);}catch{}
-      if(componentPointers.size===0){const tap=componentTapCandidate;componentGesture=null;componentTapCandidate=null;if(tap&&!tap.moved&&performance.now()-tap.time<480){if(tap.count===2)componentUndoAction(false,true);else if(tap.count===3)componentUndoAction(true,true);}}
+      if(componentPointers.size===0){
+        const tap=componentTapCandidate, gesture=componentGesture;
+        componentGesture=null;componentTapCandidate=null;
+        if(tap&&!tap.moved&&performance.now()-tap.time<480){
+          if(tap.count===2)componentUndoAction(false,true);
+          else if(tap.count===3)componentUndoAction(true,true);
+        }else if(tap?.count===2&&tap.moved&&gesture?.mode==='pinch'&&gesture.lastCenter){
+          const {scale}=componentView, project=componentDraft;
+          componentRotationMotion.play(gesture,event.timeStamp,angle=>{
+            transformComponentView(gesture.anchor,gesture.lastCenter,scale,angle);
+          },()=>Boolean(componentDraft===project&&$('#component-studio-dialog').open&&!componentStroke&&!componentPointers.size));
+        }
+      }
     };
     canvas.addEventListener('pointerup',finishPointer);
     const finalizeInterrupted = event => {
@@ -7351,7 +7431,10 @@
     $('#fit').onclick=resetEpisodeView;
     $('#episode-view-left').onclick=()=>rotateEpisodeView(-15);
     $('#episode-view-right').onclick=()=>rotateEpisodeView(15);
+    $('#episode-reset-rotation').onclick=enderezarEpisodeView;
     const viewport = $('#stage-wrap');
+    window.addEventListener('pointerdown',()=>{stopEpisodeRotation();stopComponentRotation();},true);
+    window.addEventListener('blur',()=>{stopEpisodeRotation();stopComponentRotation();});
     // Window fallback preserves input even when WebKit cannot capture the pointer.
     window.addEventListener('pointermove', continueDrawing, true);
     window.addEventListener('pointerup', finishDrawing, true);
@@ -7367,7 +7450,7 @@
       if (!state || !(event.ctrlKey || event.metaKey)) return;
       event.preventDefault(); setZoom((state.zoom || 1) * Math.exp(-event.deltaY * .002), event.clientX, event.clientY);
     }, { passive:false });
-    let spacePanning = false, stagePan = null, stageTap = null;
+    let spacePanning=false,stagePan=null,stageTap=null,nativePan=null,stageCoast=null;
     const navigationTouches=new Set();
     let suppressNavigationDrag=false;
     const tapMode = () => $('#toggle-draw').getAttribute('aria-pressed') === 'true';
@@ -7376,29 +7459,36 @@
     const touchDistance=(a,b)=>Math.hypot(b.clientX-a.clientX,b.clientY-a.clientY);
     const overTapDrift=(a,b)=>touchDistance(a,b)>STAGE_TAP_DRIFT;
     const TAP_GROUP_MS=580,TAP_JOIN_MS=280,TAP_RELEASE_MS=260,TAP_CONTACT_DRIFT=14;
-    const newTouchStream=()=>({contacts:new Map(),started:null,firstRelease:null,total:0,peak:0,moved:false,invalid:false});
-    const canStartStageTap=target=>Boolean(state&&!$('#editor-view').hidden&&viewport.contains(target)&&stageInkTarget(target)
-      &&(!target.closest?.('button,input,select,a')||layerControl(target)));
+    const newTouchStream=()=>({contacts:new Map(),points:new Map(),started:null,firstRelease:null,total:0,peak:0,moved:false,invalid:false});
+    // The paper, frames and pasteboard are one work surface. A contact need not
+    // hit the absolutely positioned artwork element to navigate or undo.
+    const canStartStageTap=target=>Boolean(state&&!$('#editor-view').hidden&&target instanceof Element&&viewport.contains(target)
+      &&(!target.closest('button,input,select,a')||layerControl(target)));
+    const canStartNativePan=target=>canStartStageTap(target)&&!layerControl(target)
+      &&(tapMode()?!drawWithFinger:!target.closest('.placed,textarea,[contenteditable]'));
     const stageTapGroup=()=>({projectId:state.projectId,pointers:newTouchStream(),native:null,moved:false,blocked:Boolean(pencilActive())});
     function noteTapStart(stream,id,contact,time){
       if(id==null||stream.contacts.has(id))return;
       if(stream.started===null)stream.started=time;
       if(time-stream.started>TAP_JOIN_MS||stream.firstRelease!==null)stream.invalid=true;
       stream.contacts.set(id,{clientX:contact.clientX,clientY:contact.clientY});
+      stream.points.set(id,{identifier:id,clientX:contact.clientX,clientY:contact.clientY});
       stream.total++;
       stream.peak=Math.max(stream.peak,stream.contacts.size);
       if(stream.peak>3)stream.invalid=true;
     }
     function noteTapMotion(stream,id,contact){
       const origin=stream?.contacts.get(id);
-      if(origin&&touchDistance(origin,contact)>TAP_CONTACT_DRIFT)stream.moved=true;
+      if(!origin)return;
+      stream.points.set(id,{identifier:id,clientX:contact.clientX,clientY:contact.clientY});
+      if(touchDistance(origin,contact)>TAP_CONTACT_DRIFT)stream.moved=true;
     }
     function noteTapRelease(stream,id,contact,time,cancelled){
       if(!stream?.contacts.has(id))return;
       if(!cancelled)noteTapMotion(stream,id,contact);
       else stream.invalid=true;
       if(stream.firstRelease===null)stream.firstRelease=time;
-      stream.contacts.delete(id);
+      stream.contacts.delete(id);stream.points.delete(id);
     }
     function finishStageTap(tap,stream,time,cancelled=false){
       if(stageTap!==tap||stream.contacts.size)return;
@@ -7436,10 +7526,12 @@
       }
     },true);
     viewport.addEventListener('pointerdown', event => {
+      if(typeof stopEpisodeRotation==='function')stopEpisodeRotation();
       if(event.pointerType==='pen'){
         if(stageTap)stageTap.blocked=true;
         cancelEpisodeLayerGesture(true);
         finishStagePinch(false);
+        stageCoast=null;finishNativePan();
         if(stagePan?.pointerType==='touch')finishStagePan();
         takeOverFingerInk();
         return;
@@ -7447,7 +7539,10 @@
       if(event.pointerType!=='touch')return;
       if(!stageTap&&canStartStageTap(event.target))stageTap=stageTapGroup();
       if(stageTap){
-        if(!canStartStageTap(event.target)||pencilActive()||Math.max(event.width||0,event.height||0)>64)stageTap.blocked=true;
+        if(pencilActive())stageTap.blocked=true;
+        // Do not let PointerEvent geometry (reported differently on iPad)
+        // veto the real TouchEvent navigation stream.
+        if(!canStartStageTap(event.target)||Math.max(event.width||0,event.height||0)>64)stageTap.pointers.invalid=true;
         noteTapStart(stageTap.pointers,event.pointerId,event,event.timeStamp);
       }
       navigationTouches.add(event.pointerId);
@@ -7458,14 +7553,20 @@
         finishStagePan();
         takeOverFingerInk();
         stageIgnoreClickUntil=performance.now()+240;
+        if(stageTap&&!stageTap.native&&stageTap.pointers.contacts.size===2&&!stageTap.blocked){
+          beginViewPinch([...stageTap.pointers.points.values()],'pointer');
+        }else if(!stageTap?.native&&stageTap?.pointers.contacts.size>2){
+          finishStagePinch(true);stageCoast=null;
+        }
         event.preventDefault();event.stopPropagation();
       }
     },true);
     const noteTouchDrift=event=>{
-      if(event.pointerType!=='touch'||!stageTap)return;
+      if(event.pointerType!=='touch'||!stageTap||stageTap.native)return;
       const stream=stageTap.pointers,origin=stream.contacts.get(event.pointerId);
       if(origin&&stream.peak===1&&overTapDrift(origin,event))stageTap.moved=true;
       noteTapMotion(stream,event.pointerId,event);
+      if(!stageTap.native&&stream.contacts.size===2)updateViewPinch(event,[...stream.points.values()],'pointer');
     };
     const endTouch=event=>{
       const tap=stageTap,stream=tap?.pointers;
@@ -7473,45 +7574,124 @@
       noteTapRelease(stream,event.pointerId,event,event.timeStamp,event.type==='pointercancel');
       // Native Safari contact lifetime takes precedence when PointerEvents
       // are cancelled while the actual touch fingers are still down.
-      if(!tap.native)finishStageTap(tap,stream,event.timeStamp,event.type==='pointercancel');
+      if(!tap.native){
+        const cancelled=event.type==='pointercancel';
+        if(cancelled)stageCoast=null;
+        if(stream.contacts.size<2)releaseViewPinch(!cancelled);
+        if(!stream.contacts.size){
+          finishStageTap(tap,stream,event.timeStamp,cancelled);
+          releaseStageCoast(event.timeStamp,!cancelled&&!tap.blocked);
+        }
+      }
     };
-    function nativeStageTap(event){
+    function finishNativePan(){
+      if(!nativePan)return;
+      nativePan=null;viewport.classList.remove('panning');
+    }
+    function startNativePan(touch,afterPinch=false){
+      nativePan={id:touch.identifier,origin:{clientX:touch.clientX,clientY:touch.clientY},
+        view:episodeView,moved:false,afterPinch};
+    }
+    function moveNativePan(event,touch,tap){
+      const pan=nativePan;
+      if(!pan||pan.id!==touch.identifier)return;
+      if(episodeLayerGesture?.pointerType==='touch'){finishNativePan();return;}
+      const dx=touch.clientX-pan.origin.clientX,dy=touch.clientY-pan.origin.clientY;
+      // No pointer capture or scrollLeft feedback in the native lane: Safari's
+      // hit target and scrollable bounds can change while the table is moving.
+      if(!pan.moved&&Math.hypot(dx,dy)<(pan.afterPinch?TAP_CONTACT_DRIFT:6))return;
+      pan.moved=true;tap.moved=true;stageCoast=null;
+      clearCanvasMenuPress();
+      if(event.cancelable)event.preventDefault();
+      suppressNavigationDrag=true;stageIgnoreClickUntil=performance.now()+240;
+      viewport.classList.add('panning');
+      episodeView={...pan.view,x:pan.view.x+dx,y:pan.view.y+dy};
+      applyEpisodeView();
+    }
+    function nativeStageTouch(event){
       const touches=Array.from(event.touches||[]),changed=Array.from(event.changedTouches||[]);
       const direct=touches.filter(touch=>touch.touchType!=='stylus');
-      if(event.type==='touchstart'){
+      const isStart=event.type==='touchstart';
+      if(isStart){
         const local=direct.some(touch=>canStartStageTap(touch.target||event.target));
-        if(!stageTap&&local)stageTap=stageTapGroup();
-        if(!stageTap)return;
+        if(!stageTap&&!local)return;
+        if(!stageTap)stageTap=stageTapGroup();
+        if(local&&typeof stopEpisodeRotation==='function')stopEpisodeRotation();
         if(pencilActive()||[...touches,...changed].some(touch=>touch.touchType==='stylus'))stageTap.blocked=true;
         if(!direct.length)return;
-        const stream=stageTap.native ||= newTouchStream();
-        for(const touch of direct){
-          if(!stream.contacts.has(touch.identifier)&&(!canStartStageTap(touch.target||event.target)
-            ||Math.max(touch.radiusX||0,touch.radiusY||0)>32))stageTap.blocked=true;
+        const tap=stageTap;
+        const needsNative=!tap.native;
+        if(needsNative){
+          // A native touchstart can arrive before or after pointerdown.
+          // Once we've seen it, only the native stream updates the camera.
+          if(pinchZoom?.source==='pointer')finishStagePinch(false);
+          if(stagePan?.pointerType==='touch')finishStagePan();
+          stageCoast=null;
+        }
+        const stream=tap.native ||= newTouchStream();
+        const owned=direct.filter(touch=>stream.contacts.has(touch.identifier)||canStartStageTap(touch.target||event.target));
+        if(owned.length!==direct.length)stream.invalid=true;
+        for(const touch of owned){
+          if(!stream.contacts.has(touch.identifier)&&Math.max(touch.radiusX||0,touch.radiusY||0)>32)stream.invalid=true;
           noteTapStart(stream,touch.identifier,touch,event.timeStamp);
         }
+        if(tap.blocked)return;
+        if(owned.length>1){
+          if(nativePan?.moved||episodeLayerGesture?.moved)tap.moved=true;
+          finishNativePan();stageCoast=null;
+          suppressNavigationDrag=true;clearCanvasMenuPress();
+          cancelEpisodeLayerGesture(true);takeOverFingerInk();
+          if(event.cancelable)event.preventDefault();
+          if(owned.length===2&&direct.length===2)beginViewPinch(owned,'native');
+          else finishStagePinch(true);
+        }else if(owned.length===1&&direct.length===1&&stream.peak===1
+          &&episodeLayerGesture?.pointerType!=='touch'&&canStartNativePan(owned[0].target||event.target))startNativePan(owned[0]);
         return;
       }
       const tap=stageTap,stream=tap?.native;
       if(!stream)return;
       if(pencilActive()||[...touches,...changed].some(touch=>touch.touchType==='stylus'))tap.blocked=true;
-      for(const touch of direct){
+      const owned=direct.filter(touch=>stream.contacts.has(touch.identifier));
+      for(const touch of owned){
         const origin=stream.contacts.get(touch.identifier);
         if(event.type==='touchmove'&&origin&&stream.peak===1&&overTapDrift(origin,touch))tap.moved=true;
         noteTapMotion(stream,touch.identifier,touch);
       }
-      if(event.type==='touchmove')return;
+      if(event.type==='touchmove'){
+        if(tap.blocked){finishNativePan();finishStagePinch(false);stageCoast=null;return;}
+        if(owned.length===2&&direct.length===2)updateViewPinch(event,owned,'native');
+        else if(owned.length===1&&direct.length===1)moveNativePan(event,owned[0],tap);
+        return;
+      }
       const cancelled=event.type==='touchcancel';
       if(cancelled)stream.invalid=true;
+      if(owned.length<2)releaseViewPinch(!cancelled&&!tap.blocked);
       const changedById=new Map(changed.map(touch=>[touch.identifier,touch]));
-      const remaining=new Set(direct.map(touch=>touch.identifier));
+      const remaining=new Set(owned.map(touch=>touch.identifier));
       for(const [id,origin] of stream.contacts){
         if(!remaining.has(id))noteTapRelease(stream,id,changedById.get(id)||origin,event.timeStamp,cancelled);
       }
-      finishStageTap(tap,stream,event.timeStamp,cancelled);
+      if(nativePan&&!remaining.has(nativePan.id))finishNativePan();
+      if(owned.length===1&&stream.peak===2&&tap.moved&&!tap.blocked&&!cancelled&&!nativePan){
+        startNativePan(owned[0],true);
+      }
+      if(!stream.contacts.size){
+        finishNativePan();
+        if(suppressNavigationDrag)stageIgnoreClickUntil=performance.now()+240;
+        navigationTouches.clear();suppressNavigationDrag=false;
+        finishStageTap(tap,stream,event.timeStamp,cancelled);
+        releaseStageCoast(event.timeStamp,!cancelled&&!tap.blocked);
+      }
     }
     for(const type of ['touchstart','touchmove','touchend','touchcancel']){
-      window.addEventListener(type,nativeStageTap,{capture:true,passive:true});
+      // Safari may claim a scroll or browser zoom before a passive listener or
+      // before PointerEvent capture. The work surface owns direct touch here.
+      window.addEventListener(type,nativeStageTouch,{capture:true,passive:false});
+    }
+    for(const type of ['gesturestart','gesturechange']){
+      viewport.addEventListener(type,event=>{
+        if(stageTap?.native?.contacts.size>=2&&event.cancelable)event.preventDefault();
+      },{passive:false});
     }
     viewport.addEventListener('pointermove',event=>{
       if(event.pointerType==='touch'&&suppressNavigationDrag){
@@ -7540,7 +7720,7 @@
       if(!selected||selected.contains(event.target))return;
       const selectedMove=beginEpisodeLayerMove.get(selected);
       // Hit the selected controls even if another layer visually covers them.
-      if(!tapMode()||(!drawWithFinger&&event.pointerType==='touch')){
+      if(event.target.closest?.('.placed')&&(!tapMode()||(!drawWithFinger&&event.pointerType==='touch'))){
         for(const handle of selected.querySelectorAll('.move-handle:not([hidden]),.resize-handle:not([hidden])')){
           const rect=handle.getBoundingClientRect();
           if(!rect.width||event.clientX<rect.left||event.clientX>rect.right||event.clientY<rect.top||event.clientY>rect.bottom)continue;
@@ -7561,8 +7741,8 @@
     });
     viewport.addEventListener('pointerdown', event => {
       const emptyNavigation= !tapMode() && !event.target.closest?.('.placed,button,input,textarea');
-      const touchPan=event.pointerType==='touch'&&event.isPrimary&&!pinchZoom&&!layerControl(event.target)
-        &&(emptyNavigation||(!drawWithFinger&&tapMode()&&stageInkTarget(event.target)));
+      const touchPan=event.pointerType==='touch'&&event.isPrimary&&!stageTap?.native&&!pinchZoom&&!layerControl(event.target)
+        &&(emptyNavigation||(!drawWithFinger&&tapMode()&&canStartStageTap(event.target)));
       if (event.defaultPrevented || stagePan || (event.pointerType === 'touch' && pencilActive())
         || !(touchPan || (event.pointerType === 'mouse' && (event.button === 1 || (event.button === 0 && spacePanning))))) return;
       if(event.pointerType==='mouse')event.preventDefault();
@@ -7588,13 +7768,18 @@
       applyEpisodeView();
     });
     const finishStagePan = event => {
-      if (!stagePan || (event && event.pointerId !== stagePan.pointerId)) return;
+      if(!stagePan||(event&&(event.pointerId!==stagePan.pointerId
+        ||(event.type==='lostpointercapture'&&event.target!==viewport))))return;
       const { pointerId } = stagePan;
       stagePan = null; viewport.classList.remove('panning');
       try { if (viewport.hasPointerCapture(pointerId)) viewport.releasePointerCapture(pointerId); } catch { /* Already released */ }
     };
     viewport.addEventListener('pointerup', finishStagePan); viewport.addEventListener('pointercancel', finishStagePan); viewport.addEventListener('lostpointercapture', finishStagePan);
-    window.addEventListener('blur',()=>{stageTap=null;navigationTouches.clear();suppressNavigationDrag=false;cancelEpisodeLayerGesture();finishStagePinch(false);finishStagePan();});
+    window.addEventListener('blur',()=>{
+      stageTap=null;stageCoast=null;navigationTouches.clear();suppressNavigationDrag=false;cancelEpisodeLayerGesture();
+      finishStagePinch(false);finishStagePan();finishNativePan();
+      if(typeof stopEpisodeRotation==='function')stopEpisodeRotation();
+    });
     function paintStagePinch(gesture) {
       gesture.frame=0;
       const sample=gesture.pending;
@@ -7609,59 +7794,45 @@
       if(gesture.frame)cancelAnimationFrame(gesture.frame);
       if(flush)paintStagePinch(gesture);
     }
-    const directTouches = event => Array.from(event.touches).filter(touch=>touch.touchType!=='stylus');
-    viewport.addEventListener('touchstart', event => {
-      const touches=directTouches(event);
-      if(touches.length!==2 || pencilActive() || stageTap?.blocked) {
-        if(touches.length>2)finishStagePinch(true);
-        return;
-      }
-      if((stagePan?.moved||episodeLayerGesture?.moved)&&stageTap)stageTap.moved=true;
-      suppressNavigationDrag=true;
-      cancelEpisodeLayerGesture(true);
-      if(stagePan?.pointerType==='touch')finishStagePan();
-      takeOverFingerInk();
-      event.preventDefault(); const [a,b]=touches;
+    function beginViewPinch(touches,source){
+      if(!state||touches.length!==2)return;
       finishStagePinch(true);
-      const x=(a.clientX+b.clientX)/2,y=(a.clientY+b.clientY)/2,stage=$('#stage');
-      pinchZoom={ distance:Math.max(1,Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)), zoom:state.zoom||1,
+      const [a,b]=touches,x=(a.clientX+b.clientX)/2,y=(a.clientY+b.clientY)/2,stage=$('#stage');
+      pinchZoom={source,distance:Math.max(1,touchDistance(a,b)),zoom:state.zoom||1,
         starts:touches.map(touch=>({clientX:touch.clientX,clientY:touch.clientY})),midpoint:{clientX:x,clientY:y},moved:false,
         touchIds:touches.map(touch=>touch.identifier),startAngle:degrees(Math.atan2(b.clientY-a.clientY,b.clientX-a.clientX)),angle:episodeView.angle,
         stage,projectId:state.projectId,fitScale:episodeFitScale(stage,viewport,tapMode()),anchor:chooseEpisodeAnchor(stage,x,y),
-        frame:0,pending:null };
-    }, { passive:false });
-    viewport.addEventListener('touchmove', event => {
-      const touches=directTouches(event);
-      if(!pinchZoom||touches.length!==2||pencilActive()||stageTap?.blocked)return;
-      event.preventDefault();
+        frame:0,pending:null,lastSample:null};
+    }
+    function updateViewPinch(event,touches,source){
       const gesture=pinchZoom;
-      const ordered=gesture.touchIds.map(identifier=>touches.find(touch=>touch.identifier===identifier));
-      const [a,b]=ordered.every(Boolean)?ordered:touches;
-      const distance=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);
-      const midpoint={clientX:(a.clientX+b.clientX)/2,clientY:(a.clientY+b.clientY)/2};
+      if(!gesture||gesture.source!==source||touches.length!==2||pencilActive()||stageTap?.blocked)return;
+      if(event.cancelable)event.preventDefault();
+      const [a,b]=gesture.touchIds.map(identifier=>touches.find(touch=>touch.identifier===identifier));
+      if(!a||!b)return;
+      const distance=touchDistance(a,b),midpoint={clientX:(a.clientX+b.clientX)/2,clientY:(a.clientY+b.clientY)/2};
       gesture.moved ||= Math.abs(distance-gesture.distance)>STAGE_TAP_DRIFT||overTapDrift(gesture.midpoint,midpoint)
         ||[a,b].some((touch,index)=>touchDistance(gesture.starts[index],touch)>TAP_CONTACT_DRIFT);
-      if(!pinchZoom.moved)return;
+      if(!gesture.moved)return;
       if(stageTap)stageTap.moved=true;
-      gesture.pending={zoom:Math.max(.35,Math.min(2.5,gesture.zoom*distance/gesture.distance)),
+      gesture.pending=gesture.lastSample={zoom:Math.max(.35,Math.min(2.5,gesture.zoom*distance/gesture.distance)),
         angle:wrapAngle(gesture.angle+degrees(Math.atan2(b.clientY-a.clientY,b.clientX-a.clientX))-gesture.startAngle),
-        x:midpoint.clientX,y:midpoint.clientY };
+        x:midpoint.clientX,y:midpoint.clientY};
+      if(typeof rememberViewTurn==='function')rememberViewTurn(gesture,gesture.lastSample.angle,event.timeStamp);
       if(!gesture.frame)gesture.frame=requestAnimationFrame(()=>paintStagePinch(gesture));
-    }, { passive:false });
-    viewport.addEventListener('touchend',event=>{
-      const remaining=directTouches(event).length;
-      if(remaining<2)finishStagePinch(true);
-      if(!remaining){
-        navigationTouches.clear();
-        if(suppressNavigationDrag){suppressNavigationDrag=false;stageIgnoreClickUntil=performance.now()+240;}
-      }
-    });
-    viewport.addEventListener('touchcancel',event=>{
-      if(stageTap)stageTap.blocked=true;
-      const remaining=directTouches(event).length;
-      if(!remaining){stageTap=null;navigationTouches.clear();suppressNavigationDrag=false;stageIgnoreClickUntil=performance.now()+240;}
-      if(remaining<2)finishStagePinch(false);
-    });
+    }
+    function releaseViewPinch(flush){
+      const gesture=pinchZoom;
+      if(!gesture)return;
+      if(flush&&gesture.moved&&gesture.lastSample)stageCoast={gesture,sample:gesture.lastSample};
+      else stageCoast=null;
+      finishStagePinch(flush);
+    }
+    function releaseStageCoast(time,allowed){
+      const coast=stageCoast;
+      stageCoast=null;
+      if(allowed&&coast&&typeof coastEpisodeRotation==='function')coastEpisodeRotation(coast.gesture,coast.sample,time);
+    }
     const setLeftTab = tab => {
       const components = tab === 'components';
       $('#tab-components').setAttribute('aria-selected',String(components));
