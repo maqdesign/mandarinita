@@ -1489,6 +1489,42 @@
     } catch(error) { status.textContent=error.message||'No pude preparar el arte.'; }
     finally { delete dialog.dataset.busy;setPrintFormSize(); }
   }
+  const bubbleTailStyles = new Set(['classic','straight','curved','serpentine']);
+  const bubbleTailStyle = item => bubbleTailStyles.has(item.tailStyle) ? item.tailStyle : 'classic';
+  const bubbleHasStrokeTail = item => ['dialogue','shout'].includes(item.kind);
+  function bubbleTailLength(item) {
+    const value=Number(item.tailLength??34);
+    return Number.isFinite(value)?Math.max(0,Math.min(850,value)):34;
+  }
+  function bubbleTailCurveValue(item) {
+    const value=Number(item.tailCurve??(bubbleTailStyle(item)==='serpentine'?72:48));
+    return Number.isFinite(value)?Math.max(-100,Math.min(100,value)):0;
+  }
+  function bubbleTailCurveLabel(item) {
+    const value=bubbleTailCurveValue(item);
+    return value>0?'+'+value:String(value);
+  }
+  function bubbleTailControls(item) {
+    if(!['dialogue','thought','shout'].includes(item.kind))return '';
+    const wrap=(content)=>'<div class="field">'+content+'</div>';
+    const style=bubbleTailStyle(item),solid=bubbleHasStrokeTail(item);
+    const angle=Number(item.tailAngle??90);
+    const length=bubbleTailLength(item);
+    const maxLength=Math.max(length,solid?(style==='serpentine'?600:style==='curved'?360:180):90);
+    let html='<label class="check-field"><input id="p-tail" type="checkbox" '+(item.tail?'checked':'')+'> '+(solid?'Cola del globo':'Burbujas de pensamiento')+'</label>';
+    if(!item.tail)return html;
+    if(solid){
+      const labels=[['classic','Clásica'],['straight','Recta'],['curved','Curva'],['serpentine','Serpenteante']];
+      const options=labels.map(([value,label])=>'<option value="'+value+'"'+(style===value?' selected':'')+'>'+label+'</option>').join('');
+      html+=wrap('<label for="p-tail-style">Trazo de la cola</label><select id="p-tail-style">'+options+'</select>');
+    }
+    html+=wrap('<label for="p-tail-angle">Dirección de la cola</label><input id="p-tail-angle" type="range" min="-180" max="180" value="'+(Number.isFinite(angle)?angle:90)+'">');
+    html+=wrap('<label for="p-tail-length">Largo de la cola</label><input id="p-tail-length" type="range" min="16" max="'+maxLength+'" value="'+length+'">');
+    if(solid&&['curved','serpentine'].includes(style)){
+      html+=wrap('<label for="p-tail-curve">Curvatura de la cola <output id="p-tail-curve-value" for="p-tail-curve">'+bubbleTailCurveLabel(item)+'</output></label><input id="p-tail-curve" type="range" min="-100" max="100" value="'+bubbleTailCurveValue(item)+'">');
+    }
+    return html;
+  }
   function thoughtDots(item) {
     const angle=(item.tailAngle??90)*Math.PI/180, ux=Math.cos(angle), uy=Math.sin(angle);
     const start = item.bubbleGeometry === 'contour'
@@ -1516,7 +1552,7 @@
       const left=width*.02,top=height*.045,right=width-left,bottom=height-top,r=Math.min(11,width*.1,height*.18);
       return `M${left+r} ${top} H${right-r} Q${right} ${top} ${right} ${top+r} V${bottom-r} Q${right} ${bottom} ${right-r} ${bottom} H${left+r} Q${left} ${bottom} ${left} ${bottom-r} V${top+r} Q${left} ${top} ${left+r} ${top} Z`;
     }
-    const hasTail=item.tail&&['dialogue','shout'].includes(item.kind),half=Math.max(7,Math.min(14,width*.045));
+    const hasTail=item.tail&&bubbleHasStrokeTail(item),half=Math.max(7,Math.min(14,width*.045));
     const param=newContour?Math.atan2(rx*Math.sin(angle),ry*Math.cos(angle)):angle;
     const tangentRadius=Math.hypot(rx*Math.sin(param),ry*Math.cos(param)),delta=hasTail?Math.min(.34,half/Math.max(1,tangentRadius)):0;
     const start=param-delta,end=param+delta,turn=2*Math.PI-2*delta;
@@ -1527,10 +1563,29 @@
     const derivative=t=>{const d=.001,a=point(t-d),b=point(t+d);return{x:(b.x-a.x)/(2*d),y:(b.y-a.y)/(2*d)};};
     const p0=point(start),p1=point(end);let d=`M${p0.x} ${p0.y}`;
     if(hasTail){
-      const length=item.tailLength??34, base=newContour?point(param):{x:cx+Math.cos(angle)*Math.max(rx,ry),y:cy+Math.sin(angle)*Math.max(rx,ry)};
+      const length=bubbleTailLength(item), style=bubbleTailStyle(item);
+      const base=newContour?point(param):{x:cx+Math.cos(angle)*Math.max(rx,ry),y:cy+Math.sin(angle)*Math.max(rx,ry)};
       const tip={x:base.x+Math.cos(angle)*length,y:base.y+Math.sin(angle)*length},tx=-Math.sin(angle),ty=Math.cos(angle);
-      const c1={x:p0.x+Math.cos(angle)*half,y:p0.y+Math.sin(angle)*half},c2={x:tip.x-tx*half*.35,y:tip.y-ty*half*.35},c3={x:tip.x+tx*half*.35,y:tip.y+ty*half*.35},c4={x:p1.x+Math.cos(angle)*half,y:p1.y+Math.sin(angle)*half};
-      d+=` C${c1.x} ${c1.y} ${c2.x} ${c2.y} ${tip.x} ${tip.y} C${c3.x} ${c3.y} ${c4.x} ${c4.y} ${p1.x} ${p1.y}`;
+      if(style==='straight'){
+        d+=` L${tip.x} ${tip.y} L${p1.x} ${p1.y}`;
+      }else if(style==='curved'||style==='serpentine'){
+        // Push both edges by the same signed bend and taper them into one
+        // tip. Opposite handles make the S-shaped tail without extra marks.
+        const strength=bubbleTailCurveValue(item)/100;
+        const bend=Math.min(style==='serpentine'?92:68,length*.6)*strength;
+        const head=style==='serpentine'?bend*1.8:bend;
+        const endBend=style==='serpentine'?-bend*1.65:bend*.82;
+        const control=(root,mix,lift)=>({
+          x:root.x+(tip.x-root.x)*mix+tx*lift,
+          y:root.y+(tip.y-root.y)*mix+ty*lift
+        });
+        const c1=control(p0,.22,head),c2=control(p0,.70,endBend),c3=control(p1,.70,endBend),c4=control(p1,.22,head);
+        d+=` C${c1.x} ${c1.y} ${c2.x} ${c2.y} ${tip.x} ${tip.y} C${c3.x} ${c3.y} ${c4.x} ${c4.y} ${p1.x} ${p1.y}`;
+      }else{
+        // Exact historic contour for all drafts without tailStyle.
+        const c1={x:p0.x+Math.cos(angle)*half,y:p0.y+Math.sin(angle)*half},c2={x:tip.x-tx*half*.35,y:tip.y-ty*half*.35},c3={x:tip.x+tx*half*.35,y:tip.y+ty*half*.35},c4={x:p1.x+Math.cos(angle)*half,y:p1.y+Math.sin(angle)*half};
+        d+=` C${c1.x} ${c1.y} ${c2.x} ${c2.y} ${tip.x} ${tip.y} C${c3.x} ${c3.y} ${c4.x} ${c4.y} ${p1.x} ${p1.y}`;
+      }
     }else d+=` L${p1.x} ${p1.y}`;
     const count=newContour?96:48,step=turn/count;
     for(let i=0;i<count;i++){const a=end+i*step,b=a+step,from=point(a),to=point(b),da=derivative(a),db=derivative(b),handle=step/3;d+=` C${from.x+da.x*handle} ${from.y+da.y*handle} ${to.x-db.x*handle} ${to.y-db.y*handle} ${to.x} ${to.y}`;}
@@ -2770,7 +2825,7 @@
       </section>` : fallbackVariant+originalLink;
 
 
-    const bubbleControls = item.type === 'bubble' ? `<div class="field"><label>Tipo</label><select id="p-kind"><option value="dialogue">Diálogo</option><option value="thought">Pensamiento</option><option value="narration">Narración</option><option value="shout">Voz fuerte</option><option value="sfx">Efecto de sonido</option></select></div>${['dialogue','thought'].includes(item.kind) ? `<div class="field"><label>Forma</label><select id="p-shape"><option value="auto">Adaptar al texto</option><option value="oval">Óvalo</option><option value="rounded">Rectángulo redondeado</option></select></div>` : ''}${item.kind === 'sfx' ? `<div class="field"><label>Estilo de efecto</label><select id="p-action-style"><option value="raised">Naranja con sombra</option><option value="outline">Contorno blanco</option><option value="impact">Sombra dramática</option></select></div>` : ''}<div class="field"><label>Tamaño de letra</label><input id="p-font" type="range" min="10" max="56" value="${item.fontSize || 17}"></div><div class="field"><label>Alineación</label><select id="p-align"><option value="center">Centrada</option><option value="left">Izquierda</option><option value="right">Derecha</option></select></div>${['dialogue','thought','shout'].includes(item.kind) ? `<label class="check-field"><input id="p-tail" type="checkbox" ${item.tail ? 'checked' : ''}> ${item.kind === 'thought' ? 'Burbujas de pensamiento' : 'Cola del globo'}</label>${item.tail ? `<div class="field"><label>Dirección de la cola</label><input id="p-tail-angle" type="range" min="-180" max="180" value="${item.tailAngle ?? 90}"></div><div class="field"><label>Largo de la cola</label><input id="p-tail-length" type="range" min="16" max="90" value="${item.tailLength ?? 34}"></div>` : ''}` : ''}<label class="check-field"><input id="p-autogrow" type="checkbox" ${item.autoGrow === false ? '' : 'checked'}> Reducir al quitar texto</label>` : '';
+    const bubbleControls = item.type === 'bubble' ? `<div class="field"><label>Tipo</label><select id="p-kind"><option value="dialogue">Diálogo</option><option value="thought">Pensamiento</option><option value="narration">Narración</option><option value="shout">Voz fuerte</option><option value="sfx">Efecto de sonido</option></select></div>${['dialogue','thought'].includes(item.kind) ? `<div class="field"><label>Forma</label><select id="p-shape"><option value="auto">Adaptar al texto</option><option value="oval">Óvalo</option><option value="rounded">Rectángulo redondeado</option></select></div>` : ''}${item.kind === 'sfx' ? `<div class="field"><label>Estilo de efecto</label><select id="p-action-style"><option value="raised">Naranja con sombra</option><option value="outline">Contorno blanco</option><option value="impact">Sombra dramática</option></select></div>` : ''}<div class="field"><label>Tamaño de letra</label><input id="p-font" type="range" min="10" max="56" value="${item.fontSize || 17}"></div><div class="field"><label>Alineación</label><select id="p-align"><option value="center">Centrada</option><option value="left">Izquierda</option><option value="right">Derecha</option></select></div>${bubbleTailControls(item)}<label class="check-field"><input id="p-autogrow" type="checkbox" ${item.autoGrow === false ? '' : 'checked'}> Reducir al quitar texto</label>` : '';
     const drawingControls = item.type === 'drawing' ? `<div class="field"><label>Relleno del contorno cerrado</label><label class="check-field"><input id="p-fill" type="checkbox" ${item.fillEnabled ? 'checked' : ''}> Aplicar relleno</label><input id="p-fill-color" type="color" value="${item.fillColor || '#F87209'}"></div><div class="field"><label>Color del trazo</label><input id="p-color" type="color" value="${item.color || '#282522'}"></div><div class="field"><label>Grosor</label><input id="p-stroke-width" type="range" min="1" max="40" value="${item.strokeWidth || 5}"></div>` : '';
     const recoverControl = isOffstage(item) ? '<button id="bring-in" class="button recovery">Recuperar dentro del lienzo</button>' : '';
     const flipControls = ['image','drawing'].includes(item.type) ? `<div class="field"><label>Voltear</label><div class="inspector-buttons flip-buttons"><button id="flip-x" aria-pressed="${!!item.flipX}">Horizontal</button><button id="flip-y" aria-pressed="${!!item.flipY}">Vertical</button></div></div>` : '';
@@ -2851,8 +2906,29 @@
     };
     $('#p-font')?.addEventListener('input',event=>{item.fontSize=Number(event.target.value);refreshBubble(true);});
     $('#p-tail')?.addEventListener('change',event=>{snapshot();item.tail=event.target.checked;commit();});
-    $('#p-tail-angle')?.addEventListener('input',event=>{item.tailAngle=Number(event.target.value);refreshBubble();});
-    $('#p-tail-length')?.addEventListener('input',event=>{item.tailLength=Number(event.target.value);refreshBubble();});
+    $('#p-tail-style')?.addEventListener('change',event=>{
+      const style=event.target.value;
+      if(!bubbleTailStyles.has(style)||style===bubbleTailStyle(item))return;
+      snapshot();item.tailStyle=style;
+      // A short default tail cannot show an intelligible S. Keep any
+      // previously lengthened tail rather than overwriting an artist's edit.
+      if(style==='serpentine'&&bubbleTailLength(item)<=34)item.tailLength=112;
+      if(style==='curved'&&bubbleTailLength(item)<=34)item.tailLength=52;
+      commit();
+      $('#p-tail-style')?.focus({preventScroll:true});
+    });
+    for(const [control,field] of [['#p-tail-angle','tailAngle'],['#p-tail-length','tailLength'],['#p-tail-curve','tailCurve']]){
+      const slider=$(control);if(!slider)continue;
+      let started=false;
+      slider.addEventListener('input',event=>{
+        const value=Number(event.target.value);
+        if(!started){snapshot();started=true;}
+        item[field]=value;
+        if(field==='tailCurve')$('#p-tail-curve-value').value=bubbleTailCurveLabel(item);
+        refreshBubble();
+      });
+      for(const name of ['change','blur','pointercancel'])slider.addEventListener(name,()=>{started=false;});
+    }
     $('#p-autogrow')?.addEventListener('change',event=>{snapshot();item.autoGrow=event.target.checked;refreshBubble(true);});
     const updateInkItem=()=>{
       const element=activeCanvas()?.querySelector(`[data-id="${item.id}"]`),svg=element?.querySelector('svg');
