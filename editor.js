@@ -2394,12 +2394,12 @@
   }
   function layerBlurInspector(item) {
     if(!['image','drawing'].includes(item.type)||item.mockupOnly)return '';
-    const {mode,amount,angle}=layerBlur(item), lengths=mode==='zoom'?'%':' px';
+    const {mode,amount,angle}=layerBlur(item), hasPreviewZoom=mode==='zoom';
     return `<details class="layer-blur-inspector"${mode==='none'?'':' open'}><summary>Desenfoque</summary>
-      <div class="field"><label for="p-blur-mode">Tipo de desenfoque</label><select id="p-blur-mode">${Object.entries(layerBlurModes).map(([key,label])=>`<option value="${key}"${mode===key?' selected':''}>${label}</option>`).join('')}</select></div>
-      <div class="field" id="p-blur-strength-field"${mode==='none'?' hidden':''}><label for="p-blur">Intensidad: <output id="blur-value" for="p-blur">${amount}${lengths}</output></label><input id="p-blur" type="range" min="0" max="36" step="0.5" value="${amount}"></div>
+      <div class="field"><label for="p-blur-mode">Tipo de desenfoque</label><select id="p-blur-mode">${Object.entries(layerBlurModes).filter(([key])=>key!=='zoom').map(([key,label])=>`<option value="${key}"${mode===key?' selected':''}>${label}</option>`).join('')}${hasPreviewZoom?'<option value="zoom" selected disabled>Zoom de la vista previa</option>':''}</select></div>
+      <div class="field" id="p-blur-strength-field"${mode==='none'||hasPreviewZoom?' hidden':''}><label for="p-blur">Intensidad: <output id="blur-value" for="p-blur">${amount} px</output></label><input id="p-blur" type="range" min="0" max="36" step="0.5" value="${amount}"></div>
       <div class="field" id="p-blur-angle-field"${mode==='motion'?'':' hidden'}><label for="p-blur-angle">Dirección: <output id="blur-angle-value" for="p-blur-angle">${angle}°</output></label><input id="p-blur-angle" type="range" min="-180" max="180" step="1" value="${angle}"><small>0° es horizontal.</small></div>
-      <p class="layer-blur-help">Solo cambia esta capa. También se ve al exportar.</p>
+      <p class="layer-blur-help">${hasPreviewZoom?'El Zoom guardado se conserva al exportar. Puedes quitarlo o elegir otro desenfoque.':'Solo cambia esta capa. También se ve al exportar.'}</p>
     </details>`;
   }
   function bindLayerBlurInspector(item) {
@@ -2408,12 +2408,13 @@
     const read=()=>({mode:mode.value,amount:Number(amount.value),angle:Number(angle.value)});
     let frame=0;
     const refreshValues=()=>{
-      $('#blur-value').value=amount.value+(mode.value==='zoom'?'%':' px');
+      $('#blur-value').value=amount.value+' px';
       $('#blur-angle-value').value=angle.value+'°';
-      $('#p-blur-strength-field').hidden=mode.value==='none';
+      $('#p-blur-strength-field').hidden=mode.value==='none'||mode.value==='zoom';
       $('#p-blur-angle-field').hidden=mode.value!=='motion';
     };
     const preview=()=>{
+      if(mode.value==='zoom')return;
       refreshValues();
       if(frame)return;
       frame=requestAnimationFrame(()=>{
@@ -2425,6 +2426,7 @@
     const change=event=>{
       cancelAnimationFrame(frame);frame=0;
       const next=read(),before=layerBlur(item);
+      if(!['none','gaussian','motion'].includes(next.mode))return;
       if(event.target===mode&&next.mode!=='none'&&!next.amount)next.amount=next.mode==='gaussian'?3:16;
       if(JSON.stringify(next)===JSON.stringify(before))return;
       const focus=document.activeElement===event.target,eventId=event.target.id,oldScroll=$('#inspector-content').scrollTop;
