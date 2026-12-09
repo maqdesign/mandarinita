@@ -89,9 +89,42 @@ def run(browser,width,height):
     page.locator('#p-tail-length').evaluate("""el=>{el.value='24';el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));}""")
     expect(incoming(2,"derecha")).to_have_count(0)
     verify_jpg(False,True)
+    # Add a second tail to the very same balloon and point it left.
+    pane=page.locator('#inspector-panel')
+    if width<1000 and not pane.evaluate("el=>el.classList.contains('open')"):
+        page.locator('#mobile-properties').click()
+    def slider(name,value):
+        page.locator(name).evaluate("""(el,value)=>{el.value=value;el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));}""",value)
+    slider('#p-tail-length',260)
+    page.get_by_role('button',name='Añadir cola').click()
+    expect(page.locator('#p-tail-select')).to_have_value('1')
+    page.locator('#p-tail-style').select_option('serpentine')
+    slider('#p-tail-angle',180)
+    slider('#p-tail-length',550)
+    uses_same_path('derecha',0)
+    uses_same_path('derecha',2)
+    page.locator('#p-tail-select').select_option('0')
+    expect(page.locator('#p-tail-angle')).to_have_value('0')
+    expect(page.locator('#p-tail-length')).to_have_value('260')
+    page.locator('#p-tail-select').select_option('1')
+    expect(page.locator('#p-tail-angle')).to_have_value('180')
+    expect(page.locator('#p-tail-length')).to_have_value('550')
+    page.get_by_role('button',name='Quitar esta cola').click()
+    expect(incoming(0,'derecha')).to_have_count(0)
+    uses_same_path('derecha',2)
+    page.locator('#undo').evaluate('el=>el.click()')
+    uses_same_path('derecha',0)
+    uses_same_path('derecha',2)
+    if width<1000 and pane.evaluate("el=>el.classList.contains('open')"):
+        page.locator('#close-inspector').click()
+    verify_jpg(True,True)
+    page.reload()
+    page.get_by_role("button",name="Abrir Cruce de cola QA").click()
+    uses_same_path('derecha',0)
+    uses_same_path('derecha',2)
     assert not writes and not errors,(writes,errors)
     ctx.close()
-    print(width,height,"continuidad en ambos sentidos, JPG, alcance y edición sin duplicados: OK",flush=True)
+    print(width,height,"continuidad en ambos sentidos, JPG, varias colas, edición y persistencia sin duplicados: OK",flush=True)
 
 if __name__=="__main__":
     with sync_playwright() as p:

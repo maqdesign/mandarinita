@@ -1504,16 +1504,23 @@
     const value=bubbleTailCurveValue(item);
     return value>0?'+'+value:String(value);
   }
+  const maxBubbleTails=4;
+  // Keep the first tail in the original fields so old files keep their shape.
+  const extraBubbleTails=item=>Array.isArray(item.extraTails)
+    ? item.extraTails.filter(tail=>tail&&Number.isFinite(tail.tailAngle)).slice(0,maxBubbleTails-1) : [];
+  const bubbleTailSelection=new WeakMap();
   function bubbleTailControls(item) {
     if(!['dialogue','thought','shout'].includes(item.kind))return '';
     const wrap=(content)=>'<div class="field">'+content+'</div>';
-    const style=bubbleTailStyle(item),solid=bubbleHasStrokeTail(item);
-    const angle=Number(item.tailAngle??90);
-    const length=bubbleTailLength(item);
+    const solid=bubbleHasStrokeTail(item),tails=[item,...(solid?extraBubbleTails(item):[])];
+    const index=Math.min(bubbleTailSelection.get(item)||0,tails.length-1), selected=tails[index];
+    const style=bubbleTailStyle(selected),angle=Number(selected.tailAngle??90),length=bubbleTailLength(selected);
     const maxLength=Math.max(length,solid?(style==='serpentine'?600:style==='curved'?360:180):90);
     let html='<label class="check-field"><input id="p-tail" type="checkbox" '+(item.tail?'checked':'')+'> '+(solid?'Cola del globo':'Burbujas de pensamiento')+'</label>';
     if(!item.tail)return html;
     if(solid){
+      html+=wrap(`<div class="bubble-tail-actions"><button id="p-tail-add" type="button" ${tails.length>=maxBubbleTails?'disabled':''}>${svgIcon('plus')} Añadir cola</button>${tails.length>1?'<button id="p-tail-remove" type="button">Quitar esta cola</button>':''}</div>`);
+      if(tails.length>1)html+=wrap(`<label for="p-tail-select">Cola que estás editando</label><select id="p-tail-select">${tails.map((_,i)=>`<option value="${i}"${i===index?' selected':''}>Cola ${i+1}</option>`).join('')}</select>`);
       const labels=[['classic','Clásica'],['straight','Recta'],['curved','Curva'],['serpentine','Serpenteante']];
       const options=labels.map(([value,label])=>'<option value="'+value+'"'+(style===value?' selected':'')+'>'+label+'</option>').join('');
       html+=wrap('<label for="p-tail-style">Trazo de la cola</label><select id="p-tail-style">'+options+'</select>');
@@ -1521,7 +1528,7 @@
     html+=wrap('<label for="p-tail-angle">Dirección de la cola</label><input id="p-tail-angle" type="range" min="-180" max="180" value="'+(Number.isFinite(angle)?angle:90)+'">');
     html+=wrap('<label for="p-tail-length">Largo de la cola</label><input id="p-tail-length" type="range" min="16" max="'+maxLength+'" value="'+length+'">');
     if(solid&&['curved','serpentine'].includes(style)){
-      html+=wrap('<label for="p-tail-curve">Curvatura de la cola <output id="p-tail-curve-value" for="p-tail-curve">'+bubbleTailCurveLabel(item)+'</output></label><input id="p-tail-curve" type="range" min="-100" max="100" value="'+bubbleTailCurveValue(item)+'">');
+      html+=wrap('<label for="p-tail-curve">Curvatura de la cola <output id="p-tail-curve-value" for="p-tail-curve">'+bubbleTailCurveLabel(selected)+'</output></label><input id="p-tail-curve" type="range" min="-100" max="100" value="'+bubbleTailCurveValue(selected)+'">');
     }
     return html;
   }
@@ -1546,7 +1553,7 @@
     const path=document.createElementNS('http://www.w3.org/2000/svg','path');path.setAttribute('d',organicBubblePath(item.w,item.h,item));path.setAttribute('fill',item.kind==='narration'?'#fff5df':'#fff');path.setAttribute('stroke','#302d2a');path.setAttribute('stroke-width','3');path.setAttribute('stroke-linejoin','round');path.setAttribute('stroke-linecap','round');svg.append(path);element.append(svg);
   }
   function organicBubblePath(width,height,item,{tailPointsOnly=false}={}) {
-    const cx=width/2,cy=height/2,rx=width*.48,ry=height*.46,angle=(item.tailAngle??90)*Math.PI/180;
+    const cx=width/2,cy=height/2,rx=width*.48,ry=height*.46;
     const newContour=item.bubbleGeometry==='contour';
     if(tailPointsOnly&&(!item.tail||!bubbleHasStrokeTail(item)))return [];
     if(newContour&&item.kind==='narration'){
@@ -1554,26 +1561,57 @@
       return `M${left+r} ${top} H${right-r} Q${right} ${top} ${right} ${top+r} V${bottom-r} Q${right} ${bottom} ${right-r} ${bottom} H${left+r} Q${left} ${bottom} ${left} ${bottom-r} V${top+r} Q${left} ${top} ${left+r} ${top} Z`;
     }
     const hasTail=item.tail&&bubbleHasStrokeTail(item),half=Math.max(7,Math.min(14,width*.045));
-    const param=newContour?Math.atan2(rx*Math.sin(angle),ry*Math.cos(angle)):angle;
-    const tangentRadius=Math.hypot(rx*Math.sin(param),ry*Math.cos(param)),delta=hasTail?Math.min(.34,half/Math.max(1,tangentRadius)):0;
-    const start=param-delta,end=param+delta,turn=2*Math.PI-2*delta;
     const boxy=newContour&&item.kind==='dialogue'&&getBubbleForm(item)==='rounded';
     const power=t=>boxy?Math.sign(t)*Math.pow(Math.abs(t),.72):t;
     const wobble=t=>1+.018*Math.sin(3*t+.7)+.012*Math.sin(5*t+1.3)-(newContour&&item.kind==='shout'?.14*Math.pow((1-Math.cos(12*t))/2,2):0);
     const point=t=>({x:cx+rx*power(Math.cos(t))*wobble(t),y:cy+ry*power(Math.sin(t))*wobble(t)});
     const derivative=t=>{const d=.001,a=point(t-d),b=point(t+d);return{x:(b.x-a.x)/(2*d),y:(b.y-a.y)/(2*d)};};
-    const p0=point(start),p1=point(end),tailPoints=tailPointsOnly?[p0,p1]:null;let d=`M${p0.x} ${p0.y}`;
-    if(hasTail){
-      const length=bubbleTailLength(item), style=bubbleTailStyle(item);
+    const circle=2*Math.PI,normalize=value=>((value%circle)+circle)%circle;
+    const segments=(hasTail?[item,...extraBubbleTails(item)]:[item]).map(config=>{
+      const angle=Number.isFinite(Number(config.tailAngle??90))?Number(config.tailAngle??90)*Math.PI/180:Math.PI/2;
+      const param=newContour?Math.atan2(rx*Math.sin(angle),ry*Math.cos(angle)):angle;
+      const tangentRadius=Math.hypot(rx*Math.sin(param),ry*Math.cos(param));
+      return {config,angle,param,delta:hasTail?Math.min(.34,half/Math.max(1,tangentRadius)):0};
+    });
+    if(segments.length>1){
+      segments.forEach(segment=>segment.param=normalize(segment.param));
+      segments.sort((a,b)=>a.param-b.param);
+      // If two tails point in precisely the same direction, separate their
+      // roots just enough to keep the outline from drawing over itself.
+      let split=0,biggest=0;
+      for(let i=0;i<segments.length;i++){
+        const gap=segments[(i+1)%segments.length].param+(i===segments.length-1?circle:0)-segments[i].param;
+        if(gap>biggest){split=(i+1)%segments.length;biggest=gap;}
+      }
+      const earlier=segments.splice(0,split);
+      earlier.forEach(segment=>segment.param+=circle);
+      segments.push(...earlier);
+      for(let i=1;i<segments.length;i++){
+        segments[i].param=Math.max(segments[i].param,segments[i-1].param+.055);
+      }
+      for(let i=0;i<segments.length;i++){
+        const current=segments[i],prev=segments[(i+segments.length-1)%segments.length],next=segments[(i+1)%segments.length];
+        current.delta=Math.min(current.delta,(current.param-prev.param+(i===0?circle:0))*.42,(next.param-current.param+(i===segments.length-1?circle:0))*.42);
+      }
+    }
+    const tailPoints=[];
+    let d='';
+    for(let i=0;i<segments.length;i++){
+      const {config,param,delta,angle}=segments[i],start=param-delta,end=param+delta;
+      const p0=point(start),p1=point(end);
+      if(i===0)d=`M${p0.x} ${p0.y}`;
+      if(hasTail){
+      tailPoints.push(p0,p1);
+      const length=bubbleTailLength(config), style=bubbleTailStyle(config);
       const base=newContour?point(param):{x:cx+Math.cos(angle)*Math.max(rx,ry),y:cy+Math.sin(angle)*Math.max(rx,ry)};
       const tip={x:base.x+Math.cos(angle)*length,y:base.y+Math.sin(angle)*length},tx=-Math.sin(angle),ty=Math.cos(angle);
-      tailPoints?.push(tip);
+      tailPoints.push(tip);
       if(style==='straight'){
         d+=` L${tip.x} ${tip.y} L${p1.x} ${p1.y}`;
       }else if(style==='curved'||style==='serpentine'){
         // Push both edges by the same signed bend and taper them into one
         // tip. Opposite handles make the S-shaped tail without extra marks.
-        const strength=bubbleTailCurveValue(item)/100;
+        const strength=bubbleTailCurveValue(config)/100;
         const bend=Math.min(style==='serpentine'?92:68,length*.6)*strength;
         const head=style==='serpentine'?bend*1.8:bend;
         const endBend=style==='serpentine'?-bend*1.65:bend*.82;
@@ -1582,18 +1620,22 @@
           y:root.y+(tip.y-root.y)*mix+ty*lift
         });
         const c1=control(p0,.22,head),c2=control(p0,.70,endBend),c3=control(p1,.70,endBend),c4=control(p1,.22,head);
-        tailPoints?.push(c1,c2,c3,c4);
+        tailPoints.push(c1,c2,c3,c4);
         d+=` C${c1.x} ${c1.y} ${c2.x} ${c2.y} ${tip.x} ${tip.y} C${c3.x} ${c3.y} ${c4.x} ${c4.y} ${p1.x} ${p1.y}`;
       }else{
         // Exact historic contour for all drafts without tailStyle.
         const c1={x:p0.x+Math.cos(angle)*half,y:p0.y+Math.sin(angle)*half},c2={x:tip.x-tx*half*.35,y:tip.y-ty*half*.35},c3={x:tip.x+tx*half*.35,y:tip.y+ty*half*.35},c4={x:p1.x+Math.cos(angle)*half,y:p1.y+Math.sin(angle)*half};
-        tailPoints?.push(c1,c2,c3,c4);
+        tailPoints.push(c1,c2,c3,c4);
         d+=` C${c1.x} ${c1.y} ${c2.x} ${c2.y} ${tip.x} ${tip.y} C${c3.x} ${c3.y} ${c4.x} ${c4.y} ${p1.x} ${p1.y}`;
       }
-    }else d+=` L${p1.x} ${p1.y}`;
+      }else d+=` L${p1.x} ${p1.y}`;
+      if(tailPointsOnly)continue;
+      const next=segments[(i+1)%segments.length];
+      const turn=next.param-next.delta+(i===segments.length-1?circle:0)-end;
+      const count=Math.max(1,Math.ceil((newContour?96:48)*(segments.length===1?1:turn/circle))),step=turn/count;
+      for(let k=0;k<count;k++){const a=end+k*step,b=a+step,from=point(a),to=point(b),da=derivative(a),db=derivative(b),handle=step/3;d+=` C${from.x+da.x*handle} ${from.y+da.y*handle} ${to.x-db.x*handle} ${to.y-db.y*handle} ${to.x} ${to.y}`;}
+    }
     if(tailPointsOnly)return tailPoints;
-    const count=newContour?96:48,step=turn/count;
-    for(let i=0;i<count;i++){const a=end+i*step,b=a+step,from=point(a),to=point(b),da=derivative(a),db=derivative(b),handle=step/3;d+=` C${from.x+da.x*handle} ${from.y+da.y*handle} ${to.x-db.x*handle} ${to.y-db.y*handle} ${to.x} ${to.y}`;}
     return `${d} Z`;
   }
   function getBubbleForm(item) {
@@ -1634,6 +1676,265 @@
     }
     return lines;
   }
+  const BUBBLE_MARKS=Object.freeze({bold:1,italic:2,underline:4});
+  function bubbleMarkMask(item,text=String(item.text||'')) {
+    const marks=new Uint8Array(text.length);
+    for(const span of Array.isArray(item.textMarks)?item.textMarks.slice(0,1024):[]){
+      const start=Math.max(0,Math.trunc(Number(span?.start)||0));
+      const end=Math.min(text.length,Math.trunc(Number(span?.end)||0));
+      const flags=Number(span?.flags)&7;
+      if(flags&&end>start)for(let i=start;i<end;i++)marks[i]|=flags;
+    }
+    return marks;
+  }
+  function bubbleMarkSpans(marks) {
+    const out=[];
+    for(let start=0;start<marks.length;){
+      const flags=marks[start];let end=start+1;
+      while(end<marks.length&&marks[end]===flags)end++;
+      if(flags)out.push({start,end,flags});
+      start=end;
+    }
+    return out;
+  }
+  function rebaseBubbleMarks(before,after,marks) {
+    if(before===after)return marks;
+    let left=0,right=0;
+    while(left<Math.min(before.length,after.length)&&before[left]===after[left])left++;
+    while(right<Math.min(before.length,after.length)-left&&before[before.length-1-right]===after[after.length-1-right])right++;
+    const next=new Uint8Array(after.length);
+    next.set(marks.subarray(0,left));
+    // Keep the styling of existing words; new plain edits do not spread marks
+    // to adjacent text on either side of the edit.
+    if(right)next.set(marks.subarray(before.length-right),after.length-right);
+    return next;
+  }
+  function bubbleRichFont(metrics,flags) {
+    return (flags&2?'italic ':'normal ')+(metrics.loud||flags&1?'700 ':'400 ')+metrics.size+'px "Comic Neue", sans-serif';
+  }
+  function bubbleRichLines(item,metrics) {
+    if(!Array.isArray(item.textMarks)||!item.textMarks.length||item.kind==='sfx')return null;
+    const text=String(item.text||''),marks=bubbleMarkMask(item,text);
+    if(!marks.some(Boolean))return null;
+    const lines=[];let row=[],width=0,offset=0;
+    function pushLine(){
+      while(row.length){
+        const last=row.at(-1),trimmed=last.text.trimEnd();
+        if(trimmed===last.text)break;
+        width-=last.width;
+        if(trimmed){bubbleMeasure.font=bubbleRichFont(metrics,last.flags);last.text=trimmed;last.width=bubbleMeasure.measureText(trimmed).width;width+=last.width;break;}
+        row.pop();
+      }
+      lines.push({runs:row,width});row=[];width=0;
+    }
+    function group(raw,start){
+      const entries=bubbleSegmenter?[...bubbleSegmenter.segment(raw)].map(e=>[e.segment,e.index]):(()=>{let pos=0;return Array.from(raw,x=>{const entry=[x,pos];pos+=x.length;return entry;});})();
+      const out=[];
+      for(const [chunk,local] of entries){
+        const flags=marks[start+local]||0,value=metrics.loud?chunk.toLocaleUpperCase('es'):chunk;
+        if(out.at(-1)?.flags===flags)out.at(-1).text+=value;else out.push({text:value,flags});
+      }
+      return out.map(run=>{bubbleMeasure.font=bubbleRichFont(metrics,run.flags);return {...run,width:bubbleMeasure.measureText(run.text).width};});
+    }
+    for(const paragraph of text.split('\n')){
+      let current=offset;
+      for(const word of paragraph.match(/[^\s]+|\s+/gu)||[]){
+        const runs=group(word,current);current+=word.length;
+        const wordWidth=runs.reduce((sum,run)=>sum+run.width,0);
+        if(width+wordWidth>metrics.width&&row.length)pushLine();
+        if(!word.trim()&&!row.length)continue;
+        if(wordWidth<=metrics.width){row.push(...runs);width+=wordWidth;continue;}
+        for(const run of runs){
+          bubbleMeasure.font=bubbleRichFont(metrics,run.flags);
+          const graphemes=bubbleSegmenter?[...bubbleSegmenter.segment(run.text)].map(x=>x.segment):Array.from(run.text);
+          for(const chunk of graphemes){
+            bubbleMeasure.font=bubbleRichFont(metrics,run.flags);
+            const size=bubbleMeasure.measureText(chunk).width;
+            if(width+size>metrics.width&&row.length)pushLine();
+            row.push({text:chunk,flags:run.flags,width:size});width+=size;
+          }
+        }
+      }
+      pushLine();offset+=paragraph.length+1;
+    }
+    return lines;
+  }
+  function appendStyledBubbleSpan(parent,text,flags) {
+    const node=document.createElement('span');node.textContent=text;
+    if(flags&1)node.style.fontWeight='700';
+    if(flags&2)node.style.fontStyle='italic';
+    if(flags&4)node.style.textDecoration='underline';
+    if(flags)node.className='bubble-mark-'+flags;
+    parent.append(node);
+  }
+  function renderBubbleLettering(element,metrics,lines) {
+    let rich=element.querySelector(':scope > .bubble-rich-lettering');
+    element.classList.toggle('has-rich-lettering',Boolean(lines));
+    if(!lines){rich?.remove();return;}
+    if(!rich){rich=document.createElement('div');rich.className='bubble-rich-lettering';rich.setAttribute('aria-hidden','true');element.append(rich);}
+    rich.style.font=metrics.font;rich.style.lineHeight=metrics.leading+'px';rich.style.width=metrics.width+'px';rich.style.textAlign=metrics.align;
+    rich.replaceChildren();
+    for(const line of lines){
+      const row=document.createElement('div');row.className='bubble-rich-line';row.style.height=metrics.leading+'px';
+      for(const run of line.runs)appendStyledBubbleSpan(row,run.text,run.flags);
+      rich.append(row);
+    }
+  }
+  function paintBubbleRichText(ctx,item,metrics) {
+    const lines=bubbleRichLines(item,metrics);if(!lines)return false;
+    ctx.textAlign='left';ctx.textBaseline='middle';
+    lines.forEach(({runs,width},index)=>{
+      const y=(index-(lines.length-1)/2)*metrics.leading;
+      let x=metrics.align==='left'?-metrics.width/2:metrics.align==='right'?metrics.width/2-width:-width/2;
+      for(const run of runs){
+        ctx.font=bubbleRichFont(metrics,run.flags);ctx.fillText(run.text,x,y);
+        if(run.flags&4)ctx.fillRect(x,y+metrics.size*.30,run.width,Math.max(1,metrics.size*.055));
+        x+=run.width;
+      }
+    });
+    return true;
+  }
+  function bubbleRichSvg(item,metrics) {
+    const lines=bubbleRichLines(item,metrics);if(!lines)return '';
+    return '<g class="bubble-rich-export" xml:space="preserve" font-family="Comic Neue, sans-serif" font-size="'+metrics.size+'" fill="'+svgEscape(item.color||'#302d2a')+'">'+lines.map(({runs,width},index)=>{
+      const y=item.h/2+(index-(lines.length-1)/2)*metrics.leading;
+      let x=item.w/2+(metrics.align==='left'?-metrics.width/2:metrics.align==='right'?metrics.width/2-width:-width/2);
+      return runs.map(run=>{
+        const current=x;x+=run.width;
+        return '<text x="'+current+'" y="'+y+'" dominant-baseline="central" font-weight="'+(metrics.loud||run.flags&1?'700':'400')+'" font-style="'+(run.flags&2?'italic':'normal')+'">'+svgEscape(run.text)+'</text>'+
+          (run.flags&4?'<rect x="'+current+'" y="'+(y+metrics.size*.30)+'" width="'+run.width+'" height="'+Math.max(1,metrics.size*.055)+'"/>':'');
+      }).join('');
+    }).join('')+'</g>';
+  }
+  function openBubbleLettering(item) {
+    if(item.locked||item.kind==='sfx')return;
+    const dialog=$('#bubble-lettering-dialog'), editor=$('#bubble-lettering-editor');
+    const toolbar=$('#bubble-lettering-bar'),actions=[...toolbar.querySelectorAll('button[data-bubble-mark]')];
+    const projectId=state.projectId,panelId=currentPanel().id,id=item.id;
+    let text=String(item.text||''),marks=bubbleMarkMask(item,text),remembered=[0,0];
+    function readSelection() {
+      const selection=window.getSelection();
+      if(!selection?.rangeCount)return null;
+      const range=selection.getRangeAt(0);
+      if(!editor.contains(range.startContainer)||!editor.contains(range.endContainer))return null;
+      const before=range.cloneRange();before.selectNodeContents(editor);
+      before.setEnd(range.startContainer,range.startOffset);
+      const start=before.toString().length;
+      before.setEnd(range.endContainer,range.endOffset);
+      return [start,before.toString().length];
+    }
+    function restoreSelection([start,end]) {
+      const walker=document.createTreeWalker(editor,NodeFilter.SHOW_TEXT),range=document.createRange();
+      let node,offset=0,first=false;
+      while((node=walker.nextNode())){
+        const next=offset+node.length;
+        if(!first&&start<=next){range.setStart(node,start-offset);first=true;}
+        if(end<=next){range.setEnd(node,end-offset);break;}
+        offset=next;
+      }
+      if(!first){range.selectNodeContents(editor);range.collapse(false);}
+      if(start===end&&end===text.length&&text.endsWith('\n')){
+        range.setStart(editor,Math.max(0,editor.childNodes.length-1));range.collapse(true);
+      }
+      const sel=window.getSelection();sel.removeAllRanges();sel.addRange(range);
+    }
+    function paint(range) {
+      editor.replaceChildren();
+      for(let start=0;start<text.length;){
+        const flags=marks[start];let end=start+1;
+        while(end<text.length&&marks[end]===flags)end++;
+        appendStyledBubbleSpan(editor,text.slice(start,end),flags);
+        start=end;
+      }
+      // A trailing break gives WebKit a stable caret on an empty last line.
+      if(text.endsWith('\n'))editor.append(document.createElement('br'));
+      if(range)restoreSelection(range);
+    }
+    function updateButtons() {
+      const range=readSelection();
+      if(range)remembered=range;
+      const [a,b]=remembered;
+      for(const button of actions){
+        const flag=BUBBLE_MARKS[button.dataset.bubbleMark];
+        button.setAttribute('aria-disabled',String(a===b));
+        button.setAttribute('aria-pressed',String(a<b&&marks.subarray(a,b).every(mark=>mark&flag)));
+      }
+    }
+    function editPlain() {
+      const next=editor.textContent||'';
+      marks=rebaseBubbleMarks(text,next,marks);text=next;
+      updateButtons();
+    }
+    function apply(flag,savedRange) {
+      const [a,b]=savedRange||readSelection()||remembered;
+      if(!flag||a===b)return;
+      const remove=marks.subarray(a,b).every(mark=>mark&flag);
+      for(let i=a;i<b;i++)marks[i]=remove?marks[i]&~flag:marks[i]|flag;
+      editor.focus({preventScroll:true});paint([a,b]);updateButtons();
+    }
+    function insertText(value) {
+      const [a,b]=readSelection()||remembered;
+      const insert=String(value).replace(/\r\n?/g,'\n').slice(0,4000);
+      const next=text.slice(0,a)+insert+text.slice(b);
+      marks=rebaseBubbleMarks(text,next,marks);text=next;
+      paint([a+insert.length,a+insert.length]);updateButtons();
+    }
+    const controller=new AbortController(),options={signal:controller.signal};
+    document.addEventListener('selectionchange',updateButtons,options);
+    editor.addEventListener('input',editPlain,options);
+    editor.addEventListener('paste',event=>{event.preventDefault();insertText(event.clipboardData?.getData('text/plain')||'');},options);
+    editor.addEventListener('drop',event=>event.preventDefault(),options);
+    editor.addEventListener('beforeinput',event=>{
+      if(event.inputType==='insertParagraph'||event.inputType==='insertLineBreak'){event.preventDefault();insertText('\n');}
+      if(event.inputType?.startsWith('format'))event.preventDefault();
+    },options);
+    editor.addEventListener('keydown',event=>{
+      if(event.key==='Enter'&&!event.isComposing){event.preventDefault();insertText('\n');return;}
+      const flag={b:1,i:2,u:4}[event.key.toLowerCase()];
+      if(flag&&(event.ctrlKey||event.metaKey)){event.preventDefault();apply(flag);}
+    },options);
+    for(const button of actions){
+      let pointerRange=null,touch=null,lastTouch=0;
+      button.addEventListener('pointerdown',event=>{
+        if(event.pointerType==='touch')return;
+        pointerRange=readSelection()||remembered;event.preventDefault();
+      },options);
+      button.addEventListener('touchstart',event=>{
+        if(event.touches.length!==1){touch=null;return;}
+        const point=event.changedTouches[0];
+        touch={id:point.identifier,x:point.clientX,y:point.clientY,range:readSelection()||remembered};
+        event.preventDefault();
+      },{...options,passive:false});
+      button.addEventListener('touchcancel',()=>{touch=null;},options);
+      button.addEventListener('touchend',event=>{
+        const current=touch;touch=null;
+        const point=[...event.changedTouches].find(entry=>entry.identifier===current?.id);
+        if(!point||Math.hypot(point.clientX-current.x,point.clientY-current.y)>12)return;
+        event.preventDefault();lastTouch=performance.now();
+        apply(BUBBLE_MARKS[button.dataset.bubbleMark],current.range);
+      },{...options,passive:false});
+      button.addEventListener('click',event=>{
+        if(event.detail&&lastTouch&&performance.now()-lastTouch<500)return;
+        apply(BUBBLE_MARKS[button.dataset.bubbleMark],pointerRange);pointerRange=null;
+      },options);
+    }
+    $('#bubble-lettering-save').addEventListener('click',()=>{
+      editPlain();
+      const panel=state?.projectId===projectId?state.panels.find(entry=>entry.id===panelId):null;
+      const live=panel?.items.find(entry=>entry.id===id);
+      if(!live||live.locked){dialog.close();return;}
+      const spans=bubbleMarkSpans(marks);
+      if(text!==String(live.text||'')||JSON.stringify(spans)!==JSON.stringify(live.textMarks||[])){
+        snapshot();live.text=text;
+        if(spans.length)live.textMarks=spans;else delete live.textMarks;
+        commit();
+      }
+      dialog.close();
+    },options);
+    dialog.addEventListener('close',()=>{controller.abort();editor.replaceChildren();$('#p-bubble-lettering')?.focus({preventScroll:true});},{once:true});
+    paint();updateButtons();dialog.showModal();editor.focus({preventScroll:true});
+  }
+
   function styleBubbleText(item,textarea) {
     const metrics=bubbleTypography(item);
     textarea.style.font=metrics.font;
@@ -1650,8 +1951,10 @@
     if(!textarea?.isConnected)return;
     const metrics=styleBubbleText(item,textarea);
     textarea.style.height='0px';
-    const contentHeight=Math.max(metrics.leading,textarea.scrollHeight,bubbleLines(item,metrics).length*metrics.leading);
+    const lettering=bubbleRichLines(item,metrics);
+    const contentHeight=Math.max(metrics.leading,textarea.scrollHeight,(lettering?.length||bubbleLines(item,metrics).length)*metrics.leading);
     textarea.style.height=Math.ceil(contentHeight)+2+'px';
+    renderBubbleLettering(element,metrics,lettering);
     if(updateHeight){
       const floor=Math.max(44,Number(item.bubbleHeightFloor)||item.h);
       item.bubbleHeightFloor=floor;
@@ -2524,12 +2827,12 @@
   }
   function layerBlurInspector(item) {
     if(!['image','drawing'].includes(item.type)||item.mockupOnly)return '';
-    const {mode,amount,angle}=layerBlur(item), hasPreviewZoom=mode==='zoom';
+    const {mode,amount,angle}=layerBlur(item);
     return `<details class="layer-blur-inspector"${mode==='none'?'':' open'}><summary>Desenfoque</summary>
-      <div class="field"><label for="p-blur-mode">Tipo de desenfoque</label><select id="p-blur-mode">${Object.entries(layerBlurModes).filter(([key])=>key!=='zoom').map(([key,label])=>`<option value="${key}"${mode===key?' selected':''}>${label}</option>`).join('')}${hasPreviewZoom?'<option value="zoom" selected disabled>Zoom de la vista previa</option>':''}</select></div>
-      <div class="field" id="p-blur-strength-field"${mode==='none'||hasPreviewZoom?' hidden':''}><label for="p-blur">Intensidad: <output id="blur-value" for="p-blur">${amount} px</output></label><input id="p-blur" type="range" min="0" max="36" step="0.5" value="${amount}"></div>
+      <div class="field"><label for="p-blur-mode">Tipo de desenfoque</label><select id="p-blur-mode">${Object.entries(layerBlurModes).map(([key,label])=>`<option value="${key}"${mode===key?' selected':''}>${label}</option>`).join('')}</select></div>
+      <div class="field" id="p-blur-strength-field"${mode==='none'?' hidden':''}><label for="p-blur">Intensidad: <output id="blur-value" for="p-blur">${amount}${mode==='zoom'?'%':' px'}</output></label><input id="p-blur" type="range" min="0" max="36" step="0.5" value="${amount}"></div>
       <div class="field" id="p-blur-angle-field"${mode==='motion'?'':' hidden'}><label for="p-blur-angle">Dirección: <output id="blur-angle-value" for="p-blur-angle">${angle}°</output></label><input id="p-blur-angle" type="range" min="-180" max="180" step="1" value="${angle}"><small>0° es horizontal.</small></div>
-      <p class="layer-blur-help">${hasPreviewZoom?'El Zoom guardado se conserva al exportar. Puedes quitarlo o elegir otro desenfoque.':'Solo cambia esta capa. También se ve al exportar.'}</p>
+      <p class="layer-blur-help">Solo cambia esta capa. También se ve al exportar.</p>
     </details>`;
   }
   function bindLayerBlurInspector(item) {
@@ -2538,13 +2841,12 @@
     const read=()=>({mode:mode.value,amount:Number(amount.value),angle:Number(angle.value)});
     let frame=0;
     const refreshValues=()=>{
-      $('#blur-value').value=amount.value+' px';
+      $('#blur-value').value=amount.value+(mode.value==='zoom'?'%':' px');
       $('#blur-angle-value').value=angle.value+'°';
-      $('#p-blur-strength-field').hidden=mode.value==='none'||mode.value==='zoom';
+      $('#p-blur-strength-field').hidden=mode.value==='none';
       $('#p-blur-angle-field').hidden=mode.value!=='motion';
     };
     const preview=()=>{
-      if(mode.value==='zoom')return;
       refreshValues();
       if(frame)return;
       frame=requestAnimationFrame(()=>{
@@ -2556,7 +2858,7 @@
     const change=event=>{
       cancelAnimationFrame(frame);frame=0;
       const next=read(),before=layerBlur(item);
-      if(!['none','gaussian','motion'].includes(next.mode))return;
+      if(!Object.hasOwn(layerBlurModes,next.mode))return;
       if(event.target===mode&&next.mode!=='none'&&!next.amount)next.amount=next.mode==='gaussian'?3:16;
       if(JSON.stringify(next)===JSON.stringify(before))return;
       const focus=document.activeElement===event.target,eventId=event.target.id,oldScroll=$('#inspector-content').scrollTop;
@@ -2605,9 +2907,14 @@
       const textarea = document.createElement('textarea'); textarea.setAttribute('aria-label', `Texto: ${item.name}`); textarea.value = item.text || ''; textarea.readOnly=Boolean(item.locked); textarea.tabIndex=item.locked?-1:0;
       styleBubbleText(item, textarea);
       if(item.bubbleGeometry==='contour')textarea.placeholder='Escribe aquí…';
-      textarea.onfocus = () => { if (!item._typingSnapshot) { snapshot(); item._typingSnapshot = true; } };
       textarea.onblur = () => { delete item._typingSnapshot; autosave(); };
       textarea.oninput = () => {
+        if (!item._typingSnapshot) { snapshot(); item._typingSnapshot = true; }
+        if(item.textMarks?.length){
+          const before=String(item.text||'');
+          const next=bubbleMarkSpans(rebaseBubbleMarks(before,textarea.value,bubbleMarkMask(item,before)));
+          if(next.length)item.textMarks=next;else delete item.textMarks;
+        }
         item.text=textarea.value;
         fitBubbleText(item,element,true);
         autosave();
@@ -2847,11 +3154,12 @@
       </section>` : fallbackVariant+originalLink;
 
 
+    const bubbleLetteringControl=item.type==='bubble'&&item.kind!=='sfx'?'<div class="field bubble-lettering-field"><button type="button" id="p-bubble-lettering" class="button">Editar texto con formato</button></div>':'';
     const bubbleControls = item.type === 'bubble' ? `<div class="field"><label>Tipo</label><select id="p-kind"><option value="dialogue">Diálogo</option><option value="thought">Pensamiento</option><option value="narration">Narración</option><option value="shout">Voz fuerte</option><option value="sfx">Efecto de sonido</option></select></div>${['dialogue','thought'].includes(item.kind) ? `<div class="field"><label>Forma</label><select id="p-shape"><option value="auto">Adaptar al texto</option><option value="oval">Óvalo</option><option value="rounded">Rectángulo redondeado</option></select></div>` : ''}${item.kind === 'sfx' ? `<div class="field"><label>Estilo de efecto</label><select id="p-action-style"><option value="raised">Naranja con sombra</option><option value="outline">Contorno blanco</option><option value="impact">Sombra dramática</option></select></div>` : ''}<div class="field"><label>Tamaño de letra</label><input id="p-font" type="range" min="10" max="56" value="${item.fontSize || 17}"></div><div class="field"><label>Alineación</label><select id="p-align"><option value="center">Centrada</option><option value="left">Izquierda</option><option value="right">Derecha</option></select></div>${bubbleTailControls(item)}<label class="check-field"><input id="p-autogrow" type="checkbox" ${item.autoGrow === false ? '' : 'checked'}> Reducir al quitar texto</label>` : '';
     const drawingControls = item.type === 'drawing' ? `<div class="field"><label>Relleno del contorno cerrado</label><label class="check-field"><input id="p-fill" type="checkbox" ${item.fillEnabled ? 'checked' : ''}> Aplicar relleno</label><input id="p-fill-color" type="color" value="${item.fillColor || '#F87209'}"></div><div class="field"><label>Color del trazo</label><input id="p-color" type="color" value="${item.color || '#282522'}"></div><div class="field"><label>Grosor</label><input id="p-stroke-width" type="range" min="1" max="40" value="${item.strokeWidth || 5}"></div>` : '';
     const recoverControl = isOffstage(item) ? '<button id="bring-in" class="button recovery">Recuperar dentro del lienzo</button>' : '';
     const flipControls = ['image','drawing'].includes(item.type) ? `<div class="field"><label>Voltear</label><div class="inspector-buttons flip-buttons"><button id="flip-x" aria-pressed="${!!item.flipX}">Horizontal</button><button id="flip-y" aria-pressed="${!!item.flipY}">Vertical</button></div></div>` : '';
-    box.innerHTML = `<div class="field"><label>Nombre de capa</label><input id="p-name" value=""></div><p class="placement-help">Arrastra el tirador de cuatro flechas para mover. Usa las flechas del teclado para ajustes precisos. Con capas superpuestas: clic con Alt/Opción o mantén pulsado.</p>${characterControls}${objectShadowInspector(item)}${layerBlurInspector(item)}${imageControls}${bubbleControls}${textControls}${drawingControls}<div class="field-row"><div class="field"><label>X</label><input id="p-x" type="number" value="${Math.round(item.x)}"></div><div class="field"><label>Y</label><input id="p-y" type="number" value="${Math.round(item.y)}"></div></div><div class="field-row"><div class="field"><label>Ancho</label><input id="p-w" type="number" value="${Math.round(item.w)}"></div><div class="field"><label>Alto</label><input id="p-h" type="number" value="${Math.round(item.h)}"></div></div><div class="field"><label for="p-rot">Giro de la capa · ${Math.round(item.rotation || 0)}°</label><input id="p-rot" type="range" min="-180" max="180" value="${item.rotation || 0}"></div>${flipControls}<div class="inspector-buttons"><button id="duplicate">Duplicar</button><button id="delete" class="danger">Borrar</button></div>${recoverControl}`;
+    box.innerHTML = `<div class="field"><label>Nombre de capa</label><input id="p-name" value=""></div><p class="placement-help">Arrastra el tirador de cuatro flechas para mover. Usa las flechas del teclado para ajustes precisos. Con capas superpuestas: clic con Alt/Opción o mantén pulsado.</p>${characterControls}${objectShadowInspector(item)}${layerBlurInspector(item)}${imageControls}${bubbleLetteringControl}${bubbleControls}${textControls}${drawingControls}<div class="field-row"><div class="field"><label>X</label><input id="p-x" type="number" value="${Math.round(item.x)}"></div><div class="field"><label>Y</label><input id="p-y" type="number" value="${Math.round(item.y)}"></div></div><div class="field-row"><div class="field"><label>Ancho</label><input id="p-w" type="number" value="${Math.round(item.w)}"></div><div class="field"><label>Alto</label><input id="p-h" type="number" value="${Math.round(item.h)}"></div></div><div class="field"><label for="p-rot">Giro de la capa · ${Math.round(item.rotation || 0)}°</label><input id="p-rot" type="range" min="-180" max="180" value="${item.rotation || 0}"></div>${flipControls}<div class="inspector-buttons"><button id="duplicate">Duplicar</button><button id="delete" class="danger">Borrar</button></div>${recoverControl}`;
     [['#sample-background','eyedropper'],['#remove-background','image'],['#restore-background','undo'],['#bring-in','focus'],['#flip-x','flipH'],['#flip-y','flipV']].forEach(([selector,icon])=>{const button=box.querySelector(selector);if(!button)return;const label=button.textContent.trim();button.classList.add('has-icon');button.innerHTML=`${svgIcon(icon)}<span class="button-label">${escapeHTML(label)}</span>`;button.setAttribute('aria-label',label);});
     const setInspectorButtonLabel=(button,label)=>{const text=button.querySelector('.button-label');if(text)text.textContent=label;else button.textContent=label;};
     $('#p-name').value = item.name;
@@ -2916,6 +3224,7 @@
     $('#p-text-color')?.addEventListener('input',event=>{item.color=event.target.value;const el=textCanvasElement();if(el){const textarea=el.querySelector('textarea');if(textarea)textarea.style.color=item.color;updateCurvedTextElement(item,el);el.syncContinuations?.(true);}autosave();});
     $('#p-text-family')?.addEventListener('change',event=>{item.fontFamily=event.target.value;const el=textCanvasElement();if(el){const textarea=el.querySelector('textarea');if(textarea)textarea.style.fontFamily=`'${item.fontFamily}', sans-serif`;updateCurvedTextElement(item,el);el.syncContinuations?.(true);}autosave();});
     $('#p-text-effect')?.addEventListener('change',event=>{item.textEffect=event.target.value;const el=textCanvasElement();if(el){const textarea=el.querySelector('textarea');if(textarea){textarea.style.webkitTextStroke=item.textEffect==='outline'?'1.2px #fff':'';textarea.style.textShadow=item.textEffect==='shadow'?'2px 3px 0 #0003':'';}el.syncContinuations?.(true);}autosave();});
+    $('#p-bubble-lettering')?.addEventListener('click',()=>openBubbleLettering(item));
     $('#p-kind')?.addEventListener('change', event => { snapshot(); item.kind = event.target.value; item.name = item.kind === 'sfx' ? 'Efecto de sonido' : `Globo · ${({dialogue:'Diálogo',thought:'Pensamiento',narration:'Narración',shout:'Voz fuerte'})[item.kind]}`; item.tail = ['dialogue','thought','shout'].includes(item.kind); item.fontSize = item.kind === 'sfx' ? Math.max(item.fontSize,42) : item.kind === 'shout' ? Math.max(item.fontSize,24) : item.fontSize; commit(); });
     $('#p-action-style')?.addEventListener('change', event => { snapshot(); item.actionStyle = event.target.value; commit(); });
     $('#p-shape')?.addEventListener('change', event => { snapshot(); item.shape = event.target.value; commit(); });
@@ -2928,14 +3237,40 @@
     };
     $('#p-font')?.addEventListener('input',event=>{item.fontSize=Number(event.target.value);refreshBubble(true);});
     $('#p-tail')?.addEventListener('change',event=>{snapshot();item.tail=event.target.checked;commit();});
+    const currentTail=()=>[item,...(bubbleHasStrokeTail(item)?extraBubbleTails(item):[])][bubbleTailSelection.get(item)||0]||item;
+    $('#p-tail-select')?.addEventListener('change',event=>{
+      bubbleTailSelection.set(item,Number(event.target.value));renderInspector();
+      $('#p-tail-select')?.focus({preventScroll:true});
+    });
+    $('#p-tail-add')?.addEventListener('click',()=>{
+      const extras=extraBubbleTails(item);if(extras.length>=maxBubbleTails-1)return;
+      snapshot();
+      const angle=Number(currentTail().tailAngle??90);
+      item.extraTails=[...extras,{tailAngle:((angle+90+180)%360+360)%360-180,tailLength:48,tailStyle:'straight'}];
+      bubbleTailSelection.set(item,item.extraTails.length);
+      commit();$('#p-tail-select')?.focus({preventScroll:true});
+    });
+    $('#p-tail-remove')?.addEventListener('click',()=>{
+      const extras=extraBubbleTails(item);if(!extras.length)return;
+      snapshot();const index=bubbleTailSelection.get(item)||0;
+      if(index===0){
+        const promoted=extras.shift();
+        for(const field of ['tailAngle','tailLength','tailStyle','tailCurve']){
+          if(promoted[field]==null)delete item[field];else item[field]=promoted[field];
+        }
+      }else extras.splice(index-1,1);
+      item.extraTails=extras;
+      bubbleTailSelection.set(item,Math.min(index,extras.length));
+      commit();($('#p-tail-select')||$('#p-tail-add'))?.focus({preventScroll:true});
+    });
     $('#p-tail-style')?.addEventListener('change',event=>{
-      const style=event.target.value;
-      if(!bubbleTailStyles.has(style)||style===bubbleTailStyle(item))return;
-      snapshot();item.tailStyle=style;
+      const style=event.target.value,tail=currentTail();
+      if(!bubbleTailStyles.has(style)||style===bubbleTailStyle(tail))return;
+      snapshot();tail.tailStyle=style;
       // A short default tail cannot show an intelligible S. Keep any
       // previously lengthened tail rather than overwriting an artist's edit.
-      if(style==='serpentine'&&bubbleTailLength(item)<=34)item.tailLength=112;
-      if(style==='curved'&&bubbleTailLength(item)<=34)item.tailLength=52;
+      if(style==='serpentine'&&bubbleTailLength(tail)<=34)tail.tailLength=112;
+      if(style==='curved'&&bubbleTailLength(tail)<=34)tail.tailLength=52;
       commit();
       $('#p-tail-style')?.focus({preventScroll:true});
     });
@@ -2945,8 +3280,8 @@
       slider.addEventListener('input',event=>{
         const value=Number(event.target.value);
         if(!started){snapshot();started=true;}
-        item[field]=value;
-        if(field==='tailCurve')$('#p-tail-curve-value').value=bubbleTailCurveLabel(item);
+        const tail=currentTail();tail[field]=value;
+        if(field==='tailCurve')$('#p-tail-curve-value').value=bubbleTailCurveLabel(tail);
         refreshBubble();
       });
       for(const name of ['change','blur','pointercancel'])slider.addEventListener(name,()=>{started=false;});
@@ -5858,7 +6193,7 @@
         const metrics=bubbleTypography(item),lines=bubbleLines(item,metrics);
         ctx.fillStyle=item.kind==='sfx'?'#F87209':'#302d2a';ctx.font=metrics.font;ctx.textAlign=metrics.align;ctx.textBaseline='middle';
         const x=metrics.align==='left'?-metrics.width/2:metrics.align==='right'?metrics.width/2:0;
-        lines.forEach((line,index)=>ctx.fillText(line,x,(index-(lines.length-1)/2)*metrics.leading,metrics.width));
+        if(!paintBubbleRichText(ctx,item,metrics))lines.forEach((line,index)=>ctx.fillText(line,x,(index-(lines.length-1)/2)*metrics.leading,metrics.width));
       }
       ctx.restore();
     }
@@ -6040,7 +6375,8 @@
         const textLines=lines.map((line,index)=>`<tspan x="${x}" y="${startY+index*leading}"${isBubble?' dominant-baseline="central"':''}>${svgEscape(line)}</tspan>`).join('');
         const curveId=`curve-export-${String(item.id).replace(/[^a-zA-Z0-9_-]/g,'')}`,curveBase=item.h*.58,curvePath=`M 4 ${curveBase} Q ${item.w/2} ${curveBase-(item.textCurve||0)*1.8} ${item.w-4} ${curveBase}`;
         const curved=!isBubble&&item.textCurve?`<defs><path id="${curveId}" d="${curvePath}"/></defs><textPath href="#${curveId}" startOffset="50%" text-anchor="middle">${svgEscape(item.text)}</textPath>`:textLines;
-        content.push(`<g transform="${transform}">${shape}<text text-anchor="${anchor}" font-family="'${svgEscape(family)}',sans-serif" font-size="${size}" font-weight="${weight}" fill="${svgEscape(color)}" ${effect}>${curved}</text></g>`);
+        const lettering=isBubble?bubbleRichSvg(item,metrics):'';
+        content.push(`<g transform="${transform}">${shape}${lettering||`<text text-anchor="${anchor}" font-family="'${svgEscape(family)}',sans-serif" font-size="${size}" font-weight="${weight}" fill="${svgEscape(color)}" ${effect}>${curved}</text>`}</g>`);
       }
     }
     const svg=`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${printSize?`${printSize.widthMm}mm`:LOGICAL_WIDTH*2}" height="${printSize?`${printSize.heightMm}mm`:state.pageHeight*2}" viewBox="0 0 ${LOGICAL_WIDTH} ${state.pageHeight}"><defs><clipPath id="isolated-ink-clip"><rect width="${LOGICAL_WIDTH}" height="${state.pageHeight}"/></clipPath><filter id="text-shadow" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="2" dy="3" stdDeviation="1" flood-opacity=".25"/></filter></defs><style>${fontFaces.join('')}</style>${printSize?`<clipPath id="print-artboard-clip"><rect width="${LOGICAL_WIDTH}" height="${state.pageHeight}"/></clipPath><g clip-path="url(#print-artboard-clip)">${content.join('')}</g>`:content.join('')}</svg>`;

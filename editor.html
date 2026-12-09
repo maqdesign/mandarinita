@@ -226,6 +226,20 @@
       </section>
     </div>
   </dialog>
+  <dialog id="bubble-lettering-dialog" class="bubble-lettering-dialog" aria-labelledby="bubble-lettering-title">
+    <h2 id="bubble-lettering-title">Texto del globo</h2>
+    <p id="bubble-lettering-help">Selecciona las palabras que quieras resaltar.</p>
+    <div id="bubble-lettering-bar" class="bubble-lettering-bar" role="group" aria-label="Formato de texto">
+      <button type="button" data-bubble-mark="bold" aria-label="Negrita" aria-pressed="false" title="Negrita"><strong>N</strong></button>
+      <button type="button" data-bubble-mark="italic" aria-label="Cursiva" aria-pressed="false" title="Cursiva"><em>C</em></button>
+      <button type="button" data-bubble-mark="underline" aria-label="Subrayado" aria-pressed="false" title="Subrayado"><u>S</u></button>
+    </div>
+    <div id="bubble-lettering-editor" contenteditable="true" role="textbox" aria-label="Texto del globo" aria-multiline="true" aria-describedby="bubble-lettering-help" spellcheck="true"></div>
+    <footer class="bubble-lettering-actions">
+      <form method="dialog"><button type="submit">Cancelar</button></form>
+      <button id="bubble-lettering-save" class="primary" type="button">Aplicar al globo</button>
+    </footer>
+  </dialog>
   <dialog id="text-style-dialog" class="template-dialog text-style-dialog"><form method="dialog"><button class="close" aria-label="Cerrar"><span class="ui-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 18 6 6"/></svg></span></button></form><span class="eyebrow">TIPOGRAFÍA EDITABLE</span><h2>Elige un estilo</h2><p>Fuentes gratuitas con licencia OFL, incluidas para que funcionen también sin conexión.</p><div class="template-grid"><button type="button" class="template-card text-style-card" data-text-style="comic"><b>Comic Neue</b><small>Legible y expresiva · ideal para globos</small></button><button type="button" class="template-card text-style-card" data-text-style="arc"><b>Titular curvo</b><small>Comic Neue · arco editable</small></button><button type="button" class="template-card text-style-card" data-text-style="baloo"><b>Mandarina amable</b><small>Baloo 2 · redonda y expresiva</small></button><button type="button" class="template-card text-style-card" data-text-style="lilita"><b>Fruta fresca</b><small>Lilita One · cartel compacta</small></button><button type="button" class="template-card text-style-card" data-text-style="fredoka"><b>Texto Mandarinita</b><small>Fredoka · estilo de la interfaz</small></button></div></dialog>
   <dialog id="component-studio-dialog" class="component-studio-dialog" aria-labelledby="component-studio-title">
     <header class="component-studio-header">

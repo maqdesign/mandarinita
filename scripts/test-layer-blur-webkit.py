@@ -59,7 +59,7 @@ def exercise(browser,width,height):
     inspector.locator('summary').click()
     mode=p.locator('#p-blur-mode'); strength=p.locator('#p-blur');angle=p.locator('#p-blur-angle')
     assert mode.input_value()=='none' and not strength.is_visible()
-    assert mode.locator('option').evaluate_all('options=>options.map(item=>item.value)')==['none','gaussian','motion']
+    assert mode.locator('option').evaluate_all('options=>options.map(item=>item.value)')==['none','gaussian','motion','zoom']
     mode.select_option('motion')
     strength.evaluate("""el=>{el.value='36';el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));}""")
     effect=p.locator('[data-id="character-test"] > .placed-layer-blur')
@@ -112,13 +112,18 @@ def exercise(browser,width,height):
     p.locator('[data-layer-id="preview-zoom"] .layer-name').click()
     if width<500:
         p.locator('#close-library').click();p.locator('#mobile-properties').click()
-    assert mode.input_value()=='zoom' and mode.locator('option[value="zoom"]').is_disabled()
-    assert not strength.is_visible() and not angle.is_visible()
+    assert mode.input_value()=='zoom' and mode.locator('option[value="zoom"]').is_enabled()
+    assert strength.is_visible() and not angle.is_visible()
+    assert p.locator('#blur-value').inner_text()=='36%'
     assert p.locator('[data-id="preview-zoom"] > .placed-layer-blur').count()==1
     mode.select_option('none')
     assert p.locator('[data-id="preview-zoom"] > .placed-layer-blur').count()==0
+    mode.select_option('zoom')
+    strength.evaluate("""el=>{el.value=36;el.dispatchEvent(new Event('change',{bubbles:true}));}""")
+    zoom=preview_png()
+    assert zoom.getpixel((520,120))[1]<230,zoom.getpixel((520,120))
     assert not errors and not writes,(errors,writes)
-    print(width,height,'movimiento y Gaussiano en PNG/SVG; Zoom importado conservado pero no seleccionable: OK',flush=True)
+    print(width,height,'movimiento y Gaussiano en PNG/SVG; Zoom editable y verificado por píxeles: OK',flush=True)
     ctx.close()
 
 with sync_playwright() as pw:
