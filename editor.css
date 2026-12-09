@@ -1892,3 +1892,16 @@ button.view-reset-rotation:disabled{opacity:.55;cursor:default}
 #publish-episode-draft-status:not(:empty) { flex:1 0 100%; }
 #publish-episode-form .publish-episode-footer { flex-wrap:wrap; }
 @media(max-width:680px) { .publish-timing-grid { grid-template-columns:minmax(0,1fr); } }
+
+/* The last page is optional per destination and stays editable on the canvas. */
+#closing-dialog{width:min(440px,calc(100vw - 24px))}
+.closing-options{display:grid;gap:.65rem;margin:1.2rem 0;padding:.9rem;border:1px solid var(--line);border-radius:8px}
+.closing-options legend{padding:0 .35rem;font-weight:650}
+.closing-options label,.preview-destination{display:flex;gap:.55rem;align-items:center}
+.closing-options label{min-height:36px}
+.closing-options input{width:18px;height:18px;accent-color:var(--orange,#f87209)}
+.closing-actions{display:flex;justify-content:flex-end;gap:.65rem;flex-wrap:wrap}
+.preview-destination{margin:0 0 .7rem;font-size:.88rem;font-weight:650}
+.preview-destination select{max-width:100%;padding:.3rem .55rem;background:var(--surface,#fff);color:inherit;border:1px solid var(--line);border-radius:6px}
+#closing-legacy[hidden],.preview-destination[hidden]{display:none}
+.asset-card.brand-card-on-dark > img{background:#30251f;padding:8px;border-radius:5px}

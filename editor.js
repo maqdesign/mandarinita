@@ -22,6 +22,11 @@
   };
   // Dark contour stroke used in the official assets/mandarinita-logo.svg isotipo.
   const ISOTYPE_INK = '#55504D';
+  const brandAssets = [
+    {name:'Logotipo oficial',src:'/assets/mandarinita-logo.svg',aspect:405/151,aliases:['logo','marca','mandarinita']},
+    {name:'Isotipo oficial',src:'/assets/favicon.svg',aspect:120/151,aliases:['ícono','icono','símbolo','marca','mandarinita']},
+    {name:'Logotipo oficial · blanco',src:'/assets/mandarinita-logo-white.svg',aspect:405/151,aliases:['logo','marca','monocromático','mandarinita']}
+  ].map(asset=>({...asset,category:'brand',approvedCutout:true}));
   const people = [
     { name: 'Mando Mandarinita', aliases: ['mando', 'mandarino', 'señor mandarino', 'sr. mandarino'], variants: [
       { name: 'Pose completa · episodio 46.3', src: 'assets/characters/mando-transparent.webp' },
@@ -1288,6 +1293,10 @@
     const scenery = fromArchive && resource.category === 'background';
     let width = isSticker ? 130 : 150;
     let height = isSticker ? 130 : 160;
+    if (resource.aspect) {
+      width=Math.round(Math.min(215,150*resource.aspect));
+      height=Math.round(width/resource.aspect);
+    }
     if (fromArchive) {
       const fit = Math.min((scenery ? LOGICAL_WIDTH : 170) / resource.width, (scenery ? state.pageHeight : 175) / resource.height);
       width = Math.round(resource.width * fit);
@@ -2370,7 +2379,9 @@
     $('#project-title').textContent = state.title || 'Episodio nuevo';
     $('#export-preset').value = state.format;
     $('#export-style').value = state.exportStyle || DEFAULT_EXPORT_STYLE;
-    $('#add-cta-panel').hidden = state.contentType !== 'episode';
+    const closing=getClosingPanel(),closingButton=$('#add-cta-panel');
+    closingButton.hidden=state.contentType!=='episode';
+    closingButton.querySelector('.button-label').textContent=closing?'Cierre · '+closingDestinationLabel(closing):'Añadir cierre';
     $('#publish-episode').hidden = false;
     $('#mockup-preview').hidden=state.contentType!=='mockup';
     $('#change-mockup').hidden=state.contentType!=='mockup';
@@ -2382,7 +2393,7 @@
       if(item.isolatedInk)return;
       const {min,max}=panelLayerHorizontalBounds(item,(state.exportStyle||DEFAULT_EXPORT_STYLE)==='bleed');
       state.panels.forEach((_,targetIndex)=>{
-        if(targetIndex===sourcePanelIndex)return;
+        if(targetIndex===sourcePanelIndex||isClosingPanel(state.panels[targetIndex])||isClosingPanel(state.panels[sourcePanelIndex]))return;
         const target=panelLayers[targetIndex];if(!target)return;
         let copy=[...target.continuationLayer.children].find(node=>node.dataset.sourceId===item.id);
         const shift=(sourcePanelIndex-targetIndex)*LOGICAL_WIDTH,center=item.x+shift+item.w/2;
@@ -2466,7 +2477,7 @@
     state.panels.forEach((panel, index) => {
       const card = document.createElement('div'); card.className = 'panel-card';
       const button = document.createElement('button'); button.className = `panel-thumb${index === state.active ? ' active' : ''}`;
-      button.innerHTML = `<span class="panel-number">${index + 1}</span>Viñeta<span class="mini-count">${panel.items.length} capas</span>`;
+      button.innerHTML = `<span class="panel-number">${index + 1}</span>${isClosingPanel(panel)?'Cierre':'Viñeta'}<span class="mini-count">${panel.items.length} capas</span>`;
       button.onclick = () => setActivePanel(index, true);
       const drag = document.createElement('button'); drag.className = 'panel-drag-handle'; drag.type = 'button'; drag.innerHTML = svgIcon('grip'); drag.setAttribute('aria-label', `Arrastrar viñeta ${index + 1} para cambiar el orden`);
       drag.onpointerdown = event => { event.preventDefault(); panelDrag = { from: index, pointerId: event.pointerId }; drag.setPointerCapture(event.pointerId); card.classList.add('dragging'); };
@@ -2482,7 +2493,10 @@
       up.className = down.className = 'panel-move';
       up.innerHTML = svgIcon('up'); down.innerHTML = svgIcon('down');
       up.setAttribute('aria-label', `Mover viñeta ${index + 1} antes`); down.setAttribute('aria-label', `Mover viñeta ${index + 1} después`);
-      up.disabled = index === 0; down.disabled = index === state.panels.length - 1;
+      const closing=isClosingPanel(panel);
+      drag.disabled=closing;
+      up.disabled = closing||index === 0||isClosingPanel(state.panels[index-1]);
+      down.disabled = closing||index === state.panels.length - 1||isClosingPanel(state.panels[index+1]);
       up.onclick = () => movePanel(index, index - 1); down.onclick = () => movePanel(index, index + 1);
       card.dataset.panelIndex = index; card.append(drag, button, up, down); list.append(card);
     });
@@ -3515,19 +3529,70 @@
     item.x = Math.max(8, Math.min(LOGICAL_WIDTH - item.w - 8, item.x)); item.y = Math.max(8, Math.min(state.pageHeight - item.h - 8, item.y)); commit(); selectItem(item.id);
   }
   function movePanel(from, to) {
-    if (from < 0 || from >= state.panels.length || to < 0 || to >= state.panels.length || from === to) return;
+    if (from < 0 || from >= state.panels.length || to < 0 || to >= state.panels.length || from === to || isClosingPanel(state.panels[from]) || isClosingPanel(state.panels[to])) return;
     const activeId = currentPanel().id;
     snapshot(); const [moved] = state.panels.splice(from,1); state.panels.splice(to,0,moved);
     state.active = Math.max(0,state.panels.findIndex(panel => panel.id === activeId)); commit();
   }
-  function addPanel() { snapshot(); state.panels.push({ id: id(), items: [] }); state.active = state.panels.length - 1; state.selected = null; commit(); }
+  function addPanel() { snapshot(); const end=state.panels.findIndex(isClosingPanel); const index=end<0?state.panels.length:end; state.panels.splice(index,0,{id:id(),items:[]}); state.active=index; state.selected=null; commit(); }
+  const legacyClosingNames=['Cierre · agradecimiento','Cierre · seguir','Cierre · compartir'];
+  function isLegacyClosingPanel(panel) {
+    return legacyClosingNames.every(name=>panel.items?.some(item=>item.name===name));
+  }
+  function isClosingPanel(panel) { return panel?.closing?.version===2 || Boolean(panel && isLegacyClosingPanel(panel)); }
+  function getClosingPanel() { return state.panels.slice().reverse().find(isClosingPanel); }
+  function closingDestinationLabel(panel) {
+    const {web=false,instagram=true}=panel.closing||{};
+    return web ? (instagram?'Web e Instagram':'Solo web') : (instagram?'Solo Instagram':'No incluir');
+  }
+  function panelsForDestination(destination) {
+    const entries=state.panels.map((panel,index)=>({panel,index}));
+    if(state.contentType!=='episode')return entries;
+    return [...entries.filter(({panel})=>!isClosingPanel(panel)), ...entries.filter(({panel})=>
+      isClosingPanel(panel) && (destination==='web'?panel.closing?.web===true:panel.closing?.instagram!==false))];
+  }
+  function buildClosingPanel() {
+    const height=state.pageHeight, unit=Math.min(1,height/450);
+    const panel={id:id(),backgroundColor:'#FFEBCF',items:[]};
+    const text=(name,value,center,size,color,fontFamily='Fredoka',weight=600)=>({id:id(),type:'text',name,text:value,x:35,y:height*center-size*1.7*unit/2,w:530,h:size*1.7*unit,fontSize:Math.round(size*unit),fontFamily,fontWeight:weight,align:'center',color,rotation:0,locked:false});
+    const w=Math.round(262*unit),h=Math.round(w/brandAssets[0].aspect);
+    panel.items=[
+      {id:id(),type:'image',category:'brand',name:'Cierre · logotipo oficial',src:brandAssets[0].src,x:(600-w)/2,y:height*.24-h/2,w,h,rotation:0,locked:false},
+      text('Cierre · despedida','¡Hasta la próxima!',.48,55,'#30251F','Fredoka',700),
+      text('Cierre · pregunta','¿A quién le mandarías esta viñeta?',.63,26,'#79401E','Work Sans'),
+      text('Cierre · acción','Compártela.',.73,26,'#30251F','Work Sans',700),
+      text('Cierre · firma','© Mandarinita® · mandarinita.art',.91,16,'#79401E','Work Sans')
+    ];
+    return panel;
+  }
   function addClosingPanel() {
-    const height = state.pageHeight; const panel = { id:id(), backgroundColor:'#FFF5D6', items:[] };
-    const addText = (name,text,y,h,fontSize,color='#292725',fontWeight=600) => ({id:id(),type:'text',name,text,x:42,y,w:516,h,fontSize,fontWeight,align:'center',color,rotation:0,locked:false});
-    panel.items.push(addText('Cierre · agradecimiento','¡Gracias por leer!',height*.34,64,38));
-    panel.items.push(addText('Cierre · seguir','Síguenos en @mandarinita.art',height*.50,54,27,'#F87209',700));
-    panel.items.push(addText('Cierre · compartir','Comparte esta historia si te hizo sonreír.',height*.65,82,22));
-    snapshot(); state.panels.push(panel); state.active=state.panels.length-1; state.selected=null; commit();
+    const panel=getClosingPanel();
+    $('#closing-web').checked=panel?.closing?.web===true;
+    $('#closing-instagram').checked=panel?.closing?.instagram!==false;
+    $('#closing-legacy').hidden=!panel||!isLegacyClosingPanel(panel);
+    $('#closing-refresh-design').checked=false;
+    $('#closing-save').textContent=panel?'Guardar cierre':'Añadir cierre';
+    $('#closing-dialog').showModal();
+  }
+  function saveClosingPanel(event) {
+    event.preventDefault();
+    let panel=getClosingPanel();
+    const placement={web:$('#closing-web').checked,instagram:$('#closing-instagram').checked};
+    snapshot();
+    if(!panel) {
+      panel=buildClosingPanel();
+      state.panels.push(panel);
+    } else if(isLegacyClosingPanel(panel) && $('#closing-refresh-design').checked) {
+      const replacement=buildClosingPanel();
+      panel.backgroundColor=replacement.backgroundColor;
+      panel.items=[...replacement.items,...panel.items.filter(item=>!legacyClosingNames.includes(item.name))];
+    }
+    panel.closing={version:2,...placement};
+    state.active=state.panels.indexOf(panel);
+    state.selected=null;
+    $('#closing-dialog').close();
+    commit();
+    activeCanvas()?.scrollIntoView({block:'nearest',inline:'nearest'});
   }
   function changeFormat(format) {
     if (!FORMAT[format]) return;
@@ -4910,7 +4975,7 @@
     }
     const families=characterFamilyOptions();
     const grouped=new Set(families.flatMap(family=>family.variants.map(option=>option.resource)));
-    const pool=[...customResources,...resources.filter(resource=>!grouped.has(resource))]
+    const pool=[...brandAssets,...customResources,...resources.filter(resource=>!grouped.has(resource))]
       .filter(resource => (resourceFilter === 'all' || resource.category === resourceFilter) && (!resource.partKey || terms.length));
     const familyCards = ['all','character'].includes(resourceFilter) ? families.flatMap(family=>{
       const options=family.variants;
@@ -4919,7 +4984,7 @@
       },terms,option.name));
       return matches.length?[{...family,characterFamily:true,options,selectedOption:matches[0]}]:[];
     }) : [];
-    const candidates = [...pool.filter(resource=>resource.customTemplate),...familyCards,...pool.filter(resource=>!resource.customTemplate)].flatMap(resource => {
+    const candidates = [...pool.filter(resource=>resource.category==='brand'||resource.customTemplate),...familyCards,...pool.filter(resource=>resource.category!=='brand'&&!resource.customTemplate)].flatMap(resource => {
       if (resource.characterFamily || componentMatches(resource, terms)) return [resource];
       const match = resource.variants?.findIndex(variant => componentMatches(resource, terms, variant.name)) ?? -1;
       return match < 0 ? [] : [{ ...resource, searchVariant: match }];
@@ -4962,6 +5027,7 @@
       const caption=resource.customTemplate ? 'Editable por capas'
         : Number.isInteger(resource.episodeNumber) ? `Episodio ${resource.episodeNumber}.${resource.panelOrder}`
         : resource.searchVariant!==undefined ? variant?.name||'' : '';
+      if(resource.src===brandAssets[2].src)card.classList.add('brand-card-on-dark');
       card.innerHTML = `<img src="${escapeHTML(thumb)}" alt="" loading="lazy" decoding="async"><span>${escapeHTML(resource.name)}</span>${caption ? `<small>${escapeHTML(caption)}</small>` : ''}`;
       if(resource.customTemplate)card.setAttribute('aria-label','Insertar '+resource.name+' como capas editables');
       card.onclick=()=>{
@@ -6110,7 +6176,8 @@
     const preset = FORMAT[project.format] || FORMAT.web;
     const configuredHeight = Number(project.pageHeight);
     const logicalHeight = Number.isFinite(configuredHeight) && configuredHeight > 0 ? configuredHeight : preset.logicalHeight;
-    const style = thumbnail||artwork||project.contentType==='design' ? 'bleed' : project.exportStyle || DEFAULT_EXPORT_STYLE;
+    const brandedClosing=panel.closing?.version===2 && panel.items.some(item=>item.name==='Cierre · logotipo oficial' && item.src===brandAssets[0].src);
+    const style = thumbnail||artwork||brandedClosing||project.contentType==='design' ? 'bleed' : project.exportStyle || DEFAULT_EXPORT_STYLE;
     const output = document.createElement('canvas');
     // Keep thumbnail raster size bounded while showing the real draft aspect ratio.
     const thumbnailScale = 540 / Math.max(logicalHeight,LOGICAL_WIDTH);
@@ -6141,7 +6208,7 @@
     const exportItems=[];
     project.panels.forEach((sourcePanel,sourcePanelIndex)=>(sourcePanel.items || []).forEach((item,layerIndex)=>{
       if(!item || (thumbnail||artwork)&&(item.hidden||item.visible===false) || artwork&&item.mockupOnly)return;
-      if(item.isolatedInk&&sourcePanelIndex!==panelIndex)return;
+      if(sourcePanelIndex!==panelIndex && (item.isolatedInk||isClosingPanel(panel)||isClosingPanel(sourcePanel)))return;
       const panelX=item.x+(sourcePanelIndex-panelIndex)*LOGICAL_WIDTH;
       const {min,max}=panelLayerHorizontalBounds(item,style==='bleed');
       const centerX=panelX+item.w/2;
@@ -6201,7 +6268,7 @@
     }
     ctx.restore();
     if(thumbnail||artwork)return output;
-    if(project.contentType==='design')return new Promise(resolve=>output.toBlob(resolve,encoding));
+    if(project.contentType==='design'||brandedClosing)return new Promise(resolve=>output.toBlob(resolve,encoding,encoding==='image/jpeg'?.94:undefined));
     if (style === 'footer') {
       ctx.fillStyle='#FFF5D6';ctx.fillRect(0,output.height*.86,output.width,output.height*.14);
       ctx.fillStyle='#F87209';ctx.fillRect(output.width*.035,output.height*.86,output.width*.93,Math.max(4,output.height*.006));
@@ -6391,16 +6458,17 @@
       toast(state.contentType==='mockup'?'SVG listo: conserva el texto como vector y omite el mockup del producto.':'SVG listo. Los desenfoques se guardan como imágenes; el resto del dibujo conserva sus vectores.');
     } catch(error) { toast(error instanceof Error?error.message:'No pude exportar el arte vectorial.'); }
   }
-  async function exportReview() {
+  async function exportReview(destination=null) {
     if(state.contentType==='mockup')return openPrintProduct();
     state.format = $('#export-preset').value; state.exportStyle = $('#export-style').value || DEFAULT_EXPORT_STYLE; state.status = 'review'; const savedLocally = autosave();
     const title = state.title || 'Episodio nuevo'; const slug = slugify(title) || 'episodio-nuevo';
     const isEpisode=(state.contentType||'episode')==='episode';
+    const reviewPanels=typeof destination==='string'?panelsForDestination(destination):state.panels.map((panel,index)=>({panel,index}));
     const metadata = isEpisode
-      ? { schemaVersion: 1, editorialPolicy: 'manual-approval', exportTemplate:state.exportStyle, episodes: [{ id: slug, title: { es: title }, episodeNumber: null, status: 'review', type: 'comic', complete: false, source: { kind: 'editor-draft', instagramMediaId: null, instagramPermalink: null }, panels: state.panels.map((panel, index) => ({ order: index + 1, alt: { es: `Viñeta ${index + 1} pendiente de revisión` }, src: `assets/episodes/drafts/${slug}/vineta-${String(index + 1).padStart(2, '0')}.png` })) }] }
+      ? { schemaVersion: 1, editorialPolicy: 'manual-approval', exportTemplate:state.exportStyle, episodes: [{ id: slug, title: { es: title }, episodeNumber: null, status: 'review', type: 'comic', complete: false, source: { kind: 'editor-draft', instagramMediaId: null, instagramPermalink: null }, panels: reviewPanels.map(({panel}, index) => ({ order: index + 1, alt: { es: isClosingPanel(panel)?'Cierre del episodio':`Viñeta ${index + 1} pendiente de revisión` }, src: `assets/episodes/drafts/${slug}/vineta-${String(index + 1).padStart(2, '0')}.png` })) }] }
       : { schemaVersion:1, editorialPolicy:'manual-approval', exportTemplate:state.exportStyle, status:'review', published:false, contentType:state.contentType, title, projectSource:'proyecto.json', panels:state.panels.map((panel,index)=>({order:index+1,asset:`assets/content/drafts/${state.contentType}/${slug}/frame-${String(index+1).padStart(2,'0')}.png`,text:panel.items.filter(item=>item.type==='text'||item.type==='bubble').map(item=>({type:item.type,text:item.text||'',x:item.x,y:item.y,w:item.w,h:item.h,fontSize:item.fontSize||null,align:item.align||'center'}))})) };
     const files = [{ name: 'metadata-review.json', data: new TextEncoder().encode(JSON.stringify(metadata, null, 2)) }];
-    for (let index = 0; index < state.panels.length; index++) { const image = await renderPanelPng(state.panels[index],index); const path=isEpisode?`assets/episodes/drafts/${slug}/vineta-${String(index+1).padStart(2,'0')}.png`:`assets/content/drafts/${state.contentType}/${slug}/frame-${String(index+1).padStart(2,'0')}.png`; files.push({ name:path, data: new Uint8Array(await image.arrayBuffer()) }); }
+    for (const [index,entry] of reviewPanels.entries()) { const image = await renderPanelPng(entry.panel,entry.index); const path=isEpisode?`assets/episodes/drafts/${slug}/vineta-${String(index+1).padStart(2,'0')}.png`:`assets/content/drafts/${state.contentType}/${slug}/frame-${String(index+1).padStart(2,'0')}.png`; files.push({ name:path, data: new Uint8Array(await image.arrayBuffer()) }); }
     download(zipStore(files), `${slug}-revision.zip`); toast(savedLocally ? 'Paquete de revisión listo. No se publica automáticamente.' : 'Paquete listo; conserva el ZIP porque el borrador no cupo en este dispositivo.');
   }
 
@@ -6424,16 +6492,17 @@
   }
   const splitEditorialList = value => [...new Set(String(value || '').split(/[\n,;]+/).map(item => item.trim()).filter(Boolean))].slice(0, 24);
   function episodeCanvasMetadata() {
-    const imageItems = state.panels.flatMap(panel => panel.items.filter(item => item.type === 'image'));
+    const storyPanels=state.panels.filter(panel=>!isClosingPanel(panel));
+    const imageItems = storyPanels.flatMap(panel => panel.items.filter(item => item.type === 'image'));
     const characters = [...new Set(imageItems.flatMap(item => {
       const person = people.find(candidate => candidate.name === item.name || candidate.variants?.some(variant => variant.name === item.name || variant.src === item.src));
       return person ? [person.name] : [];
     }))];
     const objects = [...new Set(imageItems.filter(item => item.category === 'object').map(item => item.name).filter(Boolean))];
-    const swatches = [...new Set(state.panels.map(panel => panel.backgroundColor).concat(state.panels.flatMap(panel => panel.items.flatMap(item => [item.color, item.fillColor]))).filter(value => typeof value === 'string' && /^#[\da-f]{6}$/i.test(value)))];
+    const swatches = [...new Set(storyPanels.map(panel => panel.backgroundColor).concat(storyPanels.flatMap(panel => panel.items.flatMap(item => [item.color, item.fillColor]))).filter(value => typeof value === 'string' && /^#[\da-f]{6}$/i.test(value)))];
     const knownColorNames = { '#f87209': 'naranja Mandarinita', '#607d3b': 'verde Mandarinita', '#fac421': 'amarillo Mandarinita', '#ffc928': 'amarillo sol', '#fff8ec': 'crema Mandarinita', '#282522': 'tinta oscura', '#ffffff': 'blanco' };
     const colors = [...new Set(swatches.flatMap(color => [color.toUpperCase(), knownColorNames[color.toLowerCase()]].filter(Boolean)))];
-    const spokenText = state.panels.flatMap(panel => panel.items.filter(item => item.type === 'text' || item.type === 'bubble').map(item => String(item.text || '').trim())).filter(Boolean).join('\n');
+    const spokenText = storyPanels.flatMap(panel => panel.items.filter(item => item.type === 'text' || item.type === 'bubble').map(item => String(item.text || '').trim())).filter(Boolean).join('\n');
     return { characters, objects, themes: [], colors, searchTerms: [...new Set(imageItems.map(item => item.name).filter(Boolean))], spokenText, externalLinks: [] };
   }
   function parseExternalLinks(value) {
@@ -6673,11 +6742,15 @@
     $('#publish-external-links').value = externalLinksText(sourceLinks);
     const descriptions = $('#publish-panel-descriptions');
     descriptions.replaceChildren();
-    state.panels.forEach((panel, index) => {
+    const webPanels=panelsForDestination('web');
+    if(!webPanels.some(({panel})=>!isClosingPanel(panel))){toast('Añade una viñeta antes de publicar el cierre.');return;}
+    $('#publish-closing-note').textContent=webPanels.some(({panel})=>isClosingPanel(panel))?'El cierre se incluye al final de la publicación web.':'La publicación web no incluye el cierre.';
+    $('#publish-closing-note').hidden=!getClosingPanel();
+    webPanels.forEach(({panel}, index) => {
       const card = document.createElement('section');
       card.className = 'publish-panel-description';
       const heading = document.createElement('h3');
-      heading.textContent = `Viñeta ${index + 1}`;
+      heading.textContent = isClosingPanel(panel)?'Cierre':`Viñeta ${index + 1}`;
       card.append(heading);
       for (const [language, label] of [['es', 'Descripción en español'], ['en', 'Description in English']]) {
         const fieldLabel = document.createElement('label');
@@ -6769,7 +6842,8 @@
         spokenText: $('#publish-spoken-text').value.trim(),
         externalLinks: parseExternalLinks($('#publish-external-links').value)
       };
-      const panels = state.panels.map((panel, index) => ({
+      const webPanels=panelsForDestination('web');
+      const panels = webPanels.map(({panel}, index) => ({
         order: index + 1,
         alt: {
           es: form.elements.namedItem(`alt-es-${index + 1}`).value.trim(),
@@ -6778,10 +6852,10 @@
       }));
       const payload = new FormData();
       payload.append('metadata', JSON.stringify({ id: idValue, projectId: state.projectId, episodeNumber, publishedAt, unpublishAt, publishTime, unpublishTime, title, recoveredFromInstagram: options.imported === true, exportTemplate: state.exportStyle || DEFAULT_EXPORT_STYLE, metadata: editorialMetadata, panels }));
-      for (let index = 0; index < state.panels.length; index++) {
-        const image = await renderPanelPng(state.panels[index], index);
+      for (const [index, entry] of webPanels.entries()) {
+        const image = await renderPanelPng(entry.panel, entry.index);
         payload.append(`panel-${index + 1}`, image, `episodio-${episodeNumber}-vineta-${index + 1}.png`);
-        submit.textContent = `Subiendo viñeta ${index + 1} de ${state.panels.length}…`;
+        submit.textContent = `Subiendo viñeta ${index + 1} de ${webPanels.length}…`;
       }
       const response = await fetch('/api/published-episodes', { method: 'POST', credentials: 'same-origin', body: payload });
       const result = await response.json().catch(() => ({}));
@@ -7031,6 +7105,7 @@
   }
 
   let instagramPreviewFiles = [];
+  let outputPreviewGeneration=0;
   let instagramPreviewSlug = '';
   const INSTAGRAM_CAROUSEL_MIN = 2;
   const INSTAGRAM_CAROUSEL_MAX = 20;
@@ -7044,10 +7119,10 @@
   function instagramJob() {
     return { projectId: state.projectId, title: state.title, episodeNumber: state.episodeNumber, files: instagramPreviewFiles.slice() };
   }
-  function openInstagramAfterWeb(job, values, previewOnly) {
+  function openInstagramAfterWeb(job, values, previewOnly, fromWeb = true) {
     const images = job.files.map(({ data }) => URL.createObjectURL(new Blob([data], { type: 'image/jpeg' })));
     $('#instagram-publisher').addEventListener('close', () => images.forEach(url => URL.revokeObjectURL(url)), { once: true });
-    window.MandarinitaInstagramPublisher.open({ ...job, ...values, images, previewOnly, fromWeb: true });
+    window.MandarinitaInstagramPublisher.open({ ...job, ...values, images, previewOnly, fromWeb });
   }
   function openPublishChannels() {
     if (!window.MandarinitaInstagramPublisher || instagramPreviewFiles.length < 2 || instagramPreviewFiles.length > 8) return;
@@ -7058,15 +7133,17 @@
     const job = instagramJob();
     $('#publish-channels').close();
     if (channel === 'instagram') {
-      window.MandarinitaInstagramPublisher.open({ ...job, images: exportPreviewUrls.slice() });
+      openInstagramAfterWeb(job, {}, false, false);
     } else if (channel === 'rehearsal' || channel === 'web' || channel === 'both') {
       openPublishEpisodeDialog({ previewOnly: channel === 'rehearsal' || location.origin !== 'https://mandarinita.art', instagram: channel === 'web' ? null : job });
     }
   }
-  async function openExportPreview() {
+  async function openExportPreview(destination=null) {
     if(state.contentType==='mockup')return openPrintProduct();
-    const button=$('#preview-export');
-    button.disabled=true;
+    const button=$('#preview-export'),target=$('#export-preview-destination');
+    if(button.disabled)return;
+    button.disabled=true;target.disabled=true;
+    const generation=++outputPreviewGeneration;
     instagramPreviewFiles = [];
     const carouselDownload = $('#export-preview-instagram');
     carouselDownload.hidden = true;
@@ -7082,24 +7159,41 @@
     const formatLabel=$('#export-preset').selectedOptions[0]?.textContent.trim()||FORMAT[state.format].label;
     const styleLabel=$('#export-style').selectedOptions[0]?.textContent.trim()||state.exportStyle;
     const instagram = state.format === 'portrait' && (state.contentType || 'episode') === 'episode';
-    const canDownloadCarousel = instagram && state.panels.length >= INSTAGRAM_CAROUSEL_MIN && state.panels.length <= INSTAGRAM_CAROUSEL_MAX;
+    const instagramPanels=panelsForDestination('instagram');
+    const previewDestination=typeof destination==='string'?destination:(instagram?'instagram':'web');
+    const displayPanels=panelsForDestination(previewDestination);
+    $('#export-preview-destination-field').hidden=!getClosingPanel();
+    target.value=previewDestination;
+    const canDownloadCarousel = instagram && instagramPanels.some(({panel})=>!isClosingPanel(panel)) && instagramPanels.length >= INSTAGRAM_CAROUSEL_MIN && instagramPanels.length <= INSTAGRAM_CAROUSEL_MAX;
     const formatNote = instagram ? (canDownloadCarousel ? ' · JPG 1080 × 1350 · No se publica' : ' · El carrusel admite de 2 a 20 viñetas') : '';
     instagramPreviewSlug = slugify(state.title || '') || 'episodio';
     const graphic=state.contentType==='design';
     $('#export-preview-template').textContent=graphic?`Formato: ${formatLabel} · Diseño sin marco ni firma añadida`
-      : `Formato: ${formatLabel} · Plantilla: ${styleLabel} · ${state.panels.length} viñetas${formatNote}`;
+      : `Formato: ${formatLabel} · Plantilla: ${styleLabel} · ${displayPanels.length} imágenes${formatNote}`;
     const carouselFiles = [];
     try {
-      for(let index=0;index<state.panels.length;index++){
-        const blob=await renderPanelPng(state.panels[index],index,instagram?'image/jpeg':'image/png');
-        if(!blob || (instagram && blob.type !== 'image/jpeg'))throw new Error('No se pudo generar la imagen de vista previa.');
-        if(canDownloadCarousel) carouselFiles.push({name:`vineta-${String(index+1).padStart(2,'0')}.jpg`,data:new Uint8Array(await blob.arrayBuffer())});
+      const blobs=new Map(), encoding=instagram?'image/jpeg':'image/png';
+      const getBlob=async ({panel,index})=>{
+        if(!blobs.has(index)){
+          const blob=await renderPanelPng(panel,index,encoding);
+          if(!blob||blob.type!==encoding)throw new Error('No pude generar la vista previa.');
+          blobs.set(index,blob);
+        }
+        return blobs.get(index);
+      };
+      if(canDownloadCarousel)for(const [index,entry] of instagramPanels.entries()){
+        carouselFiles.push({name:`vineta-${String(index+1).padStart(2,'0')}.jpg`,data:new Uint8Array(await (await getBlob(entry)).arrayBuffer())});
+      }
+      for(const [index,entry] of displayPanels.entries()){
+        const blob=await getBlob(entry);
+        if(generation!==outputPreviewGeneration)return;
         const url=URL.createObjectURL(blob);exportPreviewUrls.push(url);
         const card=document.createElement('article');card.className='export-preview-page';
-        const label=document.createElement('span');label.textContent=graphic?`DISEÑO ${index+1}`:`VIÑETA ${index+1}`;
+        const label=document.createElement('span');label.textContent=isClosingPanel(entry.panel)?'CIERRE':graphic?`DISEÑO ${index+1}`:`VIÑETA ${index+1}`;
         const image=document.createElement('img');image.src=url;image.alt=graphic?`Vista previa del diseño ${index+1}`:`Vista previa final de la viñeta ${index+1}, con la plantilla ${styleLabel}`;
         card.append(label,image);pages.append(card);
       }
+    if(generation!==outputPreviewGeneration)return;
     instagramPreviewFiles = carouselFiles;
     carouselDownload.hidden = !canDownloadCarousel;
     $('#export-preview-instagram-note').hidden = !instagram;
@@ -7111,11 +7205,11 @@
       }
     }
     $('#publish-episode').hidden = !metaButton.hidden;
-    $('#export-preview-dialog').showModal();
+    if(!$('#export-preview-dialog').open)$('#export-preview-dialog').showModal();
     } catch(error) {toast(error instanceof Error?error.message:'No se pudo preparar la vista previa.');}
-    finally {button.disabled=false;}
+    finally {button.disabled=false;target.disabled=false;}
   }
-  function closeExportPreview() { instagramPreviewFiles = []; exportPreviewUrls.forEach(url=>URL.revokeObjectURL(url));exportPreviewUrls=[];$('#export-preview-pages').replaceChildren(); }
+  function closeExportPreview() { outputPreviewGeneration++; instagramPreviewFiles = []; exportPreviewUrls.forEach(url=>URL.revokeObjectURL(url));exportPreviewUrls=[];$('#export-preview-pages').replaceChildren(); }
   function slugify(value) { return String(value).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); }
   function download(blob, filename) { const url = URL.createObjectURL(blob); const anchor = document.createElement('a'); anchor.href = url; anchor.download = filename; anchor.click(); setTimeout(() => URL.revokeObjectURL(url), 2000); }
   function loadImage(src) { return new Promise((resolve, reject) => { const image = new Image(); image.onload = () => resolve(image); image.onerror = reject; image.src = src; }); }
@@ -7878,6 +7972,9 @@
     $('#download-source').onclick = exportSource;
     $('#export-project').onclick = exportReview;
     $('#preview-export').onclick = openExportPreview;
+    $('#export-preview-destination').onchange = event=>openExportPreview(event.target.value);
+    $('#closing-form').onsubmit=saveClosingPanel;
+    $('#closing-cancel').onclick=()=>$('#closing-dialog').close();
     $('#export-preview-close').onclick = () => $('#export-preview-dialog').close();
     $('#export-preview-instagram').onclick = downloadInstagramPreview;
     $('#export-preview-meta').onclick = openPublishChannels;
@@ -7885,7 +7982,7 @@
     $$('#publish-channels [data-publish-channel]').forEach(button => {
       button.onclick = () => selectPublishChannel(button.dataset.publishChannel);
     });
-    $('#export-preview-download').onclick = () => { $('#export-preview-dialog').close(); exportReview(); };
+    $('#export-preview-download').onclick = () => { $('#export-preview-dialog').close(); exportReview($('#export-preview-destination').value); };
     $('#publish-episode').onclick = () => openPublishEpisodeDialog({ previewOnly: location.origin !== 'https://mandarinita.art' });
     $('#publish-episode-close').onclick = closePublishEpisodeDialog;
     $('#publish-episode-cancel').onclick = closePublishEpisodeDialog;

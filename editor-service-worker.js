@@ -1,7 +1,7 @@
-const CACHE_NAME = 'mandarinita-editor-v92';
+const CACHE_NAME = 'mandarinita-editor-v93';
 const APP_SHELL = [
-  '/editor.css?v=20261209-hoja-giros',
-  '/editor.js?v=20261209-hoja-giros',
+  '/editor.css?v=20261209-cierre-marca',
+  '/editor.js?v=20261209-cierre-marca',
   '/editor-instagram-publisher.js',
   '/editor-instagram-schedule.js',
   '/editor-instagram-import.js',
@@ -28,6 +28,8 @@ const APP_SHELL = [
   '/workspace-install.css?v=1',
   '/workspace-install.js?v=1',
   '/assets/mandarinita-logo.svg',
+  '/assets/favicon.svg',
+  '/assets/mandarinita-logo-white.svg',
   '/assets/mandarinita-workspace-192.png',
   '/assets/mandarinita-workspace-512.png',
   '/assets/mandarinita-workspace-maskable-512.png',
