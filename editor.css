@@ -1283,6 +1283,18 @@ dialog.publish-channels{width:min(460px,94vw);max-width:none;padding:0;border:1p
 .component-studio-dialog {--studio-secondary:#6a6159}
 .theme-dark .component-studio-dialog {--studio-secondary:#c8bfb5}
 .component-studio-dialog :is(.component-studio-header p,.component-studio-hint,.component-layer-row small,.component-layer-variant,.component-library-help,.component-library-empty,.component-library-row small,.component-studio-tabs button:not([aria-pressed=true])) {color:var(--studio-secondary)}
+.component-studio-dialog .component-studio-position[open] .component-layer-rotation {
+  grid-template-columns:2.75rem minmax(2.5rem,1fr) 2.75rem 2.75rem;align-items:center;
+  grid-template-rows:auto minmax(2.75rem,auto);justify-content:stretch;
+}
+.component-layer-rotation label{grid-column:1/-1;color:var(--ink);font-size:12px;font-weight:650}
+.component-layer-rotation button,.component-layer-rotation input{
+  width:100%;min-width:0;min-height:44px;padding:3px;color:var(--ink);
+  background:var(--surface);border:1px solid var(--line);border-radius:6px;font:inherit;text-align:center;
+}
+.component-layer-rotation button{display:grid;place-items:center}
+.component-layer-rotation button:disabled{opacity:.5}
+.component-layer-rotation svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 .component-studio-dialog .component-studio-position[open] .component-studio-stack {
   grid-template-columns:repeat(2,minmax(0,1fr));justify-content:stretch;
 }
@@ -1705,3 +1717,46 @@ dialog.export-preview-dialog #export-preview-close{color:#8a3b08}
 .component-view-sheet button[data-view="low"] .component-angle-hint{rotate:180deg}
 #component-drawing-guide .component-view-sheet>button[data-view="front"]{border-color:var(--ink)}
 #component-drawing-guide .component-view-sheet>button[aria-pressed="true"]{border-color:var(--orange)}
+
+/* One drawable turnaround sheet. Guides, paper and labels are SVG overlays only. */
+#component-guide-single{display:grid;gap:9px}
+#component-guide-single[hidden],#component-sheet-tools[hidden],.component-sheet-settings label[hidden]{display:none}
+#component-sheet-open{text-align:center}
+#component-sheet-tools{display:grid;gap:6px;padding:6px 8px;border-block-end:1px solid var(--line);background:var(--surface)}
+.component-sheet-top{display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap}
+.component-sheet-top strong{font-size:13px}
+.component-sheet-top output{font-size:12px;color:var(--ink);margin-inline-end:auto}
+.component-sheet-top button{min-height:32px;background:var(--surface-soft);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:4px 8px}
+.component-sheet-settings{display:flex;gap:6px 12px;flex-wrap:wrap;align-items:center}
+.component-sheet-settings label{display:flex;align-items:center;gap:5px;min-width:0;font-size:12px;color:var(--ink)}
+.component-sheet-settings select{min-width:0;max-width:100%;min-height:32px}
+#component-draw-sheet{--sheet-paper:#fffdf8;--sheet-ink:#32271f;--sheet-border:#c7bbac;--sheet-shadow:#efebe1}
+#component-draw-sheet .component-sheet-card{fill:var(--sheet-paper);stroke:var(--sheet-border);stroke-width:.55}
+#component-draw-sheet .component-sheet-cell[data-active=true] .component-sheet-card{stroke:#a74b16;stroke-width:1.15}
+#component-draw-sheet .component-sheet-cell[data-disabled=true] .component-sheet-content{opacity:.6}
+#component-draw-sheet .component-sheet-label{fill:var(--sheet-ink);font-size:8.8px;font-weight:650;pointer-events:none}
+#component-draw-sheet .component-sheet-dot{fill:#496127;pointer-events:none}
+#component-draw-sheet .component-sheet-rule{stroke:#b8ab9c;stroke-width:.6;stroke-dasharray:2 3;pointer-events:none}
+#component-draw-sheet .guide-reference,#component-draw-sheet .guide-target,#component-draw-sheet .guide-joint{fill:none;stroke-linecap:round;stroke-linejoin:round}
+#component-draw-sheet .guide-reference{stroke:#65778e;stroke-width:2.4;stroke-opacity:.65;stroke-dasharray:6 6}
+#component-draw-sheet .guide-target,#component-draw-sheet .guide-joint{stroke:#a74b16;stroke-width:3.1;stroke-opacity:.88;stroke-dasharray:5 5}
+.component-studio-dialog[data-draw-sheet=true] #component-studio-layer-stack,.component-studio-dialog[data-draw-sheet=true] #component-guide-overlay,.component-studio-dialog[data-draw-sheet=true] #component-studio-character-reference{display:none!important}
+.component-studio-dialog[data-draw-sheet=true] .component-studio-canvas-wrap{background:var(--surface-soft)}
+@media(max-width:580px){.component-sheet-settings label{max-width:calc(50% - 6px)}}
+
+/* The turn buttons affect the view only, not the selected layer. */
+.view-angle-controls button svg{width:16px;height:16px;vertical-align:middle}
+.view-angle-controls output{min-width:4ch;text-align:center;font-variant-numeric:tabular-nums}
+.view-settings-controls.view-angle-controls>span{margin-inline-end:auto;font-size:11px}
+.component-studio-tools{flex-wrap:wrap}
+/* Keep the surrounding workspace stable while the sheet is translated. */
+#stage{transform-origin:center center}
+
+/* Own the two-finger sequence before WebKit latches a native scroll;
+   one-finger navigation, wheel/trackpad scroll and keyboard still work. */
+#stage-wrap,#stage-wrap .artboard-canvas{touch-action:none!important}
+
+#component-draw-sheet [data-sheet-pick]{cursor:pointer;fill:transparent;stroke:none}
+#component-draw-sheet [data-sheet-pick]:focus-visible{outline:none;fill:#f8720920;stroke:#76390e;stroke-width:1}
+.component-studio-dialog[data-draw-sheet=true] .component-studio-drawing{grid-template-rows:auto auto minmax(0,1fr) auto}
+.component-studio-dialog[data-draw-sheet=true].focus-drawing[open]{grid-template-rows:auto minmax(0,1fr) auto}

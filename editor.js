@@ -190,7 +190,8 @@
   let componentPointers = new Map();
   let componentGesture = null;
   let componentTapCandidate = null;
-  let componentView = {scale:1,x:0,y:0};
+  let componentView = {scale:1,x:0,y:0,angle:0};
+  let episodeView = {x:0,y:0,angle:0};
   let componentFeedbackTimer = null;
   let componentFocusMode = false;
   let autoFillContours = false;
@@ -771,7 +772,35 @@
   function currentPanel() { return state.panels[state.active]; }
   function currentItem() { return currentPanel()?.items.find(item => item.id === state.selected); }
   function activeCanvas() { return $('#stage .artboard-canvas[data-panel-index="' + state.active + '"]'); }
-  function canvasScale(target = activeCanvas()) { return target ? target.getBoundingClientRect().width / LOGICAL_WIDTH : 1; }
+  const degrees = radians => radians * 180 / Math.PI;
+  const wrapAngle = angle => ((angle + 180) % 360 + 360) % 360 - 180;
+  function rotateViewPoint(x, y, angle) {
+    const radians=angle*Math.PI/180, c=Math.cos(radians), d=Math.sin(radians);
+    return {x:x*c-y*d,y:x*d+y*c};
+  }
+  function canvasScale(target = activeCanvas()) {
+    return target ? parseFloat($('#stage').style.getPropertyValue('--artboard-scale')) || 1 : 1;
+  }
+  // A rotated element's bounding box is not its coordinate system. The center
+  // remains correct; convert around it using the workspace rotation and scale.
+  function episodeCanvasPose(target) {
+    const rect=target.getBoundingClientRect();
+    return {cx:rect.left+rect.width/2,cy:rect.top+rect.height/2,scale:canvasScale(target),angle:episodeView.angle,visible:rect.width>0&&rect.height>0};
+  }
+  function episodeCanvasPoint(event,target,pose=episodeCanvasPose(target)) {
+    const local=rotateViewPoint(event.clientX-pose.cx,event.clientY-pose.cy,-pose.angle);
+    return {x:LOGICAL_WIDTH/2+local.x/pose.scale,y:state.pageHeight/2+local.y/pose.scale};
+  }
+  function episodeClientPoint(point,pose) {
+    const delta=rotateViewPoint((point.x-LOGICAL_WIDTH/2)*pose.scale,(point.y-state.pageHeight/2)*pose.scale,pose.angle);
+    return {x:pose.cx+delta.x,y:pose.cy+delta.y};
+  }
+  function withinEpisodeCanvas(target,event) {
+    const pose=episodeCanvasPose(target);
+    if(!pose.visible)return false;
+    const p=episodeCanvasPoint(event,target,pose);
+    return p.x>=0&&p.x<=LOGICAL_WIDTH&&p.y>=0&&p.y<=state.pageHeight;
+  }
   function isFullyOffstage(item) { return item.x + item.w <= 0 || item.y + item.h <= 0 || item.x >= LOGICAL_WIDTH || item.y >= state.pageHeight; }
   function setActivePanel(index, clearSelection = false, ensureVisible = true) {
     if (index < 0 || index >= state.panels.length) return;
@@ -781,7 +810,20 @@
     $('#current-panel-label').textContent = `VIÑETA ${index + 1}`;
     $$('.artboard-wrap').forEach((element, i) => element.classList.toggle('active', i === index));
     $$('.viewport-badge').forEach((element,i)=>element.hidden=i!==index);
-    if(changed&&ensureVisible)requestAnimationFrame(() => $(`.artboard-wrap[data-panel-index="${index}"]`)?.scrollIntoView({ behavior:'smooth', block:'nearest', inline:'center' }));
+    if(changed&&ensureVisible)requestAnimationFrame(()=>{
+      const wrapper=$(`.artboard-wrap[data-panel-index="${index}"]`);
+      if(!wrapper)return;
+      if(!episodeView.x&&!episodeView.y&&!episodeView.angle){
+        wrapper.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth',block:'nearest',inline:'center'});
+        return;
+      }
+      const viewport=$('#stage-wrap').getBoundingClientRect(),rect=wrapper.getBoundingClientRect();
+      // Keep the artist's rotation, just reveal the newly-selected board.
+      if(rect.right<=viewport.left||rect.left>=viewport.right||rect.bottom<=viewport.top||rect.top>=viewport.bottom){
+        episodeView={...episodeView,x:episodeView.x+(viewport.left+viewport.right-rect.left-rect.right)/2,y:episodeView.y+(viewport.top+viewport.bottom-rect.top-rect.bottom)/2};
+        applyEpisodeView();
+      }
+    });
     renderPanels(); renderInspector(); renderLayers(); renderOffstage();
   }
   function applyPanelBackground(color, name = color) {
@@ -827,6 +869,7 @@
   function showHome() {
     settleInk();
     if (panelFocusActive()) setPanelFocus(false, { refresh: false });
+    episodeView={x:0,y:0,angle:0};applyEpisodeView();
     $('#editor-view').hidden = true; $('#project-home').hidden = false; renderProjectList(); showHomeSection(lastHomeSection);
   }
   function showEditor() {
@@ -1227,9 +1270,9 @@
 
   }
   function dropResourceAt(resource, panelIndex, boardCanvas, clientX, clientY) {
-    const rect = boardCanvas.getBoundingClientRect(); const scale = rect.width / LOGICAL_WIDTH;
-    if (!Number.isFinite(scale) || scale <= 0) return;
-    const point = { x: (clientX - rect.left) / scale, y: (clientY - rect.top) / scale };
+    const pose=episodeCanvasPose(boardCanvas);
+    if(!pose.visible)return;
+    const point=episodeCanvasPoint({clientX,clientY},boardCanvas,pose);
     setActivePanel(panelIndex, true);
     if (resource.customTemplate) insertCustomComponent(resource.component, point);
     else if(resource.characterFamily) {
@@ -1550,8 +1593,8 @@
     $('#stage-wrap')?.classList.remove('sampling-background-active');
   }
   async function sampleImageColorAt(item, clientX, clientY, element, boardCanvas) {
-    const image = await loadImage(item.src), scale = canvasScale(boardCanvas), rect = element.getBoundingClientRect();
-    const dx = (clientX - (rect.left + rect.width / 2)) / scale, dy = (clientY - (rect.top + rect.height / 2)) / scale;
+    const image=await loadImage(item.src), point=episodeCanvasPoint({clientX,clientY},boardCanvas);
+    const dx=point.x-item.x-item.w/2, dy=point.y-item.y-item.h/2;
     const angle = (item.rotation || 0) * Math.PI / 180;
     let x = Math.cos(angle) * dx + Math.sin(angle) * dy, y = -Math.sin(angle) * dx + Math.cos(angle) * dy;
     if (item.flipX) x = -x;
@@ -1608,8 +1651,11 @@
     const shell=$('#app-shell'), view=$('#editor-view'), button=$('#focus-mode');
     const viewport=$('#stage-wrap');
     if(active){
-      setPanelFocus.overview={ left:viewport.scrollLeft, top:viewport.scrollTop };
+      setPanelFocus.overview={left:viewport.scrollLeft,top:viewport.scrollTop,view:episodeView};
+      episodeView={x:0,y:0,angle:0};
     }
+    if(!active)episodeView=setPanelFocus.overview?.view||{x:0,y:0,angle:0};
+    applyEpisodeView();
     shell.classList.toggle('single-panel-mode',active);
     shell.classList.toggle('focus-mode',active);
     // Use viewport fullscreen rather than the optional native API, which is not available
@@ -1631,6 +1677,50 @@
       viewport.scrollLeft=0;viewport.scrollTop=0;
     }
     button.focus({preventScroll:true});
+  }
+  function applyEpisodeView(stage=$('#stage')){
+    const {x,y,angle}=episodeView;
+    stage.style.transform=x||y||angle?`translate(${x}px,${y}px) rotate(${angle}deg)`:'';
+    $('#episode-view-angle').value=`${Math.round(angle)}°`;
+    inkLayoutRevision++;
+  }
+  function chooseEpisodeAnchor(stage,x,y){
+    let nearest=null;
+    for(const board of stage.querySelectorAll('.artboard-canvas')){
+      const pose=episodeCanvasPose(board);
+      if(!pose.visible)continue;
+      const point=episodeCanvasPoint({clientX:x,clientY:y},board,pose);
+      const distance=Math.hypot(Math.max(0,-point.x,point.x-LOGICAL_WIDTH),Math.max(0,-point.y,point.y-state.pageHeight));
+      if(!nearest||distance<nearest.distance)nearest={board,point,distance};
+    }
+    return nearest;
+  }
+  function applyEpisodeViewport(stage,fitScale,anchor,x,y,zoom,angle){
+    if(zoom!==state.zoom){state.zoom=zoom;showEpisodeScale(stage,fitScale,zoom);}
+    episodeView={...episodeView,angle};
+    applyEpisodeView(stage);
+    if(anchor?.board.isConnected){
+      const screen=episodeClientPoint(anchor.point,episodeCanvasPose(anchor.board));
+      episodeView={...episodeView,x:episodeView.x+x-screen.x,y:episodeView.y+y-screen.y};
+      applyEpisodeView(stage);
+    }
+  }
+  function rotateEpisodeView(delta){
+    if(!state)return;
+    settleInk();
+    const viewport=$('#stage-wrap'),stage=$('#stage'),rect=viewport.getBoundingClientRect();
+    const x=rect.left+rect.width/2,y=rect.top+rect.height/2;
+    applyEpisodeViewport(stage,episodeFitScale(stage,viewport,viewport.classList.contains('drawing-active')),
+      chooseEpisodeAnchor(stage,x,y),x,y,state.zoom||1,wrapAngle(episodeView.angle+delta));
+  }
+  function resetEpisodeView(){
+    if(!state)return;
+    settleInk();
+    const viewport=$('#stage-wrap'),stage=$('#stage');
+    episodeView={x:0,y:0,angle:0};state.zoom=1;
+    applyEpisodeView(stage);showEpisodeScale(stage,episodeFitScale(stage,viewport,viewport.classList.contains('drawing-active')),1);
+    viewport.scrollTop=0;
+    activeCanvas()?.closest('.artboard-wrap')?.scrollIntoView({behavior:'instant',block:'nearest',inline:'center'});
   }
   function episodeFitScale(stage, viewport, drawingMode) {
     const availableWidth = Math.max(280, viewport?.clientWidth || stage.parentElement.clientWidth || window.innerWidth - 32);
@@ -1659,6 +1749,7 @@
     viewport?.setAttribute('aria-label',panelFocusActive()?'Viñeta en pantalla completa. El dibujo fuera del borde no se publica.':'Viñetas en tira horizontal');
     $('#draw-seam-mode').hidden=panelFocusActive();
     showEpisodeScale(stage, episodeFitScale(stage, viewport, drawingMode), state.zoom || 1);
+    applyEpisodeView(stage);
     stage.style.setProperty('--artboard-gap', '0px');
     const drawToolbar=$('#draw-toolbar'), workspaceBar=$('.workspace-bar');
     if(drawToolbar&&workspaceBar){drawToolbar.style.top=`${workspaceBar.offsetHeight+8}px`;drawToolbar.style.setProperty('--workbench-top',`${workspaceBar.offsetHeight+8}px`);}
@@ -1719,9 +1810,9 @@
         const speechKind = event.dataTransfer?.getData(SPEECH_DRAG_TYPE);
         if (Object.hasOwn(SPEECH_COMPONENTS, speechKind)) {
           event.preventDefault(); boardCanvas.classList.remove('drop-target');
-          const rect = boardCanvas.getBoundingClientRect(), scale = canvasScale(boardCanvas);
-          setActivePanel(panelIndex, false, false);
-          addBubble(speechKind, { x: (event.clientX - rect.left) / scale, y: (event.clientY - rect.top) / scale });
+          const point=episodeCanvasPoint(event,boardCanvas);
+          setActivePanel(panelIndex,false,false);
+          addBubble(speechKind,point);
           return;
         }
         const resourceName = event.dataTransfer?.getData('application/x-mandarinita-resource');
@@ -2031,10 +2122,10 @@
       if (state.active !== panelIndex) setActivePanel(panelIndex, true, false);
       if (state.selected !== item.id) selectItem(item.id);
       event.preventDefault(); element.setPointerCapture(event.pointerId);
-      const start = { x: event.clientX, y: event.clientY, ix: item.x, iy: item.y, moved: false, scale: canvasScale(boardCanvas) };
+      const start={point:episodeCanvasPoint(event,boardCanvas),ix:item.x,iy:item.y,moved:false};
       element.onpointermove = moveEvent => {
         if (!element.hasPointerCapture(moveEvent.pointerId)) return;
-        const dx = (moveEvent.clientX - start.x) / start.scale; const dy = (moveEvent.clientY - start.y) / start.scale;
+        const point=episodeCanvasPoint(moveEvent,boardCanvas),dx=point.x-start.point.x,dy=point.y-start.point.y;
         if (!start.moved && Math.hypot(dx, dy) > 2) { snapshot(); start.moved = true; }
         if (!start.moved) return;
         item.x = start.ix + dx; item.y = start.iy + dy;
@@ -2043,8 +2134,7 @@
         element.classList.toggle('offstage', isFullyOffstage(item));
         $$('.transfer-target').forEach(target => target.classList.remove('transfer-target'));
         const candidate = $$('.artboard-canvas').find(canvas => {
-          if(canvas===boardCanvas)return false; const rect=canvas.getBoundingClientRect();
-          return rect.width>0&&rect.height>0&&moveEvent.clientX>=rect.left&&moveEvent.clientX<=rect.right&&moveEvent.clientY>=rect.top&&moveEvent.clientY<=rect.bottom;
+          return canvas!==boardCanvas&&withinEpisodeCanvas(canvas,moveEvent);
         }) || $$('.panel-card').find(card => {
           const rect=card.getBoundingClientRect();
           return Number(card.dataset.panelIndex)!==panelIndex&&moveEvent.clientX>=rect.left&&moveEvent.clientX<=rect.right&&moveEvent.clientY>=rect.top&&moveEvent.clientY<=rect.bottom;
@@ -2057,8 +2147,7 @@
         $$('.transfer-target').forEach(target => target.classList.remove('transfer-target'));
         if (!start.moved) return;
         const targetCanvas = $$('.artboard-canvas').find(canvas => {
-          if(canvas===boardCanvas)return false; const rect=canvas.getBoundingClientRect();
-          return rect.width>0&&rect.height>0&&upEvent.clientX>=rect.left&&upEvent.clientX<=rect.right&&upEvent.clientY>=rect.top&&upEvent.clientY<=rect.bottom;
+          return canvas!==boardCanvas&&withinEpisodeCanvas(canvas,upEvent);
         });
         const targetCard = targetCanvas ? null : $$('.panel-card').find(card => {
           const rect=card.getBoundingClientRect();
@@ -2073,9 +2162,9 @@
             if(item.continuousInk&&!item.isolatedInk&&targetCanvas){
               item.x+=(panelIndex-targetIndex)*LOGICAL_WIDTH;
             }else if(targetCanvas){
-              const rect = targetCanvas.getBoundingClientRect(); const scale = canvasScale(targetCanvas);
-              item.x = Math.max(0,Math.min(LOGICAL_WIDTH-item.w,(upEvent.clientX-rect.left)/scale-item.w/2));
-              item.y = Math.max(0,Math.min(state.pageHeight-item.h,(upEvent.clientY-rect.top)/scale-item.h/2));
+              const point=episodeCanvasPoint(upEvent,targetCanvas);
+              item.x=Math.max(0,Math.min(LOGICAL_WIDTH-item.w,point.x-item.w/2));
+              item.y=Math.max(0,Math.min(state.pageHeight-item.h,point.y-item.h/2));
             }else{
               item.x=Math.max(0,(LOGICAL_WIDTH-item.w)/2);item.y=Math.max(0,(state.pageHeight-item.h)/2);
             }
@@ -2120,7 +2209,7 @@
       if(item.locked||event.button!==0||($('#toggle-draw').getAttribute('aria-pressed')==='true'&&(drawWithFinger||event.pointerType!=='touch')))return;
       event.preventDefault();event.stopPropagation();
       if(state.active!==panelIndex)setActivePanel(panelIndex,true,false);
-      const start={...size(),x:event.clientX,y:event.clientY,scale:canvasScale(boardCanvas)};
+      const start={...size(),point:episodeCanvasPoint(event,boardCanvas),scale:canvasScale(boardCanvas)};
       const angle=(item.rotation||0)*Math.PI/180,cos=Math.cos(angle),sin=Math.sin(angle);
       const flipX=item.flipX?-1:1,flipY=item.flipY?-1:1;
       const controller=new AbortController(),opts={capture:true,signal:controller.signal};
@@ -2128,8 +2217,9 @@
       try{handle.setPointerCapture(event.pointerId);}catch{ /* Window listeners still track the finger. */ }
       const move=next=>{
         if(next.pointerId!==event.pointerId)return;
-        const rawX=next.clientX-start.x,rawY=next.clientY-start.y;
-        const dx=(rawX*cos+rawY*sin)*flipX/start.scale,dy=(-rawX*sin+rawY*cos)*flipY/start.scale;
+        const point=episodeCanvasPoint(next,boardCanvas);
+        const rawX=point.x-start.point.x,rawY=point.y-start.point.y;
+        const dx=(rawX*cos+rawY*sin)*flipX,dy=(-rawX*sin+rawY*cos)*flipY;
         const intent=axis==='width'?Math.abs(dx):axis==='height'?Math.abs(dy):Math.hypot(dx,dy);
         if(!before){
           if(intent*start.scale<2)return;
@@ -2182,7 +2272,7 @@
     const drawingControls = item.type === 'drawing' ? `<div class="field"><label>Relleno del contorno cerrado</label><label class="check-field"><input id="p-fill" type="checkbox" ${item.fillEnabled ? 'checked' : ''}> Aplicar relleno</label><input id="p-fill-color" type="color" value="${item.fillColor || '#F87209'}"></div><div class="field"><label>Color del trazo</label><input id="p-color" type="color" value="${item.color || '#282522'}"></div><div class="field"><label>Grosor</label><input id="p-stroke-width" type="range" min="1" max="40" value="${item.strokeWidth || 5}"></div>` : '';
     const recoverControl = isOffstage(item) ? '<button id="bring-in" class="button recovery">Recuperar dentro del lienzo</button>' : '';
     const flipControls = ['image','drawing'].includes(item.type) ? `<div class="field"><label>Voltear</label><div class="inspector-buttons flip-buttons"><button id="flip-x" aria-pressed="${!!item.flipX}">Horizontal</button><button id="flip-y" aria-pressed="${!!item.flipY}">Vertical</button></div></div>` : '';
-    box.innerHTML = `<div class="field"><label>Nombre de capa</label><input id="p-name" value=""></div><p class="placement-help">Arrastra el tirador de cuatro flechas para mover. Usa las flechas del teclado para ajustes precisos. Con capas superpuestas: clic con Alt/Opción o mantén pulsado.</p>${replaceControl}${variantControl}${originalLink}${objectShadowInspector(item)}${imageControls}${bubbleControls}${textControls}${drawingControls}<div class="field-row"><div class="field"><label>X</label><input id="p-x" type="number" value="${Math.round(item.x)}"></div><div class="field"><label>Y</label><input id="p-y" type="number" value="${Math.round(item.y)}"></div></div><div class="field-row"><div class="field"><label>Ancho</label><input id="p-w" type="number" value="${Math.round(item.w)}"></div><div class="field"><label>Alto</label><input id="p-h" type="number" value="${Math.round(item.h)}"></div></div><div class="field"><label>Giro</label><input id="p-rot" type="range" min="-180" max="180" value="${item.rotation || 0}"></div>${flipControls}<div class="inspector-buttons"><button id="duplicate">Duplicar</button><button id="delete" class="danger">Borrar</button></div>${recoverControl}`;
+    box.innerHTML = `<div class="field"><label>Nombre de capa</label><input id="p-name" value=""></div><p class="placement-help">Arrastra el tirador de cuatro flechas para mover. Usa las flechas del teclado para ajustes precisos. Con capas superpuestas: clic con Alt/Opción o mantén pulsado.</p>${replaceControl}${variantControl}${originalLink}${objectShadowInspector(item)}${imageControls}${bubbleControls}${textControls}${drawingControls}<div class="field-row"><div class="field"><label>X</label><input id="p-x" type="number" value="${Math.round(item.x)}"></div><div class="field"><label>Y</label><input id="p-y" type="number" value="${Math.round(item.y)}"></div></div><div class="field-row"><div class="field"><label>Ancho</label><input id="p-w" type="number" value="${Math.round(item.w)}"></div><div class="field"><label>Alto</label><input id="p-h" type="number" value="${Math.round(item.h)}"></div></div><div class="field"><label for="p-rot">Giro de la capa · ${Math.round(item.rotation || 0)}°</label><input id="p-rot" type="range" min="-180" max="180" value="${item.rotation || 0}"></div>${flipControls}<div class="inspector-buttons"><button id="duplicate">Duplicar</button><button id="delete" class="danger">Borrar</button></div>${recoverControl}`;
     [['#sample-background','eyedropper'],['#remove-background','image'],['#restore-background','undo'],['#bring-in','focus'],['#flip-x','flipH'],['#flip-y','flipV']].forEach(([selector,icon])=>{const button=box.querySelector(selector);if(!button)return;const label=button.textContent.trim();button.classList.add('has-icon');button.innerHTML=`${svgIcon(icon)}<span class="button-label">${escapeHTML(label)}</span>`;button.setAttribute('aria-label',label);});
     const setInspectorButtonLabel=(button,label)=>{const text=button.querySelector('.button-label');if(text)text.textContent=label;else button.textContent=label;};
     $('#p-name').value = item.name;
@@ -2191,7 +2281,7 @@
     if ($('#p-action-style')) $('#p-action-style').value = item.actionStyle || 'raised';
     if ($('#p-shape')) $('#p-shape').value = item.shape || 'auto';
     if ($('#p-text-align')) $('#p-text-align').value=item.align||'center';
-    const setProp = (selector, property, numeric = true) => $(`#p-${selector}`)?.addEventListener('change', event => { snapshot(); item[property] = numeric ? Number(event.target.value) : event.target.value; commit(); });
+    const setProp = (selector, property, numeric = true) => $(`#p-${selector}`)?.addEventListener('change', event => { snapshot(); item[property] = numeric ? Number(event.target.value) : event.target.value; const keepFocus=property==='rotation'&&document.activeElement===event.target; commit(); if(keepFocus)$('#p-rot')?.focus({preventScroll:true}); });
     setProp('name', 'name', false); setProp('x', 'x'); setProp('y', 'y'); setProp('rot', 'rotation');
     if(item.type==='bubble'){
       for(const [axis,vertical] of [['w',false],['h',true]]) $('#p-'+axis).addEventListener('change',event=>{
@@ -2387,7 +2477,7 @@
     if(componentDraft)componentDraft.category=category;
   }
   const componentGuideFaces = new Set(['expression','eyes','mouth']);
-  const componentGuideLimbs = new Set(['arm','leg']);
+  const componentGuideLimbs = new Set(['arm','leg','accessory']);
   // Reading order follows the visible map. Yaw and pitch are stable data, not display labels.
   const componentGuideViews = [
     ['three-left','Tres cuartos izq.',6,1,1,-45,0], ['high','Desde arriba',8,2,1,0,45], ['three-right','Tres cuartos der.',6,3,1,45,0],
@@ -2407,6 +2497,7 @@
     free: {contour:'',anchor:'',hips:256}
   };
   let componentGuideView='none';
+  let componentDrawSheet=false, componentSheetActive='front';
   function fruitForCharacter(target='') {
     const name=String(target).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
     return /aguacat/.test(name)?'avocado':/mora/.test(name)?'berry':/sandia/.test(name)?'watermelon':'mandarin';
@@ -2446,7 +2537,7 @@
       drawComponentGuide(preview,{...options,view});
       if(hasArt&&layer.strokes.length){
         const art=document.createElementNS('http://www.w3.org/2000/svg','g');
-        art.setAttribute('transform','translate('+(Number(layer.offsetX)||0)+' '+(Number(layer.offsetY)||0)+')');
+        art.setAttribute('transform',componentLayerTransform(layer));
         renderComponentLayerInk(art,layer.strokes);preview.append(art);
       }
     }
@@ -2476,21 +2567,203 @@
   function renderComponentGuide() {
     const menu=$('#component-drawing-guide'),overlay=$('#component-guide-overlay');
     const options=componentGuideOptions(),face=componentGuideFaces.has(options.part),back=isRearGuide(options.view);
-    menu.hidden=componentDraft?.category!=='character';if(menu.hidden)menu.open=false;
+    menu.hidden=componentDraft?.category!=='character'||componentDrawSheet;if(menu.hidden)menu.open=false;
     const enabled=componentGuideEnabled();
-    if(menu.open)renderComponentGuideSheet(options);
+    $('#component-guide-single').hidden=componentDrawSheet;
+    $('#component-sheet-open').hidden=componentDrawSheet;
+    if(menu.open&&!componentDrawSheet)renderComponentGuideSheet(options);
     menu.dataset.active=String(enabled);
     $('#component-guide-hide').hidden=!enabled;
-    menu.querySelector('summary span').textContent=enabled?'Editar guía':'Dibujar con guía';
+    menu.querySelector('summary span').textContent=componentDrawSheet?'Guía de personaje':enabled?'Editar guía':'Dibujar con guía';
     $('#component-guide-expression-field').hidden=!face;
     $('#component-guide-side-field').hidden=!componentGuideLimbs.has(options.part);
     const button=$('#component-guide-prepare');
     button.disabled=!enabled||(back&&face);
     $('#component-guide-instruction').textContent=!enabled?'Elige una vista para mostrar sus líneas en el lienzo.'
       :back&&face?'De espalda no se ve la cara. Elige otra vista para dibujarla.'
-      :{body:'Usa la silueta y sus ejes para colocar el cuerpo.',arm:'Apoya el hombro en el círculo alto y dobla el brazo por el del medio.',leg:'Sigue los puntos de cadera, rodilla y pie.',expression:'Dibuja ojos y boca siguiendo el eje de la cara.',eyes:'Usa la línea de los ojos para mantener la altura.',mouth:'Coloca la boca según el giro de la cara.'}[options.part];
+      :{body:'Usa la silueta y sus ejes para colocar el cuerpo.',arm:'Apoya el hombro en el círculo alto y dobla el brazo por el del medio.',leg:'Sigue los puntos de cadera, rodilla y pie.',expression:'Dibuja ojos y boca siguiendo el eje de la cara.',eyes:'Usa la línea de los ojos para mantener la altura.',mouth:'Coloca la boca según el giro de la cara.',leaf:'Dibuja la hoja siguiendo la parte alta de la figura.',accessory:'Dibuja el accesorio en la misma posición en cada vista.'}[options.part];
     overlay.replaceChildren();
-    if(enabled)drawComponentGuide(overlay,options);
+    if(enabled&&!componentDrawSheet)drawComponentGuide(overlay,options);
+    renderComponentDrawSheet(options);
+  }
+  const componentSheetNode=(name,attributes={})=>{
+    const el=document.createElementNS('http://www.w3.org/2000/svg',name);
+    Object.entries(attributes).forEach(([key,value])=>el.setAttribute(key,value));
+    return el;
+  };
+  const componentSheetLayerTransform=layer=>typeof componentLayerTransform==='function'
+    ?componentLayerTransform(layer):'translate('+(Number(layer?.offsetX)||0)+' '+(Number(layer?.offsetY)||0)+')';
+  const componentSheetPositions={
+    'three-left':[0,0],high:[1,0],'three-right':[2,0],
+    left:[0,1],front:[1,1],right:[2,1],
+    'rear-left':[0,2],low:[1,2],'rear-right':[2,2],back:[1,3]
+  };
+  const componentSheetNames={
+    'three-left':'¾ izquierdo','three-right':'¾ derecho','rear-left':'¾ trasero izq.','rear-right':'¾ trasero der.'
+  };
+  function componentSheetArtwork(options) {
+    const exact=findGuideLayer(options.viewLabel,options);
+    // Untagged layers from old projects can use their old variant label. Never
+    // guess the angle of a Principal/unnamed layer, or destroy that artwork.
+    return (componentDraft?.layers||[]).filter(layer=>{
+      if(!componentHasArt(layer))return false;
+      if(layer===exact)return true;
+      if(layer.guideAngle?.id!==options.view)return false;
+      if(componentGuideFaces.has(layer.partType))return !isRearGuide(options.view)&&layer.guideAngle.expression===options.expression;
+      return true;
+    });
+  }
+  function componentSheetSelection(angle,includeEmpty=false){
+    const view=componentGuideViews.find(([key])=>key===angle);
+    if(!view)return null;
+    const options={...componentGuideOptions(),view:angle,viewLabel:view[1],count:10};
+    if(!includeEmpty&&componentGuideFaces.has(options.part)&&isRearGuide(angle))return null;
+    return {...options,yaw:view[5],pitch:view[6]};
+  }
+  function renderComponentDrawSheet(options) {
+    const sheet=$('#component-draw-sheet'),tools=$('#component-sheet-tools');
+    const enabled=componentDrawSheet&&componentDraft?.category==='character';
+    $('#component-studio-dialog').dataset.drawSheet=String(enabled);
+    $('#component-studio-canvas').setAttribute('aria-label',enabled?'Hoja de giros del personaje':'Lienzo de la pieza');
+    tools.hidden=!enabled;sheet.style.display=enabled?'':'none';
+    sheet.replaceChildren();
+    if(!enabled)return;
+    for(const control of ['fruit','part','side','expression']){
+      $('#component-sheet-'+control).value=$('#component-guide-'+control).value;
+    }
+    const face=componentGuideFaces.has(options.part);
+    $('#component-sheet-side-field').hidden=!componentGuideLimbs.has(options.part);
+    $('#component-sheet-expression-field').hidden=!face;
+    const paper=componentSheetNode('rect',{x:0,y:0,width:400,height:360,fill:'var(--sheet-shadow)'});
+    sheet.append(paper);
+    for (const row of [0,1,2,3]){
+      sheet.append(componentSheetNode('path',{d:'M13 '+(44+row*88)+'H387',class:'component-sheet-rule'}));
+    }
+    let drawn=0;
+    for(const [angle,label] of componentGuideViews){
+      const [col,row]=componentSheetPositions[angle],x=14+col*125,y=4+row*88;
+      const config=componentSheetSelection(angle,true);
+      const disabled=face&&isRearGuide(angle),layers=componentSheetArtwork(config);
+      const hasPart=config&&componentHasArt(findGuideLayer(label,config));
+      if(!disabled&&hasPart)drawn++;
+      const tile=componentSheetNode('g',{class:'component-sheet-cell','data-sheet-angle':angle,'data-active':angle===componentSheetActive,'data-disabled':disabled,'aria-label':label,role:'group'});
+      tile.append(componentSheetNode('rect',{x,y,width:122,height:84,rx:2,class:'component-sheet-card'}));
+      const content=componentSheetNode('svg',{x,y,width:122,height:69,viewBox:'0 0 400 360',overflow:'hidden',class:'component-sheet-content'});
+      // Same normalized drawing rectangle in every tile, independent from
+      // viewBox size and outer canvas pan, zoom or rotation.
+      const model=componentSheetNode('g',{'data-sheet-model':''});
+      drawComponentGuide(model,disabled?{...config,part:'body'}:config);
+      for(const layer of layers){
+        const art=componentSheetNode('g',{'data-layer-id':layer.id,transform:componentSheetLayerTransform(layer)});
+        const raster=componentRaster(layer);
+        if(raster){const box=componentRasterBox(raster);art.append(componentSheetNode('image',{href:raster.src,x:box.x,y:box.y,width:box.w,height:box.h}));}
+        const ink=componentSheetNode('g',{'data-component-ink':''});
+        renderComponentLayerInk(ink,layer.strokes);art.append(ink);model.append(art);
+      }
+      model.append(componentSheetNode('g',{'data-sheet-temp':''}));
+      content.append(model);tile.append(content);
+      const pick=componentSheetNode('rect',{x:x+2,y:y+69,width:118,height:14,rx:1,'data-sheet-pick':'',tabindex:0,role:'button','aria-label':'Usar '+label,'aria-pressed':angle===componentSheetActive});
+      const choose=()=>{
+        componentSheetActive=angle;
+        for(const item of sheet.querySelectorAll('[data-sheet-angle]')){
+          const active=item.dataset.sheetAngle===angle;
+          item.dataset.active=String(active);
+          item.querySelector('[data-sheet-pick]').setAttribute('aria-pressed',String(active));
+        }
+        syncComponentSheetSave();
+        renderComponentRotationControl(componentRotationLayer());
+      };
+      pick.addEventListener('click',choose);
+      pick.addEventListener('keydown',event=>{
+        if(event.key==='Enter'||event.key===' '){event.preventDefault();choose();}
+      });
+      tile.append(pick);
+      const caption=componentSheetNode('text',{x:x+6,y:y+80,class:'component-sheet-label'});
+      caption.textContent=componentSheetNames[angle]||label;
+      tile.append(caption);
+      if(hasPart&&!disabled)tile.append(componentSheetNode('circle',{cx:x+115,cy:y+78,r:2,class:'component-sheet-dot','aria-hidden':true}));
+      sheet.append(tile);
+    }
+    $('#component-sheet-status').value=drawn+' de '+(face?7:10)+' vistas dibujadas';
+    renderComponentRotationControl(componentRotationLayer());
+  }
+  function syncComponentSheetSave(){
+    const save=$('#component-studio-save'),insert=$('#component-studio-save-insert');
+    if(componentDrawSheet){
+      save.textContent='Guardar hoja';
+      insert.textContent='Guardar e insertar vista';
+      const label=componentGuideViews.find(([angle])=>angle===componentSheetActive)?.[1];
+      insert.title=label?'Inserta solo esta vista: '+label:'';
+    }else{
+      insert.textContent='Guardar e insertar';
+      insert.removeAttribute('title');
+    }
+  }
+  function setComponentDrawSheet(enabled){
+    if(!componentDraft||componentDraft.category!=='character')return;
+    settleComponentInk();
+    componentDrawSheet=enabled;
+    if(enabled){componentSheetActive='front';componentGuideView='none';}
+    $('#component-drawing-guide').open=false;
+    const reset=$('#component-studio-zoom-reset');reset.click();
+    renderComponentStudio();
+    $('#component-studio-canvas').focus({preventScroll:true});
+  }
+  function setupComponentDrawSheet(){
+    for(const part of ['fruit','part','side','expression']){
+      const control=$('#component-sheet-'+part),source=$('#component-guide-'+part);
+      control.append(...[...source.options].map(option=>new Option(option.text,option.value)));
+      control.onchange=()=>{
+        settleComponentInk();
+        source.value=control.value;
+        source.dispatchEvent(new Event('change'));
+      };
+    }
+    $('#component-sheet-open').onclick=()=>setComponentDrawSheet(true);
+    $('#component-sheet-close').onclick=()=>setComponentDrawSheet(false);
+  }
+  function componentSheetPoint(model,event,layer=null,last=null,confine=false){
+    const inverse=model.getScreenCTM()?.inverse();
+    if(!inverse)return null;
+    const {clientX,clientY}=event;
+    let x=inverse.a*clientX+inverse.c*clientY+inverse.e;
+    let y=inverse.b*clientX+inverse.d*clientY+inverse.f;
+    if(confine){x=Math.max(0,Math.min(400,x));y=Math.max(0,Math.min(360,y));}
+    const point=layer&&typeof componentLayerPoint==='function'?componentLayerPoint(layer,{x,y},true)
+      :{x:x-(Number(layer?.offsetX)||0),y:y-(Number(layer?.offsetY)||0)};
+    return {...point,...inkSample(event,last)};
+  }
+  function componentSheetContact(event,create=false){
+    if(!componentDrawSheet||componentDraft?.category!=='character')return null;
+    for(const tile of $('#component-draw-sheet').children){
+      if(!tile.dataset.sheetAngle||tile.dataset.disabled==='true')continue;
+      const model=tile.querySelector('[data-sheet-model]'),point=componentSheetPoint(model,event);
+      if(!point||point.x<0||point.y<0||point.x>400||point.y>360)continue;
+      const options=componentSheetSelection(tile.dataset.sheetAngle);
+      if(!options)return null;
+      const current=findGuideLayer(options.viewLabel,options);
+      const part=options.part,side=options.partSide,guideAngle={id:options.view,yaw:options.yaw,pitch:options.pitch,expression:componentGuideFaces.has(part)?options.expression:null};
+      const slotKey=componentSlotKey(part,side);
+      const layer=current||(create?{
+        id:id(),name:componentPartName(part,side),partType:part,partLabel:'',side,slotKey,
+        variantName:namedGuideVariant(options.viewLabel,options),visible:!componentDraft.layers.some(entry=>entry.slotKey===slotKey&&entry.visible!==false&&componentHasArt(entry)),
+        offsetX:0,offsetY:0,strokes:[],guideAngle
+      }:null);
+      if(!layer)return null;
+      return {tile,model,layer,fresh:!current,options,guideAngle};
+    }
+    return null;
+  }
+  function commitComponentSheetContact(contact){
+    const {layer,guideAngle,options}=contact;
+    if(contact.fresh){
+      componentDraft.layers=componentDraft.layers.filter(entry=>entry.slotKey!==layer.slotKey||componentHasArt(entry));
+      if(layer.partType==='body')componentDraft.layers.unshift(layer);else componentDraft.layers.push(layer);
+    }
+    layer.guideAngle=guideAngle;
+    componentLayerId=layer.id;
+    componentSheetActive=options.view;
+    componentDraft.guideFruit=options.fruit;componentDraft.guideViewCount=10;
   }
   function drawComponentGuide(overlay,options) {
     const face=componentGuideFaces.has(options.part),back=isRearGuide(options.view);
@@ -2621,14 +2894,78 @@
     const w = asset.width * fit, h = asset.height * fit;
     return { x: (400 - w) / 2, y: (360 - h) / 2, w, h };
   }
+  // Component rotation is independent of the workspace and of a drawn camera angle.
+  const componentLayerRotation = layer => {
+    const value=Number(layer?.rotation);
+    if(!Number.isFinite(value))return 0;
+    const bounded=((value%360)+540)%360-180;
+    return bounded===-180&&value>0?180:bounded;
+  };
+  const componentLayerPivot = layer => ({
+    x:Number.isFinite(layer?.pivotX)?layer.pivotX:200,
+    y:Number.isFinite(layer?.pivotY)?layer.pivotY:180
+  });
+  function componentLayerTransform(layer) {
+    const tx=Number(layer?.offsetX)||0,ty=Number(layer?.offsetY)||0;
+    const angle=componentLayerRotation(layer),p=componentLayerPivot(layer);
+    return `translate(${tx} ${ty})`+(angle?` rotate(${angle} ${p.x} ${p.y})`:'');
+  }
+  function componentLayerPoint(layer,point,inverse=false) {
+    const tx=Number(layer?.offsetX)||0, ty=Number(layer?.offsetY)||0;
+    const angle=componentLayerRotation(layer)*Math.PI/180*(inverse?-1:1);
+    if(!angle)return {x:point.x+(inverse?-tx:tx),y:point.y+(inverse?-ty:ty)};
+    const p=componentLayerPivot(layer), x=point.x-p.x-(inverse?tx:0), y=point.y-p.y-(inverse?ty:0), c=Math.cos(angle),t=Math.sin(angle);
+    return {x:p.x+x*c-y*t+(inverse?0:tx),y:p.y+x*t+y*c+(inverse?0:ty)};
+  }
+  function componentLayerArtPoints(layer) {
+    const points=(layer.strokes||[]).flatMap(stroke=>(stroke.points||[]).filter(point=>Number.isFinite(point?.x)&&Number.isFinite(point?.y)));
+    const asset=componentRaster(layer);
+    if(asset){
+      const b=componentRasterBox(asset);
+      points.push({x:b.x,y:b.y},{x:b.x+b.w,y:b.y},{x:b.x,y:b.y+b.h},{x:b.x+b.w,y:b.y+b.h});
+    }
+    return points;
+  }
+  function componentRotationLayer() {
+    if(componentDrawSheet){
+      const picked=componentSheetSelection(componentSheetActive);
+      return picked?findGuideLayer(picked.viewLabel,picked):null;
+    }
+    return componentDraft?.layers.find(item=>item.id===componentLayerId);
+  }
+  function setComponentLayerRotation(value) {
+    const layer=componentRotationLayer();
+    if(!layer||!componentHasArt(layer)||!Number.isFinite(value))return;
+    const angle=componentLayerRotation({rotation:value});
+    if(componentLayerRotation(layer)===angle){renderComponentRotationControl(layer);return;}
+    settleComponentInk();
+    recordComponentHistory();
+    if(!Number.isFinite(layer.pivotX)||!Number.isFinite(layer.pivotY)){
+      const points=componentLayerArtPoints(layer);
+      if(points.length){
+        let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
+        for(const {x,y} of points){minX=Math.min(minX,x);minY=Math.min(minY,y);maxX=Math.max(maxX,x);maxY=Math.max(maxY,y);}
+        layer.pivotX=(minX+maxX)/2;layer.pivotY=(minY+maxY)/2;
+      }
+    }
+    layer.rotation=angle;
+    renderComponentStudio();
+  }
+  function renderComponentRotationControl(layer) {
+    const control=$('#component-layer-angle'),angle=componentLayerRotation(layer);
+    control.value=angle;
+    control.disabled=!componentHasArt(layer);
+    $$('[data-layer-turn]').forEach(button=>button.disabled=control.disabled||(button.dataset.layerTurn==='reset'&&!angle));
+  }
   const safeComponentColor = color => /^#[0-9a-f]{6}$/i.test(color) ? color : '#302d2a';
   function componentThumbnail(component,viewBox='0 0 400 360') {
     const paths=[];
     const raster = (component.layers || []).filter(layer => layer.visible !== false).map(componentRaster).find(Boolean);
     if (raster) return raster.src;
-    for(const layer of component.layers||[]) if(layer.visible!==false) for(const stroke of layer.strokes||[]) {
-      const points=stroke.points||[]; if(!points.length)continue;
-      paths.push(inkPathMarkup(paintInk(stroke,-Number(layer.offsetX||0),-Number(layer.offsetY||0),safeComponentColor(stroke.fillColor||stroke.color),'component')));
+    for(const layer of component.layers||[]) if(layer.visible!==false) {
+      const ink=(layer.strokes||[]).filter(stroke=>stroke.points?.length).map(stroke=>
+        inkPathMarkup(paintInk(stroke,0,0,safeComponentColor(stroke.fillColor||stroke.color),'component'))).join('');
+      if(ink)paths.push(`<g transform="${componentLayerTransform(layer)}">${ink}</g>`);
     }
     return `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}">${paths.join('')}</svg>`)}`;
   }
@@ -2648,7 +2985,7 @@
   function loadComponentStudio(templateId,characterTarget) {
     const existing=state.customComponents.find(component=>component.id===templateId);
     componentDraft=existing?JSON.parse(JSON.stringify(existing)):{id:id(),name:'',category:'character',characterTarget,width:400,height:360,layers:[{id:id(),name:'Cuerpo / silueta',partType:'body',side:'center',slotKey:'body:center',variantName:'Principal',visible:true,offsetX:0,offsetY:0,strokes:[]}],createdAt:Date.now()};
-    componentDraft.layers.forEach(normalizeComponentLayer);componentLayerId=componentDraft.layers.find(layer=>layer.visible!==false&&componentHasArt(layer))?.id||componentDraft.layers[0]?.id||null;componentStroke=null;componentUndo=[];componentRedo=[];componentPointers.clear();componentGesture=null;componentTapCandidate=null;componentView={scale:1,x:0,y:0};componentFocusMode=false;
+    componentDraft.layers.forEach(normalizeComponentLayer);componentLayerId=componentDraft.layers.find(layer=>layer.visible!==false&&componentHasArt(layer))?.id||componentDraft.layers[0]?.id||null;componentStroke=null;componentUndo=[];componentRedo=[];componentPointers.clear();componentGesture=null;componentTapCandidate=null;componentView={scale:1,x:0,y:0,angle:0};componentFocusMode=false;
     $('#component-studio-dialog').classList.remove('focus-drawing');$('#component-studio-focus').setAttribute('aria-pressed','false');$('#component-studio-focus').textContent='Solo lienzo';
     clearComponentInkPreview();
     $('#component-studio-name').value=componentDraft.name||'';$('#component-studio-category').value=componentDraft.category||'character';
@@ -2658,6 +2995,7 @@
     status.textContent = 'Las piezas se guardan en privado con el proyecto.';
     status.classList.remove('is-error');
     componentLibraryRecords=null;
+    componentDrawSheet=false;componentSheetActive='front';
     componentGuideView='none';$('#component-guide-fruit').value=Object.hasOwn(componentFruitGuides,componentDraft.guideFruit)?componentDraft.guideFruit:fruitForCharacter(componentDraft.characterTarget);$('#component-guide-count').value=[6,8,10].includes(componentDraft.guideViewCount)?String(componentDraft.guideViewCount):'6';$('#component-guide-part').value='body';$('#component-guide-side').value='center';$('#component-guide-expression').value='neutral';
     componentShowPanel('layers');
     $('#component-studio-new-part').open=false;
@@ -2682,6 +3020,7 @@
     $('#component-studio-character-context').textContent=key&&key!=='new' ? componentCharacterLabel(key)+' / ' : '';
     const activePainted=componentDraft.layers.filter(layer=>layer.visible!==false&&componentHasArt(layer));
     $('#component-studio-save').textContent=new Set(activePainted.map(layer=>layer.slotKey)).size>1?'Guardar pose':'Guardar pieza';
+    syncComponentSheetSave();
   }
   function studioLibrarySources() {
     const projects=new Map([[state.projectId,state]]);
@@ -2740,7 +3079,8 @@
       for (const stroke of layer.strokes) {
         margin=Math.max(margin,Math.min(80,(Number(stroke.strokeWidth)||0)*2));
         for (const point of stroke.points||[]) {
-          const x=point?.x+layer.offsetX,y=point?.y+layer.offsetY;
+          if(!point)continue;
+          const {x,y}=componentLayerPoint(layer,point);
           if (!Number.isFinite(x)||!Number.isFinite(y)) continue;
           left=Math.min(left,x); top=Math.min(top,y); right=Math.max(right,x); bottom=Math.max(bottom,y);
         }
@@ -2852,7 +3192,7 @@
     });
     const stack=$('#component-studio-layer-stack');stack.innerHTML='';
     componentDraft.layers.forEach(layer=>{
-      const group=document.createElementNS('http://www.w3.org/2000/svg','g');group.dataset.layerId=layer.id;group.setAttribute('transform',`translate(${Number(layer.offsetX)||0} ${Number(layer.offsetY)||0})`);group.style.display=layer.visible===false?'none':'';
+      const group=document.createElementNS('http://www.w3.org/2000/svg','g');group.dataset.layerId=layer.id;group.setAttribute('transform',componentLayerTransform(layer));group.style.display=layer.visible===false?'none':'';
       const asset=componentRaster(layer);
       if (asset) {
         const sprite=document.createElementNS('http://www.w3.org/2000/svg','image');
@@ -2866,13 +3206,14 @@
     });
     const active=componentDraft.layers.find(layer=>layer.id===componentLayerId)||componentDraft.layers[0];
     const activeAsset=componentRaster(active);
+    renderComponentRotationControl(componentRotationLayer());
     if(activeAsset && active.visible!==false) showComponentPartHandle(stack,active,activeAsset);
     $('#component-studio-context').textContent = active ? active.name + ' · ' + active.variantName : 'Sin capa activa';
     updateComponentSummary();
     if(active){const options=componentPartOptions[componentDraft.category]||componentPartOptions.character;if(options.some(([value])=>value===active.partType))$('#component-studio-part-type').value=active.partType;$('#component-studio-part-side').value=active.side;$('#component-studio-variant').value=active.variantName==='Principal'?'':active.variantName;$('#component-studio-custom-part').value=active.partLabel||'';}
     updateComponentCategoryUI();
     $('#component-studio-custom-part-field').hidden=$('#component-studio-part-type').value!=='custom';
-    $('#component-studio-view').setAttribute('transform',`translate(${componentView.x} ${componentView.y}) scale(${componentView.scale})`);$('#component-studio-zoom-value').value=`${Math.round(componentView.scale*100)}%`;
+    applyComponentView();
     refreshInkControls();
   }
   function renderComponentLayerInk(art,strokes) {
@@ -2886,16 +3227,16 @@
     handle.setAttribute('class','component-cutout-handle');
     handle.setAttribute('aria-hidden','true'); // The same action is available via the move buttons and arrows.
     const position=()=>{
-      const offset=`translate(${layer.offsetX} ${layer.offsetY})`;
-      sprite.setAttribute('transform',offset);
-      handle.setAttribute('transform',`translate(${b.x+b.w+layer.offsetX} ${b.y+layer.offsetY})`);
+      sprite.setAttribute('transform',componentLayerTransform(layer));
+      const point=componentLayerPoint(layer,{x:b.x+b.w,y:b.y});
+      handle.setAttribute('transform',`translate(${point.x} ${point.y})`);
     };
     handle.innerHTML='<circle r="16" fill="var(--surface,#fff)" stroke="var(--ink,#302d2a)" stroke-width="1.5"/><path d="M0-8v16m-8-8H8M-3-5 0-8l3 3m-6 10 3 3 3-3M-5-3-8 0l3 3m10-6 3 3-3 3" fill="none" stroke="var(--ink,#302d2a)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>';
     position();stack.append(handle);
     let drag=null;
     handle.addEventListener('pointerdown',event=>{
       if(drag || event.button!==0 || componentStroke || componentPointers.size) return;
-      const point=componentRawPoint(event);
+      const point=componentArtPoint(event);
       drag={id:event.pointerId,point,x:layer.offsetX,y:layer.offsetY,before:snapshotComponent()};
       event.preventDefault();event.stopPropagation();
       try{handle.setPointerCapture(event.pointerId);}catch{}
@@ -2903,9 +3244,9 @@
     handle.addEventListener('pointermove',event=>{
       if(drag?.id!==event.pointerId)return;
       event.preventDefault();event.stopPropagation();
-      const point=componentRawPoint(event), clamp=value=>Math.max(-400,Math.min(400,value));
-      layer.offsetX=clamp(drag.x+(point.x-drag.point.x)/componentView.scale);
-      layer.offsetY=clamp(drag.y+(point.y-drag.point.y)/componentView.scale);
+      const point=componentArtPoint(event), clamp=value=>Math.max(-400,Math.min(400,value));
+      layer.offsetX=clamp(drag.x+point.x-drag.point.x);
+      layer.offsetY=clamp(drag.y+point.y-drag.point.y);
       position();
     });
     for(const type of ['pointerup','pointercancel','lostpointercapture'])handle.addEventListener(type,event=>{
@@ -2920,23 +3261,48 @@
     });
   }
   function componentInkTransform(svg,layer) {
-    const inverse=svg.getScreenCTM()?.inverse();
-    const {x,y,scale}=componentView,offX=layer?.offsetX||0,offY=layer?.offsetY||0;
+    const inverse=$('#component-studio-view').getScreenCTM()?.inverse()||svg.getScreenCTM()?.inverse();
     return (event,last)=>{
       const {clientX,clientY}=event;
       const localX=inverse ? inverse.a*clientX+inverse.c*clientY+inverse.e : clientX;
       const localY=inverse ? inverse.b*clientX+inverse.d*clientY+inverse.f : clientY;
-      return {x:(localX-x)/scale-offX,y:(localY-y)/scale-offY,...inkSample(event,last)};
+      return {...componentLayerPoint(layer,{x:localX,y:localY},true),...inkSample(event,last)};
     };
   }
-  function componentRawPoint(event) { const svg=$('#component-studio-canvas'),point=svg.createSVGPoint();point.x=event.clientX;point.y=event.clientY;const screen=point.matrixTransform(svg.getScreenCTM().inverse());return {x:screen.x,y:screen.y}; }
-  function applyComponentView(){ $('#component-studio-view').setAttribute('transform',`translate(${componentView.x} ${componentView.y}) scale(${componentView.scale})`);$('#component-studio-zoom-value').value=`${Math.round(componentView.scale*100)}%`; }
-  function setComponentZoom(scale,center={x:200,y:180}){const next=Math.max(.5,Math.min(4,scale)),anchor={x:(center.x-componentView.x)/componentView.scale,y:(center.y-componentView.y)/componentView.scale};componentView={scale:next,x:center.x-anchor.x*next,y:center.y-anchor.y*next};applyComponentView();}
+  function componentScreenPoint(event,target) {
+    const inverse=target.getScreenCTM()?.inverse();
+    const point=new DOMPoint(event.clientX,event.clientY);
+    return inverse?point.matrixTransform(inverse):point;
+  }
+  const componentRawPoint=event=>componentScreenPoint(event,$('#component-studio-canvas'));
+  const componentArtPoint=event=>componentScreenPoint(event,$('#component-studio-view'));
+  function componentViewAnchor(center,view=componentView) {
+    return rotateViewPoint((center.x-view.x)/view.scale,(center.y-view.y)/view.scale,-view.angle);
+  }
+  function transformComponentView(anchor,center,scale,angle) {
+    const shift=rotateViewPoint(anchor.x*scale,anchor.y*scale,angle);
+    componentView={scale,angle,x:center.x-shift.x,y:center.y-shift.y};
+    applyComponentView();
+  }
+  function applyComponentView(){
+    const {x,y,angle,scale}=componentView;
+    $('#component-studio-view').setAttribute('transform',`translate(${x} ${y})${angle?` rotate(${angle})`:""} scale(${scale})`);
+    $('#component-studio-zoom-value').value=`${Math.round(scale*100)}%`;
+    $('#component-studio-view-angle').value=`${Math.round(angle)}°`;
+  }
+  function setComponentZoom(scale,center={x:200,y:180}) {
+    transformComponentView(componentViewAnchor(center),center,Math.max(.5,Math.min(4,scale)),componentView.angle);
+  }
+  function rotateComponentView(delta){
+    settleComponentInk();
+    const center={x:200,y:180};
+    transformComponentView(componentViewAnchor(center),center,componentView.scale,wrapAngle(componentView.angle+delta));
+  }
   function componentShowFeedback(message){const feedback=$('#component-studio-gesture-feedback');feedback.textContent=message;feedback.classList.remove('show');void feedback.offsetWidth;feedback.classList.add('show');clearTimeout(componentFeedbackTimer);componentFeedbackTimer=setTimeout(()=>feedback.classList.remove('show'),1200);}
   function snapshotComponent() {
     return {layers:componentClone(componentDraft.layers),selected:componentLayerId,
       category:componentDraft.category,characterTarget:componentDraft.characterTarget,
-      guideFruit:componentDraft.guideFruit,guideViewCount:componentDraft.guideViewCount,inkStyle:componentDraft.inkStyle};
+      guideFruit:componentDraft.guideFruit,guideViewCount:componentDraft.guideViewCount,inkStyle:componentDraft.inkStyle,sheetAngle:componentSheetActive};
   }
   function recordComponentHistory(previous=snapshotComponent()) {
     componentUndo.push(previous);
@@ -2948,7 +3314,7 @@
     const source=redo?componentRedo:componentUndo,target=redo?componentUndo:componentRedo,previous=source.pop();
     if(!previous)return;
     target.push(snapshotComponent());
-    componentDraft.layers=previous.layers;componentLayerId=previous.selected;
+    componentDraft.layers=previous.layers;componentLayerId=previous.selected;componentSheetActive=previous.sheetAngle||'front';
     componentDraft.category=previous.category;componentDraft.characterTarget=previous.characterTarget;
     componentDraft.guideFruit=previous.guideFruit;componentDraft.guideViewCount=previous.guideViewCount;componentDraft.inkStyle=previous.inkStyle;
     $('#component-studio-category').value=previous.category;$('#component-studio-ink-style').value=componentInkStyle();
@@ -2959,17 +3325,22 @@
   function clearComponentInkPreview(){
     if(componentInkFrame){cancelAnimationFrame(componentInkFrame);componentInkFrame=0;}
     $('#component-studio-temp').replaceChildren();
+    $$('#component-draw-sheet [data-sheet-temp]').forEach(group=>group.replaceChildren());
   }
   function scheduleComponentInkPreview(){
     if(!componentInkFrame)componentInkFrame=requestAnimationFrame(renderComponentInkPreview);
   }
   function componentBeginStroke(event){
-    const layer=componentDraft?.layers.find(item=>item.id===componentLayerId);
-    if(brushMode==='bucket'||componentStroke||!layer||layer.visible===false||!canStartInk(event))return;
+    if(brushMode==='bucket'||componentStroke||!canStartInk(event))return;
+    const sheet=componentDrawSheet?componentSheetContact(event,brushMode!=='eraser'):null;
+    const layer=sheet?.layer||componentDraft?.layers.find(item=>item.id===componentLayerId);
+    if(!layer||(componentDrawSheet?!sheet:layer.visible===false))return;
     event.preventDefault();event.stopPropagation();
-    const canvas=event.currentTarget,toPoint=componentInkTransform(canvas,layer);
+    const canvas=event.currentTarget;
+    const initial=sheet?componentSheetPoint(sheet.model,event,layer):componentInkTransform(canvas,layer)(event);
+    if(!initial)return;
     canvas.focus({preventScroll:true});
-    componentStroke={...inkPointerSession(event,canvas),layerId:componentLayerId,points:[toPoint(event)],color:selectedColor,width:tipSizes[brushMode],brush:brushMode,eraserMode};
+    componentStroke={...inkPointerSession(event,canvas),sheet,layerId:layer.id,points:[initial],color:selectedColor,width:tipSizes[brushMode],brush:brushMode,eraserMode};
     if (componentStroke.brush==='eraser') {
       componentStroke.originalInk=componentStroke.workingInk=layer.strokes;
       if(event.pointerType==='touch')componentStroke.tapOrigin={x:event.clientX,y:event.clientY};
@@ -2981,8 +3352,8 @@
   function componentMoveStroke(event){
     const stroke=componentStroke;
     if(!belongsToInk(stroke,event))return;
-    const layer=componentDraft?.layers.find(item=>item.id===stroke.layerId);
-    const toPoint=componentInkTransform(stroke.canvas,layer);
+    const layer=stroke.sheet?.layer||componentDraft?.layers.find(item=>item.id===stroke.layerId);
+    const toPoint=stroke.sheet?(sample,last)=>componentSheetPoint(stroke.sheet.model,sample,layer,last,true):componentInkTransform(stroke.canvas,layer);
     const samples=inkSamples(event,stroke);
     if(stroke.tapOrigin){
       const origin=stroke.tapOrigin;
@@ -2993,7 +3364,7 @@
       if(!belongsToInk(stroke,sample))continue;
       stroke.lastTime=sample.timeStamp;
       const last=stroke.points.at(-1),point=toPoint(sample,last);
-      if(Math.hypot(point.x-last.x,point.y-last.y)>.25){
+      if(point&&Math.hypot(point.x-last.x,point.y-last.y)>.25){
         stroke.points.push(point);
         if(stroke.brush==='eraser')eraseComponentAtPoint(stroke,point);
       }
@@ -3015,11 +3386,13 @@
     componentInkFrame=0;
     const stroke=componentStroke;
     if(!stroke||!componentDraft)return;
-    const group=$('#component-studio-temp'),layer=componentDraft.layers.find(item=>item.id===stroke.layerId);
-    group.setAttribute('transform',`translate(${layer?.offsetX||0} ${layer?.offsetY||0})`);
+    const group=stroke.sheet?.model.querySelector('[data-sheet-temp]')||$('#component-studio-temp');
+    const layer=stroke.sheet?.layer||componentDraft.layers.find(item=>item.id===stroke.layerId);
+    group.setAttribute('transform',componentSheetLayerTransform(layer));
     if(stroke.brush==='eraser'){
       if(stroke.inkDirty){
-        const art=$('#component-studio-layer-stack [data-layer-id="'+CSS.escape(stroke.layerId)+'"] [data-component-ink]');
+        const stack=stroke.sheet?.model||$('#component-studio-layer-stack');
+        const art=stack.querySelector('[data-layer-id="'+CSS.escape(stroke.layerId)+'"] [data-component-ink]');
         if(art&&layer?.strokes===stroke.originalInk)renderComponentLayerInk(art,stroke.workingInk);
         stroke.inkDirty=false;
       }
@@ -3044,7 +3417,7 @@
     if(!componentStroke||!componentDraft)return;
     const stroke=componentStroke;componentStroke=null;
     if(release)captureInkPointer(stroke,true);
-    const layer=componentDraft.layers.find(entry=>entry.id===stroke.layerId);
+    const layer=stroke.sheet?.layer||componentDraft.layers.find(entry=>entry.id===stroke.layerId);
     if(layer){
       let next=layer.strokes;
       if(stroke.brush==='eraser'){
@@ -3053,21 +3426,25 @@
         const closed=componentContour(stroke);
         next=[...next,{...freshInk(stroke.brush,stroke.color,stroke.width,stroke.points,closed),fillColor:stroke.color}];
       }
-      if(next!==layer.strokes){recordComponentHistory();layer.strokes=next;}
+      if(next!==layer.strokes){
+        recordComponentHistory();
+        if(stroke.sheet)commitComponentSheetContact(stroke.sheet);
+        layer.strokes=next;
+      }
     }
     clearComponentInkPreview();renderComponentStudio();
   }
   function insertCustomComponent(component, center=null) {
     if (!component) return;
     const layers=(component.layers||[]).filter(layer=>layer.visible!==false&&componentHasArt(layer));if(!layers.length){toast('Esta plantilla todavía no tiene piezas visibles.');return;}
-    const points=layers.flatMap(layer=>{
-      const offsetX=Number(layer.offsetX)||0,offsetY=Number(layer.offsetY)||0;
-      const samples=(layer.strokes||[]).flatMap(stroke=>(stroke.points||[]).map(point=>({x:point.x+offsetX,y:point.y+offsetY})));
-      const asset=componentRaster(layer);
-      if(asset){const b=componentRasterBox(asset);samples.push({x:b.x+offsetX,y:b.y+offsetY},{x:b.x+b.w+offsetX,y:b.y+b.h+offsetY});}
-      return samples;
-    });
-    const minX=Math.min(...points.map(point=>point.x)),maxX=Math.max(...points.map(point=>point.x)),minY=Math.min(...points.map(point=>point.y)),maxY=Math.max(...points.map(point=>point.y));
+    let minX=Infinity,maxX=-Infinity,minY=Infinity,maxY=-Infinity;
+    for(const layer of layers){
+      for(const point of componentLayerArtPoints(layer)){
+        const {x,y}=componentLayerPoint(layer,point);
+        minX=Math.min(minX,x);maxX=Math.max(maxX,x);minY=Math.min(minY,y);maxY=Math.max(maxY,y);
+      }
+    }
+    if(!Number.isFinite(minX)||!Number.isFinite(minY))return;
     const sourceW=Math.max(1,maxX-minX),sourceH=Math.max(1,maxY-minY),scale=Math.min(190/sourceW,190/sourceH,1);
     const width=sourceW*scale,height=sourceH*scale;
     const origin=Number.isFinite(center?.x)&&Number.isFinite(center?.y) ? {
@@ -3077,19 +3454,22 @@
     snapshot();
     let inserted=0;
     for(const layer of layers){
+      const view=componentGuideViews.find(([key])=>key===layer.guideAngle?.id);
+      const guideAngle=view?{id:view[0],yaw:view[5],pitch:view[6],
+        expression:['neutral','happy','surprise','angry','sad'].includes(layer.guideAngle.expression)?layer.guideAngle.expression:null}:undefined;
       const asset=componentRaster(layer);
       if(asset){
-        const b=componentRasterBox(asset);
+        const b=componentRasterBox(asset),mid=componentLayerPoint(layer,{x:b.x+b.w/2,y:b.y+b.h/2});
         currentPanel().items.push({id:id(),type:'image',name:`${component.name} · ${layer.name}`,resourceId:asset.id,category:'character',
-          characterTarget:component.characterTarget||null,templateLayer:layer.name,templateVariant:layer.variantName,componentPartKey:layer.partType,partKey:layer.partType,
-          src:asset.src,x:origin.x+(b.x+(Number(layer.offsetX)||0)-minX)*scale,y:origin.y+(b.y+(Number(layer.offsetY)||0)-minY)*scale,
-          w:b.w*scale,h:b.h*scale,rotation:0,locked:false,assetSource:sourceFromArchive(asset)});
+          characterTarget:component.characterTarget||null,templateLayer:layer.name,templateVariant:layer.variantName,guideAngle,componentPartKey:layer.partType,partKey:layer.partType,
+          src:asset.src,x:origin.x+(mid.x-b.w/2-minX)*scale,y:origin.y+(mid.y-b.h/2-minY)*scale,
+          w:b.w*scale,h:b.h*scale,rotation:componentLayerRotation(layer),locked:false,assetSource:sourceFromArchive(asset)});
         inserted++;
       }
       if(!layer.strokes?.length)continue;
       inserted++;
-      const strokes=layer.strokes.map(stroke=>({...stroke,points:stroke.points.map(point=>({...point,x:origin.x+(point.x+Number(layer.offsetX||0)-minX)*scale,y:origin.y+(point.y+Number(layer.offsetY||0)-minY)*scale})),strokeWidth:(Number(stroke.strokeWidth)||5)*scale}));
-      const item={id:id(),type:'drawing',name:`${component.name} · ${layer.name}`,resourceId:component.id,category:component.category,templateLayer:layer.name,templateVariant:layer.variantName,characterTarget:component.characterTarget||null,x:origin.x,y:origin.y,w:width,h:height,path:'',strokes,color:strokes[0].color,strokeWidth:strokes[0].strokeWidth,fillEnabled:strokes.some(stroke=>stroke.closed),fillColor:strokes.find(stroke=>stroke.closed)?.fillColor||'#F87209',locked:false,rotation:0};updateDrawingBounds(item);currentPanel().items.push(item);
+      const strokes=layer.strokes.map(stroke=>({...stroke,points:stroke.points.map(point=>{const {x,y}=componentLayerPoint(layer,point);return {...point,x:origin.x+(x-minX)*scale,y:origin.y+(y-minY)*scale};}),strokeWidth:(Number(stroke.strokeWidth)||5)*scale}));
+      const item={id:id(),type:'drawing',name:`${component.name} · ${layer.name}`,resourceId:component.id,category:component.category,templateLayer:layer.name,templateVariant:layer.variantName,guideAngle,componentPartKey:layer.partType,characterTarget:component.characterTarget||null,x:origin.x,y:origin.y,w:width,h:height,path:'',strokes,color:strokes[0].color,strokeWidth:strokes[0].strokeWidth,fillEnabled:strokes.some(stroke=>stroke.closed),fillColor:strokes.find(stroke=>stroke.closed)?.fillColor||'#F87209',locked:false,rotation:0};updateDrawingBounds(item);currentPanel().items.push(item);
     }
     state.selected=currentPanel().items.at(-1)?.id||null;commit();toast(`“${component.name}” se insertó en ${inserted} capas editables.`);
   }
@@ -3098,7 +3478,9 @@
     settleComponentInk();
     const status=$('#component-studio-status'),buttons=[$('#component-studio-save'),$('#component-studio-save-insert')];
     if(!componentDraft.layers.some(componentHasArt)){status.textContent='Dibuja al menos un trazo antes de guardar.';status.classList.add('is-error');componentShowFeedback('Todavía no hay trazos para guardar');return false;}
-    if(insert&&!componentDraft.layers.some(layer=>layer.visible!==false&&componentHasArt(layer))){status.textContent='Activa una variante que tenga arte para poder insertarla.';status.classList.add('is-error');componentShowFeedback('No hay partes activas que insertar');return false;}
+    const sheetSelection=componentDrawSheet?componentSheetSelection(componentSheetActive,true):null;
+    const sheetInsert=sheetSelection?componentSheetArtwork(sheetSelection).map(layer=>({...layer,visible:true})):null;
+    if(insert&&!(sheetInsert??componentDraft.layers).some(layer=>layer.visible!==false&&componentHasArt(layer))){status.textContent='Activa una variante que tenga arte para poder insertarla.';status.classList.add('is-error');componentShowFeedback('No hay partes activas que insertar');return false;}
     const active=componentDraft.layers.find(layer=>layer.id===componentLayerId),part=active?.name||'Pieza',target=$('#component-studio-character').value;
     let name=$('#component-studio-name').value.trim();
     if(!name){const person=target.startsWith('asset:')?target.slice(6):target==='shared'?'Pieza común':target.startsWith('template:')?state.customComponents.find(entry=>entry.id===target.slice(9))?.name:'Personaje nuevo';name=`${person} · ${part}`;$('#component-studio-name').value=name;}
@@ -3122,7 +3504,7 @@
       componentLibraryRecords=null;
       if (!$('#component-studio-library').hidden) updateComponentLibrary();
       status.textContent=$('#component-studio-save').textContent==='Guardar pose'?'Pose guardada en este proyecto.':'Pieza guardada en este proyecto.';
-      if(insert){$('#component-studio-dialog').close();insertCustomComponent(saved);toast(`“${name}” se guardó y se insertó en el lienzo.`);}
+      if(insert){$('#component-studio-dialog').close();insertCustomComponent(sheetInsert?{...saved,layers:sheetInsert}:saved);toast(`“${name}” se guardó y se insertó en el lienzo.`);}
       else{toast(`“${name}” se guardó en la biblioteca de este proyecto.`);componentShowFeedback('Pieza guardada');}
       return true;
     }catch(error){status.textContent=`No se pudo guardar: ${error?.message||'ocurrió un error inesperado'}`;status.classList.add('is-error');componentShowFeedback('Error al guardar');return false;}
@@ -3204,10 +3586,10 @@
     $('#component-studio-library-tab').onclick=()=>componentShowPanel('library');
     $('#component-library-character').onchange=()=>{$('#component-library-part').value='all';updateComponentLibrary();};
     $('#component-library-part').onchange=updateComponentLibrary;
-    $('#component-studio-category').onchange=()=>{recordComponentHistory();componentDraft.category=$('#component-studio-category').value;updateComponentCategoryUI();$('#component-studio-variant').value='';renderComponentStudio();};
+    $('#component-studio-category').onchange=()=>{recordComponentHistory();componentDraft.category=$('#component-studio-category').value;if(componentDraft.category!=='character')componentDrawSheet=false;updateComponentCategoryUI();$('#component-studio-variant').value='';renderComponentStudio();};
     $('#component-studio-character').onchange=()=>{recordComponentHistory();componentDraft.characterTarget=$('#component-studio-character').value;$('#component-guide-fruit').value=fruitForCharacter(componentDraft.characterTarget);renderComponentStudio();};
     $('#component-studio-show-reference').onchange=syncComponentCharacterReference;
-    setupComponentGuideSheet();
+    setupComponentGuideSheet();setupComponentDrawSheet();
     for(const control of ['fruit','part','side','expression','count']) $('#component-guide-'+control).onchange=()=>{
       const next=componentGuideOptions(),selected=componentGuideViews.find(([view])=>view===next.view);
       if((selected&&selected[2]>next.count)||(isRearGuide(next.view)&&componentGuideFaces.has(next.part)))componentGuideView='none';
@@ -3277,7 +3659,9 @@
     };
     $('#component-studio-save').onclick=()=>saveComponentStudio(false);$('#component-studio-save-insert').onclick=()=>saveComponentStudio(true);
     $('#component-studio-undo-stroke').onclick=()=>componentUndoAction(false,false);$('#component-studio-redo-stroke').onclick=()=>componentUndoAction(true,false);
-    $('#component-studio-zoom-in').onclick=()=>setComponentZoom(componentView.scale*1.25);$('#component-studio-zoom-out').onclick=()=>setComponentZoom(componentView.scale/1.25);$('#component-studio-zoom-reset').onclick=()=>{componentView={scale:1,x:0,y:0};applyComponentView();};
+    $('#component-studio-view-left').onclick=()=>rotateComponentView(-15);
+    $('#component-studio-view-right').onclick=()=>rotateComponentView(15);
+    $('#component-studio-zoom-in').onclick=()=>setComponentZoom(componentView.scale*1.25);$('#component-studio-zoom-out').onclick=()=>setComponentZoom(componentView.scale/1.25);$('#component-studio-zoom-reset').onclick=()=>{componentView={scale:1,x:0,y:0,angle:0};applyComponentView();};
     $('#component-studio-ink-style').onchange=event=>{
       if(!componentDraft||!componentInkStyles.has(event.target.value))return;
       settleComponentInk();recordComponentHistory();componentDraft.inkStyle=event.target.value;
@@ -3300,7 +3684,7 @@
       for(const pointerId of fingers)captureInkPointer({canvas,pointerId},true);
     };
     canvas.addEventListener('pointerdown',event=>{
-      if(!componentDraft)return;
+      if(!componentDraft||event.target.closest?.('[data-sheet-pick]'))return;
       if(event.pointerType!=='touch'){
         if(event.pointerType==='pen'){
           if(componentStroke&&event.timeStamp<=componentStroke.lastTime)return;
@@ -3313,14 +3697,22 @@
       event.preventDefault();event.stopPropagation();const point=componentRawPoint(event);componentPointers.set(event.pointerId,{point,start:{x:event.clientX,y:event.clientY}});
       if(!componentTapCandidate)componentTapCandidate={count:1,time:performance.now(),moved:false};else componentTapCandidate.count=componentPointers.size;
       try{canvas.setPointerCapture(event.pointerId);}catch{}
-      if(componentPointers.size>=2){abandonComponentTap();componentTapCandidate.count=componentPointers.size;const entries=[...componentPointers.entries()].slice(0,2),a=entries[0][1].point,b=entries[1][1].point,center={x:(a.x+b.x)/2,y:(a.y+b.y)/2};componentGesture={mode:'pinch',ids:entries.map(([id])=>id),startDistance:Math.max(1,Math.hypot(a.x-b.x,a.y-b.y)),startCenter:center,startView:{...componentView},anchor:{x:(center.x-componentView.x)/componentView.scale,y:(center.y-componentView.y)/componentView.scale}};return;}
+      if(componentPointers.size>=2){abandonComponentTap();componentTapCandidate.count=componentPointers.size;const entries=[...componentPointers.entries()].slice(0,2),a=entries[0][1].point,b=entries[1][1].point,center={x:(a.x+b.x)/2,y:(a.y+b.y)/2};componentGesture={mode:'pinch',ids:entries.map(([id])=>id),startDistance:Math.max(1,Math.hypot(a.x-b.x,a.y-b.y)),startAngle:degrees(Math.atan2(b.y-a.y,b.x-a.x)),startView:{...componentView},anchor:componentViewAnchor(center)};return;}
       if(drawWithFinger)componentBeginStroke(event);else componentGesture={mode:'pan',pointerId:event.pointerId,start:point,startView:{...componentView}};
     });
     const movePointer=event=>{
       if(!componentDraft)return;
       if(event.pointerType==='touch'&&componentPointers.has(event.pointerId)){event.preventDefault();const entry=componentPointers.get(event.pointerId);entry.point=componentRawPoint(event);if(Math.hypot(event.clientX-entry.start.x,event.clientY-entry.start.y)>8&&componentTapCandidate)componentTapCandidate.moved=true;
-        if(componentGesture?.mode==='pan'&&componentGesture.pointerId===event.pointerId){componentView={...componentGesture.startView,x:componentGesture.startView.x+entry.point.x-componentGesture.start.x,y:componentGesture.startView.y+entry.point.y-componentGesture.start.y};applyComponentView();}
-        else if(componentGesture?.mode==='pinch'){const a=componentPointers.get(componentGesture.ids[0])?.point,b=componentPointers.get(componentGesture.ids[1])?.point;if(a&&b){const center={x:(a.x+b.x)/2,y:(a.y+b.y)/2},scale=Math.max(.5,Math.min(4,componentGesture.startView.scale*Math.hypot(a.x-b.x,a.y-b.y)/componentGesture.startDistance));componentView={scale,x:center.x-componentGesture.anchor.x*scale,y:center.y-componentGesture.anchor.y*scale};applyComponentView();}}
+        if(componentGesture?.mode==='pan'&&componentTapCandidate?.moved&&componentGesture.pointerId===event.pointerId){componentView={...componentGesture.startView,x:componentGesture.startView.x+entry.point.x-componentGesture.start.x,y:componentGesture.startView.y+entry.point.y-componentGesture.start.y};applyComponentView();}
+        else if(componentGesture?.mode==='pinch'&&componentTapCandidate?.moved&&componentPointers.size===2){
+          const a=componentPointers.get(componentGesture.ids[0])?.point,b=componentPointers.get(componentGesture.ids[1])?.point;
+          if(a&&b){
+            const center={x:(a.x+b.x)/2,y:(a.y+b.y)/2};
+            const scale=Math.max(.5,Math.min(4,componentGesture.startView.scale*Math.hypot(a.x-b.x,a.y-b.y)/componentGesture.startDistance));
+            const angle=wrapAngle(componentGesture.startView.angle+degrees(Math.atan2(b.y-a.y,b.x-a.x))-componentGesture.startAngle);
+            transformComponentView(componentGesture.anchor,center,scale,angle);
+          }
+        }
         else if(componentStroke?.pointerId===event.pointerId)componentMoveStroke(event);
         return;}
       componentMoveStroke(event);
@@ -3347,7 +3739,19 @@
     window.addEventListener('pointerup',event=>{if(outside(event)&&tracked(event))finishPointer(event);},true);
     window.addEventListener('pointercancel',event=>{if(outside(event)&&tracked(event))finalizeInterrupted(event);},true);
     window.addEventListener('blur',()=>{settleComponentInk();releaseComponentFingers();});
-    $$('.component-studio-position button').forEach(button=>button.onclick=event=>{const layer=componentDraft?.layers.find(item=>item.id===componentLayerId);if(!layer)return;recordComponentHistory();const step=event.shiftKey?10:2;const direction=button.dataset.layerMove;layer.offsetX+=direction==='left'?-step:direction==='right'?step:0;layer.offsetY+=direction==='up'?-step:direction==='down'?step:0;renderComponentStudio();});
+    $('#component-layer-angle').onchange=event=>{
+      const input=event.currentTarget;
+      if(input.value===''){
+        renderComponentRotationControl(componentRotationLayer());return;
+      }
+      setComponentLayerRotation(Math.max(-180,Math.min(180,Math.round(input.valueAsNumber))));
+    };
+    $$('[data-layer-turn]').forEach(button=>button.onclick=event=>{
+      const layer=componentRotationLayer();
+      const direction=button.dataset.layerTurn,step=event.shiftKey?45:15;
+      setComponentLayerRotation(direction==='reset'?0:componentLayerRotation(layer)+step*(direction==='left'?-1:1));
+    });
+    $$('[data-layer-move]').forEach(button=>button.onclick=event=>{const layer=componentDraft?.layers.find(item=>item.id===componentLayerId);if(!layer)return;recordComponentHistory();const step=event.shiftKey?10:2;const direction=button.dataset.layerMove;layer.offsetX+=direction==='left'?-step:direction==='right'?step:0;layer.offsetY+=direction==='up'?-step:direction==='down'?step:0;renderComponentStudio();});
     $('#component-studio-dialog').addEventListener('keydown',event=>{if(!componentDraft||!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(event.key)||event.target.matches('input,select,button'))return;event.preventDefault();const layer=componentDraft.layers.find(item=>item.id===componentLayerId);if(!layer)return;if(!event.repeat)recordComponentHistory();const step=event.shiftKey?10:2;layer.offsetX+=event.key==='ArrowLeft'?-step:event.key==='ArrowRight'?step:0;layer.offsetY+=event.key==='ArrowUp'?-step:event.key==='ArrowDown'?step:0;renderComponentStudio();});
   }
 
@@ -3810,16 +4214,12 @@
   }
   function setZoom(nextZoom, clientX, clientY) {
     if (!state) return;
-    const viewport = $('#stage-wrap'); const rect = viewport.getBoundingClientRect();
-    const oldZoom = state.zoom || 1; const next = Math.max(.35, Math.min(2.5, nextZoom));
-    if (Math.abs(next - oldZoom) < .002) return;
-    const localX = Math.max(0, Math.min(rect.width, clientX - rect.left));
-    const localY = Math.max(0, Math.min(rect.height, clientY - rect.top));
-    const contentX = viewport.scrollLeft + localX; const contentY = viewport.scrollTop + localY;
-    state.zoom = next; render();
-    const ratio = next / oldZoom;
-    viewport.scrollLeft = contentX * ratio - localX;
-    viewport.scrollTop = contentY * ratio - localY;
+    const next=Math.max(.35,Math.min(2.5,nextZoom));
+    if(Math.abs(next-(state.zoom||1))<.002)return;
+    settleInk();
+    const stage=$('#stage'),viewport=$('#stage-wrap');
+    const anchor=chooseEpisodeAnchor(stage,clientX,clientY);
+    applyEpisodeViewport(stage,episodeFitScale(stage,viewport,viewport.classList.contains('drawing-active')),anchor,clientX,clientY,next,episodeView.angle);
   }
   function setupResourceFilters() {
     $$('.filters button').forEach(button => button.onclick = () => {
@@ -4068,8 +4468,7 @@
       ? Math.min(1, Math.max(.15, event.pressure)) : fallback;
   }
   function pointOnCanvas(event, target = event.currentTarget) {
-    const rect = target.getBoundingClientRect(); const scale = rect.width / LOGICAL_WIDTH;
-    return { x: (event.clientX - rect.left) / scale, y: (event.clientY - rect.top) / scale, ...inkSample(event) };
+    return {...episodeCanvasPoint(event,target),...inkSample(event)};
   }
   function inkPointerSession(event, canvas) {
     return { pointerId:event.pointerId, pointerType:event.pointerType, lastTime:event.timeStamp, canvas };
@@ -4166,8 +4565,8 @@
         'Dedo</span>';
     }
     $('#component-studio-input-hint').textContent = drawWithFinger
-      ? 'Pencil, ratón o dedo dibujan. Pellizca para acercar.'
-      : 'Pencil o ratón dibujan. Un dedo mueve; pellizca para acercar.';
+      ? 'Pencil, ratón o dedo dibujan. Dos dedos mueven, acercan o giran la vista.'
+      : 'Pencil o ratón dibujan. Dos dedos mueven, acercan o giran la vista.';
   }
   function toggleFingerDrawing() {
     drawWithFinger = !drawWithFinger;
@@ -4260,13 +4659,16 @@
     const message='No hay un contorno cerrado aquí. Toca dentro de una forma o ajusta la abertura.';
     if(canvas.id==='component-studio-canvas'){
       if(!studioBucketEnabled())return false;
-      const layer=componentDraft?.layers.find(item=>item.id===componentLayerId);
-      if(!layer||layer.visible===false){componentShowFeedback('Selecciona una capa visible para rellenar.');return false;}
-      const point=componentInkTransform(canvas,layer)(event);
+      const sheet=componentDrawSheet?componentSheetContact(event):null;
+      const layer=sheet?.layer||componentDraft?.layers.find(item=>item.id===componentLayerId);
+      if(!layer||(componentDrawSheet?!sheet:layer.visible===false)){componentShowFeedback(componentDrawSheet?'Toca una vista con un contorno dibujado.':'Selecciona una capa visible para rellenar.');return false;}
+      const point=sheet?componentSheetPoint(sheet.model,event,layer):componentInkTransform(canvas,layer)(event);
+      if(!point)return false;
       const match=findBucketContour(layer.strokes,point,true);
       if(!match){componentShowFeedback('No hay un contorno cerrado en esta capa. Revisa la capa o ajusta la abertura.');return false;}
       if(layer.strokes[match.index].bucketFill!==color){
         recordComponentHistory();
+        if(sheet)commitComponentSheetContact(sheet);
         layer.strokes[match.index]={...layer.strokes[match.index],bucketFill:color,bucketRange:match.range};
         renderComponentStudio();
       }
@@ -4454,8 +4856,8 @@
     }
     if(drawing && drawing.layoutRevision!==inkLayoutRevision) {
       drawing.boards=$$('#stage .artboard-canvas')
-        .map(canvas=>({canvas,index:Number(canvas.dataset.panelIndex),rect:canvas.getBoundingClientRect()}))
-        .filter(board=>board.rect.width>0).sort((a,b)=>a.rect.left-b.rect.left);
+        .map(canvas=>({canvas,index:Number(canvas.dataset.panelIndex),pose:episodeCanvasPose(canvas)}))
+        .filter(board=>board.pose.visible).sort((a,b)=>a.index-b.index);
       drawing.layoutRevision=inkLayoutRevision;
     }
     for (const sample of samples) {
@@ -4468,48 +4870,40 @@
     if (drawing) scheduleInkPreview();
   }
   function routeDrawingPoint(event, boards) {
-    const from = drawing.lastClient;
-    const to = { x:event.clientX, y:event.clientY, ...inkSample(event,from) };
-    const nearest = () => boards.reduce((best,entry)=>{
-      const distance = board => Math.min(Math.abs(to.x-board.rect.left),Math.abs(to.x-board.rect.right));
-      return !best || distance(entry) < distance(best) ? entry : best;
-    }, null);
-    if (drawing.isolated && boards.length) {
-      const board=boards.find(entry=>entry.index===drawing.panelIndex);
-      if(board){
-        const scale=board.rect.width/LOGICAL_WIDTH;
-        appendDrawingPoint(board.index,board.canvas,{...to,x:(to.x-board.rect.left)/scale,y:(to.y-board.rect.top)/scale});
+    const from=drawing.lastClient;
+    const to={x:event.clientX,y:event.clientY,...inkSample(event,from)};
+    const inBoard=(board,point)=>({...point,...episodeCanvasPoint({clientX:point.x,clientY:point.y},board.canvas,board.pose)});
+    const positions=boards.map(board=>({board,from:inBoard(board,from),to:inBoard(board,to)}));
+    const nearest=()=>positions.reduce((best,entry)=>{
+      const distance=entry=>Math.max(-entry.to.x,entry.to.x-LOGICAL_WIDTH,0);
+      return !best||distance(entry)<distance(best)?entry:best;
+    },null);
+    const inside=entry=>entry.to.x>=0&&entry.to.x<=LOGICAL_WIDTH;
+    if(drawing.isolated){
+      const entry=positions.find(({board})=>board.index===drawing.panelIndex);
+      if(entry)appendDrawingPoint(entry.board.index,entry.board.canvas,entry.to);
+    }else if(drawing.continuous){
+      const entry=positions.find(inside)||nearest();
+      if(entry){
+        const x=(entry.board.index-drawing.panelIndex)*LOGICAL_WIDTH+Math.max(0,Math.min(LOGICAL_WIDTH,entry.to.x));
+        appendDrawingPoint(drawing.panelIndex,drawing.canvas,{...entry.to,x});
       }
-      drawing.lastClient=to;
-      return;
-    }
-    if (drawing.continuous && boards.length) {
-      const board = boards.find(entry=>to.x>=entry.rect.left&&to.x<=entry.rect.right) || nearest();
-      const scale = board.rect.width / LOGICAL_WIDTH;
-      const x = (board.index - drawing.panelIndex) * LOGICAL_WIDTH
-        + Math.max(0, Math.min(LOGICAL_WIDTH,(to.x-board.rect.left)/scale));
-      appendDrawingPoint(drawing.panelIndex,drawing.canvas,{...to,x,y:(to.y-board.rect.top)/scale});
-      drawing.lastClient=to;
-      return;
-    }
-    const append = (board, point) => {
-      const scale = board.rect.width / LOGICAL_WIDTH;
-      appendDrawingPoint(board.index, board.canvas, {...point,x:(point.x-board.rect.left)/scale,y:(point.y-board.rect.top)/scale});
-    };
-    const dx = to.x-from.x;
-    if (Math.abs(dx)<.5) {
-      const board=boards.find(entry=>to.x>=entry.rect.left&&to.x<=entry.rect.right)||nearest();
-      if(board) append(board,to);
-    } else {
+    }else{
       let routed=false;
-      for (const board of boards) {
-        const a=(board.rect.left-from.x)/dx, b=(board.rect.right-from.x)/dx;
-        const start=Math.max(0,Math.min(a,b)), end=Math.min(1,Math.max(a,b)); if(end<start)continue;
+      for(const {board,from:localFrom,to:localTo} of positions){
+        const dx=localTo.x-localFrom.x;
+        if(Math.abs(dx)*board.pose.scale<.5){
+          if(localTo.x>=0&&localTo.x<=LOGICAL_WIDTH){appendDrawingPoint(board.index,board.canvas,localTo);routed=true;}
+          continue;
+        }
+        const a=-localFrom.x/dx,b=(LOGICAL_WIDTH-localFrom.x)/dx;
+        const start=Math.max(0,Math.min(a,b)),end=Math.min(1,Math.max(a,b));
+        if(end<start)continue;
         routed=true;
-        const pointAt=t=>interpolateInk(from,to,t);
-        append(board,pointAt(start)); append(board,pointAt(end));
+        appendDrawingPoint(board.index,board.canvas,interpolateInk(localFrom,localTo,start));
+        appendDrawingPoint(board.index,board.canvas,interpolateInk(localFrom,localTo,end));
       }
-      if(!routed && boards.length) append(nearest(),to);
+      if(!routed&&positions.length){const {board,to}=nearest();appendDrawingPoint(board.index,board.canvas,to);}
     }
     drawing.lastClient=to;
   }
@@ -6361,7 +6755,9 @@
     $('#toggle-grid').onclick = event => { state.grid = !state.grid; event.currentTarget.setAttribute('aria-pressed', String(state.grid)); render(); };
     $('#zoom-in').onclick = () => adjustZoom(1.1);
     $('#zoom-out').onclick = () => adjustZoom(1 / 1.1);
-    $('#fit').onclick = () => setZoom(1, $('#stage-wrap').getBoundingClientRect().left + $('#stage-wrap').clientWidth / 2, $('#stage-wrap').getBoundingClientRect().top + $('#stage-wrap').clientHeight / 2);
+    $('#fit').onclick=resetEpisodeView;
+    $('#episode-view-left').onclick=()=>rotateEpisodeView(-15);
+    $('#episode-view-right').onclick=()=>rotateEpisodeView(15);
     const viewport = $('#stage-wrap');
     // Window fallback preserves input even when WebKit cannot capture the pointer.
     window.addEventListener('pointermove', continueDrawing, true);
@@ -6369,7 +6765,7 @@
     window.addEventListener('pointercancel', cancelDrawing, true);
     window.addEventListener('blur', settleInk);
     window.addEventListener('scroll',()=>{inkLayoutRevision++;},{capture:true,passive:true});
-    const layerControl = target => target.closest?.('.move-handle,.resize-handle');
+    const layerControl = target => target.closest?.('.move-handle,.resize-handle,.rotate-handle');
     const stageInkTarget=target=>Boolean(target.closest?.('.artboard-canvas,.panel-fullscreen .stage-wrap'));
     installInkTouchGuard(viewport,event=>viewport.classList.contains('drawing-active')&&stageInkTarget(event.target)&&!layerControl(event.target));
     let resizeFrame = 0;
@@ -6379,6 +6775,8 @@
       event.preventDefault(); setZoom((state.zoom || 1) * Math.exp(-event.deltaY * .002), event.clientX, event.clientY);
     }, { passive:false });
     let spacePanning = false, stagePan = null, stageTap = null;
+    const navigationTouches=new Set();
+    let suppressNavigationDrag=false;
     const tapMode = () => $('#toggle-draw').getAttribute('aria-pressed') === 'true';
     const pencilActive = () => (drawing || erasing)?.pointerType === 'pen';
     const touchInk = () => (drawing || erasing)?.pointerType === 'touch';
@@ -6405,7 +6803,17 @@
         takeOverFingerInk();
         return;
       }
-      if(event.pointerType!=='touch'||!tapMode()||(!stageTap&&(layerControl(event.target)||!stageInkTarget(event.target))))return;
+      if(event.pointerType!=='touch')return;
+      navigationTouches.add(event.pointerId);
+      if(!tapMode()){
+        if(navigationTouches.size>1){
+          suppressNavigationDrag=true;
+          finishStagePan();
+          event.preventDefault();event.stopPropagation();
+        }
+        return;
+      }
+      if(!stageTap&&(layerControl(event.target)||!stageInkTarget(event.target)))return;
       stageTap ||= {contacts:new Map(),started:event.timeStamp,peak:0,total:0,moved:false,invalid:false,projectId:state.projectId};
       if(pencilActive())stageTap.invalid=true;
       if(stageTap.contacts.has(event.pointerId))return;
@@ -6436,6 +6844,17 @@
       if(tap.peak===2&&undoStack.length){$('#undo').click();toast('Deshecho');}
       else if(tap.peak===3&&redoStack.length){$('#redo').click();toast('Rehecho');}
     };
+    viewport.addEventListener('pointermove',event=>{
+      if(event.pointerType==='touch'&&suppressNavigationDrag&&!tapMode()){
+        event.preventDefault();event.stopPropagation();
+      }
+    },true);
+    const finishTouchNavigation=event=>{
+      navigationTouches.delete(event.pointerId);
+      if(!navigationTouches.size)suppressNavigationDrag=false;
+    };
+    window.addEventListener('pointerup',finishTouchNavigation,true);
+    window.addEventListener('pointercancel',finishTouchNavigation,true);
     window.addEventListener('pointermove',noteTouchDrift,true);
     window.addEventListener('pointerup',endTouch,true);
     window.addEventListener('pointercancel',endTouch,true);
@@ -6445,17 +6864,31 @@
       if(board)beginDrawing(event,board);
     });
     viewport.addEventListener('pointerdown', event => {
-      const touchPan = event.pointerType === 'touch' && event.isPrimary && !drawWithFinger && !pinchZoom
-        && tapMode() && !layerControl(event.target) && stageInkTarget(event.target);
+      const emptyNavigation= !tapMode() && !event.target.closest?.('.placed,button,input,textarea');
+      const touchPan=event.pointerType==='touch'&&event.isPrimary&&!pinchZoom&&!layerControl(event.target)
+        &&(emptyNavigation||(!drawWithFinger&&tapMode()&&stageInkTarget(event.target)));
       if (stagePan || (event.pointerType === 'touch' && pencilActive())
         || !(touchPan || (event.pointerType === 'mouse' && (event.button === 1 || (event.button === 0 && spacePanning))))) return;
-      event.preventDefault(); stagePan = { x:event.clientX, y:event.clientY, left:viewport.scrollLeft, top:viewport.scrollTop, pointerId:event.pointerId, pointerType:event.pointerType };
-      try { viewport.setPointerCapture(event.pointerId); } catch { /* Moves on the viewport still pan. */ }
-      viewport.classList.add('panning');
+      if(event.pointerType==='mouse')event.preventDefault();
+      stagePan={x:event.clientX,y:event.clientY,left:viewport.scrollLeft,top:viewport.scrollTop,view:episodeView,pointerId:event.pointerId,pointerType:event.pointerType,moved:false};
+      if(event.pointerType==='mouse'){
+        try{viewport.setPointerCapture(event.pointerId);}catch{}
+        viewport.classList.add('panning');
+      }
     });
     viewport.addEventListener('pointermove', event => {
-      if (!stagePan || event.pointerId !== stagePan.pointerId || (stagePan.pointerType==='touch'&&stageTap&&!stageTap.moved)) return;
-      viewport.scrollLeft = stagePan.left - (event.clientX - stagePan.x); viewport.scrollTop = stagePan.top - (event.clientY - stagePan.y);
+      if(!stagePan||event.pointerId!==stagePan.pointerId)return;
+      if(!stagePan.moved&&stagePan.pointerType==='touch'){
+        if(Math.hypot(event.clientX-stagePan.x,event.clientY-stagePan.y)<=STAGE_TAP_DRIFT)return;
+        stagePan.moved=true;
+        try{viewport.setPointerCapture(event.pointerId);}catch{}
+        viewport.classList.add('panning');
+      }
+      event.preventDefault();
+      const dx=event.clientX-stagePan.x,dy=event.clientY-stagePan.y;
+      viewport.scrollLeft=stagePan.left-dx;viewport.scrollTop=stagePan.top-dy;
+      episodeView={...stagePan.view,x:stagePan.view.x+dx+viewport.scrollLeft-stagePan.left,y:stagePan.view.y+dy+viewport.scrollTop-stagePan.top};
+      applyEpisodeView();
     });
     const finishStagePan = event => {
       if (!stagePan || (event && event.pointerId !== stagePan.pointerId)) return;
@@ -6464,34 +6897,13 @@
       try { if (viewport.hasPointerCapture(pointerId)) viewport.releasePointerCapture(pointerId); } catch { /* Already released */ }
     };
     viewport.addEventListener('pointerup', finishStagePan); viewport.addEventListener('pointercancel', finishStagePan); viewport.addEventListener('lostpointercapture', finishStagePan);
-    window.addEventListener('blur',()=>{stageTap=null;finishStagePinch(false);finishStagePan();});
-    function pinchAnchor(stage,x,y) {
-      let nearest=null;
-      for(const board of stage.querySelectorAll('.artboard-canvas')){
-        const rect=board.getBoundingClientRect();
-        if(!rect.width||!rect.height)continue;
-        const distance=Math.hypot(Math.max(rect.left-x,x-rect.right,0),Math.max(rect.top-y,y-rect.bottom,0));
-        if(!nearest||distance<nearest.distance)nearest={board,distance,x:(x-rect.left)/rect.width,y:(y-rect.top)/rect.height};
-      }
-      return nearest;
-    }
+    window.addEventListener('blur',()=>{stageTap=null;navigationTouches.clear();suppressNavigationDrag=false;finishStagePinch(false);finishStagePan();});
     function paintStagePinch(gesture) {
       gesture.frame=0;
       const sample=gesture.pending;
       gesture.pending=null;
       if(!sample||gesture.projectId!==state?.projectId||!gesture.anchor?.board.isConnected)return;
-      const {x,y,zoom}=sample;
-      const anchor=gesture.anchor;
-      if(zoom!==state.zoom){
-        state.zoom=zoom;
-        showEpisodeScale(gesture.stage,gesture.fitScale,zoom);
-      }
-      // Anchor the same location in the artwork, not a scaled scroll offset.
-      // This also accounts for fixed frame margins and fit/centering changes.
-      const rect=anchor.board.getBoundingClientRect();
-      viewport.scrollLeft+=rect.left+rect.width*anchor.x-x;
-      viewport.scrollTop+=rect.top+rect.height*anchor.y-y;
-      inkLayoutRevision++;
+      applyEpisodeViewport(gesture.stage,gesture.fitScale,gesture.anchor,sample.x,sample.y,sample.zoom,sample.angle);
     }
     function finishStagePinch(flush) {
       const gesture=pinchZoom;
@@ -6514,19 +6926,23 @@
       const x=(a.clientX+b.clientX)/2,y=(a.clientY+b.clientY)/2,stage=$('#stage');
       pinchZoom={ distance:Math.max(1,Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)), zoom:state.zoom||1,
         starts:touches.map(touch=>({clientX:touch.clientX,clientY:touch.clientY})), moved:false,
-        stage,projectId:state.projectId,fitScale:episodeFitScale(stage,viewport,tapMode()),anchor:pinchAnchor(stage,x,y),
+        touchIds:touches.map(touch=>touch.identifier),startAngle:degrees(Math.atan2(b.clientY-a.clientY,b.clientX-a.clientX)),angle:episodeView.angle,
+        stage,projectId:state.projectId,fitScale:episodeFitScale(stage,viewport,tapMode()),anchor:chooseEpisodeAnchor(stage,x,y),
         frame:0,pending:null };
     }, { passive:false });
     viewport.addEventListener('touchmove', event => {
       const touches=directTouches(event);
       if(!pinchZoom||touches.length!==2||pencilActive()||stageTap?.invalid)return;
       event.preventDefault();
-      const [a,b]=touches,distance=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);
-      pinchZoom.moved ||= Math.abs(distance-pinchZoom.distance)>STAGE_TAP_DRIFT||touches.some((touch,index)=>overTapDrift(pinchZoom.starts[index],touch));
+      const gesture=pinchZoom;
+      const ordered=gesture.touchIds.map(identifier=>touches.find(touch=>touch.identifier===identifier));
+      const [a,b]=ordered.every(Boolean)?ordered:touches;
+      const distance=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);
+      gesture.moved ||= Math.abs(distance-gesture.distance)>STAGE_TAP_DRIFT||[a,b].some((touch,index)=>overTapDrift(gesture.starts[index],touch));
       if(!pinchZoom.moved)return;
       if(stageTap)stageTap.moved=true;
-      const gesture=pinchZoom;
       gesture.pending={zoom:Math.max(.35,Math.min(2.5,gesture.zoom*distance/gesture.distance)),
+        angle:wrapAngle(gesture.angle+degrees(Math.atan2(b.clientY-a.clientY,b.clientX-a.clientX))-gesture.startAngle),
         x:(a.clientX+b.clientX)/2,y:(a.clientY+b.clientY)/2 };
       if(!gesture.frame)gesture.frame=requestAnimationFrame(()=>paintStagePinch(gesture));
     }, { passive:false });
