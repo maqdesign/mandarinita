@@ -27,6 +27,7 @@ with sync_playwright() as pw:
                 return r.fulfill(json={'episodes':[{**episode,'archiveListHidden':archived[0]}] if archived[0]==('archived=1' in u.query) else []})
             if u.path=='/api/published-episodes': return r.fulfill(json={'episodes':[]})
             if u.path=='/api/editor/instagram-links' and method=='GET': return r.fulfill(json={'links':[]})
+            if u.path=='/api/editor/instagram-links-sync' and method=='POST': return r.fulfill(json={'ok':True})
             if u.path=='/api/editor/instagram-import':
                 if method=='POST':
                     assert r.request.post_data_json['id']==POST['id']
@@ -78,6 +79,7 @@ with sync_playwright() as pw:
         expect(page.get_by_text('Prueba de programación',exact=True)).to_be_visible()
         page.get_by_role('button',name='Cancelar envío').click()
         expect(page.locator('#ig-schedule-status')).to_have_text('Envío cancelado.')
-        assert requests==[('PATCH','/api/editor/episodes'),('POST','/api/editor/instagram-import'),('POST','/api/editor/instagram-schedule'),('DELETE','/api/editor/instagram-schedule')],requests
+        editorial = [entry for entry in requests if entry != ('POST','/api/editor/instagram-links-sync')]
+        assert editorial==[('PATCH','/api/editor/episodes'),('POST','/api/editor/instagram-import'),('POST','/api/editor/instagram-schedule'),('DELETE','/api/editor/instagram-schedule')],requests
         assert not errors,errors
         c.close();print(width,'Archive, import/private draft, time-zone scheduling, and cancellation passed. All requests stubbed.',flush=True)

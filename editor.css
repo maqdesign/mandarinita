@@ -1872,3 +1872,23 @@ button.view-reset-rotation:disabled{opacity:.55;cursor:default}
 .bubble-tail-actions{display:flex;flex-wrap:wrap;gap:.35rem}
 .bubble-tail-actions button{display:inline-flex;align-items:center;gap:.25rem;min-height:36px}
 .bubble-tail-actions .ui-icon{width:16px;height:16px}
+
+
+/* Native WebKit date controls must not impose their intrinsic width on the dialog. */
+.publish-episode-fields > *, .publish-timing-grid > *, .publish-timing label { min-inline-size: 0; }
+#publish-episode-draft-status { color:var(--muted); font-size:.8rem; margin:0; }
+.publish-timing { margin-block: 18px; }
+.publish-timing h3 { margin:0 0 4px; font-size:1rem; }
+.publish-timing .publish-episode-schedule-note { margin:0 0 10px; }
+.publish-timing-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+.publish-timing-grid fieldset { display:grid; grid-template-columns:minmax(0,1.3fr) minmax(0,1fr); gap:8px; box-sizing:border-box; min-inline-size:0; margin:0; padding:10px; border:1px solid var(--line); border-radius:9px; }
+.publish-timing-grid legend { color:var(--ink); padding-inline:4px; font-size:.86rem; font-weight:650; }
+.publish-timing label { display:grid; align-content:start; gap:6px; font-size:.8rem; font-weight:650; }
+.publish-timing input { display:block; inline-size:100%; min-inline-size:0; max-inline-size:100%; box-sizing:border-box; min-height:44px; border:1px solid var(--line); border-radius:9px; background:var(--surface); color:var(--ink); padding:8px; font:inherit; }
+.publish-timing label[hidden] { display:none; }
+.publish-timing input:disabled { opacity:.55; }
+.publish-timing input::-webkit-date-and-time-value { text-align:start; min-width:0; }
+.publish-timing label small { color:var(--muted); font-weight:400; overflow-wrap:anywhere; }
+#publish-episode-draft-status:not(:empty) { flex:1 0 100%; }
+#publish-episode-form .publish-episode-footer { flex-wrap:wrap; }
+@media(max-width:680px) { .publish-timing-grid { grid-template-columns:minmax(0,1fr); } }

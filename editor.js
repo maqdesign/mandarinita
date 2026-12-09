@@ -1127,6 +1127,8 @@
         state.episodeNumber = publication.episodeNumber;
         state.publishedAt = publication.publishedAt;
         state.unpublishAt = publication.unpublishAt;
+        state.publishTime = publication.publishTime;
+        state.unpublishTime = publication.unpublishTime;
         state.episodeTitleEn = publication.title?.en || state.episodeTitleEn;
         state.status = publication.status;
       }
@@ -1167,7 +1169,7 @@
       let source=null;try{source=JSON.parse(localStorage.getItem(PROJECT_KEY(projectId))||'null');}catch{}
       if(!source){const latest=await readRemoteProject(projectId);source=latest.project;}
       const copy = normalizeProject({ ...source, projectId: id(), title: source.title + ' · copia', status:'draft', createdAt: Date.now(), updatedAt: Date.now() });
-      ['publishedEpisodeId','episodeNumber','publishedAt','unpublishAt','archiveListHidden'].forEach(key => delete copy[key]);
+      ['publishedEpisodeId','episodeNumber','publishedAt','unpublishAt','publishTime','unpublishTime','archiveListHidden'].forEach(key => delete copy[key]);
       saveProject(copy); renderProjectList();
     } catch { toast('No pude duplicar ese proyecto.'); }
   }
@@ -6458,13 +6460,71 @@
     const entries = await getEditorCharacterCatalog();
     return (ids || []).map(value => entries.find(entry => entry.id === value)?.name || value);
   }
-  function updateRetirementDateMinimum(startSelector, endSelector) {
-    const start=$(startSelector),end=$(endSelector);
+  const webMoment = (date,time) => date ? date + 'T' + (time || '00:00') : '';
+  function santoDomingoMinute(){
+    const fields=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'America/Santo_Domingo',
+      year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'
+    }).formatToParts(new Date()).map(({type,value})=>[type,value]));
+    return fields.year+'-'+fields.month+'-'+fields.day+'T'+fields.hour+':'+fields.minute;
+  }
+  function updateRetirementDateMinimum(startSelector,endSelector){
+    const start=$(startSelector), end=$(endSelector), startTime=$(startSelector.replace(/date$/,'time')), endTime=$(endSelector.replace(/date$/,'time'));
     if(!start||!end)return;
-    const parts=String(start.value||'').split('-').map(Number);
-    if(parts.length!==3||parts.some(value=>!value)){end.removeAttribute('min');return;}
-    const nextDay=new Date(Date.UTC(parts[0],parts[1]-1,parts[2]+1)).toISOString().slice(0,10);
-    end.min=nextDay;
+    if(start.value)end.min=start.value;else end.removeAttribute('min');
+    if(startTime)startTime.disabled=!start.value||startTime.closest('label').hidden;
+    if(endTime)endTime.disabled=!end.value||endTime.closest('label').hidden;
+    const from=webMoment(start.value,startTime?.disabled?'':startTime?.value);
+    const to=webMoment(end.value,endTime?.disabled?'':endTime?.value);
+    end.setCustomValidity(from&&to&&to<=from?'El retiro debe ser posterior a la publicación.':'');
+  }
+
+  // Publishing metadata is a local scratchpad, separate from the comic and
+  // from the public operation. Save only edited fields so fresh suggestions
+  // can still update unedited dates, metadata and captions.
+  let webPublishDraft=null, webPublishDraftDirty=false, webPublishDraftWritten=true;
+  const webPublishDraftExcluded=new Set(['submit','button','hidden','file']);
+  function webPublishFieldKey(field){
+    if(!['INPUT','TEXTAREA','SELECT'].includes(field.tagName)||webPublishDraftExcluded.has(field.type))return '';
+    return field.dataset.publicationDraftKey||field.id||field.name;
+  }
+  function loadWebPublishDraft(form){
+    const key='mandarinita-web-publication-v1:'+state.projectId;
+    let saved={};
+    try{const parsed=JSON.parse(localStorage.getItem(key)||'null');if(parsed&&typeof parsed==='object'&&!Array.isArray(parsed))saved=parsed;}catch{}
+    const fields={...saved};
+    for(const field of form.elements){
+      const id=webPublishFieldKey(field);
+      if(!id||field.disabled||!Object.hasOwn(saved,id))continue;
+      const value=saved[id];
+      if(field.type==='checkbox'&&typeof value==='boolean')field.checked=value;
+      else if(field.type!=='checkbox'&&typeof value==='string')field.value=value;
+      else continue;
+      fields[id]=value;
+    }
+    webPublishDraft={key,fields};
+    webPublishDraftDirty=false;
+    webPublishDraftWritten=true;
+    $('#publish-episode-draft-status').textContent=Object.keys(fields).length?'Se recuperó el borrador de publicación de este dispositivo.':'';
+  }
+  function storeWebPublishDraft(event){
+    const field=event.target,id=webPublishFieldKey(field);
+    if(!webPublishDraft||!id||field.disabled||!$('#publish-episode-dialog').open)return;
+    webPublishDraftDirty=true;
+    webPublishDraft.fields[id]=field.type==='checkbox'?field.checked:field.value;
+    try{
+      localStorage.setItem(webPublishDraft.key,JSON.stringify(webPublishDraft.fields));
+      webPublishDraftWritten=true;
+      const notice=$('#publish-episode-draft-status');
+      if(notice.textContent!=='Borrador guardado en este dispositivo.')notice.textContent='Borrador guardado en este dispositivo.';
+    }catch{
+      webPublishDraftWritten=false;
+      $('#publish-episode-draft-status').textContent='No pude guardar el borrador en este dispositivo.';
+    }
+  }
+  function closePublishEpisodeDialog(){
+    if($('#publish-episode-form').dataset.pending==='true')return;
+    if(webPublishDraftDirty&&!webPublishDraftWritten&&!window.confirm('No pude guardar el borrador. ¿Cerrar y perder estos cambios?'))return;
+    $('#publish-episode-dialog').close();
   }
 
   const recoveryTools = () => import('/editor-episode-recovery.js?v=20261203-3');
@@ -6593,6 +6653,8 @@
       ? 'Fecha original de Instagram, en horario de Santo Domingo.'
       : 'No encontré la fecha original. Escríbela antes de publicar.';
     $('#publish-episode-unpublish-date').value = state.unpublishAt || '';
+    $('#publish-episode-time').value = state.publishTime || '';
+    $('#publish-episode-unpublish-time').value = state.unpublishTime || '';
     updateRetirementDateMinimum('#publish-episode-date','#publish-episode-unpublish-date');
     const inferred = episodeCanvasMetadata();
     const saved = state.editorialMetadata || {};
@@ -6622,6 +6684,7 @@
         fieldLabel.textContent = label;
         const textarea = document.createElement('textarea');
         textarea.name = `alt-${language}-${index + 1}`;
+        if(panel.id)textarea.dataset.publicationDraftKey=`alt-${language}-panel-${panel.id}`;
         textarea.required = true;
         textarea.minLength = 8;
         textarea.maxLength = 300;
@@ -6635,6 +6698,10 @@
     $('#publish-home-banner-option').style.display = previewOnly ? 'none' : '';
     $('#publish-episode-create-banner').disabled = previewOnly;
     $('#publish-episode-create-banner').checked = !previewOnly && !historical;
+    $('#publish-episode-time').disabled = false;
+    $('#publish-episode-unpublish-time').disabled = false;
+    loadWebPublishDraft(form);
+    updateRetirementDateMinimum('#publish-episode-date','#publish-episode-unpublish-date');
     refreshPublicationBannerLabel();
     $('#publish-episode-submit').disabled = false;
     $('#publish-episode-submit').textContent = previewOnly ? (options.instagram ? 'Continuar a Instagram' : 'Terminar revisión web')
@@ -6667,9 +6734,10 @@
     }
     if (location.origin !== 'https://mandarinita.art') return;
     const date = $('#publish-episode-date').value;
-    const today = santoDomingoToday();
+    const chosenTime = $('#publish-episode-time').value || null;
+    const scheduleLabel = date + (chosenTime ? ' a las ' + chosenTime + ' (Santo Domingo)' : '');
     const number = Number($('#publish-episode-number').value);
-    const action = date > today ? `¿Programar el #${number}, «${titleEs}», en mandarinita.art para el ${date}?`
+    const action = webMoment(date,chosenTime) > santoDomingoMinute() ? `¿Programar el #${number}, «${titleEs}», en mandarinita.art para el ${scheduleLabel}?`
       : `¿Publicar ahora el #${number}, «${titleEs}», en mandarinita.art con fecha ${date}?`;
     const isNewBanner = publicationBannerIsNew();
     const banner = $('#publish-episode-create-banner').checked
@@ -6687,6 +6755,8 @@
       const episodeNumber = Number($('#publish-episode-number').value);
       const publishedAt = $('#publish-episode-date').value;
       const unpublishAt = $('#publish-episode-unpublish-date').value || null;
+      const publishTime = chosenTime;
+      const unpublishTime = unpublishAt ? $('#publish-episode-unpublish-time').value || null : null;
       const title = { es: titleEs, en: titleEn };
       const idValue = state.publishedEpisodeId || `ep-${String(state.projectId || '').replace(/[^a-zA-Z0-9_-]/g, '')}`;
       const resolvedCharacters = await characterIdsFromNames($('#publish-characters').value);
@@ -6707,7 +6777,7 @@
         }
       }));
       const payload = new FormData();
-      payload.append('metadata', JSON.stringify({ id: idValue, projectId: state.projectId, episodeNumber, publishedAt, unpublishAt, title, recoveredFromInstagram: options.imported === true, exportTemplate: state.exportStyle || DEFAULT_EXPORT_STYLE, metadata: editorialMetadata, panels }));
+      payload.append('metadata', JSON.stringify({ id: idValue, projectId: state.projectId, episodeNumber, publishedAt, unpublishAt, publishTime, unpublishTime, title, recoveredFromInstagram: options.imported === true, exportTemplate: state.exportStyle || DEFAULT_EXPORT_STYLE, metadata: editorialMetadata, panels }));
       for (let index = 0; index < state.panels.length; index++) {
         const image = await renderPanelPng(state.panels[index], index);
         payload.append(`panel-${index + 1}`, image, `episodio-${episodeNumber}-vineta-${index + 1}.png`);
@@ -6721,12 +6791,16 @@
       state.title = title.es;
       state.publishedAt = publishedAt;
       state.unpublishAt = unpublishAt;
+      state.publishTime = publishTime;
+      state.unpublishTime = unpublishTime;
       state.editorialMetadata = editorialMetadata;
       state.episodeTitleEn = title.en;
       state.status = result.scheduled ? 'scheduled' : 'published';
       webPublicationByProject.set(state.projectId,{
-        sourceType:'editor',id:idValue,projectId:state.projectId,episodeNumber,publishedAt,unpublishAt,title,status:state.status
+        sourceType:'editor',id:idValue,projectId:state.projectId,episodeNumber,publishedAt,unpublishAt,title,status:state.status,publishTime,unpublishTime
       });
+      try{if(webPublishDraft)localStorage.removeItem(webPublishDraft.key);}catch{}
+      webPublishDraft=null;
       autosave();
       $('#publish-episode-dialog').close();
       $('#publish-episode-close').disabled = false;
@@ -6766,7 +6840,7 @@
           bannerNotice = ` El episodio sí se publicó, pero no se pudo crear su banner: ${error instanceof Error ? error.message : 'inténtalo desde Sitio web'}`;
         }
       }
-      toast((result.scheduled ? `Episodio ${episodeNumber} programado para ${publishedAt}. Se mostrará en ${archiveUrl}.` : `Episodio ${episodeNumber} publicado en ${archiveUrl}.`) + bannerNotice);
+      toast((result.scheduled ? `Episodio ${episodeNumber} programado para ${scheduleLabel}. Se mostrará en ${archiveUrl}.` : `Episodio ${episodeNumber} publicado en ${archiveUrl}.`) + bannerNotice);
       if (!$('#published-episodes-section').hidden) loadPublishedEpisodes();
       if (options.instagram) openInstagramAfterWeb(options.instagram, { title: title.es, episodeNumber, webScheduled: Boolean(result.scheduled) }, false);
     } catch (error) {
@@ -6846,7 +6920,7 @@
       const title = document.createElement('strong'); title.textContent = `#${entry.episodeNumber || '—'} · ${entry.title?.es || 'Episodio sin título'}`;
       const status = document.createElement('small');
       const labels = { published: 'Publicado', scheduled: 'Programado', unpublished: 'No publicado' };
-      status.textContent = `${labels[entry.status] || entry.status} · ${entry.panelCount} viñetas${entry.publishedAt ? ` · ${entry.publishedAt}` : ''}${entry.unpublishAt ? ` → ${entry.unpublishAt}` : ''} · ${entry.sourceType === 'editor' ? 'Del editor' : 'Catálogo existente'}`;
+      status.textContent = `${labels[entry.status] || entry.status} · ${entry.panelCount} viñetas${entry.publishedAt ? ` · ${entry.publishedAt}${entry.publishTime?' '+entry.publishTime:''}` : ''}${entry.unpublishAt ? ` → ${entry.unpublishAt}${entry.unpublishTime?' '+entry.unpublishTime:''}` : ''} · ${entry.sourceType === 'editor' ? 'Del editor' : 'Catálogo existente'}`;
       const tags = document.createElement('div'); tags.className = 'published-episode-meta';
       for (const value of [...(entry.characters || []), ...(entry.themes || []), ...(entry.colors || [])].slice(0, 6)) { const tag = document.createElement('span'); tag.textContent = value; tags.append(tag); }
       copy.append(title, status); if (tags.childElementCount) copy.append(tags);
@@ -6899,6 +6973,9 @@
     $('#manage-episode-title-en').value = entry.title?.en || '';
     $('#manage-episode-date').value = entry.publishedAt || '';
     $('#manage-episode-unpublish-date').value = entry.unpublishAt || '';
+    $('#manage-episode-time').value = entry.publishTime || '';
+    $('#manage-episode-unpublish-time').value = entry.unpublishTime || '';
+    $$('.manage-episode-hour').forEach(label=>label.hidden=entry.sourceType!=='editor');
     updateRetirementDateMinimum('#manage-episode-date','#manage-episode-unpublish-date');
     $('#manage-episode-characters').value = (await characterNamesFromIds(entry.characters || [])).join(', ');
     $('#manage-episode-objects').value = (entry.objects || []).join(', ');
@@ -6932,6 +7009,8 @@
         status: $('#manage-episode-status').value,
         publishedAt: $('#manage-episode-date').value,
         unpublishAt: $('#manage-episode-unpublish-date').value || null,
+        publishTime: $('#manage-episode-time').disabled ? null : $('#manage-episode-time').value || null,
+        unpublishTime: $('#manage-episode-unpublish-time').disabled ? null : $('#manage-episode-unpublish-time').value || null,
         metadata: {
           characters: characters.ids, objects: splitEditorialList($('#manage-episode-objects').value),
           themes: splitEditorialList($('#manage-episode-themes').value), colors: splitEditorialList($('#manage-episode-colors').value),
@@ -7206,7 +7285,7 @@
         status:'review', contentType:'episode', active:0, selected:null, createdAt:Date.now(), updatedAt:Date.now(),
         editorialMetadata:{...original.editorialMetadata, externalLinks:[]}
       });
-      ['publishedEpisodeId','episodeNumber','publishedAt','unpublishAt','episodeTitleEn','archiveListHidden','scheduledAt',
+      ['publishedEpisodeId','episodeNumber','publishedAt','unpublishAt','publishTime','unpublishTime','episodeTitleEn','archiveListHidden','scheduledAt',
         'instagramSource','instagramMediaId','instagramPermalink','source','externalLinks'].forEach(key => delete candidate[key]);
       return candidate;
     }
@@ -7808,15 +7887,22 @@
     });
     $('#export-preview-download').onclick = () => { $('#export-preview-dialog').close(); exportReview(); };
     $('#publish-episode').onclick = () => openPublishEpisodeDialog({ previewOnly: location.origin !== 'https://mandarinita.art' });
-    $('#publish-episode-close').onclick = () => $('#publish-episode-dialog').close();
-    $('#publish-episode-cancel').onclick = () => $('#publish-episode-dialog').close();
-    $('#publish-episode-form').addEventListener('submit', submitEpisodePublication);
-    $('#publish-episode-date').addEventListener('change',()=>{
-      updateRetirementDateMinimum('#publish-episode-date','#publish-episode-unpublish-date');
-      refreshPublicationBannerLabel();
-    });
-    $('#publish-episode-dialog').addEventListener('cancel', event => { if ($('#publish-episode-form').dataset.pending === 'true') event.preventDefault(); });
-    $('#manage-episode-date').addEventListener('change',()=>updateRetirementDateMinimum('#manage-episode-date','#manage-episode-unpublish-date'));
+    $('#publish-episode-close').onclick = closePublishEpisodeDialog;
+    $('#publish-episode-cancel').onclick = closePublishEpisodeDialog;
+    const publishForm=$('#publish-episode-form');
+    publishForm.addEventListener('submit', submitEpisodePublication);
+    for(const eventName of ['input','change']){
+      publishForm.addEventListener(eventName,storeWebPublishDraft);
+      for(const prefix of ['publish','manage']){
+        for(const field of ['date','time','unpublish-date','unpublish-time']){
+          $(`#${prefix}-episode-${field}`).addEventListener(eventName,()=>{
+            updateRetirementDateMinimum(`#${prefix}-episode-date`,`#${prefix}-episode-unpublish-date`);
+            if(prefix==='publish')refreshPublicationBannerLabel();
+          });
+        }
+      }
+    }
+    $('#publish-episode-dialog').addEventListener('cancel',event=>{event.preventDefault();closePublishEpisodeDialog();});
     $('#export-preview-dialog').addEventListener('close',closeExportPreview);
     $('#project-title').addEventListener('input', event => { state.title = event.currentTarget.textContent; autosave(); });
     $('#add-panel').onclick = addPanel;
