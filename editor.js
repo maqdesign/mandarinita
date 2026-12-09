@@ -1545,9 +1545,10 @@
     const svg = document.createElementNS('http://www.w3.org/2000/svg','svg'); svg.classList.add('bubble-tail-svg'); svg.setAttribute('viewBox',`0 0 ${item.w} ${item.h}`); svg.setAttribute('aria-hidden','true');
     const path=document.createElementNS('http://www.w3.org/2000/svg','path');path.setAttribute('d',organicBubblePath(item.w,item.h,item));path.setAttribute('fill',item.kind==='narration'?'#fff5df':'#fff');path.setAttribute('stroke','#302d2a');path.setAttribute('stroke-width','3');path.setAttribute('stroke-linejoin','round');path.setAttribute('stroke-linecap','round');svg.append(path);element.append(svg);
   }
-  function organicBubblePath(width,height,item) {
+  function organicBubblePath(width,height,item,{tailPointsOnly=false}={}) {
     const cx=width/2,cy=height/2,rx=width*.48,ry=height*.46,angle=(item.tailAngle??90)*Math.PI/180;
     const newContour=item.bubbleGeometry==='contour';
+    if(tailPointsOnly&&(!item.tail||!bubbleHasStrokeTail(item)))return [];
     if(newContour&&item.kind==='narration'){
       const left=width*.02,top=height*.045,right=width-left,bottom=height-top,r=Math.min(11,width*.1,height*.18);
       return `M${left+r} ${top} H${right-r} Q${right} ${top} ${right} ${top+r} V${bottom-r} Q${right} ${bottom} ${right-r} ${bottom} H${left+r} Q${left} ${bottom} ${left} ${bottom-r} V${top+r} Q${left} ${top} ${left+r} ${top} Z`;
@@ -1561,11 +1562,12 @@
     const wobble=t=>1+.018*Math.sin(3*t+.7)+.012*Math.sin(5*t+1.3)-(newContour&&item.kind==='shout'?.14*Math.pow((1-Math.cos(12*t))/2,2):0);
     const point=t=>({x:cx+rx*power(Math.cos(t))*wobble(t),y:cy+ry*power(Math.sin(t))*wobble(t)});
     const derivative=t=>{const d=.001,a=point(t-d),b=point(t+d);return{x:(b.x-a.x)/(2*d),y:(b.y-a.y)/(2*d)};};
-    const p0=point(start),p1=point(end);let d=`M${p0.x} ${p0.y}`;
+    const p0=point(start),p1=point(end),tailPoints=tailPointsOnly?[p0,p1]:null;let d=`M${p0.x} ${p0.y}`;
     if(hasTail){
       const length=bubbleTailLength(item), style=bubbleTailStyle(item);
       const base=newContour?point(param):{x:cx+Math.cos(angle)*Math.max(rx,ry),y:cy+Math.sin(angle)*Math.max(rx,ry)};
       const tip={x:base.x+Math.cos(angle)*length,y:base.y+Math.sin(angle)*length},tx=-Math.sin(angle),ty=Math.cos(angle);
+      tailPoints?.push(tip);
       if(style==='straight'){
         d+=` L${tip.x} ${tip.y} L${p1.x} ${p1.y}`;
       }else if(style==='curved'||style==='serpentine'){
@@ -1580,13 +1582,16 @@
           y:root.y+(tip.y-root.y)*mix+ty*lift
         });
         const c1=control(p0,.22,head),c2=control(p0,.70,endBend),c3=control(p1,.70,endBend),c4=control(p1,.22,head);
+        tailPoints?.push(c1,c2,c3,c4);
         d+=` C${c1.x} ${c1.y} ${c2.x} ${c2.y} ${tip.x} ${tip.y} C${c3.x} ${c3.y} ${c4.x} ${c4.y} ${p1.x} ${p1.y}`;
       }else{
         // Exact historic contour for all drafts without tailStyle.
         const c1={x:p0.x+Math.cos(angle)*half,y:p0.y+Math.sin(angle)*half},c2={x:tip.x-tx*half*.35,y:tip.y-ty*half*.35},c3={x:tip.x+tx*half*.35,y:tip.y+ty*half*.35},c4={x:p1.x+Math.cos(angle)*half,y:p1.y+Math.sin(angle)*half};
+        tailPoints?.push(c1,c2,c3,c4);
         d+=` C${c1.x} ${c1.y} ${c2.x} ${c2.y} ${tip.x} ${tip.y} C${c3.x} ${c3.y} ${c4.x} ${c4.y} ${p1.x} ${p1.y}`;
       }
     }else d+=` L${p1.x} ${p1.y}`;
+    if(tailPointsOnly)return tailPoints;
     const count=newContour?96:48,step=turn/count;
     for(let i=0;i<count;i++){const a=end+i*step,b=a+step,from=point(a),to=point(b),da=derivative(a),db=derivative(b),handle=step/3;d+=` C${from.x+da.x*handle} ${from.y+da.y*handle} ${to.x-db.x*handle} ${to.y-db.y*handle} ${to.x} ${to.y}`;}
     return `${d} Z`;
@@ -2070,12 +2075,17 @@
     const panelLayers=[];
     const syncContinuationCopies=(item,sourcePanelIndex,original,refreshContent=false)=>{
       if(item.isolatedInk)return;
+      const {min,max}=panelLayerHorizontalBounds(item,(state.exportStyle||DEFAULT_EXPORT_STYLE)==='bleed');
       state.panels.forEach((_,targetIndex)=>{
         if(targetIndex===sourcePanelIndex)return;
         const target=panelLayers[targetIndex];if(!target)return;
         let copy=[...target.continuationLayer.children].find(node=>node.dataset.sourceId===item.id);
-        const shift=(sourcePanelIndex-targetIndex)*LOGICAL_WIDTH,reach=panelLayerReach(item),center=item.x+shift+item.w/2;
-        if(center+reach<=0||center-reach>=LOGICAL_WIDTH){copy?.remove();return;}
+        const shift=(sourcePanelIndex-targetIndex)*LOGICAL_WIDTH,center=item.x+shift+item.w/2;
+        if(center+max<=0||center+min>=LOGICAL_WIDTH){
+          copy?.remove();
+          if(!target.continuationLayer.childElementCount)target.wrapper.classList.remove('has-incoming-continuation');
+          return;
+        }
         if(!copy){copy=original.cloneNode(true);copy.classList.remove('selected','offstage','sampling-background');copy.classList.add('panel-continuation-copy');copy.dataset.id='';copy.dataset.sourceId=item.id;copy.querySelectorAll('.move-handle,.resize-handle').forEach(handle=>handle.remove());copy.querySelectorAll('textarea').forEach((textarea,index)=>{textarea.value=original.querySelectorAll('textarea')[index]?.value??textarea.value;textarea.readOnly=true;textarea.tabIndex=-1;});if(item.continuousInk&&!item.locked){
           copy.classList.add('continuous-ink-copy');copy.title='Seleccionar o mover el trazo completo';
           copy.onpointerdown=event=>original.onpointerdown?.(event);
@@ -2140,15 +2150,7 @@
       if(!sourceElement)return;
       const original=[...sourceElement].find(element=>element.dataset.id===item.id);
       if(!original||item.isolatedInk)return;
-      panelLayers.forEach((target,index)=>{
-        if(!target||index===sourcePanelIndex)return;
-        const shift=(sourcePanelIndex-index)*LOGICAL_WIDTH;
-        const reach=panelLayerReach(item);
-        const center=item.x+shift+item.w/2;
-        if(center+reach<=0||center-reach>=LOGICAL_WIDTH)return;
-        target.wrapper.classList.add('has-incoming-continuation');
-        syncContinuationCopies(item,sourcePanelIndex,original);
-      });
+      syncContinuationCopies(item,sourcePanelIndex,original);
     }));
     $('#current-panel-label').textContent = `VIÑETA ${state.active + 1}`;
     renderInspector(); renderLayers(); renderOffstage(); syncPanelBackgroundControls();
@@ -2193,6 +2195,26 @@
   const objectShadowReach = item => clampShadowReach(item.objectShadow?.reach);
   const objectShadowSize = item => Math.max(item.w,item.h)*(3+Math.max(0,objectShadowReach(item)/100-1)*1.5);
   const panelLayerReach = item => (objectShadowMode(item)==='none' ? Math.hypot(item.w,item.h)/2 : objectShadowSize(item)/2)+layerBlurMargin(item)*Math.SQRT2;
+  function panelLayerHorizontalBounds(item,continuous=false) {
+    const reach=panelLayerReach(item);
+    let min=-reach,max=reach;
+    if(!continuous||item.type!=='bubble'||!item.tail)return {min,max};
+    const angle=(Number(item.rotation)||0)*Math.PI/180;
+    const cos=Math.cos(angle)*(item.flipX?-1:1),sin=-Math.sin(angle)*(item.flipY?-1:1);
+    const include=(x,y,pad)=>{
+      const horizontal=x*cos+y*sin;
+      if(Number.isFinite(horizontal)){min=Math.min(min,horizontal-pad);max=Math.max(max,horizontal+pad);}
+    };
+    if(bubbleHasStrokeTail(item)){
+      // A cubic lies inside the hull of its endpoints and control points.
+      // Use the very same points as the rendered path, including the stroke.
+      for(const point of organicBubblePath(item.w,item.h,item,{tailPointsOnly:true}))
+        include(point.x-item.w/2,point.y-item.h/2,1.5);
+    }else if(item.kind==='thought'){
+      for(const dot of thoughtDots(item))include(dot.x,dot.y,dot.radius+1);
+    }
+    return {min,max};
+  }
   function newShadowCanvas() {
     const canvas=document.createElement('canvas');
     canvas.width=canvas.height=SHADOW_SIDE;
@@ -5784,9 +5806,9 @@
       if(!item || (thumbnail||artwork)&&(item.hidden||item.visible===false) || artwork&&item.mockupOnly)return;
       if(item.isolatedInk&&sourcePanelIndex!==panelIndex)return;
       const panelX=item.x+(sourcePanelIndex-panelIndex)*LOGICAL_WIDTH;
-      const reach=panelLayerReach(item);
+      const {min,max}=panelLayerHorizontalBounds(item,style==='bleed');
       const centerX=panelX+item.w/2;
-      if(centerX+reach<=0||centerX-reach>=LOGICAL_WIDTH)return;
+      if(centerX+max<=0||centerX+min>=LOGICAL_WIDTH)return;
       exportItems.push({item,panelX,sourcePanelIndex,layerIndex});
     }));
     exportItems.sort((a,b)=>a.sourcePanelIndex-b.sourcePanelIndex||a.layerIndex-b.layerIndex);
@@ -7500,7 +7522,7 @@
       };
     });
     $('#export-preset').onchange = event => changeFormat(event.target.value);
-    $('#export-style').onchange = () => { state.exportStyle=$('#export-style').value; autosave(); toast(state.exportStyle==='bleed'?'Arte a borde completo. Firma discreta en cada viñeta.':'Plantilla actualizada; mira la vista previa final antes de exportar.'); };
+    $('#export-style').onchange = () => { state.exportStyle=$('#export-style').value; autosave(); render(); toast(state.exportStyle==='bleed'?'Arte a borde completo. Firma discreta en cada viñeta.':'Plantilla actualizada; mira la vista previa final antes de exportar.'); };
     $('#toggle-grid').onclick = event => { state.grid = !state.grid; event.currentTarget.setAttribute('aria-pressed', String(state.grid)); render(); };
     $('#zoom-in').onclick = () => adjustZoom(1.1);
     $('#zoom-out').onclick = () => adjustZoom(1 / 1.1);
