@@ -1975,6 +1975,10 @@
         }
         target.wrapper.classList.add('has-incoming-continuation');target.continuationLayer.append(copy);}
         if(refreshContent&&copy){copy.innerHTML=original.innerHTML;copy.querySelectorAll('.move-handle,.resize-handle').forEach(handle=>handle.remove());copy.querySelectorAll('textarea').forEach((textarea,index)=>{textarea.value=original.querySelectorAll('textarea')[index]?.value??textarea.value;textarea.readOnly=true;textarea.tabIndex=-1;});}
+        if(original.querySelector(':scope > canvas.placed-layer-blur')&&(refreshContent||!copy.querySelector(':scope > canvas.placed-layer-blur')?.dataset.painted)){
+          copyLayerBlurPreview(original,copy);
+          const effectCanvas=copy.querySelector(':scope > canvas.placed-layer-blur');if(effectCanvas)effectCanvas.dataset.painted='true';
+        }
         copy.style.left=`${item.x+shift}px`;copy.style.top=`${item.y}px`;copy.style.width=`${item.w}px`;copy.style.height=`${item.h}px`;copy.style.transform=`rotate(${item.rotation||0}deg) scale(${item.flipX?-1:1},${item.flipY?-1:1})`;copy.style.zIndex=original.style.zIndex;
       });
     };
@@ -2031,7 +2035,7 @@
       panelLayers.forEach((target,index)=>{
         if(!target||index===sourcePanelIndex)return;
         const shift=(sourcePanelIndex-index)*LOGICAL_WIDTH;
-        const reach=Math.hypot(item.w,item.h)/2;
+        const reach=panelLayerReach(item);
         const center=item.x+shift+item.w/2;
         if(center+reach<=0||center-reach>=LOGICAL_WIDTH)return;
         target.wrapper.classList.add('has-incoming-continuation');
@@ -2080,7 +2084,7 @@
   const clampShadowReach = value => Math.round(Math.min(200,Math.max(25,Number(value)||100)));
   const objectShadowReach = item => clampShadowReach(item.objectShadow?.reach);
   const objectShadowSize = item => Math.max(item.w,item.h)*(3+Math.max(0,objectShadowReach(item)/100-1)*1.5);
-  const panelLayerReach = item => objectShadowMode(item)==='none' ? Math.hypot(item.w,item.h)/2 : objectShadowSize(item)/2;
+  const panelLayerReach = item => (objectShadowMode(item)==='none' ? Math.hypot(item.w,item.h)/2 : objectShadowSize(item)/2)+layerBlurMargin(item)*Math.SQRT2;
   function newShadowCanvas() {
     const canvas=document.createElement('canvas');
     canvas.width=canvas.height=SHADOW_SIDE;
@@ -2233,6 +2237,208 @@
       return `${item.w/2+(dx*cos+dy*sin)*flipX}px ${item.h/2+(-dx*sin+dy*cos)*flipY}px`;
     }).join(',')+')';
   }
+  const layerBlurModes={none:'Sin desenfoque',gaussian:'Gaussiano',motion:'Movimiento',zoom:'Zoom'};
+  const layerBlurPreviewCache=new WeakMap();
+  function layerBlur(item) {
+    const legacy=item.type==='image'?Number(item.blur)||0:0;
+    if(!['image','drawing'].includes(item.type)||item.mockupOnly)return {mode:'none',amount:0,angle:0};
+    const value=item.blurEffect;
+    const rawMode=value?.mode;
+    const mode=typeof rawMode==='string'&&Object.hasOwn(layerBlurModes,rawMode)?rawMode:legacy>0?'gaussian':'none';
+    const amount=Number(value?.amount??legacy),angle=Number(value?.angle)||0;
+    return {mode,amount:Math.max(0,Math.min(36,Number.isFinite(amount)?amount:0)),angle:Math.max(-180,Math.min(180,angle))};
+  }
+  function layerBlurMargin(item,effect=layerBlur(item)) {
+    if(effect.mode==='none'||!effect.amount)return 0;
+    const a=effect.amount;
+    return Math.ceil(effect.mode==='gaussian'?a*3+2:effect.mode==='motion'?a/2+2:Math.max(item.w,item.h)*a/200+2);
+  }
+  function makeBlurSurface(width,height) {
+    const canvas=document.createElement('canvas');
+    canvas.width=width;canvas.height=height;
+    return canvas;
+  }
+  // Three separable box passes approximate a Gaussian without striped gaps
+  // for thin Pencil lines at high strength, including WebKit without ctx.filter.
+  function gaussianLayerPixels(source,out,sigmaX,sigmaY){
+    const w=source.width,h=source.height,frame=source.getContext('2d').getImageData(0,0,w,h);
+    const rgba=frame.data,scratch=new Uint8Array(rgba.length);
+    for(let i=0;i<rgba.length;i+=4){
+      const alpha=rgba[i+3]/255;
+      rgba[i]=Math.round(rgba[i]*alpha);rgba[i+1]=Math.round(rgba[i+1]*alpha);rgba[i+2]=Math.round(rgba[i+2]*alpha);
+    }
+    const radii=sigma=>{
+      let low=Math.max(1,Math.floor(Math.sqrt(4*sigma*sigma+1)));
+      if(low%2===0)low--;
+      const count=Math.max(0,Math.min(3,Math.round((12*sigma*sigma-3*low*low-12*low-9)/(-4*low-4))));
+      return [0,1,2].map(index=>(index<count?low-1:low+1)/2);
+    };
+    const box=(read,write,radius,length,lines,stride,lineStep)=>{
+      const span=radius*2+1,step=stride*4;
+      for(let line=0;line<lines;line++){
+        const start=line*lineStep*4;
+        let red=0,green=0,blue=0,alpha=0;
+        for(let i=0;i<=Math.min(radius,length-1);i++){
+          const x=start+i*step;red+=read[x];green+=read[x+1];blue+=read[x+2];alpha+=read[x+3];
+        }
+        for(let i=0,pos=start;i<length;i++,pos+=step){
+          write[pos]=Math.round(red/span);write[pos+1]=Math.round(green/span);
+          write[pos+2]=Math.round(blue/span);write[pos+3]=Math.round(alpha/span);
+          if(i>=radius){const x=pos-radius*step;red-=read[x];green-=read[x+1];blue-=read[x+2];alpha-=read[x+3];}
+          if(i+radius+1<length){const x=pos+(radius+1)*step;red+=read[x];green+=read[x+1];blue+=read[x+2];alpha+=read[x+3];}
+        }
+      }
+    };
+    const xRadii=radii(sigmaX),yRadii=radii(sigmaY);
+    for(let pass=0;pass<3;pass++){
+      box(rgba,scratch,xRadii[pass],w,h,1,w);box(scratch,rgba,yRadii[pass],h,w,w,1);
+    }
+    for(let i=0;i<rgba.length;i+=4){
+      const alpha=rgba[i+3];if(!alpha)continue;
+      rgba[i]=Math.min(255,Math.round(rgba[i]*255/alpha));rgba[i+1]=Math.min(255,Math.round(rgba[i+1]*255/alpha));rgba[i+2]=Math.min(255,Math.round(rgba[i+2]*255/alpha));
+    }
+    out.putImageData(frame,0,0);
+  }
+  // Same bounded premultiplied sample accumulation in the editor and exports.
+  function renderLayerBlurSurface(item,image=null,scale=1,preview=false) {
+    const effect=layerBlur(item),pad=layerBlurMargin(item,effect);
+    if(!pad||!(item.w>0&&item.h>0)||!Number.isFinite(item.w+item.h+pad))return null;
+    const width=item.w+pad*2,height=item.h+pad*2,budget=preview?(effect.mode==='gaussian'?220000:360000):1800000;
+    const density=Math.min(Math.max(.5,scale),1600/Math.max(width,height),Math.sqrt(budget/(width*height)));
+    const w=Math.max(1,Math.ceil(width*density)),h=Math.max(1,Math.ceil(height*density));
+    const source=makeBlurSurface(w,h),initial=source.getContext('2d');
+    if(!initial)return null;
+    initial.translate(w/2,h/2);initial.scale(w/width,h/height);
+    if(item.type==='image'){
+      if(!image?.naturalWidth)return null;
+      drawContained(initial,image,item.w,item.h);
+    }else drawLayerInk(initial,item);
+    const target=makeBlurSurface(w,h),out=target.getContext('2d');
+    if(!out)return null;
+    const xRatio=w/width,yRatio=h/height;
+    if(effect.mode==='gaussian'){
+      try{gaussianLayerPixels(source,out,effect.amount*xRatio,effect.amount*yRatio);}
+      catch(error){
+        if(error?.name!=='SecurityError')throw error;
+        // A linked foreign image remains usable as a preview without reading its pixels.
+        const weights=Array.from({length:25},(_,i)=>Math.exp(-(((i-12)*.25)**2)/2));
+        const weightSum=weights.reduce((sum,v)=>sum+v,0);
+        const temp=makeBlurSurface(w,h),pass=temp.getContext('2d');
+        if(!pass)return null;
+        pass.globalCompositeOperation=out.globalCompositeOperation='lighter';
+        for(const [i,weight] of weights.entries()){
+          pass.globalAlpha=weight/weightSum;pass.drawImage(source,(i-12)*.25*effect.amount*xRatio,0);
+        }
+        for(const [i,weight] of weights.entries()){
+          out.globalAlpha=weight/weightSum;out.drawImage(temp,0,(i-12)*.25*effect.amount*yRatio);
+        }
+        temp.width=temp.height=0;
+      }
+    }else{
+      const samples=17;out.globalCompositeOperation='lighter';out.globalAlpha=1/samples;
+      const radians=effect.angle*Math.PI/180;
+      const dx=Math.cos(radians)*effect.amount*xRatio,dy=Math.sin(radians)*effect.amount*yRatio;
+      for(let i=0;i<samples;i++){
+        const t=i/(samples-1);
+        if(effect.mode==='motion')out.drawImage(source,(t-.5)*dx,(t-.5)*dy);
+        else{
+          const zoom=1+t*effect.amount/100;
+          out.drawImage(source,(1-zoom)*w/2,(1-zoom)*h/2,w*zoom,h*zoom);
+        }
+      }
+    }
+    source.width=source.height=0;
+    return {canvas:target,pad,width,height};
+  }
+  function drawLayerInk(ctx,item) {
+    const frame=inkGeometry(item);
+    ctx.save();ctx.translate(-item.w/2,-item.h/2);
+    if(item.continuousInk)ctx.scale(item.w/frame.w,item.h/frame.h);
+    for(const stroke of drawingStrokes(item))for(const part of paintInk({...stroke,color:stroke.color||item.color},frame.x,frame.y,item.fillEnabled?(item.fillColor||stroke.fillColor||'#F87209'):'none')){
+      ctx.globalAlpha=part.opacity;const path=new Path2D(part.d);
+      if(part.fill!=='none'){ctx.fillStyle=part.fill;ctx.fill(path);}
+      if(part.stroke!=='none'){ctx.strokeStyle=part.stroke;ctx.lineWidth=part.width;ctx.lineCap=ctx.lineJoin='round';ctx.setLineDash(part.dash||[]);ctx.stroke(path);}
+    }
+    ctx.restore();
+  }
+  function applyLayerBlurPreview(element,item,previewEffect=null) {
+    const original=element?.querySelector(item.type==='image'?':scope > img':':scope > svg');
+    if(!original)return;
+    const activeEffect=previewEffect||layerBlur(item),key=JSON.stringify([activeEffect,item.src,item.w,item.h,item.color,item.fillEnabled,item.fillColor,item.path,item.strokeWidth]);
+    let cache=layerBlurPreviewCache.get(item);
+    const update=previewEffect?{...item,blurEffect:activeEffect}:item;
+    if(!layerBlurMargin(item,activeEffect)){
+      element.querySelector(':scope > .placed-layer-blur')?.remove();original.classList.remove('layer-blur-source-hidden');return;
+    }
+    if(item.type==='image'&&!original.naturalWidth)return;
+    if(!cache||cache.key!==key||cache.strokes!==item.strokes||cache.source!==original.getAttribute('src')){
+      cache={key,strokes:item.strokes,source:original.getAttribute('src'),surface:renderLayerBlurSurface(update,item.type==='image'?original:null,1.25,true)};
+      layerBlurPreviewCache.set(item,cache);
+    }
+    const surface=cache.surface;
+    if(!surface)return;
+    let overlay=element.querySelector(':scope > canvas.placed-layer-blur');
+    if(!overlay){
+      overlay=document.createElement('canvas');overlay.className='placed-layer-blur';overlay.setAttribute('aria-hidden','true');original.after(overlay);
+    }
+    overlay.width=surface.canvas.width;overlay.height=surface.canvas.height;
+    overlay.style.cssText=`--layer-blur-pad:${surface.pad}px`;
+    overlay.getContext('2d')?.drawImage(surface.canvas,0,0);
+    original.classList.add('layer-blur-source-hidden');
+  }
+  function copyLayerBlurPreview(original,copy) {
+    const source=original.querySelector(':scope > canvas.placed-layer-blur'),target=copy.querySelector(':scope > canvas.placed-layer-blur');
+    if(!source||!target)return;
+    target.width=source.width;target.height=source.height;
+    target.getContext('2d')?.drawImage(source,0,0);
+  }
+  function layerBlurInspector(item) {
+    if(!['image','drawing'].includes(item.type)||item.mockupOnly)return '';
+    const {mode,amount,angle}=layerBlur(item), lengths=mode==='zoom'?'%':' px';
+    return `<details class="layer-blur-inspector"${mode==='none'?'':' open'}><summary>Desenfoque</summary>
+      <div class="field"><label for="p-blur-mode">Tipo de desenfoque</label><select id="p-blur-mode">${Object.entries(layerBlurModes).map(([key,label])=>`<option value="${key}"${mode===key?' selected':''}>${label}</option>`).join('')}</select></div>
+      <div class="field" id="p-blur-strength-field"${mode==='none'?' hidden':''}><label for="p-blur">Intensidad: <output id="blur-value" for="p-blur">${amount}${lengths}</output></label><input id="p-blur" type="range" min="0" max="36" step="0.5" value="${amount}"></div>
+      <div class="field" id="p-blur-angle-field"${mode==='motion'?'':' hidden'}><label for="p-blur-angle">Dirección: <output id="blur-angle-value" for="p-blur-angle">${angle}°</output></label><input id="p-blur-angle" type="range" min="-180" max="180" step="1" value="${angle}"><small>0° es horizontal.</small></div>
+      <p class="layer-blur-help">Solo cambia esta capa. También se ve al exportar.</p>
+    </details>`;
+  }
+  function bindLayerBlurInspector(item) {
+    const mode=$('#p-blur-mode'),amount=$('#p-blur'),angle=$('#p-blur-angle');
+    if(!mode||!amount||!angle)return;
+    const read=()=>({mode:mode.value,amount:Number(amount.value),angle:Number(angle.value)});
+    let frame=0;
+    const refreshValues=()=>{
+      $('#blur-value').value=amount.value+(mode.value==='zoom'?'%':' px');
+      $('#blur-angle-value').value=angle.value+'°';
+      $('#p-blur-strength-field').hidden=mode.value==='none';
+      $('#p-blur-angle-field').hidden=mode.value!=='motion';
+    };
+    const preview=()=>{
+      refreshValues();
+      if(frame)return;
+      frame=requestAnimationFrame(()=>{
+        frame=0;if(!mode.isConnected)return;
+        const element=activeCanvas()?.querySelector(`[data-id="${CSS.escape(item.id)}"]`);
+        if(element){applyLayerBlurPreview(element,item,read());element.syncContinuations?.(true);}
+      });
+    };
+    const change=event=>{
+      cancelAnimationFrame(frame);frame=0;
+      const next=read(),before=layerBlur(item);
+      if(event.target===mode&&next.mode!=='none'&&!next.amount)next.amount=next.mode==='gaussian'?3:16;
+      if(JSON.stringify(next)===JSON.stringify(before))return;
+      const focus=document.activeElement===event.target,eventId=event.target.id,oldScroll=$('#inspector-content').scrollTop;
+      snapshot();item.blurEffect=next;delete item.blur;commit();
+      $('#inspector-content').scrollTop=oldScroll;
+      const control=$('#'+eventId);
+      if(eventId==='p-blur-mode'&&control)control.closest('details').open=true;
+      if(focus)control?.focus({preventScroll:true});
+    };
+    mode.addEventListener('change',change);
+    for(const control of [amount,angle]){
+      control.addEventListener('input',preview);control.addEventListener('change',change);
+    }
+  }
   function renderItem(item, index, panelIndex, boardCanvas, syncContinuationCopies) {
     const element = document.createElement('div');
     element.syncContinuations=(refreshContent=true)=>{
@@ -2246,12 +2452,17 @@
     element.dataset.id = item.id;
     element.style.cssText = `left:${item.x}px;top:${item.y}px;width:${item.w}px;height:${item.h}px;transform:rotate(${item.rotation || 0}deg) scale(${item.flipX ? -1 : 1},${item.flipY ? -1 : 1});--tail-x:${item.tailX ?? 28}%;z-index:${index + 1};`;
     if (item.type === 'image') {
-      const img = document.createElement('img'); img.src = item.src; img.alt = item.mockupOnly ? '' : item.name; img.style.filter = item.blur ? `blur(${item.blur}px)` : ''; if(item.mockupOnly&&state.mockupPreview===false)element.hidden=true;element.append(img);
+      const img = document.createElement('img'); img.src = item.src; img.alt = item.mockupOnly ? '' : item.name; if(item.mockupOnly&&state.mockupPreview===false)element.hidden=true;element.append(img);
+      if(layerBlurMargin(item)){
+        if(img.naturalWidth)applyLayerBlurPreview(element,item);
+        else img.addEventListener('load',()=>{if(element.isConnected){applyLayerBlurPreview(element,item);element.syncContinuations(true);}},{once:true});
+      }
     } else if (item.type === 'drawing') {
       const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
       svg.setAttribute('viewBox', `0 0 ${item.w} ${item.h}`); svg.setAttribute('aria-label', item.name);
       renderDrawingContents(svg,item);
       element.append(svg);
+      applyLayerBlurPreview(element,item);
     } else if (item.type === 'text') {
       element.classList.add('text-layer');
       const textarea=document.createElement('textarea');textarea.setAttribute('aria-label',`Texto: ${item.name}`);textarea.value=item.text||'';textarea.readOnly=Boolean(item.locked);textarea.tabIndex=item.locked?-1:0;textarea.style.fontSize=`${item.fontSize||28}px`;textarea.style.fontWeight=String(item.fontWeight||600);textarea.style.textAlign=item.align||'center';textarea.style.color=item.color||'#292725';textarea.style.fontFamily=`'${item.fontFamily||'Fredoka'}', sans-serif`;if(item.textEffect==='outline'){textarea.style.webkitTextStroke='1.2px #fff';textarea.style.paintOrder='stroke fill';}else if(item.textEffect==='shadow')textarea.style.textShadow='2px 3px 0 #0003';
@@ -2491,7 +2702,7 @@
     const characterResource = item.type === 'image' && !item.partKey && (item.category === 'character' || resources.some(resource => resource.name === item.resourceId && resource.category === 'character'));
     const replaceControl = characterResource ? `<button id="replace-character" class="button replace-character has-icon">${svgIcon('replace')}<span class="button-label">Sustituir personaje</span></button>` : '';
     const sampleHex = item.backgroundSample ? `#${item.backgroundSample.map(value => value.toString(16).padStart(2, '0')).join('')}`.toUpperCase() : '';
-    const imageControls = item.type === 'image' ? `<div class="field"><label for="p-blur">Desenfoque · <span id="blur-value">${item.blur || 0}px</span></label><input id="p-blur" type="range" min="0" max="36" step="0.5" value="${item.blur || 0}"><small>Se conserva en el proyecto y también aparece en la exportación.</small></div><div class="field bg-remove-tools"><label for="p-bg-tolerance">Quitar fondo blanco o plano</label><input id="p-bg-tolerance" aria-label="Tolerancia del recorte de fondo" type="range" min="8" max="100" step="2" value="36"><small>Elige el color directamente sobre el dibujo para quitar fondos blancos u otros tonos planos. Se conserva el original para poder restaurarlo.</small><button id="sample-background" type="button" class="button" aria-pressed="${backgroundPickerItemId === item.id}">${backgroundPickerItemId === item.id ? 'Cancelar selección' : sampleHex ? `Cambiar color · ${sampleHex}` : '1 · Elegir color en el dibujo'}</button><button id="remove-background" type="button" class="button">2 · Quitar fondo</button><p id="bg-remove-status" class="bg-remove-status" role="status" aria-live="polite" ${item.backgroundSample ? '' : 'hidden'}>${item.backgroundSample ? `Color ${sampleHex} seleccionado. Pulsa “2 · Quitar fondo”.` : ''}</p>${item.originalSrc ? '<button id="restore-background" type="button" class="button">Restaurar imagen original</button>' : ''}</div>` : '';
+    const imageControls = item.type === 'image' ? `<div class="field bg-remove-tools"><label for="p-bg-tolerance">Quitar fondo blanco o plano</label><input id="p-bg-tolerance" aria-label="Tolerancia del recorte de fondo" type="range" min="8" max="100" step="2" value="36"><small>Elige el color directamente sobre el dibujo para quitar fondos blancos u otros tonos planos. Se conserva el original para poder restaurarlo.</small><button id="sample-background" type="button" class="button" aria-pressed="${backgroundPickerItemId === item.id}">${backgroundPickerItemId === item.id ? 'Cancelar selección' : sampleHex ? `Cambiar color · ${sampleHex}` : '1 · Elegir color en el dibujo'}</button><button id="remove-background" type="button" class="button">2 · Quitar fondo</button><p id="bg-remove-status" class="bg-remove-status" role="status" aria-live="polite" ${item.backgroundSample ? '' : 'hidden'}>${item.backgroundSample ? `Color ${sampleHex} seleccionado. Pulsa “2 · Quitar fondo”.` : ''}</p>${item.originalSrc ? '<button id="restore-background" type="button" class="button">Restaurar imagen original</button>' : ''}</div>` : '';
     const textControls = item.type === 'text' ? `<div class="field"><label>Contenido</label><textarea id="p-text" rows="4">${escapeHTML(item.text||'')}</textarea></div><div class="field"><label>Tamaño de letra</label><input id="p-text-font" type="range" min="10" max="100" value="${item.fontSize||28}"></div><div class="field"><label>Tipografía</label><select id="p-text-family">${['Comic Neue','Fredoka','Baloo 2','Lilita One'].map(font=>`<option value="${font}" ${item.fontFamily===font?'selected':''}>${font}</option>`).join('')}</select></div><div class="field"><label>Arco · <span id="curve-value">${item.textCurve||0}px</span></label><input id="p-text-curve" type="range" min="-70" max="70" value="${item.textCurve||0}"><small>Curva el titular para sellos, títulos y anuncios.</small></div><div class="field"><label>Tratamiento</label><select id="p-text-effect"><option value="none">Limpio</option><option value="outline" ${item.textEffect==='outline'?'selected':''}>Contorno blanco</option><option value="shadow" ${item.textEffect==='shadow'?'selected':''}>Sombra suave</option></select></div><div class="field"><label>Alineación</label><select id="p-text-align"><option value="left">Izquierda</option><option value="center">Centrada</option><option value="right">Derecha</option></select></div><div class="field"><label>Color</label><input id="p-text-color" type="color" value="${item.color||'#292725'}"></div>` : '';
     const variantControl = family ? `<div class="field character-variant-field"><span class="character-variant-caption">Pose actual</span><p>${escapeHTML(item.variantName || family.variants.find(variant=>variant.src===(item.originalSrc||item.src))?.name || family.name)}</p><button id="change-character-variant" class="button" type="button">Cambiar pose</button></div>`
       : item.variants?.length ? `<div class="field"><label>Variación del mismo personaje</label><select id="p-variant">${item.variants.map((variant, i) => `<option value="${i}" ${i === item.variantIndex ? 'selected' : ''}>${escapeHTML(variant.name)}</option>`).join('')}</select></div>` : '';
@@ -2500,7 +2711,7 @@
     const drawingControls = item.type === 'drawing' ? `<div class="field"><label>Relleno del contorno cerrado</label><label class="check-field"><input id="p-fill" type="checkbox" ${item.fillEnabled ? 'checked' : ''}> Aplicar relleno</label><input id="p-fill-color" type="color" value="${item.fillColor || '#F87209'}"></div><div class="field"><label>Color del trazo</label><input id="p-color" type="color" value="${item.color || '#282522'}"></div><div class="field"><label>Grosor</label><input id="p-stroke-width" type="range" min="1" max="40" value="${item.strokeWidth || 5}"></div>` : '';
     const recoverControl = isOffstage(item) ? '<button id="bring-in" class="button recovery">Recuperar dentro del lienzo</button>' : '';
     const flipControls = ['image','drawing'].includes(item.type) ? `<div class="field"><label>Voltear</label><div class="inspector-buttons flip-buttons"><button id="flip-x" aria-pressed="${!!item.flipX}">Horizontal</button><button id="flip-y" aria-pressed="${!!item.flipY}">Vertical</button></div></div>` : '';
-    box.innerHTML = `<div class="field"><label>Nombre de capa</label><input id="p-name" value=""></div><p class="placement-help">Arrastra el tirador de cuatro flechas para mover. Usa las flechas del teclado para ajustes precisos. Con capas superpuestas: clic con Alt/Opción o mantén pulsado.</p>${replaceControl}${variantControl}${originalLink}${objectShadowInspector(item)}${imageControls}${bubbleControls}${textControls}${drawingControls}<div class="field-row"><div class="field"><label>X</label><input id="p-x" type="number" value="${Math.round(item.x)}"></div><div class="field"><label>Y</label><input id="p-y" type="number" value="${Math.round(item.y)}"></div></div><div class="field-row"><div class="field"><label>Ancho</label><input id="p-w" type="number" value="${Math.round(item.w)}"></div><div class="field"><label>Alto</label><input id="p-h" type="number" value="${Math.round(item.h)}"></div></div><div class="field"><label for="p-rot">Giro de la capa · ${Math.round(item.rotation || 0)}°</label><input id="p-rot" type="range" min="-180" max="180" value="${item.rotation || 0}"></div>${flipControls}<div class="inspector-buttons"><button id="duplicate">Duplicar</button><button id="delete" class="danger">Borrar</button></div>${recoverControl}`;
+    box.innerHTML = `<div class="field"><label>Nombre de capa</label><input id="p-name" value=""></div><p class="placement-help">Arrastra el tirador de cuatro flechas para mover. Usa las flechas del teclado para ajustes precisos. Con capas superpuestas: clic con Alt/Opción o mantén pulsado.</p>${replaceControl}${variantControl}${originalLink}${objectShadowInspector(item)}${layerBlurInspector(item)}${imageControls}${bubbleControls}${textControls}${drawingControls}<div class="field-row"><div class="field"><label>X</label><input id="p-x" type="number" value="${Math.round(item.x)}"></div><div class="field"><label>Y</label><input id="p-y" type="number" value="${Math.round(item.y)}"></div></div><div class="field-row"><div class="field"><label>Ancho</label><input id="p-w" type="number" value="${Math.round(item.w)}"></div><div class="field"><label>Alto</label><input id="p-h" type="number" value="${Math.round(item.h)}"></div></div><div class="field"><label for="p-rot">Giro de la capa · ${Math.round(item.rotation || 0)}°</label><input id="p-rot" type="range" min="-180" max="180" value="${item.rotation || 0}"></div>${flipControls}<div class="inspector-buttons"><button id="duplicate">Duplicar</button><button id="delete" class="danger">Borrar</button></div>${recoverControl}`;
     [['#sample-background','eyedropper'],['#remove-background','image'],['#restore-background','undo'],['#bring-in','focus'],['#flip-x','flipH'],['#flip-y','flipV']].forEach(([selector,icon])=>{const button=box.querySelector(selector);if(!button)return;const label=button.textContent.trim();button.classList.add('has-icon');button.innerHTML=`${svgIcon(icon)}<span class="button-label">${escapeHTML(label)}</span>`;button.setAttribute('aria-label',label);});
     const setInspectorButtonLabel=(button,label)=>{const text=button.querySelector('.button-label');if(text)text.textContent=label;else button.textContent=label;};
     $('#p-name').value = item.name;
@@ -2520,11 +2731,7 @@
         commit();
       });
     }else{setProp('w','w');setProp('h','h');}
-    const blurInput = $('#p-blur'); let blurSnapshotTaken = false;
-    blurInput?.addEventListener('pointerdown', () => { snapshot(); blurSnapshotTaken = true; });
-    blurInput?.addEventListener('keydown', () => { if (!blurSnapshotTaken) { snapshot(); blurSnapshotTaken = true; } });
-    blurInput?.addEventListener('input', event => { item.blur = Number(event.target.value); $('#blur-value').textContent = `${item.blur}px`; const image = activeCanvas()?.querySelector(`[data-id="${item.id}"] img`); if (image) image.style.filter = item.blur ? `blur(${item.blur}px)` : ''; autosave(); });
-    blurInput?.addEventListener('change', () => { blurSnapshotTaken = false; renderLayers(); });
+    bindLayerBlurInspector(item);
     $('#sample-background')?.addEventListener('click', event => {
       if (backgroundPickerItemId === item.id) {
         clearBackgroundPicker(); event.currentTarget.setAttribute('aria-pressed', 'false');
@@ -2586,7 +2793,7 @@
     $('#p-autogrow')?.addEventListener('change',event=>{snapshot();item.autoGrow=event.target.checked;refreshBubble(true);});
     const updateInkItem=()=>{
       const element=activeCanvas()?.querySelector(`[data-id="${item.id}"]`),svg=element?.querySelector('svg');
-      if(svg){renderDrawingContents(svg,item);updateObjectShadow(element,item);element.syncContinuations?.(true);}
+      if(svg){renderDrawingContents(svg,item);applyLayerBlurPreview(element,item);updateObjectShadow(element,item);element.syncContinuations?.(true);}
       autosave();
     };
     $('#p-color')?.addEventListener('input',event=>{
@@ -5220,6 +5427,7 @@
       for(const [key,value] of Object.entries({left:item.x,top:item.y,width:item.w,height:item.h}))element.style[key]=value+'px';
       svg.setAttribute('viewBox',`0 0 ${item.w} ${item.h}`);
       renderDrawingContents(svg,item);
+      applyLayerBlurPreview(element,item);
       updateObjectShadow(element,item);
       element.syncContinuations?.(true);
     }
@@ -5418,7 +5626,7 @@
       if(!item || (thumbnail||artwork)&&(item.hidden||item.visible===false) || artwork&&item.mockupOnly)return;
       if(item.isolatedInk&&sourcePanelIndex!==panelIndex)return;
       const panelX=item.x+(sourcePanelIndex-panelIndex)*LOGICAL_WIDTH;
-      const reach=panelLayerReach(item)+(item.blur||0)*2;
+      const reach=panelLayerReach(item);
       const centerX=panelX+item.w/2;
       if(centerX+reach<=0||centerX-reach>=LOGICAL_WIDTH)return;
       exportItems.push({item,panelX,sourcePanelIndex,layerIndex});
@@ -5448,19 +5656,15 @@
           const image=await loadImage(item.src);
           if(artwork?.dpi&&!/\.svg(?:[?#]|$)|^data:image\/svg\+xml/i.test(item.src)&&Math.min(item.w/image.naturalWidth,item.h/image.naturalHeight)*scale>1.01)artwork.lowResolution++;
           await drawObjectShadowPng(ctx,item,image);
-          ctx.save();ctx.filter=item.blur?`blur(${item.blur*(scale/2)}px)`:'none';drawContained(ctx,image,item.w,item.h);ctx.restore();
+          const surface=renderLayerBlurSurface(item,image,scale);
+          if(surface)ctx.drawImage(surface.canvas,-surface.width/2,-surface.height/2,surface.width,surface.height);
+          else drawContained(ctx,image,item.w,item.h);
         } catch { if(artwork)throw new Error(`No se pudo cargar la capa «${item.name||'imagen'}».`); }
       } else if (item.type === 'drawing') {
         await drawObjectShadowPng(ctx,item);
-        const strokes = item.strokes?.length ? item.strokes : [{path:item.path,color:item.color,strokeWidth:item.strokeWidth,opacity:item.opacity,brush:'pen'}];
-        const frame=inkGeometry(item);
-        ctx.translate(-item.w/2,-item.h/2);
-        if(item.continuousInk)ctx.scale(item.w/frame.w,item.h/frame.h);
-        for(const stroke of strokes)for(const part of paintInk({...stroke,color:stroke.color||item.color},frame.x,frame.y,item.fillEnabled?(item.fillColor||stroke.fillColor||'#F87209'):'none')){
-          ctx.globalAlpha=part.opacity;const path=new Path2D(part.d);
-          if(part.fill!=='none'){ctx.fillStyle=part.fill;ctx.fill(path);}
-          if(part.stroke!=='none'){ctx.strokeStyle=part.stroke;ctx.lineWidth=part.width;ctx.lineCap=ctx.lineJoin='round';ctx.setLineDash(part.dash||[]);ctx.stroke(path);}
-        }
+        const surface=renderLayerBlurSurface(item,null,scale);
+        if(surface)ctx.drawImage(surface.canvas,-surface.width/2,-surface.height/2,surface.width,surface.height);
+        else drawLayerInk(ctx,item);
       } else if (item.type === 'text') {
         ctx.fillStyle=item.color||'#292725';ctx.font=`${item.fontWeight||600} ${item.fontSize||28}px "${item.fontFamily||'Fredoka'}", sans-serif`;ctx.textAlign=item.align||'center';ctx.textBaseline='middle';if(item.textEffect==='shadow'){ctx.shadowColor='#0003';ctx.shadowBlur=2;ctx.shadowOffsetX=2;ctx.shadowOffsetY=3;}if(item.textEffect==='outline'){ctx.lineJoin='round';ctx.lineWidth=3;ctx.strokeStyle='#fff';const lines=String(item.text||'').split('\n');for(let i=0;i<lines.length;i++)ctx.strokeText(lines[i],0,(i-(lines.length-1)/2)*(item.fontSize||28)*1.25,item.w*.92);}if(item.textCurve)drawCurvedCanvasText(ctx,item);else wrapText(ctx,item.text,ctx.textAlign==='left'?-item.w*.46:ctx.textAlign==='right'?item.w*.46:0,0,item.w*.92,(item.fontSize||28)*1.25);
       } else {
@@ -5608,6 +5812,9 @@
     for(let i=0;i<bytes.length;i+=0x8000)binary+=String.fromCharCode(...bytes.subarray(i,i+0x8000));
     return `data:${blob.type||'application/octet-stream'};base64,${btoa(binary)}`;
   }
+  function blurredLayerSvg(surface,transform) {
+    return `<image data-raster-effect="blur" x="${-surface.pad}" y="${-surface.pad}" width="${surface.width}" height="${surface.height}" transform="${transform}" href="${surface.canvas.toDataURL('image/png')}" preserveAspectRatio="none"/>`;
+  }
   async function renderPanelSvg(panel,printSize=null) {
     await document.fonts?.ready;
     const hasMockup=(state.contentType||'')==='mockup';
@@ -5621,15 +5828,20 @@
       const transform=`translate(${item.x+item.w/2} ${item.y+item.h/2}) rotate(${item.rotation||0}) scale(${item.flipX?-1:1} ${item.flipY?-1:1}) translate(${-item.w/2} ${-item.h/2})`;
       if(item.type==='image'){
         const src=printSize?await base64Asset(item.src):await base64Asset(item.src).catch(()=>item.src);
-        if(objectShadowMode(item)!=='none')content.push(await objectShadowSvg(item,await loadImage(src).catch(()=>null)));
-        content.push(`<image x="0" y="0" width="${item.w}" height="${item.h}" transform="${transform}" href="${svgEscape(src)}" preserveAspectRatio="xMidYMid meet" style="filter:${item.blur?`blur(${item.blur}px)`:'none'}"/>`);
+        const needsRaster=layerBlurMargin(item)>0;
+        const image=(needsRaster||objectShadowMode(item)!=='none')?await loadImage(src).catch(()=>null):null;
+        if(objectShadowMode(item)!=='none')content.push(await objectShadowSvg(item,image));
+        if(needsRaster&&!image)throw new Error(`No pude preparar el desenfoque de «${item.name||'imagen'}».`);
+        const surface=needsRaster?renderLayerBlurSurface(item,image,2):null;
+        content.push(surface?blurredLayerSvg(surface,transform):`<image x="0" y="0" width="${item.w}" height="${item.h}" transform="${transform}" href="${svgEscape(src)}" preserveAspectRatio="xMidYMid meet"/>`);
       } else if(item.type==='drawing'){
         const strokes=item.strokes?.length?item.strokes:[{path:item.path,color:item.color,strokeWidth:item.strokeWidth}];
         const frame=inkGeometry(item);
         const paths=inkPathMarkup(strokes.flatMap(stroke=>paintInk({...stroke,color:stroke.color||item.color},frame.x,frame.y,item.fillEnabled?(item.fillColor||stroke.fillColor||'#F87209'):'none')));
         const scale=item.continuousInk?` scale(${item.w/frame.w} ${item.h/frame.h})`:'';
         const shadow=objectShadowMode(item)!=='none'?await objectShadowSvg(item):'';
-        const drawingMarkup=`${shadow}<g transform="${transform}${scale}">${paths}</g>`;
+        const surface=renderLayerBlurSurface(item,null,2);
+        const drawingMarkup=shadow+(surface?blurredLayerSvg(surface,transform):`<g transform="${transform}${scale}">${paths}</g>`);
         content.push(item.isolatedInk?`<g clip-path="url(#isolated-ink-clip)">${drawingMarkup}</g>`:drawingMarkup);
       } else if(item.type==='text'||item.type==='bubble'){
         const isBubble=item.type==='bubble',metrics=isBubble?bubbleTypography(item):null;
@@ -5658,7 +5870,7 @@
     try {
       const svg=await renderPanelSvg(currentPanel()),blob=new Blob([svg],{type:'image/svg+xml;charset=utf-8'});
       download(blob,`${slugify(state.title||'diseno-mandarinita')}-arte.svg`);
-      toast(state.contentType==='mockup'?'SVG listo: conserva el texto como vector y omite el mockup del producto.':'SVG listo para escalar; las imágenes de personajes conservan su resolución original.');
+      toast(state.contentType==='mockup'?'SVG listo: conserva el texto como vector y omite el mockup del producto.':'SVG listo. Los desenfoques se guardan como imágenes; el resto del dibujo conserva sus vectores.');
     } catch(error) { toast(error instanceof Error?error.message:'No pude exportar el arte vectorial.'); }
   }
   async function exportReview() {

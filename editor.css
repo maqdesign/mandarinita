@@ -1802,3 +1802,15 @@ dialog.export-preview-dialog #export-preview-close{color:#8a3b08}
 .canvas-context-menu .canvas-context-group>button>span{white-space:normal;overflow-wrap:anywhere}
 .canvas-context-menu .canvas-context-group>button:disabled{color:var(--muted);cursor:default;background:transparent}
 .theme-dark .canvas-context-menu button.danger{color:#ffb6ae}
+
+.placed > .placed-layer-blur{
+  position:absolute;left:calc(-1 * var(--layer-blur-pad));top:calc(-1 * var(--layer-blur-pad));
+  width:calc(100% + 2 * var(--layer-blur-pad));height:calc(100% + 2 * var(--layer-blur-pad));
+  display:block;pointer-events:none
+}
+.placed > .layer-blur-source-hidden{opacity:0}
+.layer-blur-inspector{border-block:1px solid var(--line);margin:4px 0 12px;padding:2px 0}
+.layer-blur-inspector summary{cursor:pointer;padding:8px 1px;font-weight:700;line-height:1.35}
+.layer-blur-inspector .field[hidden]{display:none}
+.layer-blur-help{margin:4px 0 8px;color:var(--muted);font-size:11px;line-height:1.4}
+@media(pointer:coarse){.layer-blur-inspector summary{min-height:44px;padding-block:12px}}
