@@ -2,6 +2,7 @@ const CACHE_NAME = 'mandarinita-editor-v92';
 const APP_SHELL = [
   '/editor.css?v=20261209-hoja-giros',
   '/editor.js?v=20261209-hoja-giros',
+  '/editor-publication-translation.js?v=1',
   '/editor-instagram-publisher.js',
   '/editor-instagram-schedule.js',
   '/editor-instagram-import.js',
@@ -94,7 +95,7 @@ self.addEventListener('fetch', event => {
 
   if (request.mode === 'navigate') return;
 
-  const isEditorFile = /^\/(editor(?:-instagram-(?:publisher|schedule|import|matching)|-episode-recovery)?\.(?:css|js|webmanifest)|workspace-install\.(?:css|js)|editor-art-catalog\.json|assets\/|docs\/art-review\/cutouts\/.*\.png$)/.test(url.pathname);
+  const isEditorFile = /^\/(editor(?:-instagram-(?:publisher|schedule|import|matching)|-episode-recovery|-publication-translation)?\.(?:css|js|webmanifest)|workspace-install\.(?:css|js)|editor-art-catalog\.json|assets\/|docs\/art-review\/cutouts\/.*\.png$)/.test(url.pathname);
   if (!isEditorFile) return;
   // respondWith must be called synchronously during fetch dispatch. Check the
   // client inside that promise so this root-scoped worker leaves the public

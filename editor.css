@@ -1875,8 +1875,12 @@ button.view-reset-rotation:disabled{opacity:.55;cursor:default}
 
 
 /* Native WebKit date controls must not impose their intrinsic width on the dialog. */
-.publish-episode-fields > *, .publish-timing-grid > *, .publish-timing label { min-inline-size: 0; }
-#publish-episode-draft-status { color:var(--muted); font-size:.8rem; margin:0; }
+.publish-episode-fields > *, .publish-timing-grid > *, .publish-timing label, .publish-title-en { min-inline-size: 0; }
+.publish-title-en { display: grid; align-content: start; gap: 6px; }
+#publish-translation-controls:not([hidden]) { display:grid; gap:.35rem; }
+#publish-translate-title, #publish-translation-status button { justify-self:start; min-height:44px; padding-inline:10px; }
+#publish-translation-note { color:var(--muted); font-size:.8rem; margin:0; }
+#publish-translation-status, #publish-episode-draft-status { color:var(--muted); font-size:.8rem; margin:0; }
 .publish-timing { margin-block: 18px; }
 .publish-timing h3 { margin:0 0 4px; font-size:1rem; }
 .publish-timing .publish-episode-schedule-note { margin:0 0 10px; }
@@ -1889,6 +1893,7 @@ button.view-reset-rotation:disabled{opacity:.55;cursor:default}
 .publish-timing input:disabled { opacity:.55; }
 .publish-timing input::-webkit-date-and-time-value { text-align:start; min-width:0; }
 .publish-timing label small { color:var(--muted); font-weight:400; overflow-wrap:anywhere; }
+#publish-translation-status:not(:empty) { display:flex; align-items:center; flex-wrap:wrap; gap:.4rem .6rem; }
 #publish-episode-draft-status:not(:empty) { flex:1 0 100%; }
 #publish-episode-form .publish-episode-footer { flex-wrap:wrap; }
 @media(max-width:680px) { .publish-timing-grid { grid-template-columns:minmax(0,1fr); } }
