@@ -1653,7 +1653,7 @@ dialog.export-preview-dialog #export-preview-close{color:#8a3b08}
 .component-view-sheet :is(.guide-reference,.guide-target,.guide-joint){fill:none;stroke-linecap:round;stroke-linejoin:round}
 .component-view-sheet .guide-reference{stroke:#65778e;stroke-width:1.45;stroke-opacity:.6;vector-effect:non-scaling-stroke}
 .component-view-sheet .guide-target,.component-view-sheet .guide-joint{stroke:#a74b16;stroke-width:1.5;stroke-opacity:.85;vector-effect:non-scaling-stroke}
-@media(max-width:345px){.component-view-sheet{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
 .component-exit-dialog{width:min(420px,calc(100vw - 32px));color:var(--ink);background:var(--surface,#fff)}
 .component-exit-dialog p{line-height:1.5}
 .component-exit-dialog [role=status]:not(:empty){color:#963828;font-weight:600}
@@ -1676,6 +1676,32 @@ dialog.export-preview-dialog #export-preview-close{color:#8a3b08}
 #component-studio-canvas.studio-color-drop{cursor:crosshair}
 @media(min-width:760px){
   #component-drawing-guide:has(.component-view-sheet button[data-depth="8"]:not([hidden])) .component-guide-panel{width:500px}
-  .component-view-sheet:has(button[data-depth="8"]:not([hidden])){grid-template-columns:repeat(4,minmax(0,1fr))}
-  .component-view-sheet:has(button[data-depth="10"]:not([hidden])){grid-template-columns:repeat(5,minmax(0,1fr))}
+
 }
+
+
+/* A compass for drawing the same figure, not ten unrelated presets. */
+.component-view-sheet{column-gap:8px;row-gap:6px;isolation:isolate}
+#component-drawing-guide .component-view-sheet>button{
+  position:relative;grid-column:var(--view-col);grid-row:var(--view-row);
+  min-height:64px;align-content:start;align-items:start;font-size:11px;
+}
+#component-drawing-guide .component-view-sheet[data-depth="6"]>button[data-view="back"]{grid-row:3}
+.component-view-sheet button>svg:first-child{height:38px}
+.component-view-sheet button>span{overflow-wrap:anywhere;font-weight:650}
+.component-view-sheet button>small,.component-view-sheet-heading output{color:var(--ink);opacity:.82}
+.component-view-sheet button[data-drawn=true]>small{opacity:1}
+.component-view-sheet button .component-angle-hint{
+  position:absolute;inset-block-start:7px;inset-inline-end:7px;
+  width:14px;height:14px;background:none;color:#653b20;
+  fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;
+}
+.component-view-sheet button[data-view="three-left"] .component-angle-hint{rotate:-45deg}
+.component-view-sheet button[data-view="three-right"] .component-angle-hint{rotate:45deg}
+.component-view-sheet button[data-view="left"] .component-angle-hint{rotate:-90deg}
+.component-view-sheet button[data-view="right"] .component-angle-hint{rotate:90deg}
+.component-view-sheet button[data-view="rear-left"] .component-angle-hint{rotate:-135deg}
+.component-view-sheet button[data-view="rear-right"] .component-angle-hint{rotate:135deg}
+.component-view-sheet button[data-view="low"] .component-angle-hint{rotate:180deg}
+#component-drawing-guide .component-view-sheet>button[data-view="front"]{border-color:var(--ink)}
+#component-drawing-guide .component-view-sheet>button[aria-pressed="true"]{border-color:var(--orange)}

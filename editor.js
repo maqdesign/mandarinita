@@ -2388,11 +2388,12 @@
   }
   const componentGuideFaces = new Set(['expression','eyes','mouth']);
   const componentGuideLimbs = new Set(['arm','leg']);
+  // Reading order follows the visible map. Yaw and pitch are stable data, not display labels.
   const componentGuideViews = [
-    ['front','De frente',6],['three-left','Tres cuartos izq.',6],['left','Perfil izquierdo',6],
-    ['back','De espalda',6],['right','Perfil derecho',6],['three-right','Tres cuartos der.',6],
-    ['high','Desde arriba',8],['low','Desde abajo',8],
-    ['rear-left','Diagonal trasera izq.',10],['rear-right','Diagonal trasera der.',10]
+    ['three-left','Tres cuartos izq.',6,1,1,-45,0], ['high','Desde arriba',8,2,1,0,45], ['three-right','Tres cuartos der.',6,3,1,45,0],
+    ['left','Perfil izquierdo',6,1,2,-90,0], ['front','De frente',6,2,2,0,0], ['right','Perfil derecho',6,3,2,90,0],
+    ['rear-left','Diagonal trasera izq.',10,1,3,-135,0], ['low','Desde abajo',8,2,3,0,-45], ['rear-right','Diagonal trasera der.',10,3,3,135,0],
+    ['back','De espalda',6,2,4,180,0]
   ];
   const isRearGuide=view=>view==='back'||view.startsWith('rear-');
   const componentInkStyles=new Set(['line','manual','auto']);
@@ -2423,19 +2424,21 @@
     return componentGuideFaces.has(options.part)?viewLabel+' · '+options.expressionLabel:viewLabel;
   }
   function findGuideLayer(label,options) {
-    return componentDraft?.layers.find(layer=>layer.partType===options.part&&layer.side===options.partSide&&layer.variantName===namedGuideVariant(label,options));
+    return componentDraft?.layers.find(layer=>layer.partType===options.part&&layer.side===options.partSide&&(layer.guideAngle?layer.guideAngle.id===options.view&&layer.guideAngle.expression===(componentGuideFaces.has(options.part)?options.expression:null):layer.variantName===namedGuideVariant(label,options)));
   }
   function renderComponentGuideSheet(options) {
     const isFace=componentGuideFaces.has(options.part);
     let ready=0, available=0;
-    for(const button of $('#component-guide-sheet').children){
+    const sheet=$('#component-guide-sheet');
+    sheet.dataset.depth=String(options.count);
+    for(const button of sheet.children){
       const view=button.dataset.view,label=button.dataset.label,preview=button.querySelector('svg');
       button.hidden=Number(button.dataset.depth)>options.count;
       if(button.hidden)continue;
       button.disabled=isFace&&isRearGuide(view);
       if(!button.disabled)available++;
       button.setAttribute('aria-pressed',String(options.view===view&&!button.disabled));
-      const layer=findGuideLayer(label,options), hasArt=Boolean(!button.disabled&&layer&&componentHasArt(layer));
+      const layer=findGuideLayer(label,{...options,view}), hasArt=Boolean(!button.disabled&&layer&&componentHasArt(layer));
       if(hasArt)ready++;
       button.querySelector('small').textContent=button.disabled?'No aplica':hasArt?'Dibujada':'Por dibujar';
       button.dataset.drawn=String(hasArt);
@@ -2451,12 +2454,19 @@
   }
   function setupComponentGuideSheet(){
     const sheet=$('#component-guide-sheet');
-    for(const [view,label,depth] of componentGuideViews){
+    for(const [view,label,depth,column,row] of componentGuideViews){
       const button=document.createElement('button');button.type='button';button.dataset.view=view;button.dataset.label=label;button.dataset.depth=depth;
+      button.style.setProperty('--view-col',column);
+      button.style.setProperty('--view-row',row);
       const preview=document.createElementNS('http://www.w3.org/2000/svg','svg');preview.setAttribute('viewBox','42 32 316 285');preview.setAttribute('aria-hidden','true');
       const name=document.createElement('span');name.textContent=label;
       const status=document.createElement('small');
-      button.append(preview,name,status);sheet.append(button);
+      const hint=document.createElementNS('http://www.w3.org/2000/svg','svg');
+      hint.setAttribute('viewBox','0 0 16 16');hint.setAttribute('aria-hidden','true');hint.classList.add('component-angle-hint');
+      const icon=document.createElementNS('http://www.w3.org/2000/svg','path');
+      icon.setAttribute('d',view==='front'?'M8 3v10M3 8h10M8 6l2 2-2 2-2-2z':view==='back'?'M12 7a4 4 0 1 0-1 4M12 3v4H8':'M8 13V3M4 7l4-4 4 4');
+      hint.append(icon);
+      button.append(preview,hint,name,status);sheet.append(button);
       button.onclick=()=>{componentGuideView=view;renderComponentGuide();syncComponentCharacterReference();};
     }
     $('#component-drawing-guide').addEventListener('toggle',event=>{
@@ -2546,12 +2556,15 @@
     settleComponentInk();
     const variant=namedGuideVariant(viewLabel,options);
     const same=findGuideLayer(viewLabel,options);
-    if(!same||same.visible===false||(componentDraft.guideFruit!==options.fruit||componentDraft.guideViewCount!==options.count))recordComponentHistory();
+    const [, , , , , yaw,pitch]=componentGuideViews.find(([key])=>key===view);
+    if(!same||!same.guideAngle||same.visible===false||(componentDraft.guideFruit!==options.fruit||componentDraft.guideViewCount!==options.count))recordComponentHistory();
     componentDraft.guideFruit=options.fruit;componentDraft.guideViewCount=options.count;
     if(same){
       if(same.visible===false)componentDraft.layers.forEach(layer=>{if(layer.slotKey===same.slotKey)layer.visible=layer.id===same.id;});
       componentLayerId=same.id;
     }else addComponentLayer(part,partSide,variant);
+    const layer=componentDraft.layers.find(entry=>entry.id===componentLayerId);
+    layer.guideAngle={id:view,yaw,pitch,expression:componentGuideFaces.has(part)?options.expression:null};
     $('#component-drawing-guide').open=false;
     renderComponentStudio();
     $('#component-studio-status').classList.remove('is-error');

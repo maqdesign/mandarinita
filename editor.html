@@ -6,11 +6,11 @@
   <meta name="theme-color" content="#fffaf3">
   <title>Taller Mandarinita · Editor de episodios</title>
   <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
-  <link rel="stylesheet" href="editor.css?v=20261208-ficha-angulos">
+  <link rel="stylesheet" href="editor.css?v=20261209-mapa-vistas">
   <script defer src="editor-instagram-schedule.js?v=1"></script>
   <script defer src="editor-instagram-import.js?v=2"></script>
   <script defer src="editor-instagram-publisher.js?v=production-4"></script>
-  <script defer src="editor.js?v=20261208-ficha-angulos"></script>
+  <script defer src="editor.js?v=20261209-mapa-vistas"></script>
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -229,13 +229,13 @@
               <details id="component-drawing-guide" class="ink-options component-drawing-guide">
                 <summary><span>Dibujar con guía</span><i aria-hidden="true"></i></summary>
                 <div class="ink-options-panel component-guide-panel">
-                  <div class="component-guide-intro"><strong>Guía de dibujo</strong><p>Elige una fruta y toca una vista. Los trazos se guardan por separado; las guías no salen en la pieza.</p></div>
+                  <div class="component-guide-intro"><strong>Guía de dibujo</strong><p>Parte del frente y elige hacia dónde gira la figura. Cada vista tiene su propia capa; las guías no salen en la pieza.</p></div>
                   <label for="component-guide-fruit">Fruta<select id="component-guide-fruit"><option value="mandarin">Mandarina</option><option value="avocado">Aguacate</option><option value="berry">Mora</option><option value="watermelon">Sandía</option><option value="free">Forma libre</option></select></label>
                   <label for="component-guide-part">Parte<select id="component-guide-part"><option value="body">Cuerpo</option><option value="arm">Brazo / mano</option><option value="leg">Pierna / pie</option><option value="expression">Expresión completa</option><option value="eyes">Ojos</option><option value="mouth">Boca</option></select></label>
                   <label id="component-guide-side-field" for="component-guide-side" hidden>Lado<select id="component-guide-side"><option value="center">Sin separar</option><option value="left">Izquierdo</option><option value="right">Derecho</option></select></label>
                   <label id="component-guide-expression-field" for="component-guide-expression" hidden>Expresión<select id="component-guide-expression"><option value="neutral">Neutral</option><option value="happy">Alegría</option><option value="surprise">Sorpresa</option><option value="angry">Enojo</option><option value="sad">Tristeza</option></select></label>
-                  <div class="component-view-sheet-heading"><strong>Ficha de vistas</strong><output id="component-guide-progress" aria-live="polite"></output></div>
-                  <label for="component-guide-count">Ángulos<select id="component-guide-count"><option value="6">6 · Básicos</option><option value="8">8 · Arriba y abajo</option><option value="10">10 · Con diagonales traseras</option></select></label>
+                  <div class="component-view-sheet-heading"><strong>Mapa de vistas</strong><output id="component-guide-progress" aria-live="polite"></output></div>
+                  <label for="component-guide-count">Ángulos<select id="component-guide-count"><option value="6">6 · Giro básico</option><option value="8">8 · Con altura</option><option value="10">10 · Giro completo</option></select></label>
                   <div id="component-guide-sheet" class="component-view-sheet" role="group" aria-label="Vistas de la figura"></div>
                   <p id="component-guide-instruction" aria-live="polite">Elige una vista. La guía no se guarda ni se exporta.</p>
                   <div class="component-guide-actions"><button id="component-guide-hide" type="button" hidden>Quitar guía</button><button id="component-guide-prepare" type="button" class="primary" disabled>Preparar capa y dibujar</button></div>

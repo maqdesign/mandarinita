@@ -6,7 +6,7 @@ from playwright.sync_api import sync_playwright
 base=Path(sys.argv[1]).resolve() if len(sys.argv)>1 else Path(__file__).resolve().parents[1]
 with sync_playwright() as pw:
  browser=pw.webkit.launch(executable_path=os.environ.get('MAND_WEBKIT'))
- for width,height in [(320,640),(390,844),(1180,820),(1440,900)]:
+ for width,height in [(320,640),(390,844),(820,1180),(1180,820),(1440,900)]:
   ctx=browser.new_context(viewport={'width':width,'height':height},is_mobile=width<=820,has_touch=width<=820,color_scheme='dark' if width==390 else 'light',service_workers='block')
   page=ctx.new_page(); errors=[]; attempted=[]
   page.set_default_timeout(8500)
@@ -53,10 +53,20 @@ with sync_playwright() as pw:
   fruit=page.locator('#component-guide-fruit')
   def view(v): return sheet.locator(f'[data-view="{v}"]')
   assert sheet.locator('button:visible').count()==6
+  assert [btn.get_attribute('data-view') for btn in sheet.locator('button:visible').all()]==['three-left','three-right','left','front','right','back']
+  def slot(v):
+   return view(v).evaluate('el=>[getComputedStyle(el).gridColumnStart,getComputedStyle(el).gridRowStart]')
+  assert slot('left')==['1','2'] and slot('front')==['2','2'] and slot('right')==['3','2']
+  assert slot('back')==['2','3']
+  view('front').focus()
+  page.keyboard.press('Enter')
+  assert view('front').get_attribute('aria-pressed')=='true'
+  view('back').click()
   angles=page.locator('#component-guide-count')
   angles.select_option('8')
   assert sheet.locator('button:visible').count()==8
   assert view('high').is_visible() and view('low').is_visible()
+  assert slot('high')==['2','1'] and slot('low')==['2','3'] and slot('back')==['2','4']
   angles.select_option('10')
   assert sheet.locator('button:visible').count()==10
   assert view('rear-left').is_visible() and view('rear-right').is_visible()
@@ -102,7 +112,9 @@ with sync_playwright() as pw:
   box=page.locator('.component-guide-panel').bounding_box()
   assert box and box['x']>=0 and box['y']>=0 and box['x']+box['width']<=width+1 and box['y']+box['height']<=height+1,box
   assert box['width']>=240,box
-  if width==390: page.screenshot(path='/tmp/mandarinita-guia-modular-movil.png',animations='disabled')
+  if width in (390,820,1440):
+   view('front').scroll_into_view_if_needed()
+   page.screenshot(path=f'/tmp/mandarinita-mapa-vistas-{width}.png',animations='disabled')
   prep.click()
   assert 'Perfil derecho · Sorpresa' in page.locator('#component-studio-context').inner_text()
   assert not menu.evaluate('el=>el.open')
@@ -149,6 +161,7 @@ with sync_playwright() as pw:
   assert page.locator('.artboard-canvas .placed.drawing').count()==1
   copies=page.evaluate("""()=>Object.values(localStorage).join(' ')""")
   assert all(fragment in copies for fragment in ['Sorpresa de perfil','Perfil derecho · Sorpresa','De frente · Sorpresa','avocado'])
+  assert all(fragment in copies for fragment in ['"guideAngle":{"id":"right","yaw":90,"pitch":0,"expression":"surprise"}','"guideAngle":{"id":"front","yaw":0,"pitch":0,"expression":"surprise"}'])
   assert 'guide-target' not in copies and 'component-guide-overlay' not in copies
   assert not attempted and not errors,(attempted,errors)
   page.close();ctx.close()
