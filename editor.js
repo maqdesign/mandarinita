@@ -4395,6 +4395,12 @@
     const needsFace=current&&!isRearGuide(active)&&!current.layers.some(usesExpression)&&component.layers.some(usesExpression);
     const options=views.map(view=>`<option value="${view.angle}" ${view.angle===active?'selected':''}>${escapeHTML(characterTurnLabel(view.angle))}</option>`).join('');
     const disabled=views.length<2?'disabled':'';
+    // Camera views saved by the editor are embedded SVGs. An imported item
+    // cannot turn this second rendering surface into an external URL fetch.
+    const src=typeof item.src==='string'&&item.src.startsWith('data:image/svg+xml,')?item.src:'';
+    const panelColor=currentPanel()?.backgroundColor;
+    const paper=/^#[0-9a-f]{6}$/i.test(panelColor||'')?panelColor:'#ffffff';
+    const preview=src?`<img class="character-turn-preview" src="${escapeHTML(src)}" alt="" width="76" height="76" style="--character-turn-paper:${paper}" decoding="sync">`:'';
     return `<section class="inspector-character character-turn" aria-labelledby="character-turn-title">
       <h3 id="character-turn-title">Giro del personaje</h3>
       <label class="character-turn-label" for="character-turn-angle">Vista actual</label>
@@ -4405,9 +4411,11 @@
         </select>
         <button id="character-turn-next" type="button" class="button" aria-label="Vista siguiente" ${disabled}><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button>
       </div>
-      <small id="character-turn-help" role="status">${views.length>1?views.length+' vistas dibujadas. El giro de la capa se ajusta aparte.':views.length?'Dibuja otra vista en el Taller para poder girar al personaje.':'La hoja original no está disponible. Se conserva el dibujo de la viñeta.'}</small>
-      ${needsFace?'<small class="character-turn-missing" role="status">Falta dibujar esta expresión en esta vista.</small>':''}
-      ${component?'<button class="button" id="character-turn-edit" type="button">Editar hoja en el Taller</button>':''}
+      <div class="character-turn-summary${preview?' has-preview':''}">${preview}<div class="character-turn-notes">
+        <small id="character-turn-help" role="status">${views.length>1?views.length+' vistas dibujadas. El giro de la capa se ajusta aparte.':views.length?'Dibuja otra vista en el Taller para poder girar al personaje.':'La hoja original no está disponible. Se conserva el dibujo de la viñeta.'}</small>
+        ${needsFace?'<small class="character-turn-missing" role="status">Falta dibujar esta expresión en esta vista.</small>':''}
+        ${component?'<button class="button" id="character-turn-edit" type="button">Editar hoja en el Taller</button>':''}
+      </div></div>
     </section>`;
   }
   const characterTurnChanges=new WeakMap();

@@ -1940,3 +1940,9 @@ dialog.export-preview-dialog[open]{display:flex;flex-direction:column}
 .component-studio-footer>div{flex-wrap:wrap}
 .component-studio-footer #component-studio-save-turn{min-height:44px}
 .component-studio-footer #component-studio-save-turn[hidden]{display:none}
+
+.character-turn-summary{display:grid;min-width:0;gap:8px;align-items:start}
+.character-turn-summary.has-preview{grid-template-columns:76px minmax(0,1fr)}
+.character-turn-preview{display:block;width:76px;height:76px;object-fit:contain;padding:3px;border-radius:8px;border:1px solid var(--line);background:var(--character-turn-paper,#fff)}
+.character-turn-notes{display:grid;gap:4px;min-width:0;overflow-wrap:anywhere}
+.character-turn-notes #character-turn-edit{min-height:44px;margin:0;padding:4px 5px;text-align:left;justify-self:start;white-space:normal}
