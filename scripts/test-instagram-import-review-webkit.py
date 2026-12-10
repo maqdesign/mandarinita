@@ -25,7 +25,7 @@ POSTS = [
     {'id':'87543', 'type':'IMAGE', 'caption':'No está en el catálogo', 'permalink':'https://www.instagram.com/p/fixture875/', 'publishedAt':STAMP, 'ticket':TICKET},
 ]
 EPISODES = [
-    {'id':'ep-original', 'episodeNumber':104, 'status':'published', 'title':{'es':'La pieza editable'}, 'projectId':'already-published', 'publishedAt':'2026-07-03'},
+    {'id':'ep-original', 'episodeNumber':104, 'status':'published', 'title':{'es':'La pieza editable'}, 'projectId':'already-published', 'sourceType':'editor', 'publishedAt':'2026-07-03'},
     {'id':'ep-fotos', 'episodeNumber':105, 'status':'published', 'title':{'es':'Época de la canción secreta · ' + 'Extraordinariamente' * 16}, 'instagramPermalink':POSTS[1]['permalink']},
     {'id':'ep-video', 'episodeNumber':106, 'type':'reel', 'status':'published', 'title':{'es':'No está en el catálogo'}, 'publishedAt':'2026-07-03'},
 ] + [
@@ -87,6 +87,9 @@ def run(browser, width, height):
         if url.path == '/api/editor/episodes':
             demo = [{**ep,'title':{'es':ep['title']['es'].split('Extraordinariamente')[0].rstrip(' ·'), 'en':ep['title'].get('en','')}} if ep['id']=='ep-fotos' else ep for ep in EPISODES] if demo_titles else EPISODES
             return r.fulfill(json={'episodes':demo})
+        if url.path == '/api/editor/instagram-schedule':
+            return r.fulfill(json={'jobs':[{'status':'published','permalink':POSTS[0]['permalink']},
+                                           {'status':'scheduled','permalink':POSTS[1]['permalink']}]})
         if url.path == '/api/editor/instagram-links':
             if method == 'POST':
                 request_data = request.post_data_json
@@ -129,15 +132,15 @@ def run(browser, width, height):
     rows = dialog.locator('.ig-import-entry')
     expect(rows).to_have_count(3)
     expect(dialog.get_by_text('Comparación no disponible')).to_have_count(3)
-    expect(dialog.get_by_role('link',name='Ver original')).to_have_count(3)
+    expect(dialog.get_by_role('link',name='Ver en Instagram')).to_have_count(3)
     expect(dialog.get_by_role('button',name='Traer como borrador')).to_have_count(0)
     expect(dialog.get_by_role('button',name='Crear copia editable')).to_have_count(0)
     dialog.get_by_role('button',name='Reintentar').click()
     first = rows.filter(has_text='La pieza editable')
     flat = rows.filter(has_text='La copia de fotos')
     expect(dialog.get_by_text('Coincidencia automática')).to_have_count(2)
-    expect(first.get_by_role('link',name='Ver original')).to_have_attribute('href',POSTS[0]['permalink'])
-    expect(first.get_by_role('link',name='Ver original')).to_have_attribute('rel','noopener noreferrer')
+    expect(first.get_by_role('link',name='Ver en Instagram')).to_have_attribute('href',POSTS[0]['permalink'])
+    expect(first.get_by_role('link',name='Ver en Instagram')).to_have_attribute('rel','noopener noreferrer')
     expect(first.locator('img')).to_have_attribute('loading','lazy')
     page.wait_for_function("document.querySelector('.ig-import-thumb img').naturalWidth > 0")
     group = dialog.get_by_role('group',name='Filtrar publicaciones de Instagram')
@@ -164,18 +167,20 @@ def run(browser, width, height):
 
     expect(first.get_by_role('button',name='Traer como borrador')).to_have_count(0)
     assert dialog.evaluate('(el) => el.scrollWidth <= el.clientWidth + 1')
-    assert first.get_by_role('button',name='Crear copia editable').bounding_box()['height'] >= 44
-    first.get_by_role('button',name='Crear copia editable').click()
-    expect(page.locator('#project-title')).to_have_text('Copia · La pieza editable')
-    check_copy(saves[-1],'already-published')
-    assert saves[-1]['panels'] == ORIGINAL['panels']
+    expect(first.get_by_text('Publicado desde el Taller')).to_be_visible()
+    expect(flat.get_by_text('Publicado desde el Taller')).to_have_count(0)
+    expect(first.get_by_role('button',name='Crear copia editable')).to_have_count(0)
+    edit = first.get_by_role('button',name='Editar en el Taller')
+    assert edit.bounding_box()['height'] >= 44
+    edit.click()
+    expect(page.locator('#project-title')).to_have_text('La pieza editable')
+    assert not saves, 'Opening the original must not create or update a project'
     assert ('POST','/api/editor/instagram-import') not in writes
     page.locator('#back-home').evaluate('(b)=>b.click()')
     page.locator('#open-ig-import-home').click()
     flat.get_by_role('button',name='Crear copia editable').click()
     expect(page.locator('#project-title')).to_have_text('Copia · La copia de fotos')
     check_copy(saves[-1],'ig-54321')
-    assert saves[-1]['projectId'] != saves[-2]['projectId']
     assert saves[-1]['panels'][0]['items'][0]['type'] == 'image'
     page.locator('#back-home').evaluate('(b)=>b.click()')
     page.locator('#open-ig-import-home').click()
@@ -233,7 +238,7 @@ def run(browser, width, height):
     expect(ordinary.get_by_role('button',name='Abrir borrador')).to_be_visible()
     assert all(path.startswith('/api/projects/') or path in ('/api/editor/instagram-links','/api/editor/instagram-import','/api/editor/instagram-links-sync') for method,path in writes), writes
     assert not errors,errors
-    print(width,'Instagram review, thumbnails, retry, isolated layered/photo copies, and keyboard episode search, and link/reject/unlink passed.',flush=True)
+    print(width,'Instagram review, thumbnails, retry, original without writes, private photo copy, and keyboard episode search, and link/reject/unlink passed.',flush=True)
     context.close()
 
 with sync_playwright() as playwright:

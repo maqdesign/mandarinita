@@ -900,6 +900,8 @@ dialog.publish-channels{width:min(460px,94vw);max-width:none;padding:0;border:1p
 .ig-import-main-action,.ig-import-original,.ig-import-review :is(button,input){min-height:44px}
 .ig-import-main-action{border:1px solid var(--line);color:var(--ink);white-space:normal;font-weight:700}
 .ig-import-main-action:hover{border-color:var(--orange)}
+.ig-import-main-action:has(>svg){display:inline-flex;align-items:center;justify-content:center;gap:.4rem}
+.ig-import-main-action>svg{width:16px;height:16px;flex:none}
 .ig-import-original{display:inline-flex;align-items:center;padding:0 8px;color:var(--ink);text-decoration:underline;text-underline-offset:3px}
 .ig-import-review{grid-area:review;min-width:0}
 .ig-import-review summary{display:list-item;min-height:36px;padding:8px 0;color:var(--ink);font-size:.85rem;font-weight:650;cursor:pointer}

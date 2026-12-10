@@ -1141,6 +1141,7 @@
         state.status = publication.status;
       }
       undoStack = []; redoStack = []; showEditor();
+      return true;
     } catch (error) { setCloudStatus(error.message||'No pude abrir ese proyecto.','error');toast(error.message||'No pude abrir ese proyecto.'); }
   }
   async function openEpisodeFromReader(episodeId) {
@@ -7457,6 +7458,7 @@
     const syncedSelections = new Map();
     const filters = $('#ig-import-filters'), filterCount = $('#ig-import-filter-count');
     const cloudDrafts = new Map();
+    const workshopPosts = new Set();
     const gapsPanel = $('#ig-recovery-gaps'), gapList = $('#ig-recovery-list'), gapSummary = $('#ig-recovery-summary');
     let gaps = [], recover = null;
     let filter = 'all';
@@ -7540,6 +7542,24 @@
         for (const {id} of selections) syncedSelections.set(id,now);
         for (const [id,at] of syncedSelections) if (now-at>15*60*1000) syncedSelections.delete(id);
       } catch { /* Private review still works; retry on the next list load. */ }
+    }
+    async function loadWorkshopPostReceipts() {
+      try {
+        const {jobs} = await read('/api/editor/instagram-schedule');
+        for (const job of Array.isArray(jobs) ? jobs : []) {
+          const code = job.status === 'published' && instagramPermalinkKey(job.permalink);
+          if (code) workshopPosts.add(code);
+        }
+      } catch { /* The editable web project remains available if receipts cannot load. */ }
+    }
+    async function openLinkedProject(episode) {
+      if (busy || episode?.sourceType !== 'editor' || !validProjectId(episode.projectId)) return;
+      pending(true);
+      status.textContent = 'Abriendo el proyecto del Taller…';
+      try {
+        if (await openProject(episode.projectId,episode)) dialog.close();
+        else status.textContent = 'No pude abrir el proyecto original. Comprueba la conexión e inténtalo de nuevo.';
+      } finally { pending(false); }
     }
     async function loadDraftIndex() {
       if (!cloudUser) return;
@@ -7890,6 +7910,9 @@
       }
       for (const post of included) {
         const match = matched.get(String(post.id)), isAmbiguous = ambiguous.has(String(post.id));
+        const episode = match?.episode;
+        const hasOriginal = episode?.sourceType === 'editor' && validProjectId(episode.projectId);
+        const publishedFromWorkshop = workshopPosts.has(instagramPermalinkKey(post.permalink));
         const row = make('article','ig-import-entry');
         row.dataset.postId = post.id;
         const thumbnail = make('div','ig-import-thumb');
@@ -7941,6 +7964,15 @@
           linkedTitle.title = linkedTitle.textContent;
           matchStatus.append(linkedTitle);
         }
+        if (publishedFromWorkshop || hasOriginal) {
+          const origin = make('p','ig-import-match');
+          origin.dataset.state = 'draft';
+          const label = make('span','ig-import-state');
+          label.innerHTML = filterIcon('draft');
+          label.append(make('strong','',publishedFromWorkshop ? 'Publicado desde el Taller' : 'Proyecto original en el Taller'));
+          origin.append(label);
+          body.append(origin);
+        }
         body.append(matchStatus);
         const suggested = !match && recover?.(post,gaps);
         if (suggested && suggestions.get(suggested.number)?.some(entry => entry.id === post.id)) {
@@ -7959,13 +7991,17 @@
         }
 
         const actions = make('div','ig-import-choices');
-        if (compare && match) {
+        if (hasOriginal) {
+          const edit = makeButton('Editar en el Taller','button ig-import-main-action',() => openLinkedProject(episode));
+          edit.prepend(document.createRange().createContextualFragment(filterIcon('draft')));
+          actions.append(edit);
+        } else if (compare && match) {
           actions.append(makeButton('Crear copia editable','button ig-import-main-action',() => adopt(post,match.episode)));
         } else if (compare && !isAmbiguous) {
           actions.append(makeButton(isDraft ? (isReleased ? 'Abrir en el Taller' : 'Abrir borrador') : 'Traer como borrador','button ig-import-main-action',() => adopt(post)));
         }
         if (instagramPermalinkKey(post.permalink)) {
-          const link = make('a','ig-import-original','Ver original');
+          const link = make('a','ig-import-original','Ver en Instagram');
           link.href = post.permalink; link.target = '_blank'; link.rel = 'noopener noreferrer';
           actions.append(link);
         }
@@ -7985,7 +8021,8 @@
         const [result, catalog] = await Promise.allSettled([
           comparisonOnly ? null : importer.list(nextCursor),
           compare ? null : loadComparison(),
-          !hasLoaded && !comparisonOnly ? loadDraftIndex() : null
+          !hasLoaded && !comparisonOnly ? loadDraftIndex() : null,
+          !hasLoaded && !comparisonOnly ? loadWorkshopPostReceipts() : null
         ]);
         if (result.status === 'rejected') throw result.reason;
         if (result.value) {
@@ -8010,7 +8047,7 @@
     }
     open.hidden = false;
     open.onclick = () => {
-      cursor = null; compare = null; episodes = []; links = []; gaps = []; recover = null; gapsPanel.open = false; gapsPanel.hidden = true; hasLoaded = false; posts.clear(); cloudDrafts.clear(); filter = 'all'; filters.hidden = true;
+      cursor = null; compare = null; episodes = []; links = []; gaps = []; recover = null; gapsPanel.open = false; gapsPanel.hidden = true; hasLoaded = false; posts.clear(); cloudDrafts.clear(); workshopPosts.clear(); filter = 'all'; filters.hidden = true;
       more.hidden = retry.hidden = true; list.replaceChildren(); dialog.showModal(); load();
     };
     more.onclick = () => { if (cursor) load(cursor); };
