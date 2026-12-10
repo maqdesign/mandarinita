@@ -4355,6 +4355,8 @@
     selector.value=(state.customComponents||[]).some(component=>component.id===selected)?selected:'';
     populateComponentCharacters();
     renderComponentGuide();
+    $('#component-studio-start').hidden=componentDraft.category!=='character'
+      || componentDraft.layers.some(componentHasArt);
     const list=$('#component-studio-layer-list');list.innerHTML='';
     if(!componentDraft.layers.length) { const empty=document.createElement('p');empty.className='component-library-help';empty.textContent='Añade una parte o elige una de la biblioteca.';list.append(empty); }
     componentDraft.layers.forEach(normalizeComponentLayer);
@@ -4764,6 +4766,19 @@
     };
     $('#component-studio-layers-tab').onclick=()=>componentShowPanel('layers');
     $('#component-studio-library-tab').onclick=()=>componentShowPanel('library');
+    $('#component-start-drawing').onclick=()=>{
+      const parts=$('#component-studio-new-part');
+      parts.open=true;
+      $('#component-studio-part-type').focus();
+    };
+    $('#component-start-library').onclick=()=>{
+      componentShowPanel('library');
+      const character=$('#component-library-character'), target=componentDraft.characterTarget;
+      if(Array.from(character.options).some(option=>option.value===target))character.value=target;
+      $('#component-library-part').value='all';
+      updateComponentLibrary();
+      character.focus();
+    };
     $('#component-library-character').onchange=()=>{$('#component-library-part').value='all';updateComponentLibrary();};
     $('#component-library-part').onchange=updateComponentLibrary;
     $('#component-studio-category').onchange=()=>{recordComponentHistory();componentDraft.category=$('#component-studio-category').value;if(componentDraft.category!=='character')componentDrawSheet=false;updateComponentCategoryUI();$('#component-studio-variant').value='';renderComponentStudio();};

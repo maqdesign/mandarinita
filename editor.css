@@ -1920,3 +1920,7 @@ dialog.export-preview-dialog[open]{display:flex;flex-direction:column}
 
 /* Optional banner copy should not occupy space when the banner is off. */
 #publish-banner-copy[hidden]{display:none}
+/* A blank character draft offers two ways in; finished poses keep their space. */
+#component-studio-start:not([hidden]){display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+#component-studio-start button{flex:1 1 120px;min-height:44px;padding:7px 8px;font-weight:600}
+#component-start-drawing{border-color:var(--ink,#302d2a)}
