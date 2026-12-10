@@ -1152,6 +1152,5 @@ body[data-page=coloring]{font-family:"Mandarinita Contact Work Sans","Work Sans"
   .reader-bottom { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
   .reader-bottom .reader-footer-meta { justify-content: center; gap: 4px; }
   .reader-bottom .reader-actions { width: 100%; justify-content: center; gap: 6px; }
-  .reader-shortcuts { display: none; }
   .reader-prev-episode,.reader-next-episode,.reader-restart { flex: 1 1 0; min-width: 0; min-height: 44px; }
 }
