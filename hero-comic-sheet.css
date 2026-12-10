@@ -1,5 +1,5 @@
 /* The public artwork keeps the original pixels. Only the sheet's framing changes. */
-.hero-comic-sheet { display: contents; }
+.hero-comic-sheet, .hero-comic-sheet-face { display: contents; }
 .hero[data-featured="episode"] .hero-copy { z-index: 5; }
 .hero[data-featured="episode"] h1 {
   margin-bottom: clamp(12px, 1.6vw, 20px);
@@ -10,10 +10,11 @@
 /* A paper margin and a small folded corner make the published art part of the layout. */
 .hero[data-featured="episode"] .hero-art.hero-art-family {
   --paper-shadow: 0 16px 36px #46200542, 0 2px 4px #46200526;
+  --paper-edge-shadow: drop-shadow(0 13px 17px #46200548);
   isolation: isolate;
 }
-.hero[data-featured="episode"] .hero-art[data-shadow="none"] { --paper-shadow: none; }
-.hero[data-featured="episode"] .hero-art[data-shadow="lifted"] { --paper-shadow: 0 23px 46px #46200563, 0 4px 7px #46200531; }
+.hero[data-featured="episode"] .hero-art[data-shadow="none"] { --paper-shadow: none; --paper-edge-shadow: none; }
+.hero[data-featured="episode"] .hero-art[data-shadow="lifted"] { --paper-shadow: 0 23px 46px #46200563, 0 4px 7px #46200531; --paper-edge-shadow: drop-shadow(0 19px 23px #46200568); }
 .hero[data-featured="episode"] .hero-comic-sheet {
   --paper-pad: clamp(7px, 1.35vw, 19px);
   display: grid;
@@ -45,24 +46,49 @@
 
 .hero[data-featured="episode"] .hero-art[data-composition="paper"] .hero-comic-sheet {
   position: absolute;
-  top: clamp(26px, 6.8vw, 105px);
-  left: 5%;
-  width: min(93%, 720px);
+  --paper-fold: clamp(26px, 5.15vw, 66px);
+  top: clamp(28px, 3.4vw, 64px);
+  left: max(5%, calc((100% - 575px) / 2));
+  width: min(92%, 575px);
   min-height: calc(100% - 8px);
-  align-content: start;
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+  filter: var(--paper-edge-shadow);
   transform: rotate(-5deg);
   transform-origin: 53% 5%;
 }
-.hero[data-featured="episode"] .hero-art[data-composition="paper"] .hero-comic-sheet::after {
+/* Cut the outside corner from both the paper and the printed art. The
+   diagonal edge is shared with the folded-back underside and its contact shade. */
+.hero[data-featured="episode"] .hero-art[data-composition="paper"] .hero-comic-sheet-face {
+  position: relative;
+  display: block;
+  padding: var(--paper-pad);
+  background: #fff8ea;
+  border-radius: 3px 0 0 0;
+  clip-path: polygon(0 0, calc(100% - var(--paper-fold)) 0, 100% var(--paper-fold), 100% 100%, 0 100%);
+}
+.hero[data-featured="episode"] .hero-art[data-composition="paper"] .hero-comic-sheet-face::before,
+.hero[data-featured="episode"] .hero-art[data-composition="paper"] .hero-comic-sheet-face::after {
   content: "";
   position: absolute;
   top: 0;
   right: 0;
-  width: clamp(12px, 2.05vw, 28px);
-  aspect-ratio: 1;
-  background: #efd8ac;
-  clip-path: polygon(0 0, 100% 100%, 0 100%);
+  width: var(--paper-fold);
+  height: var(--paper-fold);
   pointer-events: none;
+}
+.hero[data-featured="episode"] .hero-art[data-composition="paper"] .hero-comic-sheet-face::before {
+  width: calc(var(--paper-fold) + 5px);
+  height: calc(var(--paper-fold) + 5px);
+  background: #6e471e49;
+  clip-path: polygon(5px 0, 100% calc(100% - 5px), 4px 100%, 0 calc(100% - 4px));
+}
+.hero[data-featured="episode"] .hero-art[data-composition="paper"] .hero-comic-sheet-face::after {
+  background: #efe1c5;
+  border-left: 1px solid #fff3d9;
+  border-bottom: 1px solid #cfb891;
+  clip-path: polygon(0 0, 100% 100%, 0 100%);
 }
 
 .hero[data-featured="episode"] .hero-art[data-composition="full"] .hero-comic-sheet {
@@ -103,7 +129,7 @@
     order: 10;
   }
   body:not(.hero-only-preview) .hero[data-featured="episode"] .hero-art.hero-art-family[data-composition="paper"] {
-    height: clamp(202px, 70vw, 382px);
+    height: clamp(212px, 79vw, 420px);
   }
   body:not(.hero-only-preview) .hero[data-featured="episode"] .hero-carousel-controls { width: 100%; }
   body:not(.hero-only-preview) .hero[data-featured="episode"] .hero-carousel-toggle {
@@ -112,6 +138,7 @@
   body:not(.hero-only-preview) .hero[data-featured="episode"] .hero-carousel-toggle-label { display: none; }
   body:not(.hero-only-preview) .hero[data-featured="episode"] .hero-carousel-progress-wrap { flex: 1 0 100%; }
   .hero[data-featured="episode"] .hero-art[data-composition="paper"] .hero-comic-sheet {
+    --paper-fold: clamp(24px, 8vw, 38px);
     top: clamp(15px, 4vw, 28px);
     left: 6%;
     width: 88%;
