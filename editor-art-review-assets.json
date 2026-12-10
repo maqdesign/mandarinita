@@ -1679,6 +1679,103 @@
       "variantName": "Con uniforme de pizzería",
       "catalogStatus": "original",
       "approvedCutout": true
+    },
+    {
+      "id": "mandy-confundida-18-3",
+      "name": "Mandy · confundida · 18.3",
+      "category": "character",
+      "aliases": [
+        "mandarinita",
+        "mandy",
+        "duda",
+        "extrañada",
+        "confundida",
+        "gesto",
+        "episodio 18",
+        "18.3"
+      ],
+      "tags": [
+        "pose"
+      ],
+      "src": "assets/taller-revision/mandy-confundida-18-3.webp",
+      "source": "assets/episodes/ep-018-coronavirus/18.3.jpg",
+      "episodeNumber": 18,
+      "panelOrder": 3,
+      "width": 597,
+      "height": 668,
+      "note": "Pose de Mandy con una mano levantada; se excluyeron el texto y la sombra.",
+      "reviewKind": "character-cutout",
+      "recipe": "scripts/build-taller-original-dec10.py",
+      "originKind": "episode-crop",
+      "characterId": "mandy",
+      "variantName": "Confundida",
+      "catalogStatus": "original",
+      "approvedCutout": true
+    },
+    {
+      "id": "mando-mascara-respirador-18-3",
+      "name": "Mando · con respirador y gafas · 18.3",
+      "category": "character",
+      "aliases": [
+        "mando",
+        "mandarino",
+        "mascara",
+        "respirador",
+        "gafas",
+        "antiparras",
+        "bandana",
+        "episodio 18",
+        "18.3"
+      ],
+      "tags": [
+        "pose"
+      ],
+      "src": "assets/taller-revision/mando-mascara-respirador-18-3.webp",
+      "source": "assets/episodes/ep-018-coronavirus/18.3.jpg",
+      "episodeNumber": 18,
+      "panelOrder": 3,
+      "width": 668,
+      "height": 623,
+      "note": "Pose completa con el equipo que aparece en la escena; sin globo ni sombra.",
+      "reviewKind": "character-cutout",
+      "recipe": "scripts/build-taller-original-dec10.py",
+      "originKind": "episode-crop",
+      "characterId": "mando",
+      "variantName": "Con respirador y gafas",
+      "catalogStatus": "original",
+      "approvedCutout": true
+    },
+    {
+      "id": "fogata-15-3",
+      "name": "Fogata con leña · 15.3",
+      "category": "object",
+      "aliases": [
+        "fuego",
+        "fogata",
+        "leña",
+        "llamas",
+        "campamento",
+        "campfire",
+        "hoguera",
+        "episodio 15",
+        "15.3"
+      ],
+      "tags": [
+        "utilería",
+        "exterior"
+      ],
+      "src": "assets/taller-revision/fogata-15-3.webp",
+      "source": "assets/episodes/ep-015-salon-de-la-es-pera/15.3.png",
+      "episodeNumber": 15,
+      "panelOrder": 3,
+      "width": 384,
+      "height": 618,
+      "note": "Fogata original con su leña y la punta de la ramita visible entre las llamas; sin personaje ni resplandor de fondo.",
+      "reviewKind": "object-cutout",
+      "recipe": "scripts/build-taller-original-dec10.py",
+      "originKind": "episode-crop",
+      "catalogStatus": "original",
+      "approvedCutout": true
     }
   ]
 }
