@@ -1,0 +1,15 @@
+/* Use the same self-hosted variable fonts as the Workshop. */
+@font-face {
+  font-family: 'Fredoka';
+  src: url('/assets/fonts/fredoka-latin.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Work Sans';
+  src: url('/assets/fonts/work-sans-latin.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+}
