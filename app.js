@@ -179,13 +179,17 @@ function setLanguage(next, updateUrl = false) {
     characters: ['Personajes originales — Mandarinita®', 'Original characters — Mandarinita®'],
     sketches: ['Bocetos — Mandarinita®', 'Sketches — Mandarinita®'],
     services: ['Diseño web para tu proyecto — Mandarinita', 'Web design for your project — Mandarinita'],
-    coloring: ['Colorea con Mando — Mandarinita®', 'Color with Mando — Mandarinita®']
+    coloring: ['Colorea con Mando — Mandarinita®', 'Color with Mando — Mandarinita®'],
+    videos: ['Videos de Mandarinita®', 'Mandarinita® Videos']
   };
   document.title = pageTitles[page][next === 'es' ? 0 : 1];
   const description = document.querySelector('meta[name=description]');
   if (description && page==='coloring') description.content = next === 'es'
     ? 'Hojas para colorear de Mandarinita. Descarga los PDF para imprimir o colorear en una tableta.'
     : 'Mandarinita coloring sheets. Download a PDF to print or color on a tablet.';
+  else if (description && page==='videos') description.content = next === 'es'
+    ? 'Animaciones y reels de Mandarinita. Mira la canción y el episodio animado Notificaciones.'
+    : 'Mandarinita animations and reels, including the song and the animated episode Notifications.';
   else if (description) description.content = next === 'es' ? 'Mandarinita: humor ilustrado desde República Dominicana. Historietas originales y portafolio artístico.' : 'Mandarinita: illustrated humor from the Dominican Republic. Original comics and an art portfolio.';
   if (menuButton) menuButton.setAttribute('aria-label', next === 'es' ? 'Abrir navegación' : 'Open navigation');
   document.querySelectorAll('[data-es][data-en]').forEach(node => {
@@ -201,7 +205,7 @@ function syncInternalLanguageLinks() {
     try {
       const url = new URL(link.href, window.location.href);
       if (url.origin !== window.location.origin) return;
-      if (!['/', '/index.html', '/personajes', '/personajes.html', '/episodios', '/episodios.html', '/bocetos', '/bocetos.html', '/servicios', '/servicios.html', '/colorea', '/colorea.html'].includes(url.pathname)) return;
+      if (!['/', '/index.html', '/personajes', '/personajes.html', '/episodios', '/episodios.html', '/bocetos', '/bocetos.html', '/servicios', '/servicios.html', '/colorea', '/colorea.html', '/videos', '/videos.html'].includes(url.pathname)) return;
       url.searchParams.set('lang', language);
       link.href = url.pathname + url.search + url.hash;
     } catch (_) { /* Leave invalid or nonstandard links untouched. */ }
