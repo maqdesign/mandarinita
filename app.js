@@ -486,6 +486,11 @@ if (readerVideo) {
   readerVideo.controls = true;
   readerVideo.playsInline = true;
   readerVideo.preload = 'metadata';
+  readerVideo.addEventListener('loadedmetadata', () => {
+    if (readerVideo.videoWidth && readerVideo.videoHeight) {
+      readerVideo.style.setProperty('--reader-video-ratio', readerVideo.videoWidth / readerVideo.videoHeight);
+    }
+  });
   image.parentElement.append(readerVideo);
 }
 function stopReaderVideo() {
@@ -576,6 +581,7 @@ function renderPanel(direction = 0) {
     if (video) {
       readerVideo.setAttribute('aria-label', language === 'en' ? work.titleEn : work.title);
       if (readerVideo.getAttribute('src') !== work.videoSrc) {
+        readerVideo.style.removeProperty('--reader-video-ratio');
         readerVideo.poster = panel.src;
         readerVideo.src = work.videoSrc;
       }
@@ -588,7 +594,9 @@ function renderPanel(direction = 0) {
   image.alt = language === 'es' ? panel.alt : panel.altEn;
   title.textContent = language === 'es' ? work.title : work.titleEn;
   const episodeLabel=work.episodeNumber?(language==='es'?`EPISODIO ${work.episodeNumber}`:`EPISODE ${work.episodeNumber}`):'';
-  const baseKind=language==='es'?work.kind:work.kindEn;
+  const baseKind = video && work.episodeId === 'ep-075-notificaciones'
+    ? (language === 'es' ? 'Animación muda' : 'Silent animation')
+    : (language === 'es' ? work.kind : work.kindEn);
   kind.textContent=episodeLabel?`${episodeLabel} · ${baseKind}`:baseKind;
   if(readerDate){readerDate.hidden=!work.publishedAt;readerDate.textContent=work.publishedAt?formatCatalogDate(work.publishedAt):'';if(work.publishedAt)readerDate.dateTime=work.publishedAt;}
   const nextAiCredit = makeEpisodeAiCredit(work.episodeId, language, true);

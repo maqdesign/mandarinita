@@ -6,6 +6,7 @@
 .videos-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(20px,4vw,44px);align-items:start}
 .video-card{min-width:0;border-block-start:1px solid var(--line)}
 .video-media{min-width:0;width:100%;aspect-ratio:4/3;display:block;object-fit:contain;background:var(--soft);border-radius:0 0 13px 13px}
+video.video-media{aspect-ratio:1}
 .video-reel-stage{background:#f9ddbc;color:#30221b;position:relative;display:grid;place-content:center;place-items:center;gap:16px;padding:18px;overflow:hidden}
 .video-reel-stage img{width:min(46vw,180px);height:auto}
 .video-reel-stage button[hidden],.video-reel-stage img[hidden]{display:none}
