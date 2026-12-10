@@ -423,11 +423,12 @@
     if (episodeCatalogLoaded) return;
     episodeCatalogLoaded = true;
     try {
-      const [response, characterResponse, objectResponse, artResponse] = await Promise.all([
+      const [response, characterResponse, objectResponse, artResponse, publishedResponse] = await Promise.all([
         fetch('/episodes.json', { cache: 'no-store' }),
         fetch('/characters.json', { cache: 'no-store' }),
         fetch('/episode-objects.json', { cache: 'no-store' }),
-        fetch('/editor-art-catalog.json', { cache: 'no-store' })
+        fetch('/editor-art-catalog.json', { cache: 'no-store' }),
+        fetch('/api/published-episodes', { cache: 'no-store' }).catch(() => null)
       ]);
       if (!response.ok || !characterResponse.ok || !objectResponse.ok || !artResponse.ok) throw new Error('No se pudo cargar el catálogo de episodios y sus metadatos.');
       const [catalog, characterCatalog, objectCatalog, artCatalog] = await Promise.all([response.json(), characterResponse.json(), objectResponse.json(), artResponse.json()]);
@@ -450,10 +451,15 @@
         { asset: 'assets/stickers/sticker-pack-06.webp', name: 'Sticker frutal · 06', alt: 'Sticker frutal del pack 06', characterId: '' },
         { asset: 'assets/stickers/sticker-pack-07.webp', name: 'Sticker frutal · 07', alt: 'Sticker frutal del pack 07', characterId: '' }
       );
-      approvedEpisodes = (catalog.episodes || []).filter(entry => entry.status === 'published'
+      const published = publishedResponse?.ok ? await publishedResponse.json().catch(() => null) : null;
+      const catalogEntries = new Map((catalog.episodes || []).map(entry => [entry.id, entry]));
+      // The editor's published episodes are backed by R2, not the static archive.
+      for (const entry of Array.isArray(published?.episodes) ? published.episodes : []) {
+        if (typeof entry?.id === 'string') catalogEntries.set(entry.id, entry);
+      }
+      approvedEpisodes = [...catalogEntries.values()].filter(entry => entry.status === 'published'
         && ['comic','reel'].includes(entry.type) && entry.complete === true && Number.isInteger(entry.episodeNumber)
-        && typeof entry.id === 'string' && /^[a-z0-9-]{1,100}$/i.test(entry.id)
-        && entry.panels?.[0] && (entry.panels[0].watermarkedSrc || entry.panels[0].src)?.startsWith('assets/'));
+        && typeof entry.id === 'string' && /^[a-z0-9-]{1,100}$/i.test(entry.id) && episodePanelImage(entry));
       const labelValues = (ids, source) => ids.flatMap(id => {
         const record = source.get(id);
         return record ? [id, localizedName(record), record.name?.en, ...(record.aliases?.es || []), ...(record.aliases?.en || [])].filter(Boolean) : [id];
@@ -706,7 +712,10 @@
   }
   function episodePanelImage(episode) {
     const path = episode?.panels?.[0]?.watermarkedSrc || episode?.panels?.[0]?.src || '';
-    return /^assets\/[A-Za-z0-9._/-]+\.(?:png|webp|jpe?g)$/i.test(path) && !path.split('/').includes('..') ? path : '';
+    if (/^assets\/[A-Za-z0-9._/-]+\.(?:png|webp|jpe?g)$/i.test(path) && !path.split('/').includes('..')) return path;
+    if (/^ep-[A-Za-z0-9_-]{1,96}$/.test(episode?.id || '') && path.startsWith(`/api/published-episodes/${episode.id}/1.png?v=`)
+      && /^[a-f0-9-]{36}$/i.test(path.split('?v=')[1] || '')) return path;
+    return '';
   }
   function isEpisodePanelImage(path) {
     return approvedEpisodes.some(episode => episodePanelImage(episode) === path);

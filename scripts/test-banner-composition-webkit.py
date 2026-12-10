@@ -57,7 +57,9 @@ def install_routes(context, admin, write_log, all_banners=None):
             art_fixture = os.getenv('PIZZA_ART_FIXTURE')
             return req.fulfill(path=art_fixture or str(ROOT / FALLBACK), content_type='image/png')
         if url.path == '/api/published-episodes':
-            return req.fulfill(json={'episodes': [], 'overrides': []})
+            return req.fulfill(json={'episodes': [{'id': EPISODE_ID, 'type': 'comic', 'status': 'published', 'complete': True,
+                'title': pair('La pizza va así','This side up'), 'episodeNumber': 106,
+                'panels': [{'order': 1, 'src': ART, 'alt': pair('Primera viñeta','First panel')}]}], 'overrides': []})
         if url.path.startswith('/api/'):
             return req.fulfill(status=404)
         rel = {'/': 'index.html', '/admin': 'admin.html'}.get(url.path, url.path.lstrip('/'))
@@ -135,13 +137,15 @@ with sync_playwright() as pw:
         expect(paper.locator('img')).to_have_attribute('src','https://mandarinita.art'+ART)
         preview = page.frame_locator('#hero-banner-preview').locator('.hero-art-family')
         expect(preview).to_have_attribute('data-composition','paper')
+        group.evaluate("e=>e.scrollIntoView({block:'center',behavior:'instant'})")
         snapshot(page,'admin-'+scheme+'.png','#hero-media-style-label')
         full.focus()
         full.press('Enter')
         expect(full).to_have_attribute('aria-pressed','true')
         expect(paper).to_have_attribute('aria-pressed','false')
         expect(preview).to_have_attribute('data-composition','full')
-        page.get_by_role('button',name='Guardar cambios').click()
+        expect(page.locator('#hero-episode-search')).to_have_value('Ep. 106 · La pizza va así')
+        page.get_by_role('button',name='Guardar y publicar cambios').click()
         expect(page.locator('#site-content-save-state')).to_have_attribute('data-state','saved')
         assert writes[0]['banners'][0]['fields']['hero.mediaStyle'] == pair('tilt-right'), writes
         page.reload()
