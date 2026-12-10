@@ -569,7 +569,7 @@
   }
   function storeRemoteProject(project,etag,{persistLocal=false}={}) {
     validateEditableProject(project);
-    const record = { id: project.projectId, title: project.title || 'Contenido sin título', contentType: project.contentType || 'episode', status: project.status || 'draft', createdAt: project.createdAt || Date.now(), updatedAt: Number(project.updatedAt) || Date.now(), panels: project.panels.length };
+    const record = { id: project.projectId, title: draftProjectTitle(project), etag, contentType: project.contentType || 'episode', status: project.status || 'draft', createdAt: project.createdAt || Date.now(), updatedAt: Number(project.updatedAt) || Date.now(), panels: project.panels.length };
     const index = listProjects().filter(entry => entry.id !== project.projectId);
     const hasLocal=localStorage.getItem(PROJECT_KEY(project.projectId))!==null;
     index.push({...record,cloudOnly:!persistLocal&&!hasLocal}); index.sort((a, b) => b.updatedAt - a.updatedAt);
@@ -596,7 +596,7 @@
           let local=localProject(remote.id);
           const priorRecord=localProjects.find(record=>record.id===remote.id);
           const remoteTitle=remote.title&&remote.title!=='Episodio sin título'?remote.title:(local?.title||priorRecord?.title||'Episodio sin título');
-          const metadata={id:remote.id,title:remoteTitle,contentType:remote.contentType||'episode',status:remote.status||'draft',createdAt:Number(remote.createdAt)||Number(remote.updatedAt)||Date.now(),updatedAt:Number(remote.updatedAt)||Date.now(),panels:Number(remote.panels)||0,cloudOnly:!local};
+          const metadata={id:remote.id,title:remoteTitle,etag:remote.etag,contentType:remote.contentType||'episode',status:remote.status||'draft',createdAt:Number(remote.createdAt)||Number(remote.updatedAt)||Date.now(),updatedAt:Number(remote.updatedAt)||Date.now(),panels:Number(remote.panels)||0,cloudOnly:!local};
           const indexPos=nextIndex.findIndex(record=>record.id===remote.id);
           if(indexPos>=0)nextIndex[indexPos]={...nextIndex[indexPos],...metadata,cloudOnly:!local};else nextIndex.push(metadata);
           if(!remote.etag){syncStep=`actualizar el índice de «${String(remote.title||remote.id||'borrador').slice(0,80)}»`;continue;}
@@ -990,6 +990,18 @@
     preview.classList.remove('project-card-cloud-only');
     preview.dataset.thumbnail = 'art';
   }
+  function draftProjectTitle(project) {
+    return (typeof project.title === 'string' && project.title.trim()) ||
+      ((!project.contentType || project.contentType === 'episode') ? 'Episodio sin título' : 'Contenido sin título');
+  }
+  function draftPreviewKey(record) {
+    return JSON.stringify([record.id, record.updatedAt, record.cloudOnly ? record.etag || 'cloud' : 'local']);
+  }
+  function updateDraftCardTitle(card, title) {
+    card.querySelector('.project-card-main strong').textContent = title;
+    card.querySelector('.project-card-open').setAttribute('aria-label', `Abrir ${title}`);
+    card.querySelector('.project-card-menu summary').setAttribute('aria-label', `Más opciones para ${title}`);
+  }
   function queueDraftPreview(task) {
     draftPreviewJobs.push(task);
     drainDraftPreviews();
@@ -998,24 +1010,35 @@
     while (activeDraftPreviews < 2 && draftPreviewJobs.length) {
       const {preview, project, record} = draftPreviewJobs.shift();
       if (!preview.isConnected) continue;
-      const key = record.id + ':' + record.updatedAt + ':' + (record.cloudOnly ? 'cloud' : 'local');
+      const key = draftPreviewKey(record);
       const cached = draftPreviewCache.get(key);
-      if (cached) { paintDraftPreview(preview,cached); continue; }
+      if (cached) {
+        if (cached.title) updateDraftCardTitle(preview.closest('.project-card'), cached.title);
+        if (cached.canvas) paintDraftPreview(preview,cached.canvas);
+        else draftPreviewPlaceholder(preview,'Sin arte todavía');
+        continue;
+      }
       activeDraftPreviews++;
       (async () => {
-        let source = project;
+        let source = project, title = null, cacheable = true;
         if (record.cloudOnly) {
           if (!cloudUser) return;
-          source = (await readRemoteProject(record.id)).project;
+          const latest = await readRemoteProject(record.id);
+          source = latest.project;
+          title = draftProjectTitle(source);
+          cacheable = !record.etag || !latest.etag || record.etag === latest.etag;
         }
         if (!preview.isConnected) return;
+        if (title) updateDraftCardTitle(preview.closest('.project-card'), title);
         const index = draftPreviewPanel(source);
-        if (index < 0) { draftPreviewPlaceholder(preview,'Sin arte todavía'); return; }
-        const canvas = await renderPanelPng(source.panels[index],index,'image/png',{project:source,thumbnail:true});
+        const canvas = index < 0 ? null : await renderPanelPng(source.panels[index],index,'image/png',{project:source,thumbnail:true});
         if (!preview.isConnected) return;
-        draftPreviewCache.set(key,canvas);
-        if (draftPreviewCache.size > 24) draftPreviewCache.delete(draftPreviewCache.keys().next().value);
-        paintDraftPreview(preview,canvas);
+        if (cacheable) {
+          draftPreviewCache.set(key,{canvas,title});
+          if (draftPreviewCache.size > 24) draftPreviewCache.delete(draftPreviewCache.keys().next().value);
+        }
+        if (canvas) paintDraftPreview(preview,canvas);
+        else draftPreviewPlaceholder(preview,'Sin arte todavía');
       })().catch(() => {
         if (preview.isConnected) draftPreviewPlaceholder(preview,'Vista previa no disponible');
       }).finally(() => { activeDraftPreviews--; drainDraftPreviews(); });
@@ -1055,13 +1078,15 @@
       const publicationClass = listedStatus === 'published' ? 'published' : listedStatus === 'scheduled' ? 'scheduled' : reviewState ? 'ready' : '';
       const kindLabels = {episode:'Episodio',copy:'Texto / copy',banner:'Banner',section:'Sección web',design:'Diseño gráfico',mockup:'Diseño de producto'};
       const isEpisode = (project.contentType || record.contentType || 'episode') === 'episode';
-      const displayTitle=project.title&&project.title!=='Episodio sin título'?project.title:record.title;
+      const displayTitle = record.cloudOnly
+        ? draftPreviewCache.get(draftPreviewKey(record))?.title || draftProjectTitle(record)
+        : draftProjectTitle(project.projectId === record.id ? project : record);
       const panelCount = project.panels?.length || Number(record.panels) || 0;
       const panelLabel = isEpisode && panelCount ? panelCount + ' ' + (panelCount === 1 ? 'viñeta' : 'viñetas') + ' · ' : '';
       main.innerHTML = `<strong>${escapeHTML(displayTitle)}</strong><span class="status-pill ${publicationClass}">${publicationLabel}</span><small>${kindLabels[project.contentType || record.contentType || 'episode'] || 'Contenido'} · ${panelLabel}Modificado ${new Date(record.updatedAt).toLocaleString('es-DO', { dateStyle: 'medium', timeStyle: 'short' })}</small>`;
       const open = document.createElement('button'); open.type = 'button'; open.className = 'project-card-open'; open.setAttribute('aria-label',`Abrir ${displayTitle}`); open.append(preview,main); open.onclick = () => openProject(record.id);
       const menu = document.createElement('details'); menu.className = 'project-card-menu';
-      menu.innerHTML = `<summary aria-label="Más opciones para ${escapeHTML(record.title)}">${svgIcon('more')}</summary><div class="project-menu-popover"><button type="button" data-action="history">${svgIcon('clock')}<span>Historial de versiones</span></button><button type="button" data-action="duplicate">${svgIcon('copy')}<span>Duplicar archivo</span></button><button type="button" data-action="delete" class="danger">${svgIcon('trash')}<span>Borrar archivo</span></button></div>`;
+      menu.innerHTML = `<summary aria-label="Más opciones para ${escapeHTML(displayTitle)}">${svgIcon('more')}</summary><div class="project-menu-popover"><button type="button" data-action="history">${svgIcon('clock')}<span>Historial de versiones</span></button><button type="button" data-action="duplicate">${svgIcon('copy')}<span>Duplicar archivo</span></button><button type="button" data-action="delete" class="danger">${svgIcon('trash')}<span>Borrar archivo</span></button></div>`;
       menu.addEventListener('click', event => event.stopPropagation());
       menu.querySelector('[data-action="history"]').onclick = () => { menu.open = false; openVersionHistory(record.id); };
       menu.querySelector('[data-action="duplicate"]').onclick = () => { menu.open = false; duplicateProject(record.id); };
@@ -2492,7 +2517,7 @@
     stage.style.setProperty('--artboard-gap', '0px');
     const drawToolbar=$('#draw-toolbar'), workspaceBar=$('.workspace-bar');
     if(drawToolbar&&workspaceBar){drawToolbar.style.top=`${workspaceBar.offsetHeight+8}px`;drawToolbar.style.setProperty('--workbench-top',`${workspaceBar.offsetHeight+8}px`);}
-    $('#project-title').textContent = state.title || 'Episodio nuevo';
+    $('#project-title').textContent = draftProjectTitle(state);
     $('#export-preset').value = state.format;
     $('#export-style').value = state.exportStyle || DEFAULT_EXPORT_STYLE;
     const closing=getClosingPanel(),closingButton=$('#add-cta-panel');
