@@ -48,7 +48,7 @@ with sync_playwright() as pw:
             path='assets/taller-revision/'+asset+'.webp'
             thumb=shelf.locator('.asset-card img[src="'+path+'"]')
             expect(thumb).to_have_count(1)
-            assert thumb.evaluate('async i=>{await i.decode();return i.naturalWidth>0;}')
+            assert page.evaluate('async path=>{const i=new Image();i.src=path;await i.decode();return i.naturalWidth>0;}',path)
             thumb.locator('..').evaluate('e=>e.click()')
             if query!='fogata':
                 expect(page.locator('#character-variant-name')).to_contain_text('Confundida' if 'Mandy' in query else 'Con respirador y gafas')
