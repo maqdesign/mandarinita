@@ -5,9 +5,9 @@ import { isAllowedEmail, isAuthConfigured, missingAuthSettings, readSession } fr
 const PRIVATE_EDITOR_PATHS = new Set([
   '/editor', '/editor/', '/editor.html', '/editor.css', '/editor.js', '/editor-instagram-publisher.js', '/editor-instagram-schedule.js', '/editor-instagram-import.js', '/editor-instagram-matching.js',
   '/editor.webmanifest', '/workspace-install.js', '/workspace-install.css', '/editor-service-worker.js', '/editor-art-catalog.json',
-  '/admin', '/admin/', '/admin.html', '/admin.css', '/admin.js', '/admin-summary.js',
+  '/admin', '/admin/', '/admin.html', '/admin.css', '/admin.js', '/admin-summary.js', '/admin-banner-art.css',
   '/admin-secciones', '/admin-secciones/', '/admin-secciones.html', '/admin-secciones.js', '/admin-secciones.css',
-  '/admin-buzon.html', '/admin-rendimiento.html', '/admin-data.js'
+  '/admin-buzon.html', '/admin-rendimiento.html', '/admin-rendimiento.css', '/admin-data.js'
 ]);
 const HERO_IMAGE_PATH = /^(?:assets\/[A-Za-z0-9._/-]+\.(?:png|webp|jpe?g)|\/api\/site-content\/image\/(?:site-content\/hero\/)?[0-9a-f-]{36}\.(?:png|webp|jpg))$/i;
 

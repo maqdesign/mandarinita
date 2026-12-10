@@ -35,6 +35,7 @@
   const heroEffectLabel = document.querySelector('#hero-effect-label');
   const heroMediaStyleLabel = document.querySelector('#hero-media-style-label');
   const heroMediaShadowLabel = document.querySelector('#hero-media-shadow-label');
+  const heroCompositionButtons = [...heroMediaStyleLabel.querySelectorAll('[data-hero-composition]')];
   const heroEpisodeCustomDialog = document.querySelector('#hero-episode-custom-dialog');
   const heroStickerEditor = document.querySelector('#hero-sticker-editor');
   const heroStickerLibrary = document.querySelector('#hero-sticker-library');
@@ -751,6 +752,23 @@
     updateBannerMediaUI();
     captureBannerForm();
   }
+  function updateCompositionChoices() {
+    const style = siteContentForm.elements.hero_media_style.value;
+    const current = style === 'tilt-left' || style === 'tilt-right' ? 'full' : 'paper';
+    for (const button of heroCompositionButtons) {
+      button.setAttribute('aria-pressed', String(button.dataset.heroComposition === current));
+      const img = button.querySelector('img');
+      if (heroImagePreview.getAttribute('src') && img.getAttribute('src') !== heroImagePreview.src) img.src = heroImagePreview.src;
+    }
+  }
+  for (const button of heroCompositionButtons) button.addEventListener('click', () => {
+    if (button.getAttribute('aria-pressed') === 'true') return;
+    siteContentForm.elements.hero_media_style.value = button.dataset.heroComposition === 'full' ? 'tilt-right' : 'straight';
+    updateCompositionChoices();
+    captureBannerForm();
+  });
+  heroImagePreview.addEventListener('load', updateCompositionChoices);
+
   function updateBannerMediaUI() {
     const isEpisode = heroMediaType.value === 'episode';
     updateEpisodeImageFrame();
@@ -772,6 +790,7 @@
     heroEffectLabel.hidden = isEpisode;
     heroMediaStyleLabel.hidden = !isEpisode;
     heroMediaShadowLabel.hidden = !isEpisode;
+    if (isEpisode) updateCompositionChoices();
     siteContentForm.elements.hero_is_new.disabled = !isEpisode;
     heroImagePreview.dataset.tilt = siteContentForm.elements.hero_media_style.value;
     heroImagePreview.dataset.shadow = siteContentForm.elements.hero_media_shadow.value;

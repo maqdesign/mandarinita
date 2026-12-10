@@ -473,6 +473,45 @@ const count = document.querySelector('#reader-count');
 let activeWork;
 let panelIndex = 0;
 const readerHasEpisodeNavigation = () => Boolean(works[activeWork]?.episodeId);
+const readerReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+let readerTurnSheet = null;
+function clearReaderTurn() {
+  readerTurnSheet?.remove();
+  readerTurnSheet = null;
+  image?.closest('.reader-stage')?.classList.remove('is-turn-pending');
+}
+function prepareReaderTurn(direction) {
+  clearReaderTurn();
+  if (!direction || readerReducedMotion.matches || image.hidden || !image.complete || !image.naturalWidth) return;
+  const viewport = image.parentElement;
+  const scale = Math.min(viewport.clientWidth / image.naturalWidth, viewport.clientHeight / image.naturalHeight);
+  if (!scale) return;
+  const sheet = document.createElement('div');
+  sheet.className = direction > 0 ? 'reader-turn-sheet' : 'reader-turn-sheet is-backward';
+  sheet.setAttribute('aria-hidden','true');
+  sheet.style.width = `${image.naturalWidth * scale}px`;
+  sheet.style.height = `${image.naturalHeight * scale}px`;
+  sheet.style.backgroundImage = `url(${JSON.stringify(image.currentSrc || image.src)})`;
+  viewport.append(sheet);
+  readerTurnSheet = sheet;
+  image.closest('.reader-stage')?.classList.add('is-turn-pending');
+}
+function finishReaderLoad(success) {
+  const stage = image.closest('.reader-stage');
+  stage?.classList.remove('is-loading','is-turn-pending');
+  if (!readerTurnSheet) return;
+  if (!success || readerReducedMotion.matches || !dialog.open) { clearReaderTurn(); return; }
+  const sheet = readerTurnSheet;
+  if (sheet.classList.contains('is-turning')) return;
+  const release = () => { if (readerTurnSheet === sheet) clearReaderTurn(); };
+  sheet.addEventListener('animationend', release, {once:true});
+  sheet.addEventListener('animationcancel', release, {once:true});
+  sheet.classList.add('is-turning');
+}
+function stopReaderMotion() {
+  if (readerReducedMotion.matches) clearReaderTurn();
+}
+readerReducedMotion.addEventListener('change',stopReaderMotion);
 const panelThumbnailCache = new Map();
 function panelThumbnailSource(panel) {
   if (panel.thumbSrc) return panel.thumbSrc;
@@ -489,15 +528,18 @@ function preloadNeighborPanels(work, index) {
     panelThumbnailCache.set(src, preload);
   }
 }
-function renderPanel() {
+function renderPanel(direction = 0) {
   const work = works[activeWork];
   window.MandarinitaPrintReader?.update(dialog,work,language);
   window.MandarinitaInstagramReader?.update(dialog,work,language);
   const panel = work.images[panelIndex];
   const stage = document.querySelector('.reader-stage');
   const video = Boolean(work.videoSrc);
-  stage?.classList.toggle('is-loading', !video);
+  prepareReaderTurn(direction);
+  const nextImage = !video && image.getAttribute('src') !== panel.src;
+  stage?.classList.toggle('is-loading', !video && (nextImage || !image.complete));
   stage?.classList.toggle('is-video', video);
+  stage?.classList.toggle('is-single-panel', work.images.length === 1);
   image.hidden = video;
   if (readerVideo) {
     readerVideo.hidden = !video;
@@ -509,7 +551,10 @@ function renderPanel() {
       }
     } else stopReaderVideo();
   }
-  if (!video) image.src = panel.src;
+  if (nextImage) {
+    image.src = panel.src;
+    if (image.complete) finishReaderLoad(Boolean(image.naturalWidth));
+  } else if (readerTurnSheet) clearReaderTurn();
   image.alt = language === 'es' ? panel.alt : panel.altEn;
   title.textContent = language === 'es' ? work.title : work.titleEn;
   const episodeLabel=work.episodeNumber?(language==='es'?`EPISODIO ${work.episodeNumber}`:`EPISODE ${work.episodeNumber}`):'';
@@ -576,19 +621,39 @@ window.retreatMandarinitaEpisode = () => {
   openReader(previous.key);
   return true;
 };
+let readerShareTimer;
 window.shareMandarinitaEpisode = async episodeId => {
   const key=catalogWorkKeys.get(episodeId),work=key&&works[key];
   if(!work)return false;
-  const sharePath=language==='en'?`share/en/${episodeId}.html`:`share/${episodeId}.html`;
-  const url=new URL(sharePath,location.origin);
-  const title=language==='en'?work.titleEn:work.title;
-  const status=document.querySelector('#reader-share-status');
+  const english=language==='en';
+  const dynamic = work.images[0]?.src?.startsWith('/api/published-episodes/');
+  const url = new URL(dynamic?'episodios.html':english?`share/en/${episodeId}.html`:`share/${episodeId}.html`,location.origin);
+  if(dynamic){url.searchParams.set('episode',episodeId);if(english)url.searchParams.set('lang','en');}
+  const episodeTitle=english?work.titleEn:work.title;
+  let status=dialog?.open ? dialog.querySelector('#reader-share-status') : document.querySelector('#page-share-status');
+  if(!status && !dialog?.open){
+    status=document.createElement('span');
+    status.id='page-share-status';
+    status.className='reader-share-status page-share-status';
+    status.setAttribute('role','status');
+    document.body.append(status);
+  }
+  clearTimeout(readerShareTimer);
+  if(status)status.textContent='';
+  if(typeof navigator.share==='function'){
+    try{await navigator.share({title:episodeTitle,text:`${episodeTitle} · Mandarinita`,url:url.href});return true;}
+    catch(error){if(error?.name==='AbortError')return false;}
+  }
+  const copyText=english?'Copy the link to this episode:':'Copia el enlace a este episodio:';
+  if(!navigator.clipboard?.writeText)return window.prompt(copyText,url.href)!==null;
   try{
-    if(navigator.share){await navigator.share({title,text:`${title} · Mandarinita`,url:url.href});if(status)status.textContent='';return true;}
-    if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(url.href);if(status)status.textContent=language==='en'?'Episode link copied.':'Enlace del episodio copiado.';return true;}
-    if(status)status.textContent=language==='en'?'Sharing is not available in this browser.':'Este navegador no permite compartir desde aquí.';
-    return false;
-  }catch(error){if(error?.name==='AbortError')return false;if(status)status.textContent=language==='en'?'Could not share this episode.':'No se pudo compartir este episodio.';return false;}
+    await navigator.clipboard.writeText(url.href);
+    if(status){
+      status.textContent=english?'Episode link copied.':'Enlace del episodio copiado.';
+      readerShareTimer=setTimeout(()=>{status.textContent='';},2600);
+    }
+    return true;
+  }catch{return window.prompt(copyText,url.href)!==null;}
 };
 document.querySelectorAll('[data-reader]').forEach(button=>button.addEventListener('click',()=>openReader(button.dataset.reader)));
 function movePanel(direction) {
@@ -596,7 +661,7 @@ function movePanel(direction) {
   const nextIndex = panelIndex + direction;
   if (nextIndex < 0 || nextIndex >= length) return;
   panelIndex = nextIndex;
-  renderPanel();
+  renderPanel(direction);
 }
 if (dialog) {
   const stage=document.querySelector('.reader-stage');
@@ -604,7 +669,9 @@ if (dialog) {
   const swipeThreshold=118;
   const resetSwipe=()=>{stage?.classList.remove('is-swiping','is-next-episode-pull','is-advancing-episode','is-swipe-edge','has-swipe-preview','swipe-preview-from-left');stage?.style.removeProperty('--swipe-distance');stage?.style.removeProperty('--swipe-progress');swipe=null;};
   stage?.addEventListener('pointerdown',event=>{
+    if(!event.isPrimary){resetSwipe();return;}
     if(!['touch','pen'].includes(event.pointerType)||works[activeWork]?.videoSrc||event.target.closest('button'))return;
+    clearReaderTurn();
     swipe={id:event.pointerId,x:event.clientX,y:event.clientY,horizontal:false,dx:0};
   });
   stage?.addEventListener('pointermove',event=>{
@@ -637,7 +704,8 @@ if (dialog) {
     if(horizontal){
       const atEnd=panelIndex===works[activeWork].images.length-1;
       const pullNext=readerHasEpisodeNavigation()&&atEnd&&dx<=-swipeThreshold&&typeof window.advanceMandarinitaEpisode==='function';
-      if(pullNext){stage.classList.add('is-advancing-episode');setTimeout(()=>{resetSwipe();window.advanceMandarinitaEpisode?.();},170);}
+      if(pullNext&&readerReducedMotion.matches){resetSwipe();window.advanceMandarinitaEpisode?.();}
+      else if(pullNext){stage.classList.add('is-advancing-episode');setTimeout(()=>{resetSwipe();if(dialog.open)window.advanceMandarinitaEpisode?.();},170);}
       else{resetSwipe();if(Math.abs(dx)>=54){if(dx<0&&panelIndex<works[activeWork].images.length-1)movePanel(1);else if(dx>0&&panelIndex>0)movePanel(-1);else{stage.classList.add('is-swipe-edge');setTimeout(()=>stage.classList.remove('is-swipe-edge'),240);}}}
     }else resetSwipe();
   });
@@ -653,11 +721,18 @@ if (dialog) {
   randomConfirmation?.querySelector('.random-confirm-cancel')?.addEventListener('click',()=>randomConfirmation.close());
   randomConfirmation?.querySelector('.random-confirm-accept')?.addEventListener('click',()=>{randomConfirmation.close();window.randomMandarinitaEpisode?.();});
   randomConfirmation?.addEventListener('click',event=>{if(event.target===randomConfirmation)randomConfirmation.close();});
-  image.addEventListener('load',()=>document.querySelector('.reader-stage')?.classList.remove('is-loading'));
-  image.addEventListener('error',()=>document.querySelector('.reader-stage')?.classList.remove('is-loading'));
+  image.addEventListener('load',()=>finishReaderLoad(true));
+  image.addEventListener('error',()=>finishReaderLoad(false));
   document.querySelector('.reader-close')?.addEventListener('click',()=>dialog.close());
   dialog.addEventListener('click',event=>{if(event.target===dialog)dialog.close()});
-  dialog.addEventListener('close',()=>{if(!dialog.open)stopReaderVideo();});
+  dialog.addEventListener('close',()=>{
+    if(dialog.open)return;
+    resetSwipe();
+    clearReaderTurn();
+    stopReaderVideo();
+    const status = dialog.querySelector('#reader-share-status');
+    if(status)status.textContent='';
+  });
   dialog.addEventListener('keydown',event=>{
     if (event.target === readerVideo) return;
     const interactive=event.target.closest?.('button,summary,a,input,select,textarea,[contenteditable="true"]');

@@ -1,6 +1,6 @@
 const SITE_TIME_ZONE = 'America/Santo_Domingo';
 const dayFormat = new Intl.DateTimeFormat('sv-SE', { timeZone: SITE_TIME_ZONE });
-const canonicalPages = new Set(['/', '/episodios', '/personajes', '/bocetos', '/servicios']);
+const canonicalPages = new Set(['/', '/episodios', '/personajes', '/bocetos', '/servicios', '/colorea']);
 const sharePage = /^\/share\/(?:en\/)?ep-[a-z0-9-]+$/;
 const automation = /bot\b|crawler|spider|curl\/|wget\/|headlesschrome|lighthouse|facebookexternalhit|facebookcatalog|meta-external|slackbot/i;
 

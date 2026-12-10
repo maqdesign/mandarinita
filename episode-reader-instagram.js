@@ -25,10 +25,52 @@
     if(url){anchor.href=url;anchor.hidden=false;}
     else {anchor.hidden=true;anchor.removeAttribute('href');}
   }
+  const workshop = new WeakMap();
+  let permissionRequest;
+  function workshopPermission() {
+    // Share one in-flight check, but never persist permission in browser storage.
+    if (!permissionRequest) permissionRequest = fetch('/api/auth/session', { credentials:'same-origin', cache:'no-store' })
+      .then(response => response.ok ? response.json() : null)
+      .then(result => result?.canEditEpisodes === true)
+      .catch(() => false)
+      .finally(() => { permissionRequest = null; });
+    return permissionRequest;
+  }
+  function updateWorkshop(dialog, id, locale) {
+    let state = workshop.get(dialog);
+    if (!state) {
+      const actions = dialog.querySelector('.reader-footer-meta');
+      if (!actions) return;
+      state = { request: 0, anchor: null, id: undefined, locale: undefined };
+      workshop.set(dialog, state);
+      dialog.addEventListener('close', () => { if (!dialog.open) { ++state.request; state.anchor?.remove(); state.id = undefined; } });
+    }
+    if (state.id === id && state.locale === locale) return;
+    state.id = id;
+    state.locale = locale;
+    const generation = ++state.request;
+    state.anchor?.remove();
+    if (!id || !/^ep-[A-Za-z0-9_-]{1,96}$/.test(id)) return;
+    void workshopPermission().then(allowed => {
+      if (!allowed || generation !== state.request || !dialog.open) return;
+      const anchor = document.createElement('a');
+      const label = locale === 'en' ? 'Edit in the Workshop' : 'Editar en el Taller';
+      anchor.className = 'reader-utility-button reader-workshop';
+      anchor.href = '/editor?edit-episode=' + encodeURIComponent(id);
+      anchor.target = '_blank';
+      anchor.rel = 'noopener';
+      anchor.title = label;
+      anchor.setAttribute('aria-label', label);
+      anchor.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 6.5l4 4M4 20l4.5-1 11-11a2.8 2.8 0 0 0-4-4l-11 11L4 20Z"/></svg>';
+      dialog.querySelector('.reader-footer-meta')?.append(anchor);
+      state.anchor = anchor;
+    });
+  }
   function update(dialog,work,locale){
     if(!dialog)return;
     const rawId=work?.episodeId;
     const id=/^[A-Za-z0-9_-]{1,100}$/.test(rawId||'')?rawId:null;
+    updateWorkshop(dialog,id,locale);
     let state=states.get(dialog);
     if(!state){
       const utility=dialog.querySelector('.reader-footer-meta');

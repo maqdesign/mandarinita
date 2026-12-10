@@ -118,49 +118,143 @@
     } finally { button.disabled = false; }
   }
 
+  const periodButtons = [...document.querySelectorAll('[data-insights-days]')];
+  const pageLabels = new Map([
+    ['/', ['Portada', '/']],
+    ['/episodios', ['Archivo de episodios', '/episodios.html']],
+    ['/personajes', ['Personajes', '/personajes.html']],
+    ['/colorea', ['Láminas para colorear', '/colorea.html']],
+    ['/bocetos', ['Bocetos', '/bocetos.html']],
+    ['/servicios', ['Servicios', '/servicios.html']],
+    ['/share', ['Enlaces directos a episodios']]
+  ]);
+  const isoDate = date => new Date(`${date}T12:00:00Z`);
+  const readableDate = (date, options = { day: 'numeric', month: 'long' }) =>
+    isoDate(date).toLocaleDateString('es-DO', { ...options, timeZone: 'UTC' });
+  let analyticsPeriod = 7;
+  let analyticsRequest;
+
+  function element(tag, text, className) {
+    const node = document.createElement(tag);
+    if (text !== undefined) node.textContent = text;
+    if (className) node.className = className;
+    return node;
+  }
+
+  function renderDaily(chart, days) {
+    const max = Math.max(1, ...days.map(day => day.visits));
+    chart.style.setProperty('--insights-count', days.length);
+    chart.hidden = days.length === 1;
+    chart.replaceChildren(...days.map((day, index) => {
+      const last = index === days.length - 1;
+      const cell = element('span', undefined, 'insights-chart-cell');
+      cell.classList.toggle('is-today', last);
+      cell.classList.toggle('is-missing', !day.inHistory);
+      cell.title = `${readableDate(day.date)}: ${day.inHistory ? number.format(day.visits) + ' vistas' : 'sin historial'}${last ? ' (hoy)' : ''}`;
+      const bar = element('span', undefined, 'insights-chart-bar');
+      bar.style.setProperty('--insights-height', `${day.inHistory ? day.visits / max * 100 : 0}%`);
+      cell.append(bar);
+      if (days.length === 7 || index === 0 || last || (index % 7 === 0 && index < days.length - 3)) {
+        const label = days.length === 7
+          ? readableDate(day.date, { weekday: 'short' }).replace('.', '')
+          : readableDate(day.date, { day: 'numeric' });
+        cell.append(element('span', last ? 'Hoy' : label, 'insights-chart-label'));
+      }
+      return cell;
+    }));
+    document.querySelector('#insights-day-rows').replaceChildren(...days.slice().reverse().map(day => {
+      const row = element('tr');
+      const label = element('th', day.date === days.at(-1).date ? `Hoy, ${readableDate(day.date)}` : readableDate(day.date));
+      label.scope = 'row';
+      row.append(label, element('td', day.inHistory ? number.format(day.visits) : 'Sin historial'), element('td', number.format(day.inquiries)));
+      return row;
+    }));
+  }
+
+  function renderPages(pages, total) {
+    const max = Math.max(1, total);
+    document.querySelector('#insights-pages').replaceChildren(...pages.map(page => {
+      const [label, url] = pageLabels.get(page.path) || [page.path];
+      const row = element('li');
+      const line = element('div', undefined, 'insights-ranking-line');
+      const name = element(url ? 'a' : 'span', label, url ? 'insights-link' : '');
+      if (url) name.href = url;
+      const share = total > 0 ? new Intl.NumberFormat('es-DO', { style: 'percent' }).format(page.visits / total) : '0 %';
+      line.append(name, element('strong', `${number.format(page.visits)} · ${share}`));
+      const track = element('span', undefined, 'insights-rank-track');
+      track.setAttribute('aria-hidden', 'true');
+      const fill = element('span', undefined, 'insights-rank-fill');
+      fill.style.setProperty('--insights-width', `${page.visits / max * 100}%`);
+      track.append(fill);
+      row.append(line, track);
+      return row;
+    }));
+    document.querySelector('#insights-pages-empty').hidden = pages.length > 0;
+  }
+
+  function renderComparison(result, length) {
+    if (length === 1) return 'El día todavía no ha cerrado.';
+    if (result.comparison?.previous > 0) {
+      const { current, previous, days } = result.comparison;
+      const change = new Intl.NumberFormat('es-DO', { style: 'percent', maximumFractionDigits: 0, signDisplay: 'exceptZero' }).format((current - previous) / previous);
+      return `${change} frente al periodo anterior (${days} días completos por periodo, sin contar hoy).`;
+    }
+    if (result.comparison) return 'El periodo anterior no registró vistas. Aún no hay un porcentaje comparable.';
+    return 'Todavía falta historial para comparar con el periodo anterior.';
+  }
+
   async function loadAnalytics() {
     const button = document.querySelector('#refresh-analytics');
-    const visits = document.querySelector('#analytics-visits');
-    const inquiries = document.querySelector('#analytics-requests');
     const chart = document.querySelector('#analytics-days');
-    if (!button || !visits || !inquiries || !chart) return;
+    const report = document.querySelector('#insights-report');
+    if (!button || !chart || !report) return;
+    analyticsRequest?.abort();
+    const control = new AbortController();
+    analyticsRequest = control;
+    const length = analyticsPeriod;
     button.disabled = true;
+    report.hidden = true;
     message('Consultando las métricas…');
     try {
-      const response = await fetch('/api/admin/analytics', { credentials: 'same-origin', cache: 'no-store' });
+      const response = await fetch(`/api/admin/analytics?days=${length}`, {
+        credentials: 'same-origin', cache: 'no-store', signal: control.signal
+      });
       const result = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(result.error || `Las métricas respondieron con un error (${response.status}).`);
-      if (!Array.isArray(result.days)) throw new Error('Las métricas respondieron con un formato inesperado.');
-      visits.textContent = number.format(result.visits || 0);
-      inquiries.textContent = number.format(result.inquiries || 0);
-      const max = Math.max(1, ...result.days.map(day => Number(day.visits) || 0));
-      chart.replaceChildren();
-      for (const day of result.days) {
-        const date = new Date(`${day.date}T12:00:00Z`);
-        const item = document.createElement('div');
-        item.className = 'analytics-day';
-        item.setAttribute('aria-label', `${date.toLocaleDateString('es-DO', { weekday: 'long', day: 'numeric', month: 'short' })}: ${day.visits} páginas vistas`);
-        const track = document.createElement('span');
-        track.className = 'analytics-day-track';
-        const bar = document.createElement('span');
-        bar.className = 'analytics-day-bar';
-        bar.style.height = `${Math.max(4, Math.round((Number(day.visits) / max) * 100))}%`;
-        bar.title = `${number.format(day.visits)} páginas vistas`;
-        track.append(bar);
-        const label = document.createElement('span');
-        label.textContent = date.toLocaleDateString('es-DO', { weekday: 'short' }).replace('.', '');
-        const value = document.createElement('strong');
-        value.textContent = number.format(day.visits || 0);
-        item.append(track, label, value);
-        chart.append(item);
+      if (control.signal.aborted) return;
+      if (!response.ok) throw new Error(result.error || 'No se pudieron leer las métricas.');
+      if (!Array.isArray(result.days) || !Array.isArray(result.pages) || result.days.length !== length) {
+        throw new Error('Las métricas respondieron con un formato inesperado. Actualiza para volver a intentarlo.');
       }
-      message(`Datos desde el ${new Date(`${result.period.start}T12:00:00Z`).toLocaleDateString('es-DO')}.`);
+      document.querySelector('#analytics-visits').textContent = result.since ? number.format(result.visits) : '—';
+      document.querySelector('#analytics-requests').textContent = number.format(result.inquiries);
+      document.querySelector('#insights-comparison').textContent = !result.since ? 'Todavía no hay historial de páginas vistas.' : renderComparison(result, length);
+      document.querySelector('#insights-inbox-note').textContent = result.inquiries ? 'Mensajes del formulario en el periodo seleccionado.' : 'No llegaron mensajes del formulario en este periodo.';
+      renderDaily(chart, result.days);
+      renderPages(result.pages, result.visits);
+      const peak = result.days.slice(0, -1).reduce((best, day) => day.inHistory && day.visits > (best?.visits || 0) ? day : best, null);
+      const peakLabel = document.querySelector('#insights-peak');
+      peakLabel.hidden = !peak;
+      peakLabel.textContent = peak ? `Día con más vistas: ${readableDate(peak.date)} (${number.format(peak.visits)}).` : '';
+      const { start, end } = result.period;
+      const range = start === end ? readableDate(end) : `${readableDate(start)} al ${readableDate(end)}`;
+      const coverage = result.since && result.since > start ? ` Vistas registradas desde el ${readableDate(result.since)}.` : '';
+      message(`${range}. Hora de Santo Domingo.${coverage}`);
+      report.hidden = false;
     } catch (error) {
-      visits.textContent = '—';
-      inquiries.textContent = '—';
-      chart.replaceChildren();
-      message(error.message || 'No se pudieron cargar las métricas. Actualiza para volver a intentarlo.', true);
-    } finally { button.disabled = false; }
+      if (!control.signal.aborted) message(error.message || 'No se pudieron cargar las métricas.', true);
+    } finally {
+      if (analyticsRequest === control) button.disabled = false;
+    }
+  }
+
+  for (const button of periodButtons) {
+    button.addEventListener('click', () => {
+      const nextPeriod = Number(button.dataset.insightsDays);
+      if (analyticsPeriod === nextPeriod) return;
+      analyticsPeriod = nextPeriod;
+      for (const item of periodButtons) item.setAttribute('aria-pressed', String(item === button));
+      loadAnalytics();
+    });
   }
 
   initializeSession().then(ok => {

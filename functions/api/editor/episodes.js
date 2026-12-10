@@ -139,9 +139,24 @@ async function readAll(context) {
 export async function onRequestGet(context) {
   const auth = await authorizeProjectRequest(context);
   if (auth.response) return auth.response;
+  const params = new URL(context.request.url).searchParams;
+  const id = params.get('id');
+  if (id !== null) {
+    if (!ID_PATTERN.test(id)) return json({ error:'El identificador del episodio no es válido.' }, 400);
+    try {
+      const bucket = context.env.MANDARINITA_PROJECTS;
+      const manifest = await readJson(bucket, ROOT + id + '/manifest.json');
+      if (manifest?.id === id) return json({ episodes:[editableRecord(manifest,null,'editor')] }, 200, { 'Cache-Control':'private, no-store' });
+      const [catalog, override] = await Promise.all([staticCatalog(context.request),readJson(bucket,OVERRIDES+id+'.json')]);
+      const original = catalog.find(record => record.id === id && record.complete === true && ['comic','reel'].includes(record.type));
+      return json({ episodes:original ? [editableRecord(original,override,'catalog')] : [] }, 200, { 'Cache-Control':'private, no-store' });
+    } catch {
+      return json({ error:'No pude consultar el episodio. Inténtalo otra vez.' }, 503);
+    }
+  }
   const data = await readAll(context);
   if (data.response) return data.response;
-  const archived = new URL(context.request.url).searchParams.get('archived') === '1';
+  const archived = params.get('archived') === '1';
   const recoveryPlaceholders = archived ? [] : data.catalog.filter(record => isRecoveryPlaceholder(record) && !data.overrides.has(record.id))
     .map(({episodeNumber,title}) => ({episodeNumber,title}));
   return json({ episodes: data.entries.filter(entry => entry.archiveListHidden === archived), recoveryPlaceholders }, 200, { 'Cache-Control': 'private, no-store' });

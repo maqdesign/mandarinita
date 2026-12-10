@@ -1143,6 +1143,98 @@
       undoStack = []; redoStack = []; showEditor();
     } catch (error) { setCloudStatus(error.message||'No pude abrir ese proyecto.','error');toast(error.message||'No pude abrir ese proyecto.'); }
   }
+  async function openEpisodeFromReader(episodeId) {
+    if (!/^ep-[A-Za-z0-9_-]{1,96}$/.test(episodeId)) return;
+    const loading = 'Abriendo el episodio del lector…';
+    setCloudStatus(loading, 'busy');
+    try {
+      const { episodes } = await cloudFetch('/api/editor/episodes?id=' + encodeURIComponent(episodeId));
+      const entry = episodes?.find(record => record.id === episodeId && record.status === 'published' && !record.archiveListHidden);
+      if (!entry) throw new Error('El episodio ya no está publicado o no está disponible.');
+      if (!$('#editor-view').hidden || document.querySelector('dialog[open]')) return;
+      if (entry.sourceType === 'editor' && validProjectId(entry.projectId)) {
+        if (cloudAuthExpired || !cloudUser) throw new Error('Vuelve a iniciar sesión para editar el original.');
+        setCloudStatus('Sincronización al día', 'ready');
+        await openProject(entry.projectId, entry);
+        return;
+      }
+      // An animation has no layered episode source. Keep the film intact and
+      // offer the existing metadata editor (titles, credits, and links).
+      if (entry.type !== 'comic') {
+        setCloudStatus('Sincronización al día', 'ready');
+        await openManagePublishedEpisode(entry);
+        return;
+      }
+      const projectId = 'archive-' + episodeId.slice(3);
+      if (!validProjectId(projectId)) throw new Error('No se pudo identificar el borrador del archivo.');
+      if (localProject(projectId)) {
+        setCloudStatus('Sincronización al día', 'ready');
+        await openProject(projectId);
+        return;
+      }
+      try {
+        const existing = await readRemoteProject(projectId);
+        storeRemoteProject(existing.project, existing.etag);
+        setCloudStatus('Sincronización al día', 'ready');
+        await openProject(projectId);
+        return;
+      } catch (error) {
+        if (error.status !== 404) throw error;
+      }
+      const response = await fetch('/episodes.json', { credentials:'same-origin', cache:'no-store' });
+      if (!response.ok) throw new Error('No pude cargar las viñetas del archivo.');
+      const catalog = await response.json();
+      const original = catalog.episodes?.find(record => record.id === episodeId && record.type === 'comic' && record.complete === true);
+      const ordered = [...(original?.panels || [])].sort((a,b) => a.order - b.order);
+      if (!ordered.length || ordered.length > 20) throw new Error('Este episodio no tiene viñetas que se puedan abrir en el Taller.');
+      const sources = await Promise.all(ordered.map(async (panel, index) => {
+        const path = String(panel.sourceSrc || panel.src || '').replace(/^\//,'');
+        if (panel.order !== index + 1 || !/^assets\/(?:episodes\/[a-zA-Z0-9/_.-]+\.(?:png|jpe?g|webp)|comic-(?:focus|rage)-2019\.webp)$/i.test(path) || path.split('/').includes('..')) {
+          throw new Error('No pude identificar una de las viñetas originales.');
+        }
+        const src = '/' + path;
+        const image = await loadImage(src);
+        if (!image.naturalWidth || !image.naturalHeight) throw new Error('Una de las viñetas originales no se pudo abrir.');
+        return { src, ratio:image.naturalWidth/image.naturalHeight };
+      }));
+      if (!$('#editor-view').hidden || document.querySelector('dialog[open]')) return;
+      const format = Object.entries(FORMAT).sort((a,b) => {
+        const distance = preset => sources.reduce((sum, item) => sum + Math.abs(Math.log((preset.width / preset.height) / item.ratio)), 0);
+        return distance(a[1]) - distance(b[1]);
+      })[0][0];
+      const pageHeight = FORMAT[format].logicalHeight;
+      const draft = {
+        ...makeProject('Borrador · ' + (entry.title?.es || episodeId)), projectId, format, pageHeight, grid:false,
+        // No published ID: this copy must never overwrite an archived comic.
+        panels: sources.map(({src,ratio},index) => {
+          const w = Math.min(LOGICAL_WIDTH, pageHeight * ratio), h = Math.min(pageHeight, LOGICAL_WIDTH / ratio);
+          return { id:id(), items:[{ id:id(), type:'image', name:'Viñeta original ' + (index + 1), src,
+            x:(LOGICAL_WIDTH-w)/2, y:(pageHeight-h)/2, w, h, rotation:0, locked:true }] };
+        })
+      };
+      validateEditableProject(draft);
+      try {
+        const result = await cloudFetch('/api/projects/' + encodeURIComponent(projectId), {
+          method:'PUT', body:JSON.stringify(draft), headers:{'If-None-Match':'*'}
+        });
+        try { storeRemoteProject(draft,result.etag,{persistLocal:true}); }
+        catch { storeRemoteProject(draft,result.etag); }
+      } catch (error) {
+        if (error.status !== 412) throw error;
+        const existing = await readRemoteProject(projectId);
+        storeRemoteProject(existing.project,existing.etag);
+      }
+      setCloudStatus('Sincronización al día', 'ready');
+      if ($('#editor-view').hidden && !document.querySelector('dialog[open]')) {
+        await openProject(projectId);
+        toast('Copia privada abierta. El episodio publicado no cambió.');
+      }
+    } catch (error) {
+      const message = error instanceof Error && error.message ? error.message : 'No pude abrir el episodio. Puedes volver a intentarlo desde el lector.';
+      setCloudStatus(message, 'error');
+      toast(message);
+    }
+  }
   function newProject() {
     $('#new-content-dialog').showModal();
   }
@@ -8912,11 +9004,13 @@
     }
     try { sessionStorage.setItem(updateResumeKey,state.projectId); } catch { /* The saved draft is still available from Mis borradores. */ }
   });
-  installEvents(); setupResourceFilters(); setupComponentStudio();  loadCloudBases(); const migratedIds=migrateInvalidLocalProjectIds(); renderProjectList(); setupCloudSync(); void checkDraftPublications();
+  installEvents(); setupResourceFilters(); setupComponentStudio();  loadCloudBases(); const migratedIds=migrateInvalidLocalProjectIds(); renderProjectList(); const cloudStart = setupCloudSync(); void checkDraftPublications();
+  const readerEpisode = new URLSearchParams(location.search).get('edit-episode');
+  if (readerEpisode) void cloudStart.then(() => openEpisodeFromReader(readerEpisode));
   try {
     const resume = sessionStorage.getItem(updateResumeKey);
     sessionStorage.removeItem(updateResumeKey);
-    if (resume && validProjectId(resume) && localProject(resume)) void openProject(resume);
+    if (!readerEpisode && resume && validProjectId(resume) && localProject(resume)) void openProject(resume);
   } catch { /* The draft list is already available. */ }
   if(migratedIds)toast('Se corrigió el identificador de un borrador antiguo. Su contenido quedó guardado en este dispositivo.');
 })();

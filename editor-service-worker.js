@@ -1,7 +1,7 @@
-const CACHE_NAME = 'mandarinita-editor-v95';
+const CACHE_NAME = 'mandarinita-editor-v96';
 const APP_SHELL = [
   '/editor.css?v=20261210-banner-copy',
-  '/editor.js?v=20261210-banner-copy',
+  '/editor.js?v=20261210-reader-link',
   '/editor-instagram-publisher.js',
   '/editor-instagram-schedule.js',
   '/editor-instagram-import.js',

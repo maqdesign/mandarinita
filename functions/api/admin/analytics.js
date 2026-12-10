@@ -1,6 +1,10 @@
 import { analyticsDay } from '../../_lib/analytics.js';
 import { isAuthConfigured, json, readSession } from '../../_lib/session.js';
 
+const DAY_MS = 86400000;
+const dayKey = date => date.toISOString().slice(0, 10);
+const sum = (items, key) => items.reduce((total, item) => total + (item[key] || 0), 0);
+
 export async function onRequestGet({ request, env }) {
   if (!isAuthConfigured(env)) return json({ error: 'La administración privada no está configurada.' }, 503);
   const session = await readSession(request, env.SESSION_SECRET);
@@ -9,35 +13,67 @@ export async function onRequestGet({ request, env }) {
   }
   if (!env.MANDARINITA_INBOX) return json({ error: 'Las estadísticas no tienen una base de datos conectada en este entorno.' }, 503);
 
-  const endDay = new Date(`${analyticsDay()}T04:00:00.000Z`);
-  const start = new Date(endDay.getTime() - 6 * 86400000);
-  const nextDay = new Date(endDay.getTime() + 86400000);
-  const startDate = start.toISOString().slice(0, 10);
-  const endDate = endDay.toISOString().slice(0, 10);
-  let pageViews;
-  let inquiryCount;
+  const rawPeriod = new URL(request.url).searchParams.get('days');
+  const length = ['1', '7', '30'].includes(rawPeriod) ? Number(rawPeriod) : 7;
+  const today = new Date(`${analyticsDay()}T04:00:00.000Z`);
+  const shift = (date, days) => new Date(date.getTime() + days * DAY_MS);
+  const start = shift(today, 1 - length);
+  const nextDay = shift(today, 1);
+  const comparisonStart = shift(start, -length);
+  const comparisonEnd = shift(today, -length);
+  const startDate = dayKey(start);
+  const endDate = dayKey(today);
+  const rangeStart = dayKey(comparisonStart);
+  const db = env.MANDARINITA_INBOX;
+  let pageViews, inquiryRows, coverage;
   try {
-    [pageViews, inquiryCount] = await Promise.all([
-      env.MANDARINITA_INBOX.prepare(
-        'SELECT day, SUM(views) AS views FROM public_page_views_daily WHERE day >= ? AND day <= ? GROUP BY day'
-      ).bind(startDate, endDate).all(),
-      env.MANDARINITA_INBOX.prepare(
-        'SELECT COUNT(*) AS count FROM inquiries WHERE created_at >= ? AND created_at < ?'
-      ).bind(start.toISOString(), nextDay.toISOString()).first()
+    [pageViews, inquiryRows, coverage] = await db.batch([
+      db.prepare('SELECT day, path, views FROM public_page_views_daily WHERE day >= ? AND day <= ?')
+        .bind(rangeStart, endDate),
+      db.prepare(`SELECT date(created_at, '-4 hours') AS day, COUNT(*) AS count
+        FROM inquiries WHERE created_at >= ? AND created_at < ? GROUP BY date(created_at, '-4 hours')`)
+        .bind(comparisonStart.toISOString(), nextDay.toISOString()),
+      db.prepare('SELECT MIN(day) AS since FROM public_page_views_daily')
     ]);
   } catch (error) {
     console.error('Admin analytics query failed', { name: error?.name || 'Error' });
     return json({ error: 'No se pudieron leer las estadísticas. Actualiza la sección para volver a intentarlo.' }, 503);
   }
-  const byDate = new Map((pageViews.results || []).map(row => [row.day, Number(row.views) || 0]));
-  const days = Array.from({ length: 7 }, (_, index) => {
-    const day = new Date(start.getTime() + index * 86400000).toISOString().slice(0, 10);
-    return { date: day, visits: byDate.get(day) || 0 };
+
+  const since = coverage.results?.[0]?.since ?? null;
+  const viewsByDate = new Map();
+  const byPage = new Map();
+  for (const row of pageViews.results || []) {
+    const count = Number(row.views) || 0;
+    viewsByDate.set(row.day, (viewsByDate.get(row.day) || 0) + count);
+    if (row.day >= startDate) {
+      const section = row.path.startsWith('/share/') ? '/share' : row.path;
+      byPage.set(section, (byPage.get(section) || 0) + count);
+    }
+  }
+  const inquiriesByDate = new Map((inquiryRows.results || []).map(row => [row.day, Number(row.count) || 0]));
+  const rows = from => Array.from({ length }, (_, index) => {
+    const day = dayKey(shift(from, index));
+    return { date: day, visits: viewsByDate.get(day) || 0, inquiries: inquiriesByDate.get(day) || 0, inHistory: !!since && day >= since };
   });
+  const days = rows(start);
+  const previous = rows(comparisonStart);
+  const comparison = length > 1 && since && since <= rangeStart ? {
+    current: sum(days.slice(0, -1), 'visits'),
+    previous: sum(previous.slice(0, -1), 'visits'),
+    days: length - 1,
+    currentEnd: dayKey(shift(today, -1)),
+    previousStart: rangeStart,
+    previousEnd: dayKey(shift(comparisonEnd, -1))
+  } : null;
   return json({
-    period: { start: days[0].date, end: days.at(-1).date },
-    visits: days.reduce((total, day) => total + day.visits, 0),
-    inquiries: Number(inquiryCount?.count) || 0,
+    period: { start: startDate, end: endDate },
+    since,
+    visits: sum(days, 'visits'),
+    inquiries: sum(days, 'inquiries'),
+    pages: [...byPage].map(([path, visits]) => ({ path, visits }))
+      .sort((a, b) => b.visits - a.visits || a.path.localeCompare(b.path)),
+    comparison,
     days
   });
 }

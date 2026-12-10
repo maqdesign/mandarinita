@@ -29,36 +29,13 @@
     document.querySelectorAll('#main > :not(.hero)').forEach(section => { section.hidden = true; });
   }
   const language = () => document.documentElement.dataset.lang === 'en' ? 'en' : 'es';
-  function dominantImageColor(image) {
-    if (!image?.naturalWidth || !image?.naturalHeight) return '';
-    try {
-      const canvas = document.createElement('canvas');
-      canvas.width = canvas.height = 18;
-      const context = canvas.getContext('2d', { willReadFrequently: true });
-      if (!context) return '';
-      context.drawImage(image, 0, 0, 18, 18);
-      const pixels = context.getImageData(0, 0, 18, 18).data;
-      const buckets = new Map();
-      for (let i = 0; i < pixels.length; i += 4) {
-        if (pixels[i + 3] < 96) continue;
-        const rgb = [pixels[i], pixels[i + 1], pixels[i + 2]].map(channel => Math.round(channel / 32) * 32);
-        const key = rgb.join(',');
-        buckets.set(key, (buckets.get(key) || 0) + pixels[i + 3]);
-      }
-      const best = [...buckets].sort((a, b) => b[1] - a[1])[0]?.[0];
-      return best ? `rgb(${best})` : '';
-    } catch { return ''; }
-  }
   function updateEpisodeFrame() {
     if (!heroImage || !heroArt) return;
     if (heroArt.dataset.featured !== 'episode' || !heroImage.naturalWidth || !heroImage.naturalHeight) {
-      heroArt.style.removeProperty('--episode-frame-color');
       heroImage.style.removeProperty('--episode-aspect-ratio');
       return;
     }
     heroImage.style.setProperty('--episode-aspect-ratio', `${heroImage.naturalWidth} / ${heroImage.naturalHeight}`);
-    const color = dominantImageColor(heroImage);
-    if (color) heroArt.style.setProperty('--episode-frame-color', color);
   }
   function renderBannerStickers(fields) {
     if (!heroBannerStickers) return;
@@ -256,6 +233,8 @@
     if (heroImage && typeof alt === 'string') heroImage.alt = alt;
     const featuredEpisode = fields['hero.mediaType']?.es === 'episode';
     const isNewEpisode = featuredEpisode && fields['hero.isNew']?.es === 'true';
+    const angle = fields['hero.mediaStyle']?.es;
+    const composition = angle === 'tilt-left' || angle === 'tilt-right' ? 'full' : 'paper';
     if (heroImage) {
       heroImage.dataset.tilt = fields['hero.mediaStyle']?.es || 'straight';
       heroImage.dataset.shadow = fields['hero.mediaShadow']?.es || 'soft';
@@ -263,9 +242,13 @@
     if (hero) {
       hero.dataset.featured = featuredEpisode ? 'episode' : 'image';
       hero.dataset.isNew = String(isNewEpisode);
+      hero.classList.toggle('hero-paper-banner', featuredEpisode && composition === 'paper' && !previewMode);
     }
     if (heroArt) {
       heroArt.dataset.featured = featuredEpisode ? 'episode' : 'image';
+      heroArt.dataset.composition = featuredEpisode ? composition : '';
+      heroArt.dataset.angle = angle === 'tilt-left' ? 'left' : 'right';
+      heroArt.dataset.shadow = fields['hero.mediaShadow']?.es || 'soft';
       heroArt.dataset.isNew = String(isNewEpisode);
       updateEpisodeFrame();
     }
