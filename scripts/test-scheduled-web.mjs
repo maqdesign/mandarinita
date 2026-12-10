@@ -58,11 +58,12 @@ const panel=async()=>image.onRequestGet({...context(result.episode.panels[0].src
 const isListed=async()=> (await (await listed()).json()).episodes.some(e=>e.id===manifest.id);
 assert.equal(await isListed(),false);
 assert.equal((await panel()).status,404);
-const bannerCtx=()=>context('/api/admin/banners','POST',JSON.stringify({episodeBanner:{episodeId:manifest.id,isNew:true}}));
+const bannerCtx=()=>context('/api/admin/banners','POST',JSON.stringify({episodeBanner:{episodeId:manifest.id,isNew:true,copyVersion:1,descriptionEs:"¿Quién leyó la caja?",descriptionEn:""}}));
 const bannerPost=await banner.onRequestPost(bannerCtx());
 assert.equal(bannerPost.status,201,await bannerPost.clone().text());
 const created=(await bannerPost.json()).banner;
 assert.equal(created.enabled,true);
+assert.deepEqual(created.fields['hero.description'], { es: '¿Quién leyó la caja?', en: '' });
 const heroData=async()=> (await (await publicBanner.onRequestGet({env})).json()).banners.find(e=>e.id===created.id);
 const featured=await heroData();
 assert.equal(featured.fields['hero.startAt'].es,'2026-12-03T04:00:00.000Z');
@@ -75,7 +76,7 @@ now='2026-12-03T04:00:00.000Z';
 assert.equal(await isListed(),true);
 assert.equal((await panel()).status,200);
 assert.equal(active(featured, Date.now()),true);
-assert.match((await listed()).headers.get('Cache-Control'),/max-age=30, s-maxage=60/);
+assert.equal((await listed()).headers.get('Cache-Control'),'no-store'); // A scheduled retirement must stay fresh.
 
 now='2026-12-05T04:00:00.000Z';
 assert.equal(await isListed(),false);
@@ -99,8 +100,7 @@ async function checkFeatured(projectId, date, explicitRecovery) {
   assert.equal(f['hero.eyebrow'].es,'Episodio destacado');
   assert.equal(f['hero.eyebrow'].en,'Featured episode');
   assert.equal(f['hero.isNew'].es,'false');
-  assert.match(f['hero.description'].es,/^Vuelve a leer/);
-  assert.match(f['hero.description'].en,/^Revisit/);
+  assert.deepEqual(f['hero.description'], { es: '', en: '' }); // Old clients cannot publish non-editorial prose.
 }
 await checkFeatured('ig-7600','2026-12-05',false); // Legacy ID overrides even today's date.
 await checkFeatured('legacy-fix','2026-12-05',true);

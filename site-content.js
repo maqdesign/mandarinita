@@ -243,6 +243,10 @@
       const value = fields[target.dataset.liveContent];
       if (typeof value?.[lang] !== 'string') continue;
       target.textContent = value[lang];
+      if(target.dataset.liveContent==='hero.description'){
+        const paragraph=target.closest('.hero-description')||target;
+        paragraph.hidden=!value[lang].trim();
+      }
       target.dataset.es = value.es;
       target.dataset.en = value.en;
     }

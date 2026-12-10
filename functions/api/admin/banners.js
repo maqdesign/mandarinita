@@ -73,7 +73,7 @@ function normalizeBanner(banner, { allowIncomplete = false } = {}) {
     if (!value || typeof value.es !== 'string' || typeof value.en !== 'string') return { error: 'Completa los textos en español e inglés de cada banner.' };
     const es = value.es.trim();
     const en = value.en.trim();
-    const optionalSchedule = type === 'schedule';
+    const optionalSchedule = type === 'schedule' || (key === 'hero.description' && banner.fields['hero.mediaType']?.es === 'episode');
     const optionalEpisodeForImage = type === 'episode' && row.media_type === 'image';
     if ((!allowIncomplete && !optionalSchedule && !optionalEpisodeForImage && (!es || !en)) || es.length > maxLength || en.length > maxLength || CONTROL_CHARACTERS.test(es) || CONTROL_CHARACTERS.test(en)) {
       return { error: `Revisa el contenido de “${key}”: no puede estar vacío ni superar ${maxLength} caracteres.` };
@@ -182,14 +182,11 @@ async function createEpisodeBanner(context, db, input) {
   const today = new Intl.DateTimeFormat('sv-SE', {timeZone:'America/Santo_Domingo'}).format(new Date());
   const isNew = input.isNew === true && manifest.recoveredFromInstagram !== true
     && !/^ig-\d{1,32}$/.test(manifest.projectId || '') && Boolean(manifest.publishedAt && manifest.publishedAt >= today);
-  // Old clients may still send premiere copy for a recovered or backdated issue.
-  const allowDescription = input.isNew !== true || isNew;
-  const descriptionEs = String((allowDescription && input.descriptionEs) || (isNew
-    ? 'Una nueva historieta de Mandarinita, episodio ' + episodeNumber + '.'
-    : 'Vuelve a leer el episodio ' + episodeNumber + ' de Mandarinita.')).trim().slice(0, 420);
-  const descriptionEn = String((allowDescription && input.descriptionEn) || (isNew
-    ? 'A new Mandarinita comic, episode ' + episodeNumber + '.'
-    : 'Revisit Mandarinita episode ' + episodeNumber + '.')).trim().slice(0, 420);
+  // Old Taller versions derived banner prose from internal layer names.
+  // Only save copy that went through the new, editable banner fields.
+  const description = value => typeof value === 'string' ? value.trim().slice(0,420) : '';
+  const descriptionEs = input.copyVersion === 1 ? description(input.descriptionEs) : '';
+  const descriptionEn = input.copyVersion === 1 ? description(input.descriptionEn) : '';
   const startsAt = santoDomingoScheduleISO(manifest.publishedAt, manifest.publishTime);
   const endsAt = santoDomingoScheduleISO(manifest.unpublishAt, manifest.unpublishTime);
   const fields = {

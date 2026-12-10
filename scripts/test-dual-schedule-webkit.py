@@ -67,10 +67,19 @@ with sync_playwright() as pw:
  if p.locator('[data-content-type="episode"]').is_visible(): p.locator('[data-content-type="episode"]').tap()
  p.locator('[data-template="carousel"]').tap()
  p.locator('#episode-template-form button[type="submit"]').tap()
+ p.locator('[data-speech-kind="dialogue"]').evaluate('b=>b.click()')
+ p.locator('#stage textarea').first.fill('La pizza ya está en el horno. ¿Quién quiere leer las instrucciones ahora?')
+ p.locator('#stage textarea').first.blur()
  p.locator('#preview-export').evaluate('(b) => b.click()')
  p.locator('#export-preview-meta').tap(timeout=10000)
  p.get_by_role('button', name='Ambos').tap()
  p.locator('#publish-episode-dialog').wait_for(timeout=12000)
+ p.locator('#publish-episode-create-banner').uncheck()
+ assert not p.locator('#publish-banner-copy').is_visible()
+ p.locator('#publish-episode-create-banner').check()
+ assert p.locator('#publish-banner-copy-es').input_value()=='«¿Quién quiere leer las instrucciones ahora?»'
+ assert p.locator('#publish-banner-copy-en').input_value()==''
+ p.locator('#publish-banner-copy-es').fill('Ya prendimos el horno. ¿Y las instrucciones?')
  p.locator('#publish-episode-title-es').fill('La prueba futura')
  p.locator('#publish-episode-title-en').fill('The future test')
  for selector,value in (
@@ -95,6 +104,7 @@ with sync_playwright() as pw:
  p.get_by_role('button', name='Ambos').tap()
  p.locator('#publish-episode-dialog').wait_for(timeout=12000)
  assert p.locator('#publish-episode-title-en').input_value()=='The future test'
+ assert p.locator('#publish-banner-copy-es').input_value()=='Ya prendimos el horno. ¿Y las instrucciones?'
  assert p.locator('#publish-episode-time').input_value()=='18:15'
  assert p.locator('#publish-episode-unpublish-time').input_value()=='22:30'
  assert 'Se recuperó' in p.locator('#publish-episode-draft-status').text_content()
@@ -107,6 +117,7 @@ with sync_playwright() as pw:
  assert 'La publicación web ya quedó programada' in p.locator('#ig-action-note').text_content()
  assert 'fecha propia para Instagram' in p.locator('#ig-action-note').text_content()
  assert '2088-01-18' in web_dates and len(banner_jobs)==1
+ assert banner_jobs[0]['episodeBanner'] | dict(copyVersion=1,descriptionEs='Ya prendimos el horno. ¿Y las instrucciones?',descriptionEn='') == banner_jobs[0]['episodeBanner']
  p.locator('#ig-open-schedule').tap()
  stamp=p.evaluate("() => new Date(Math.ceil((Date.now()+3600000)/60000)*60000).toISOString()")
  expected_utc.append(stamp)

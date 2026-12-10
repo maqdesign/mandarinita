@@ -545,42 +545,11 @@
   function episodeCopy(entry, isNew) {
     const titleEs = typeof entry.title === 'string' ? entry.title : entry.title?.es || `Episodio ${entry.episodeNumber}`;
     const titleEn = typeof entry.title === 'string' ? entry.title : entry.title?.en || titleEs;
-    const metadata = episodeSearchEntries.find(item => item.entry.id === entry.id);
-    const charactersEs = (metadata?.characterLabels || []).slice(0, 2);
-    const objectsEs = (metadata?.objectLabels || []).slice(0, 2);
-    const charactersEn = (metadata?.characterLabelsEn || metadata?.characterLabels || []).slice(0, 2);
-    const objectsEn = (metadata?.objectLabelsEn || metadata?.objectLabels || []).slice(0, 2);
-    const joinNames = (items, conjunction) => items.length < 2 ? (items[0] || '') : `${items.slice(0, -1).join(', ')} ${conjunction} ${items.at(-1)}`;
-    const objectPhrase = (items, languageCode) => joinNames(items.slice(0, 2).map(name => {
-      const normalized = normalizeSearch(name);
-      if (languageCode === 'es') {
-        if (/^(sofa|sillon|mueble)$/.test(normalized)) return `el ${name}`;
-        if (/^(sandwich|emparedado)$/.test(normalized)) return `el ${name}`;
-        if (/^(plato|tenedor|vaso|libro|papel)$/.test(normalized)) return `el ${name}`;
-        return `un ${name}`;
-      }
-      if (/^(sofa|couch|sandwich|plate|fork|book|paper)$/.test(normalized)) return `a ${name}`;
-      return `a ${name}`;
-    }), languageCode === 'en' ? 'and' : 'y');
-    const teaserEs = charactersEs.length && objectsEs.length
-      ? `${joinNames(charactersEs, 'y')} comparten escena con ${objectPhrase(objectsEs, 'es')} en una situación cotidiana con sabor Mandarinita.`
-      : charactersEs.length
-        ? `${joinNames(charactersEs, 'y')} se encuentran en otra situación cotidiana que termina con una ocurrencia muy Mandarinita.`
-        : objectsEs.length
-          ? `${objectPhrase(objectsEs, 'es')} dan pie a una situación cotidiana con una vuelta muy Mandarinita.`
-          : 'Una situación cotidiana toma un giro muy Mandarinita en esta nueva historieta.';
-    const teaserEn = charactersEn.length && objectsEn.length
-      ? `${joinNames(charactersEn, 'and')} share the scene with ${objectPhrase(objectsEn, 'en')} in an everyday moment with a Mandarinita twist.`
-      : charactersEn.length
-        ? `${joinNames(charactersEn, 'and')} find themselves in another everyday moment with a very Mandarinita twist.`
-        : objectsEn.length
-          ? `${objectPhrase(objectsEn, 'en')} set the scene for an everyday moment with a Mandarinita twist.`
-          : 'An everyday moment takes a very Mandarinita turn in this new comic.';
     return {
       'hero.eyebrow': { es: isNew ? 'Nuevo episodio' : 'Episodio destacado', en: isNew ? 'New episode' : 'Featured episode' },
       'hero.title.first': { es: `Episodio ${entry.episodeNumber}`, en: `Episode ${entry.episodeNumber}` },
       'hero.title.second': { es: titleEs, en: titleEn },
-      'hero.description': { es: teaserEs, en: teaserEn },
+      'hero.description': { es: '', en: '' },
       'hero.cta': { es: `Leer episodio ${entry.episodeNumber}`, en: `Read episode ${entry.episodeNumber}` }
     };
   }
@@ -787,6 +756,10 @@
     updateEpisodeImageFrame();
     heroEpisodeWrap.hidden = !isEpisode;
     heroEpisodeSearch.disabled = !isEpisode;
+    for(const name of ['hero_description_es','hero_description_en']){
+      const field=document.querySelector('[name="'+name+'"]');
+      if(field)field.required=!isEpisode;
+    }
     heroEpisodeSearch.required = isEpisode;
     heroEpisodeId.required = false;
     siteContentForm.querySelector('.site-content-upload-label').hidden = false;

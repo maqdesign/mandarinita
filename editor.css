@@ -1917,3 +1917,6 @@ dialog.export-preview-dialog[open]{display:flex;flex-direction:column}
 @media(max-height:440px){dialog.export-preview-dialog[open]{overflow-y:auto}.export-preview-dialog > .export-preview-pages{flex-shrink:0;min-height:100px}}
 
 .placed > .object-shadow{opacity:calc(var(--object-shadow-strength,1) * var(--layer-alpha,1))}
+
+/* Optional banner copy should not occupy space when the banner is off. */
+#publish-banner-copy[hidden]{display:none}

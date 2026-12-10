@@ -6715,11 +6715,34 @@
     const date = $('#publish-episode-date').value;
     return !webPublishOptions.historical && !state.publishedEpisodeId && Boolean(date && date >= santoDomingoToday());
   }
+  function suggestBannerCopy(panel, title) {
+    const normalize=value=>String(value||'').trim().replace(/\s+/g,' ');
+    const titleKey=normalize(title).toLocaleLowerCase('es').replace(/[.!?¡¿«»]/g,'');
+    const candidates=[];
+    for(const item of panel?.items||[]){
+      if(item.type!=='bubble'||!['dialogue','narration','shout'].includes(item.kind||'dialogue')||item.hidden||item.visible===false)continue;
+      const text=normalize(item.text);
+      if(!text)continue;
+      const sentences=typeof Intl.Segmenter==='function'
+        ? Array.from(new Intl.Segmenter('es',{granularity:'sentence'}).segment(text),segment=>segment.segment.trim())
+        : (text.match(/[^.!?]+[.!?]*/g)||[]).map(value=>value.trim());
+      for(const sentence of sentences){
+        if(sentence.length<22||sentence.length>150||sentence.split(/\s+/).length<5||/^(sí|no|bueno|ajá)[,.:!]/i.test(sentence)
+          ||/https?:|#\w|@\w/i.test(sentence)||normalize(sentence).toLocaleLowerCase('es').replace(/[.!?¡¿«»]/g,'')===titleKey)continue;
+        candidates.push(sentence);
+      }
+    }
+    const line=candidates.find(value=>value.endsWith('?'))||candidates[0];
+    return line?'«'+line+'»':'';
+  }
   function refreshPublicationBannerLabel() {
     const isNew = publicationBannerIsNew();
     const type = isNew ? 'Nuevo episodio' : 'Episodio destacado';
     $('#publish-home-banner-title').textContent = 'Publicar también un banner en la portada';
     $('#publish-home-banner-help').textContent = 'Dirá «' + type + '» y mostrará la primera viñeta.';
+    const flag=$('#publish-episode-create-banner'),copy=$('#publish-banner-copy');
+    copy.hidden=flag.disabled||!flag.checked;
+    copy.disabled=copy.hidden;
   }
   async function openPublishEpisodeDialog(options = {}) {
     webPublishOptions = options;
@@ -6831,6 +6854,12 @@
     $('#publish-home-banner-option').style.display = previewOnly ? 'none' : '';
     $('#publish-episode-create-banner').disabled = previewOnly;
     $('#publish-episode-create-banner').checked = !previewOnly && !historical;
+    // Enable these fields while restoring their draft even if the checkbox was
+    // previously off. The visibility and disabled state are applied afterward.
+    $('#publish-banner-copy').disabled=false;
+    const openingPanel=panelsForDestination('web').find(({panel})=>!isClosingPanel(panel))?.panel;
+    $('#publish-banner-copy-es').value=historical?'':suggestBannerCopy(openingPanel,state.title);
+    $('#publish-banner-copy-en').value='';
     $('#publish-episode-time').disabled = false;
     $('#publish-episode-unpublish-time').disabled = false;
     loadWebPublishDraft(form);
@@ -6873,7 +6902,9 @@
     const action = webMoment(date,chosenTime) > santoDomingoMinute() ? `¿Programar el #${number}, «${titleEs}», en mandarinita.art para el ${scheduleLabel}?`
       : `¿Publicar ahora el #${number}, «${titleEs}», en mandarinita.art con fecha ${date}?`;
     const isNewBanner = publicationBannerIsNew();
-    const banner = $('#publish-episode-create-banner').checked
+    const createBanner=$('#publish-episode-create-banner').checked;
+    const descriptionEs=$('#publish-banner-copy-es').value.trim(),descriptionEn=$('#publish-banner-copy-en').value.trim();
+    const banner = createBanner
       ? ' También se activará un banner en la portada: «' + (isNewBanner ? 'Nuevo episodio' : 'Episodio destacado') + '».' : '';
     if (!window.confirm(action + banner + ' Este paso no es una prueba.')) return;
     form.dataset.pending = 'true';
@@ -6941,31 +6972,11 @@
       $('#publish-episode-cancel').disabled = false;
       const archiveUrl = `${location.origin}/episodios.html`;
       let bannerNotice = '';
-      if ($('#publish-episode-create-banner').checked) {
+      if (createBanner) {
         try {
-          const cast = await characterNamesFromIds(resolvedCharacters.ids);
-          const objects = splitEditorialList($('#publish-objects').value).slice(0, 2);
-          const esJoin = values => values.length < 2 ? (values[0] || '') : `${values.slice(0, -1).join(', ')} y ${values.at(-1)}`;
-          const enJoin = values => values.length < 2 ? (values[0] || '') : `${values.slice(0, -1).join(', ')} and ${values.at(-1)}`;
-          const spanishObjects = objects.map(value => {
-            const key = value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-            if (/^(sofa|sillon|mueble|sandwich|emparedado)$/.test(key)) return `el ${value}`;
-            return value;
-          });
-          const englishObjects = objects.map(value => ({ sofá: 'a sofa', sillón: 'an armchair', mueble: 'a couch', sándwich: 'a sandwich', emparedado: 'a sandwich' }[value.toLowerCase()] || value));
-          const descriptionEs = !isNewBanner ? `Vuelve a leer el episodio ${episodeNumber} de Mandarinita.` : cast.length && spanishObjects.length
-            ? `${esJoin(cast.slice(0, 2))} comparten escena con ${esJoin(spanishObjects)} en una situación cotidiana con sabor Mandarinita.`
-            : cast.length ? `${esJoin(cast.slice(0, 2))} protagonizan una nueva ocurrencia cotidiana muy Mandarinita.`
-              : spanishObjects.length ? `${esJoin(spanishObjects)} dan pie a una situación cotidiana con una vuelta muy Mandarinita.`
-                : 'Una situación cotidiana toma un giro muy Mandarinita en esta nueva historieta.';
-          const descriptionEn = !isNewBanner ? `Revisit Mandarinita episode ${episodeNumber}.` : cast.length && englishObjects.length
-            ? `${enJoin(cast.slice(0, 2))} share the scene with ${enJoin(englishObjects)} in an everyday moment with a Mandarinita twist.`
-            : cast.length ? `${enJoin(cast.slice(0, 2))} star in another everyday moment with a Mandarinita twist.`
-              : englishObjects.length ? `${enJoin(englishObjects)} set the scene for an everyday moment with a Mandarinita twist.`
-                : 'An everyday moment takes a very Mandarinita turn in this new comic.';
           const bannerResponse = await fetch('/api/admin/banners', {
             method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ episodeBanner: { episodeId: idValue, descriptionEs, descriptionEn, isNew: isNewBanner } })
+            body: JSON.stringify({ episodeBanner: { episodeId: idValue, copyVersion: 1, descriptionEs, descriptionEn, isNew: isNewBanner } })
           });
           const bannerResult = await bannerResponse.json().catch(() => ({}));
           if (!bannerResponse.ok) throw new Error(bannerResult.error || 'No se pudo crear el banner.');
@@ -8048,6 +8059,7 @@
     $('#publish-episode-cancel').onclick = closePublishEpisodeDialog;
     const publishForm=$('#publish-episode-form');
     publishForm.addEventListener('submit', submitEpisodePublication);
+    $('#publish-episode-create-banner').addEventListener('change',refreshPublicationBannerLabel);
     for(const eventName of ['input','change']){
       publishForm.addEventListener(eventName,storeWebPublishDraft);
       for(const prefix of ['publish','manage']){
