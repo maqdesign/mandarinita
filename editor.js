@@ -4379,8 +4379,13 @@
   }
   function characterTurnControls(item){
     if(!item.characterTurn)return '';
-    const views=characterTurnViews(characterTurnComponent(item),characterTurnExpression(item.characterTurn.expression));
-    const active=item.characterTurn.angle,hasActive=views.some(view=>view.angle===active);
+    const component=characterTurnComponent(item),expression=characterTurnExpression(item.characterTurn.expression);
+    const views=characterTurnViews(component,expression);
+    const active=item.characterTurn.angle,current=views.find(view=>view.angle===active),hasActive=Boolean(current);
+    const usesExpression=layer=>componentGuideFaces.has(layer.partType)&&componentHasArt(layer)
+      && characterTurnExpression(layer.guideAngle?.expression)===expression
+      && characterTurnOrder.includes(layer.guideAngle?.id);
+    const needsFace=current&&!isRearGuide(active)&&!current.layers.some(usesExpression)&&component.layers.some(usesExpression);
     const options=views.map(view=>`<option value="${view.angle}" ${view.angle===active?'selected':''}>${escapeHTML(characterTurnLabel(view.angle))}</option>`).join('');
     const disabled=views.length<2?'disabled':'';
     return `<section class="inspector-character character-turn" aria-labelledby="character-turn-title">
@@ -4394,7 +4399,8 @@
         <button id="character-turn-next" type="button" class="button" aria-label="Vista siguiente" ${disabled}><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button>
       </div>
       <small id="character-turn-help" role="status">${views.length>1?views.length+' vistas dibujadas. El giro de la capa se ajusta aparte.':views.length?'Dibuja otra vista en el Taller para poder girar al personaje.':'La hoja original no está disponible. Se conserva el dibujo de la viñeta.'}</small>
-      ${characterTurnComponent(item)?'<button class="button" id="character-turn-edit" type="button">Editar hoja en el Taller</button>':''}
+      ${needsFace?'<small class="character-turn-missing" role="status">Falta dibujar esta expresión en esta vista.</small>':''}
+      ${component?'<button class="button" id="character-turn-edit" type="button">Editar hoja en el Taller</button>':''}
     </section>`;
   }
   const characterTurnChanges=new WeakMap();
