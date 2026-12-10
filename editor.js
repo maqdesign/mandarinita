@@ -788,6 +788,14 @@
     clearTimeout(toast.timer); toast.timer = setTimeout(() => box.classList.remove('show'), 3000);
   }
   function currentPanel() { return state.panels[state.active]; }
+  function setInspectorOpen(open,focusTarget=null){
+    const drawer=matchMedia('(max-width:1100px)').matches,shell=$('#app-shell');
+    if(drawer&&open){$('#library-panel').classList.remove('open');$('#mobile-library').setAttribute('aria-expanded','false');shell.classList.remove('library-collapsed');}
+    $('#inspector-panel').classList.toggle('open',open);
+    if(!drawer)shell.classList.toggle('inspector-collapsed',!open);else shell.classList.remove('inspector-collapsed');
+    $('#mobile-properties').setAttribute('aria-expanded',String(open));
+    (focusTarget||(open?$('#close-inspector'):$('#mobile-properties'))).focus({preventScroll:true});
+  }
   function currentItem() { return currentPanel()?.items.find(item => item.id === state.selected); }
   function activeCanvas() { return $('#stage .artboard-canvas[data-panel-index="' + state.active + '"]'); }
   const degrees = radians => radians * 180 / Math.PI;
@@ -2235,8 +2243,7 @@
     const characterResource=selected.type==='image'&&!selected.characterTurn&&!selected.partKey&&(selected.category==='character'||resources.some(resource=>resource.name===selected.resourceId&&resource.category==='character'));
     if(selected.characterTurn)add(actions,'character-turn','Cambiar vista del personaje','replace',live=>{
       if(state.selected!==live.id)selectItem(live.id);
-      if($('#mobile-properties').getAttribute('aria-expanded')!=='true')$('#mobile-properties').click();
-      $('#character-turn-angle')?.focus();
+      setInspectorOpen(true,$('#character-turn-angle'));
     });
     if(resolveCharacterFamily(selected))add(actions,'variant','Cambiar pose','replace',live=>{const family=resolveCharacterFamily(live);if(family)openCharacterVariantPicker(family,{itemId:live.id});});
     if(characterResource)add(actions,'replace','Sustituir personaje','replace',live=>openCharacterPicker(live.id));
@@ -4995,7 +5002,10 @@
       status.textContent=$('#component-studio-save').textContent==='Guardar pose'?'Pose guardada en este proyecto.':'Pieza guardada en este proyecto.';
       if(insert){
         $('#component-studio-dialog').close();
-        if(asCharacter)await insertCharacterTurn(saved,null,sheetSelection?.view||'front',expression);
+        if(asCharacter){
+          const inserted=await insertCharacterTurn(saved,null,sheetSelection?.view||'front',expression);
+          if(inserted&&matchMedia('(max-width:1100px)').matches)setInspectorOpen(true,$('#character-turn-angle'));
+        }
         else insertCustomComponent(sheetInsert?{...saved,layers:sheetInsert}:saved,null,true);
       }
       else{toast(`“${name}” se guardó en la biblioteca de este proyecto.`);componentShowFeedback('Pieza guardada');}
@@ -8928,14 +8938,6 @@
     };
     if (mobileLibraryBreakpoint.addEventListener) mobileLibraryBreakpoint.addEventListener('change', resetLibraryDrawerOnResize);
     else mobileLibraryBreakpoint.addListener(resetLibraryDrawerOnResize);
-    const setInspectorOpen=open=>{
-      const drawer=matchMedia('(max-width:1100px)').matches,shell=$('#app-shell');
-      if(drawer&&open){$('#library-panel').classList.remove('open');$('#mobile-library').setAttribute('aria-expanded','false');shell.classList.remove('library-collapsed');}
-      $('#inspector-panel').classList.toggle('open',open);
-      if(!drawer)shell.classList.toggle('inspector-collapsed',!open);else shell.classList.remove('inspector-collapsed');
-      $('#mobile-properties').setAttribute('aria-expanded',String(open));
-      (open?$('#close-inspector'):$('#mobile-properties')).focus({preventScroll:true});
-    };
     $('#mobile-properties').onclick = () => {const drawer=matchMedia('(max-width:1100px)').matches;setInspectorOpen(drawer?!$('#inspector-panel').classList.contains('open'):$('#app-shell').classList.contains('inspector-collapsed'));};
     $('#close-inspector').onclick = () => setInspectorOpen(false);
     $('#focus-mode').onclick = () => setPanelFocus(!panelFocusActive());
