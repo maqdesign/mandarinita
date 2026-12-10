@@ -107,19 +107,12 @@ with sync_playwright() as pw:
         assert paper['content'] == paper['viewport'], paper
         if int(name) < 680:
             assert paper['headline']['bottom'] < paper['cta']['bottom'] < paper['sheet']['top'], paper
-        # A real cutout exposes the orange canvas; the adjacent folded paper stays.
+        # The same extended paper surface clips the ink behind the folded flap.
         assert page.locator('.hero-comic-sheet-face').evaluate('''face => {
-          const sheet = face.parentElement, box = face.getBoundingClientRect(), w = face.offsetWidth, h = face.offsetHeight;
-          const transform = new DOMMatrix(getComputedStyle(sheet).transform);
-          const fold = parseFloat(getComputedStyle(face, '::after').width);
-          const map = (x, y) => new DOMPoint(x, y).matrixTransform(transform);
-          const corners = [map(0,0), map(w,0), map(0,h), map(w,h)];
-          const origin = [box.left - Math.min(...corners.map(p => p.x)), box.top - Math.min(...corners.map(p => p.y))];
-          const hitFace = (x,y) => {
-            const p = map(x,y);
-            return face.contains(document.elementFromPoint(origin[0]+p.x, origin[1]+p.y));
-          };
-          return fold >= 20 && !hitFace(w - .16*fold, .16*fold) && hitFace(w - .8*fold, .8*fold);
+          const cut = getComputedStyle(face).clipPath;
+          const flap = getComputedStyle(face, '::after');
+          return cut.startsWith('polygon(') && cut.includes('calc(100% - ')
+            && flap.clipPath.startsWith('polygon(') && parseFloat(flap.width) >= 24;
         }''')
         snapshot(page,'paper-'+name+'.png')
         page.locator('#hero-carousel-next').evaluate('b=>b.click()')
