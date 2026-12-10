@@ -55,14 +55,14 @@ def install_routes(context, admin, write_log, all_banners=None):
             return req.fulfill(json={'banners': all_banners})
         if url.path.startswith('/api/published-episodes/'):
             art_fixture = os.getenv('PIZZA_ART_FIXTURE')
-            return req.fulfill(path=art_fixture or str(ROOT / FALLBACK), content_type='image/png')
+            return req.fulfill(path=art_fixture or str(ASSETS / FALLBACK), content_type='image/png')
         if url.path == '/api/published-episodes':
             return req.fulfill(json={'episodes': [{'id': EPISODE_ID, 'type': 'comic', 'status': 'published', 'complete': True,
                 'title': pair('La pizza va así','This side up'), 'episodeNumber': 106,
                 'panels': [{'order': 1, 'src': ART, 'alt': pair('Primera viñeta','First panel')}]}], 'overrides': []})
         if url.path.startswith('/api/'):
             return req.fulfill(status=404)
-        rel = {'/': 'index.html', '/admin': 'admin.html'}.get(url.path, url.path.lstrip('/'))
+        rel = {'/': 'index.html', '/admin': 'admin.html', '/episodios': 'episodios.html', '/colorea': 'colorea.html'}.get(url.path, url.path.lstrip('/'))
         path = ROOT / rel
         if not path.is_file() and rel.startswith('assets/'): path = ASSETS / rel
         if path.is_file():
@@ -99,6 +99,7 @@ with sync_playwright() as pw:
         expect(art).to_have_attribute('data-composition', 'paper')
         expect(page.locator('.hero-description')).to_have_text('Mando se ríe de las instrucciones de la pizza. Aguacatelo no.')
         expect(page.locator('.hero-copy .button-dark')).to_have_attribute('href', '/?episode='+EPISODE_ID)
+        expect(page.locator('.hero-art-link')).to_have_attribute('href', '/?episode='+EPISODE_ID)
         expect(page.locator('.hero .eyebrow')).to_have_text('Nuevo episodio')
         page.wait_for_function("""() => document.querySelector('.hero-comic-sheet').getBoundingClientRect().bottom > document.querySelector('.hero').getBoundingClientRect().bottom""")
         paper = rects(page)
@@ -127,9 +128,54 @@ with sync_playwright() as pw:
         expect(art).to_have_attribute('data-featured', 'image')
         expect(page.locator('.hero .eyebrow')).to_have_text('¡Estamos de aniversario!')
         expect(page.locator('.hero-copy .button-dark')).to_have_attribute('href', '/episodios?view=calendario')
+        expect(page.get_by_role('link', name='Recorrer los siete años Siete años con mucha pulpa.')).to_have_attribute('href', '/episodios?view=calendario')
+        page.wait_for_function('''() => {
+          const heading = document.getElementById('hero-title');
+          const lines = [...heading.querySelectorAll('span')];
+          const boxes = lines.map(line => line.getBoundingClientRect());
+          return lines.every(line => getComputedStyle(line).display === 'block')
+            && boxes[1].top >= boxes[0].bottom - 1 && boxes[1].top - boxes[0].bottom <= 4;
+        }''')
+        snapshot(page,'anniversary-'+name+'.png')
         expect(page.locator('.hero-episode-orbit')).to_be_visible()
         assert page.locator('.hero-comic-sheet').evaluate("el => getComputedStyle(el).display") == 'contents'
         print('Public edge crop/full/anniversary:', name, 'OK', flush=True)
+        context.close()
+
+    for mode, options in [('touch', pw.devices['iPhone 13']), ('keyboard', {'viewport': {'width':1440,'height':900}})]:
+        context = browser.new_context(**options, service_workers='block', reduced_motion='reduce')
+        records = [banner('pizza', 'straight', 'episode', ART), banner('anniversary', 'straight', 'image', ANNIVERSARY_ART),
+                   banner('custom', 'straight', 'image', ANNIVERSARY_ART), banner('unsafe', 'straight', 'image', ANNIVERSARY_ART)]
+        records[2]['ctaHref'] = '/colorea?from=banner#actividades'
+        records[3]['ctaHref'] = 'javascript:alert(1)'
+        install_routes(context, False, [], records)
+        page = context.new_page()
+        page.goto('https://mandarinita.art/?lang=en')
+        art_link = page.locator('.hero-art-link')
+        cta = page.locator('.hero-copy .button-dark')
+        episode_destination = '/?episode=' + EPISODE_ID + '&lang=en'
+        expect(art_link).to_have_attribute('href', episode_destination)
+        expect(cta).to_have_attribute('href', episode_destination)
+        if mode == 'touch':
+            art_link.locator('img').tap()
+        else:
+            art_link.focus()
+            expect(art_link).to_be_focused()
+            art_link.press('Enter')
+        expect(page.locator('#reader')).to_be_visible()
+        expect(page.locator('#reader-title')).to_have_text('This side up')
+        page.goto('https://mandarinita.art/')
+        expect(art_link).to_have_attribute('href', episode_destination)
+        nxt = page.locator('#hero-carousel-next')
+        nxt.evaluate('b=>b.click()')
+        expect(art_link).to_have_attribute('href','/episodios?view=calendario&lang=en')
+        nxt.evaluate('b=>b.click()')
+        expect(art_link).to_have_attribute('href','/colorea?from=banner&lang=en#actividades')
+        expect(cta).to_have_attribute('href','/colorea?from=banner&lang=en#actividades')
+        nxt.evaluate('b=>b.click()')
+        expect(art_link).to_have_attribute('href','/episodios?view=calendario&lang=en')
+        expect(cta).to_have_attribute('href','/episodios?view=calendario&lang=en')
+        print('Hero art mirrors CTA, opens reader, and changes destination:', mode, 'OK', flush=True)
         context.close()
 
     for scheme, width in [('light',1440), ('dark',390)]:
@@ -143,8 +189,10 @@ with sync_playwright() as pw:
         full = group.get_by_role('button', name='Viñeta completa')
         expect(paper).to_have_attribute('aria-pressed','true')
         expect(paper.locator('img')).to_have_attribute('src','https://mandarinita.art'+ART)
+        page.locator('#hero-banner-preview').evaluate("e=>e.scrollIntoView({block:'center',behavior:'instant'})")
         preview = page.frame_locator('#hero-banner-preview').locator('.hero-art-family')
         expect(preview).to_have_attribute('data-composition','paper')
+        expect(preview.locator('.hero-art-link')).not_to_have_attribute('href', __import__('re').compile('.+'))
         group.evaluate("e=>e.scrollIntoView({block:'center',behavior:'instant'})")
         snapshot(page,'admin-'+scheme+'.png','#hero-media-style-label')
         full.focus()

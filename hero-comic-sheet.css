@@ -1,5 +1,29 @@
 /* The public artwork keeps the original pixels. Only the sheet's framing changes. */
-.hero-comic-sheet, .hero-comic-sheet-face { display: contents; }
+.hero-comic-sheet { display: contents; }
+.hero-comic-sheet-face { display: block; }
+/* Keep the leading of each text line tied to its own type size. */
+.hero:not([data-featured="episode"]) #hero-title > br { display: none; }
+.hero:not([data-featured="episode"]) #hero-title > span { display: block; line-height: .92; }
+
+/* Only the art occupies this link; carousel controls and orbit cards keep their
+   own interactive layers. The admin preview leaves the artwork link inert. */
+.hero:not([data-featured="episode"]) .hero-art-link {
+  position: absolute;
+  z-index: 1;
+  inset: 12%;
+}
+.hero:not([data-featured="episode"]) .hero-art.hero-art-family .hero-art-link .hero-family-image {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.hero-art-link[href]:focus-visible { outline: 3px solid #30221b; outline-offset: 4px; }
+.hero[data-featured="episode"] .hero-art-link[href]:focus-visible { outline-offset: -5px; }
+@media (max-width: 680px) {
+  .hero:not([data-featured="episode"]) .hero-art-link { inset: 10%; }
+  body.hero-only-preview.hero-preview-vertical .hero:not([data-featured="episode"]) .hero-art-link { inset: 15%; }
+}
+
 .hero[data-featured="episode"] .hero-copy { z-index: 5; }
 .hero[data-featured="episode"] h1 {
   margin-bottom: clamp(12px, 1.6vw, 20px);

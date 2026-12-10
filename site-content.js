@@ -14,6 +14,9 @@
   const timing = document.querySelector('#hero-carousel-timing');
   const hero = document.querySelector('.hero');
   const heroArt = document.querySelector('.hero-art-family');
+  const heroArtLink = document.querySelector('.hero-art-link');
+  const heroCta = document.querySelector('.hero-copy .button-dark');
+  const fallbackHref = heroCta?.getAttribute('href') || '/episodios?view=calendario';
   const heroBannerStickers = document.querySelector('#hero-banner-stickers');
   const previewMode = new URLSearchParams(location.search).has('admin-banner-preview');
   const editLabels = {
@@ -25,10 +28,32 @@
     'hero.episode': { es: 'episodio destacado', en: 'featured episode' }
   };
   if (previewMode) {
+    heroArtLink?.removeAttribute('href');
     document.body.classList.add('hero-only-preview');
     document.querySelectorAll('#main > :not(.hero)').forEach(section => { section.hidden = true; });
   }
   const language = () => document.documentElement.dataset.lang === 'en' ? 'en' : 'es';
+  function bannerDestination(value, lang) {
+    const destination = typeof value === 'string' && value.trim() ? value.trim() : fallbackHref;
+    if (/^#[A-Za-z0-9_-]+$/.test(destination)) return destination;
+    let url;
+    try {
+      // Use the site root so relative editorial paths work on all home aliases.
+      url = new URL(destination, location.origin + '/');
+      if (url.origin !== location.origin || url.username || url.password || !/^https?:$/.test(url.protocol)) {
+        url = new URL(fallbackHref, location.origin + '/');
+      }
+    } catch {
+      url = new URL(fallbackHref, location.origin + '/');
+    }
+    const localized = ['/', '/index.html', '/episodios', '/episodios.html', '/personajes', '/personajes.html', '/bocetos', '/bocetos.html', '/servicios', '/servicios.html', '/colorea', '/colorea.html'];
+    if (localized.includes(url.pathname)) {
+      if (lang === 'en') url.searchParams.set('lang', 'en');
+      else if (url.searchParams.has('lang')) url.searchParams.set('lang', 'es');
+    }
+    return url.pathname + url.search + url.hash;
+  }
+
   function updateEpisodeFrame() {
     if (!heroImage || !heroArt) return;
     if (heroArt.dataset.featured !== 'episode' || !heroImage.naturalWidth || !heroImage.naturalHeight) {
@@ -253,13 +278,9 @@
       updateEpisodeFrame();
     }
     renderBannerStickers(fields);
-    const cta = document.querySelector('.hero-copy .button-dark');
-    const ctaHref = banner.ctaHref || '';
-    if (cta && ctaHref === '/episodios?view=calendario') {
-      cta.href = ctaHref + (lang === 'en' ? '&lang=en' : '');
-    } else if (cta && (/^#[A-Za-z0-9_-]+$/.test(ctaHref) || /^\/\?episode=[a-z0-9-]{1,100}$/i.test(ctaHref))) {
-      cta.href = ctaHref;
-    }
+    const destination = bannerDestination(banner.ctaHref, lang);
+    heroCta?.setAttribute('href', destination);
+    if (!previewMode) heroArtLink?.setAttribute('href', destination);
     const effect = fields['hero.effect']?.es === 'still' ? 'still' : 'orbit';
     if (orbit) {
       orbit.dataset.effect = effect;

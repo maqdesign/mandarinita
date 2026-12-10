@@ -1,0 +1,22 @@
+.videos-page{max-width:1120px;margin-inline:auto;padding-block:clamp(38px,7vw,86px)}
+.videos-intro{max-width:37rem;margin:0 0 clamp(26px,5vw,54px)}
+.videos-intro .eyebrow{margin-bottom:12px}
+.videos-intro h1{font:600 clamp(3rem,8vw,5.35rem)/.96 'Mandarinita Contact Fredoka','Fredoka',sans-serif;margin:0 0 15px}
+.videos-intro p:last-child,.video-copy .video-credit{color:var(--muted);line-height:1.55}
+.videos-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(20px,4vw,44px);align-items:start}
+.video-card{min-width:0;border-block-start:1px solid var(--line)}
+.video-media{min-width:0;width:100%;aspect-ratio:4/3;display:block;object-fit:contain;background:var(--soft);border-radius:0 0 13px 13px}
+.video-reel-stage{background:#f9ddbc;color:#30221b;position:relative;display:grid;place-content:center;place-items:center;gap:16px;padding:18px;overflow:hidden}
+.video-reel-stage img{width:min(46vw,180px);height:auto}
+.video-reel-stage button[hidden],.video-reel-stage img[hidden]{display:none}
+.video-reel-stage button{background:#30221b;color:#fff;min-height:44px;padding-inline:18px}
+.video-reel-stage iframe{display:block;width:min(100%,400px);height:100%;border:0;background:var(--paper);color:var(--ink);align-self:stretch}
+.video-reel-stage.has-reel{display:flex;justify-content:center;align-items:stretch;padding:0;aspect-ratio:auto;height:clamp(540px,116vw,680px)}
+.video-copy{padding-block:17px 5px}
+.video-copy .eyebrow{margin-bottom:7px}
+.video-copy h2{font:600 clamp(1.55rem,4vw,2.2rem)/1.04 'Mandarinita Contact Fredoka','Fredoka',sans-serif;margin-bottom:11px}
+.video-copy .video-credit{margin:0 0 13px;max-width:44ch}
+.video-copy .text-button{min-height:44px;text-decoration:underline;text-underline-offset:.24em;color:var(--ink)}
+.videos-page a:focus-visible,.videos-page button:focus-visible,.videos-page iframe:focus-visible{outline:2px solid var(--orange-text);outline-offset:4px}
+@media(max-width:660px){.videos-grid{grid-template-columns:minmax(0,1fr);gap:30px}}
+@media(prefers-color-scheme:dark){.video-reel-stage{background:#edc18e;color:#27190f}}
