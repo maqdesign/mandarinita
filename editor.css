@@ -1946,3 +1946,13 @@ dialog.export-preview-dialog[open]{display:flex;flex-direction:column}
 .character-turn-preview{display:block;width:76px;height:76px;object-fit:contain;padding:3px;border-radius:8px;border:1px solid var(--line);background:var(--character-turn-paper,#fff)}
 .character-turn-notes{display:grid;gap:4px;min-width:0;overflow-wrap:anywhere}
 .character-turn-notes #character-turn-edit{min-height:44px;margin:0;padding:4px 5px;text-align:left;justify-self:start;white-space:normal}
+
+/* Leave the sheet room to draw even when the mirror action is available. */
+@media(max-width:760px) and (orientation:portrait){
+  .component-studio-dialog[data-draw-sheet=true]:not(.focus-drawing) .component-studio-workspace{
+    grid-template-rows:minmax(0,1fr) clamp(80px,11dvh,104px);
+  }
+  .component-studio-dialog[data-draw-sheet=true]:not(.focus-drawing) .component-studio-parts{
+    min-height:0;overflow:auto;
+  }
+}
