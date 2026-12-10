@@ -1110,7 +1110,9 @@ body[data-page=coloring]{font-family:"Mandarinita Contact Work Sans","Work Sans"
   }
   .reader-stage.is-video, .reader-stage.is-single-panel { --reader-panel-controls: 0px; }
   .reader-stage.is-single-panel .reader-arrow { display: none; }
-  .reader-arrow, .reader-arrow:hover:not(:disabled) { top: auto; bottom: 0; transform: none; }
+  /* The stage clips swipes; keep the vignette controls flat and their focus ring inside. */
+  .reader-arrow, .reader-arrow:hover:not(:disabled) { top: auto; bottom: 2px; transform: none; box-shadow: none; }
+  .reader-arrow:focus-visible { outline-offset: -4px; }
   .reader-prev { left: 8px; }
   .reader-next { right: 8px; }
   .reader-stage .reader-image-viewport img { border-radius: 0; }
