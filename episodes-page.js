@@ -246,7 +246,10 @@ function renderBatch() {
     });
     addMappedInstagram(actions, entry.id, lang);
     footer.append(action, actions);
-    copy.append(meta, heading, summary, footer);
+    copy.append(meta, heading, summary);
+    const aiCredit = window.mandarinitaMakeEpisodeAiCredit?.(entry.id, lang);
+    if (aiCredit) { aiCredit.classList.add('archive-card-panel-count'); copy.append(aiCredit); }
+    copy.append(footer);
     if (extras.childElementCount) copy.append(extras);
     article.append(link, copy);
     grid.append(article);

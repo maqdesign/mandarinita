@@ -1,3 +1,26 @@
+// Editorial disclosure applies to the verified original releases, not to a
+// mutable episode number or any similarly numbered draft.
+const aiAssistedEpisodeIds = new Set([
+  'ep-103-ups-le-dimos-un-botoncito-nuevo-y-miren-esto',
+  'ep-ig-17910331569168126'
+]);
+
+function makeEpisodeAiCredit(episodeId, lang, includeDirection = false) {
+  if (!aiAssistedEpisodeIds.has(episodeId)) return null;
+  const credit = document.createElement('p');
+  credit.className = includeDirection ? 'episode-ai-credit reader-date' : 'episode-ai-credit';
+  credit.dataset.es = includeDirection
+    ? 'Creado con apoyo de IA. Con supervisión artística de Mauricio Quezada.'
+    : 'Creado con apoyo de IA';
+  credit.dataset.en = includeDirection
+    ? 'Created with AI assistance. With artistic supervision by Mauricio Quezada.'
+    : 'Created with AI assistance';
+  credit.textContent = credit.dataset[lang === 'en' ? 'en' : 'es'];
+  return credit;
+}
+
+window.mandarinitaMakeEpisodeAiCredit = makeEpisodeAiCredit;
+
 const languageButton = document.querySelector('.language-toggle');
 const menuButton = document.querySelector('.menu-button');
 const navigation = document.querySelector('.main-nav');
@@ -344,6 +367,8 @@ async function loadApprovedEpisodes() {
         const heading=document.createElement('h3');heading.textContent=catalogTitle(entry);heading.title=heading.textContent;
         const summary=document.createElement('p');summary.className='home-episode-count';summary.textContent=summaryCopy();
         if (entry.publishedAt) { const date=document.createElement('time');date.className='episode-date';date.dateTime=entry.publishedAt;date.textContent=formatCatalogDate(entry.publishedAt);meta.append(date); } copy.append(meta,heading,summary);
+        const aiCredit = makeEpisodeAiCredit(entry.id, language);
+        if (aiCredit) { aiCredit.classList.add('home-episode-count'); copy.append(aiCredit); }
         const action=document.createElement('button');action.type='button';action.className='text-button';action.textContent=actionCopy();action.addEventListener('click',()=>openReader(key));
         const footer=document.createElement('div');footer.className='home-episode-footer';footer.append(action,controls);
         copy.append(footer);article.append(button,copy);grid.append(article);
@@ -469,6 +494,7 @@ const swipePreview = document.querySelector('#reader-swipe-preview');
 const title = document.querySelector('#reader-title');
 const kind = document.querySelector('#reader-kind');
 const readerDate = document.querySelector('#reader-date');
+let readerAiCredit = null;
 const count = document.querySelector('#reader-count');
 let activeWork;
 let panelIndex = 0;
@@ -561,6 +587,18 @@ function renderPanel(direction = 0) {
   const baseKind=language==='es'?work.kind:work.kindEn;
   kind.textContent=episodeLabel?`${episodeLabel} · ${baseKind}`:baseKind;
   if(readerDate){readerDate.hidden=!work.publishedAt;readerDate.textContent=work.publishedAt?formatCatalogDate(work.publishedAt):'';if(work.publishedAt)readerDate.dateTime=work.publishedAt;}
+  const nextAiCredit = makeEpisodeAiCredit(work.episodeId, language, true);
+  if (nextAiCredit) {
+    if (readerAiCredit) {
+      readerAiCredit.textContent = nextAiCredit.textContent;
+    } else {
+      (readerDate || title).after(nextAiCredit);
+      readerAiCredit = nextAiCredit;
+    }
+  } else {
+    readerAiCredit?.remove();
+    readerAiCredit = null;
+  }
   count.textContent = video ? '' : `${panelIndex+1} / ${work.images.length}`;
   const downloadLink=document.querySelector('.reader-download');
   if(downloadLink){downloadLink.hidden=!panel.downloadSrc;if(panel.downloadSrc){downloadLink.href=panel.downloadSrc;downloadLink.download=`${work.episodeId||activeWork}-viñeta-${panelIndex+1}.webp`;downloadLink.setAttribute('aria-label',language==='es'?'Descargar viñeta con firma':'Download credited panel');downloadLink.title=downloadLink.getAttribute('aria-label');}}
