@@ -173,6 +173,7 @@
   const $ = selector => document.querySelector(selector);
   const $$ = selector => [...document.querySelectorAll(selector)];
   let state = null;
+  let characterGyroscope=null;
   let undoStack = [];
   let redoStack = [];
   let resourceFilter = 'all';
@@ -833,6 +834,7 @@
     const changed=index!==state.active;
     if (changed && drawingObjectId) finishDrawingObject();
     state.active = index; if (clearSelection) state.selected = null;
+    characterGyroscope?.schedule();
     $('#current-panel-label').textContent = `VIÑETA ${index + 1}`;
     $$('.artboard-wrap').forEach((element, i) => element.classList.toggle('active', i === index));
     $$('.viewport-badge').forEach((element,i)=>element.hidden=i!==index);
@@ -2092,6 +2094,7 @@
   }
   function selectItem(itemId) {
     state.selected = itemId;
+    characterGyroscope?.schedule();
     $$('.placed').forEach(element => {
       const active = element.dataset.id === itemId;
       element.classList.toggle('selected', active && !currentPanel().items.find(item => item.id === itemId)?.locked);
@@ -2407,6 +2410,7 @@
     rotateEpisodeView(-episodeView.angle);
   }
   function applyEpisodeView(stage=$('#stage')){
+    characterGyroscope?.schedule();
     const {x,y,angle}=episodeView;
     stage.style.transform=x||y||angle?`translate(${x}px,${y}px) rotate(${angle}deg)`:'';
     $('#episode-view-angle').value=`${Math.round(angle)}°`;
@@ -2468,6 +2472,7 @@
     $('#zoom-label').textContent = `${Math.round(scale * 100)}%`;
   }
   function render() {
+    characterGyroscope?.schedule();
     refreshEpisodeHistory();
     if(drawingObjectId && drawingObjectId!=='__new_drawing_object__' && !currentPanel()?.items.some(layer=>layer.id===drawingObjectId && !layer.locked && !layer.hidden)){
       drawingObjectId=null;syncDrawingLayerControls();
@@ -3123,6 +3128,7 @@
           start.moved=true;
         }
         item.x=start.ix+dx;item.y=start.iy+dy;
+        characterGyroscope?.schedule();
         element.style.left=`${item.x}px`;element.style.top=`${item.y}px`;
         syncContinuationCopies?.(item,panelIndex,element);
         element.classList.toggle('offstage',isFullyOffstage(item));
@@ -4336,6 +4342,47 @@
     return item?.type==='image'&&item.characterTurn
       ? state.customComponents.find(component=>component.id===item.characterTurn.componentId)
       : null;
+  }
+  function installCharacterGyroscope(){
+    characterGyroscope=window.MandarinitaCharacterGyro?.mount({
+      getTarget(){
+        if(!state?.selected||$('#editor-view').hidden||$('#toggle-draw').getAttribute('aria-pressed')==='true')return null;
+        const item=currentItem();
+        if(item?.type!=='image'||!item.characterTurn||item.locked||item.hidden||item.visible===false)return null;
+        const views=characterTurnViews(characterTurnComponent(item),characterTurnExpression(item.characterTurn.expression));
+        if(views.length<2)return null;
+        const viewport=$('#stage-wrap'),element=activeCanvas()?.querySelector(`.placed[data-id="${CSS.escape(item.id)}"]`);
+        if(!element)return null;
+        return {item,element,viewport,views:views.map(view=>{
+          const entry=componentGuideViews.find(candidate=>candidate[0]===view.angle);
+          return {...view,label:characterTurnLabel(view.angle),yaw:entry[5],pitch:entry[6]};
+        })};
+      },
+      source:characterTurnSource,
+      showArtwork({item,element},src){
+        const artwork=element.querySelector(':scope > img');
+        if(!artwork||!element.isConnected||artwork.getAttribute('src')===src)return;
+        artwork.src=src;
+        const update=()=>{
+          if(!element.isConnected||artwork.getAttribute('src')!==src)return;
+          const temporary={...item,src};
+          applyLayerBlurPreview(element,temporary);
+          updateObjectShadow(element,temporary,artwork);
+          element.syncContinuations?.(true);
+        };
+        if(artwork.complete&&artwork.naturalWidth)update();
+        else artwork.addEventListener('load',update,{once:true});
+      },
+      saveAngle({item},view,src){
+        if(currentItem()!==item||item.locked||view.angle===item.characterTurn.angle)return false;
+        snapshot();
+        item.src=src;item.characterTurn={...item.characterTurn,angle:view.angle};
+        delete item.originalSrc;delete item.backgroundSample;
+        commit();
+        return true;
+      },
+      report:toast
+    });
   }
   function characterTurnSvg(view,rasterSources=new Map()){
     const groups=view.layers.map(layer=>{
@@ -8338,6 +8385,7 @@
   }
 
   function installEvents() {
+    installCharacterGyroscope();
     installInstagramImport();
     installCanvasContextControls();
     const labeledIcon = (selector, iconName, label) => { const button = $(selector); if(!button)return; button.classList.add('has-icon'); button.innerHTML = `${svgIcon(iconName)}<span class="button-label">${label}</span>`; if(label){button.title ||= label;button.setAttribute('aria-label',label);} };
