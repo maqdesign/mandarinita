@@ -55,9 +55,8 @@
     const setBox=(element,x,y,w,h)=>{element.style.left=x+'px';element.style.top=y+'px';if(w)element.style.width=w+'px';if(h)element.style.height=h+'px';};
     function paintLabel(view){
       if(!view)return;
-      if(label.value!==view.label)label.value=view.label;
+      if(label.value!==view.label){label.value=view.label;if(open)schedule();}
       pad.dataset.angle=view.angle;
-      if(open)schedule();
       mark.setAttribute('cx',String(50+Math.sin(view.yaw*Math.PI/180)*36));
       mark.setAttribute('cy',String(50-Math.sin(view.pitch*Math.PI/180)*35-Math.cos(view.yaw*Math.PI/180)*17));
     }
