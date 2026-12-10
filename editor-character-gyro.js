@@ -57,6 +57,7 @@
       if(!view)return;
       if(label.value!==view.label)label.value=view.label;
       pad.dataset.angle=view.angle;
+      if(open)schedule();
       mark.setAttribute('cx',String(50+Math.sin(view.yaw*Math.PI/180)*36));
       mark.setAttribute('cy',String(50-Math.sin(view.pitch*Math.PI/180)*35-Math.cos(view.yaw*Math.PI/180)*17));
     }
@@ -79,8 +80,10 @@
         if(x<x0){x=right-44;y=top-50;if(y<y0)y=bottom+6;}
       }
       setBox(toggle,clamp(x,x0,x1-44),clamp(y,y0,y1-44));
-      const yLabel=bottom+6+27<=y1?bottom+6:clamp(top-31,y0,y1-27);
-      label.style.left=clamp((left+right)/2,x0+56,x1-56)+'px';
+      label.style.maxWidth=Math.min(170,x1-x0)+'px';
+      const labelWidth=label.offsetWidth||Math.min(116,x1-x0),labelHeight=label.offsetHeight||27;
+      const yLabel=bottom+6+labelHeight<=y1?bottom+6:clamp(top-labelHeight-4,y0,y1-labelHeight);
+      label.style.left=clamp((left+right)/2,x0+labelWidth/2,x1-labelWidth/2)+'px';
       label.style.top=yLabel+'px';
       return true;
     }
@@ -130,7 +133,7 @@
       if(!target)return;
       document.dispatchEvent(new CustomEvent('mandarinita:turn-mode-open',{detail:'character'}));
       open=true;controls.hidden=false;toggle.setAttribute('aria-expanded','true');
-      paintLabel(currentView());pad.focus({preventScroll:true});
+      paintLabel(currentView());place();pad.focus({preventScroll:true});
     }
     function scrub(view,gesture){
       if(!view||view.angle===gesture.proposed?.angle)return;
