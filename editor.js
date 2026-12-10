@@ -173,6 +173,7 @@
   const $ = selector => document.querySelector(selector);
   const $$ = selector => [...document.querySelectorAll(selector)];
   let state = null;
+  let sceneTurnController = null;
   let undoStack = [];
   let redoStack = [];
   let resourceFilter = 'all';
@@ -851,6 +852,7 @@
       }
     });
     renderPanels(); renderInspector(); renderLayers(); renderOffstage(); syncPanelBackgroundControls();
+    sceneTurnController?.refresh();
   }
   let backgroundColorScope = { projectId:null, value:'one' };
   const panelBackgroundColor = panel => {
@@ -921,6 +923,7 @@
   }
   let lastHomeSection = 'drafts';
   function showHome() {
+    sceneTurnController?.close();
     stopEpisodeRotation();
     settleInk();
     if (panelFocusActive()) setPanelFocus(false, { refresh: false });
@@ -2578,6 +2581,7 @@
     }));
     $('#current-panel-label').textContent = `VIÑETA ${state.active + 1}`;
     renderInspector(); renderLayers(); renderOffstage(); syncPanelBackgroundControls();
+    sceneTurnController?.refresh();
     if (savedScroll && viewport) { viewport.scrollLeft = savedScroll.left; viewport.scrollTop = savedScroll.top; }
   }
   function renderPanels() {
@@ -4384,6 +4388,74 @@
       return true;
     }catch{toast('No se pudo preparar esta vista. La hoja sigue guardada en el Taller.');return false;}
   }
+
+  function sceneTurnContext(){
+    const panel=state?.contentType==='episode'&&!$('#editor-view').hidden&&currentPanel();
+    if(!panel||isClosingPanel(panel)||$('#toggle-draw').getAttribute('aria-pressed')==='true')return null;
+    const canvas=activeCanvas();
+    if(!canvas)return null;
+    const entries=panel.items
+      .filter(item=>(item.characterTurn||item.category==='character')&&!item.hidden&&item.visible!==false&&!isFullyOffstage(item))
+      .map(item=>{
+        const blocked=item.locked||!item.characterTurn||!characterTurnOrder.slice(0,8).includes(item.characterTurn.angle);
+        const element=canvas.querySelector('.placed[data-id="'+CSS.escape(item.id)+'"]');
+        const views=blocked ? new Map() : new Map(characterTurnViews(characterTurnComponent(item),characterTurnExpression(item.characterTurn.expression))
+          .filter(view=>characterTurnOrder.slice(0,8).includes(view.angle)).map(view=>[view.angle,view]));
+        return {id:item.id,item,angle:item.characterTurn?.angle,expression:item.characterTurn?.expression,src:item.src,
+          blocked:blocked||!element,element,views};
+      });
+    return {project:state,panel,entries};
+  }
+  function sceneTurnCurrent(context){
+    return state===context.project&&!$('#editor-view').hidden&&currentPanel()===context.panel
+      && $('#toggle-draw').getAttribute('aria-pressed')!=='true'
+      && context.entries.every(entry=>context.panel.items.includes(entry.item)
+        && entry.item.src===entry.src&&entry.item.characterTurn?.angle===entry.angle
+        && entry.item.characterTurn?.expression===entry.expression);
+  }
+  function paintSceneTurn(entry,art){
+    if(!entry.element?.isConnected)return;
+    const img=entry.element.querySelector(':scope > img');
+    if(!img)return;
+    const src=art?.src||entry.src;
+    if(img.getAttribute('src')===src)return;
+    const preview={...entry.item,src};
+    // Drawing state is untouched while dragging, including every transform.
+    // Repaint masks/effects only for the most recent preview source.
+    img.src=src;
+    const repaint=()=>{
+      if(!entry.element.isConnected||img.getAttribute('src')!==src)return;
+      applyLayerBlurPreview(entry.element,preview);
+      entry.element.syncContinuations?.(true);
+    };
+    if(img.complete&&img.naturalWidth)repaint();else img.addEventListener('load',repaint,{once:true});
+    updateObjectShadow(entry.element,preview,art?.image||null);
+    entry.element.syncContinuations?.(true);
+  }
+  function applySceneTurn(context,changes){
+    if(!sceneTurnCurrent(context)||changes.some(({entry})=>entry.item.locked||entry.item.hidden||entry.item.visible===false))return false;
+    snapshot();
+    for(const {entry,angle,art} of changes){
+      characterTurnChanges.delete(entry.item);
+      entry.item.characterTurn={...entry.item.characterTurn,angle};
+      entry.item.src=art.src;
+      delete entry.item.originalSrc;
+      delete entry.item.backgroundSample;
+    }
+    commit();
+    return true;
+  }
+  function installSceneTurn(){
+    sceneTurnController=window.MandarinitaSceneTurn?.mount({
+      getContext:sceneTurnContext,
+      available:context=>context.entries.some(entry=>!entry.blocked&&[...entry.views.keys()].some(angle=>angle!==entry.angle)),
+      isCurrent:sceneTurnCurrent,
+      prepare:async view=>{const src=await characterTurnSource(view);return {src,image:await loadImage(src)};},
+      paint:paintSceneTurn,
+      commit:applySceneTurn
+    });
+  }
+
   function characterTurnControls(item){
     if(!item.characterTurn)return '';
     const component=characterTurnComponent(item),expression=characterTurnExpression(item.characterTurn.expression);
@@ -9267,7 +9339,7 @@
     }
     try { sessionStorage.setItem(updateResumeKey,state.projectId); } catch { /* The saved draft is still available from Mis borradores. */ }
   });
-  installEvents(); setupResourceFilters(); setupComponentStudio();  loadCloudBases(); const migratedIds=migrateInvalidLocalProjectIds(); renderProjectList(); const cloudStart = setupCloudSync(); void checkDraftPublications();
+  installSceneTurn(); installEvents(); setupResourceFilters(); setupComponentStudio();  loadCloudBases(); const migratedIds=migrateInvalidLocalProjectIds(); renderProjectList(); const cloudStart = setupCloudSync(); void checkDraftPublications();
   const readerEpisode = new URLSearchParams(location.search).get('edit-episode');
   if (readerEpisode) void cloudStart.then(() => openEpisodeFromReader(readerEpisode));
   try {

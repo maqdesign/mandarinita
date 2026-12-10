@@ -10,7 +10,9 @@
   <script defer src="editor-instagram-schedule.js?v=1"></script>
   <script defer src="editor-instagram-import.js?v=2"></script>
   <script defer src="editor-instagram-publisher.js?v=production-4"></script>
-  <script defer src="editor.js?v=20261210-giro-personaje-2"></script>
+  <link rel="stylesheet" href="editor-scene-turn.css?v=1">
+  <script defer src="editor-scene-turn.js?v=1"></script>
+  <script defer src="editor.js?v=20261210-giro-escena"></script>
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -132,6 +134,7 @@
             <button id="mobile-properties" type="button" aria-controls="inspector-panel" aria-expanded="false">Propiedades</button>
             <span class="rail-rule" aria-hidden="true"></span>
             <button id="add-panel" type="button">Viñeta</button>
+            <button id="scene-turn-toggle" type="button" aria-label="Girar personajes de la viñeta" aria-controls="scene-turn-tool" aria-expanded="false" title="Giro de escena" hidden><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="6"/><ellipse cx="12" cy="12" rx="10" ry="3.6" transform="rotate(-20 12 12)"/><path d="M19.5 6.2v3.1h-3.1"/></svg></button>
             <button id="add-text" type="button">Texto</button>
             <button id="text-style" type="button">Estilos</button>
             <button id="show-speech-library" type="button" aria-controls="speech-library">Globos de texto</button>
@@ -147,6 +150,16 @@
               <div class="ink-tip-controls" role="group" aria-label="Puntas de dibujo"><button type="button" class="draw-tool" id="brush-pencil" data-ink-tip="pencil" aria-label="Lápiz" title="Lápiz" aria-pressed="false"></button><button type="button" class="draw-tool active" id="brush-pen" data-ink-tip="pen" aria-label="Pluma" title="Pluma" aria-pressed="true"></button><button type="button" id="brush-felt" class="draw-tool" data-ink-tip="felt" aria-label="Felpa" title="Felpa" aria-pressed="false"></button><button type="button" class="draw-tool" id="brush-marker" data-ink-tip="marker" aria-label="Marcador" title="Marcador" aria-pressed="false"></button><button type="button" id="brush-calligraphy" class="draw-tool" data-ink-tip="calligraphy" aria-label="Pluma" title="Pluma" aria-pressed="false"></button><button type="button" id="eraser-tool" data-ink-tip="eraser" class="draw-tool" aria-label="Borrador" title="Borrador" aria-pressed="false"></button><button type="button" id="bucket-tool" data-ink-tip="bucket" class="draw-tool" aria-label="Rellenar" title="Rellenar" aria-pressed="false"></button></div>
               <div class="ink-finish-controls"><details class="ink-controls ink-options" name="draw-toolbar-options"><summary class="ink-settings-label">Grosor</summary><div class="ink-settings-panel ink-options-panel"><div data-ink-erase-mode role="group" aria-label="Modo del borrador" hidden><button type="button" data-erase-as="segment" aria-label="Borrar por partes" title="Borrar por partes">Parte</button><button type="button" data-erase-as="stroke" aria-label="Borrar el trazo entero" title="Borrar el trazo entero">Trazo</button></div><div class="ink-width-controls"><label>Grosor <input id="brush-size" type="range" min="1" max="34" value="5"> <output id="draw-ink-width-value" for="brush-size">5</output></label><div class="ink-preset-widths" role="group" aria-label="Grosores rápidos"></div></div><div class="ink-fill-settings" hidden><label for="brush-size-fill-gap">Abertura máxima <output data-ink-gap-value>14 px</output></label><input data-ink-gap id="brush-size-fill-gap" type="range" min="0" max="32" value="14"><small>Toca dentro del contorno para rellenarlo.</small></div></div></details><details class="ink-colors ink-options" name="draw-toolbar-options"><summary class="ink-color-trigger" aria-label="Color" title="Color"><span aria-hidden="true"></span></summary><div class="ink-options-panel ink-swatches"><div id="color-palette" class="color-palette" aria-label="Colores rápidos"></div></div></details><button type="button" id="draw-touch-draw" class="draw-tool ink-finger-control" aria-label="Dibujar con el dedo" aria-pressed="false"><span class="ink-finger-label">Dedo</span></button><button id="draw-new-layer" class="ink-new-layer" type="button" aria-label="Nueva capa de dibujo" title="Crear una capa vacía"></button><button type="button" id="draw-seam-mode" class="draw-tool" aria-pressed="false" aria-label="Trazo continuo entre viñetas" title="Al cruzar una viñeta, separar el trazo"></button><button id="group-drawing" type="button" class="draw-tool" aria-pressed="false" aria-label="Dibujar en una capa" title="Agrupar los próximos trazos en una capa"></button><button id="end-drawing-object" type="button" class="draw-tool" aria-label="Cerrar la capa de dibujo" title="Cerrar la capa de dibujo" hidden></button></div>
             </div>
+            <section id="scene-turn-tool" class="scene-turn-tool" aria-labelledby="scene-turn-name" hidden>
+              <strong id="scene-turn-name" class="scene-turn-name">Giro de escena</strong>
+              <div id="scene-turn-pad" class="scene-turn-pad" role="slider" tabindex="0" aria-label="Girar personajes de la viñeta" aria-keyshortcuts="ArrowLeft ArrowRight Enter Escape" aria-describedby="scene-turn-status" aria-valuemin="-180" aria-valuemax="180" aria-valuenow="0" aria-valuetext="Sin giro">
+                <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m14 6-6 6 6 6"/></svg>
+                <span class="scene-turn-track" aria-hidden="true"><svg viewBox="0 0 132 23" preserveAspectRatio="none" fill="none" stroke="currentColor" stroke-width="1"><path d="M2 17 Q66 -6 130 17" opacity=".5"/><path d="M66 4v7M34 8v5m64-5v5M2 14v6m128-6v6" opacity=".65"/></svg><span class="scene-turn-thumb"></span><output>0°</output></span>
+                <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m10 6 6 6-6 6"/></svg>
+              </div>
+              <p id="scene-turn-status" class="scene-turn-status" role="status">Arrastra a los lados, o usa las flechas y Enter.</p>
+              <button type="button" class="scene-turn-close" aria-label="Cerrar giro de escena"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+            </section>
             <div class="stage-wrap" id="stage-wrap" tabindex="0"><div class="stage" id="stage" aria-label="Viñetas en tira horizontal, de izquierda a derecha"></div></div>
           </div>
         </div>
