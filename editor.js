@@ -1336,7 +1336,7 @@
     return [...result.values()];
   }
   function resolveCharacterFamily(item) {
-    if(item?.type!=='image'||item.partKey) return null;
+    if(item?.type!=='image'||item.partKey||item.characterTurn) return null;
     const source=String(item.originalSrc||item.src||'').replace(/^\//,'');
     const family=characterFamilyOptions().find(family=>
       family.id===item.characterFamilyId ||
@@ -2232,7 +2232,12 @@
       focusCanvasContextTarget({id:live.id,panelIndex});
     },disabled);
     const actions=makeGroup('Editar elemento');
-    const characterResource=selected.type==='image'&&!selected.partKey&&(selected.category==='character'||resources.some(resource=>resource.name===selected.resourceId&&resource.category==='character'));
+    const characterResource=selected.type==='image'&&!selected.characterTurn&&!selected.partKey&&(selected.category==='character'||resources.some(resource=>resource.name===selected.resourceId&&resource.category==='character'));
+    if(selected.characterTurn)add(actions,'character-turn','Cambiar vista del personaje','replace',live=>{
+      if(state.selected!==live.id)selectItem(live.id);
+      if($('#mobile-properties').getAttribute('aria-expanded')!=='true')$('#mobile-properties').click();
+      $('#character-turn-angle')?.focus();
+    });
     if(resolveCharacterFamily(selected))add(actions,'variant','Cambiar pose','replace',live=>{const family=resolveCharacterFamily(live);if(family)openCharacterVariantPicker(family,{itemId:live.id});});
     if(characterResource)add(actions,'replace','Sustituir personaje','replace',live=>openCharacterPicker(live.id));
     if(['image','drawing'].includes(selected.type))for(const [axis,label,icon] of [['x','Voltear horizontalmente','flipH'],['y','Voltear verticalmente','flipV']]){
@@ -3281,7 +3286,7 @@
     // Resolve against the shipped catalogue; do not rely on URLs in imported draft metadata.
     const original = item.type==='image' ? archiveBySource.get((item.originalSrc||item.src||'').replace(/^\//,'')) : null;
     const originalLink = original ? `<a class="reference-preview-source layer-source-link" href="${escapeHTML(original.source)}" target="_blank" rel="noopener">Ver viñeta original · ${original.episodeNumber}.${original.panelOrder}</a>` : '';
-    const characterResource = item.type === 'image' && !item.partKey && (item.category === 'character' || resources.some(resource => resource.name === item.resourceId && resource.category === 'character'));
+    const characterResource = item.type === 'image' && !item.characterTurn && !item.partKey && (item.category === 'character' || resources.some(resource => resource.name === item.resourceId && resource.category === 'character'));
     const replaceControl = characterResource ? `<button type="button" id="replace-character" class="button replace-character has-icon">${svgIcon('replace')}<span class="button-label">Sustituir personaje</span></button>` : '';
     const sampleHex = item.backgroundSample ? `#${item.backgroundSample.map(value => value.toString(16).padStart(2, '0')).join('')}`.toUpperCase() : '';
     const imageControls = item.type === 'image' ? `<div class="field bg-remove-tools"><label for="p-bg-tolerance">Quitar fondo blanco o plano</label><input id="p-bg-tolerance" aria-label="Tolerancia del recorte de fondo" type="range" min="8" max="100" step="2" value="36"><small>Elige el color directamente sobre el dibujo para quitar fondos blancos u otros tonos planos. Se conserva el original para poder restaurarlo.</small><button id="sample-background" type="button" class="button" aria-pressed="${backgroundPickerItemId === item.id}">${backgroundPickerItemId === item.id ? 'Cancelar selección' : sampleHex ? `Cambiar color · ${sampleHex}` : '1 · Elegir color en el dibujo'}</button><button id="remove-background" type="button" class="button">2 · Quitar fondo</button><p id="bg-remove-status" class="bg-remove-status" role="status" aria-live="polite" ${item.backgroundSample ? '' : 'hidden'}>${item.backgroundSample ? `Color ${sampleHex} seleccionado. Pulsa “2 · Quitar fondo”.` : ''}</p>${item.originalSrc ? '<button id="restore-background" type="button" class="button">Restaurar imagen original</button>' : ''}</div>` : '';
@@ -3290,7 +3295,7 @@
     const pose = family ? (item.variantName || family.variants.find(variant=>variant.src===(item.originalSrc||item.src))?.name || family.name) : '';
     const poseStatus=family?`<dl class="inspector-character-pose"><dt>Pose actual</dt><dd>${escapeHTML(pose)}</dd></dl>`:fallbackVariant;
     const poseButton=family?`<button id="change-character-variant" class="button" type="button">Cambiar pose</button>`:'';
-    const characterControls=family||characterResource
+    const characterControls=item.characterTurn ? characterTurnControls(item) : family||characterResource
       ? `<section class="inspector-character" aria-labelledby="inspector-character-title">
         <h3 id="inspector-character-title">Personaje</h3>${poseStatus}
         <div class="inspector-character-actions">${poseButton}${replaceControl}</div>${originalLink}
@@ -3309,6 +3314,7 @@
     [['#sample-background','eyedropper'],['#remove-background','image'],['#restore-background','undo'],['#bring-in','focus'],['#flip-x','flipH'],['#flip-y','flipV']].forEach(([selector,icon])=>{const button=box.querySelector(selector);if(!button)return;const label=button.textContent.trim();button.classList.add('has-icon');button.innerHTML=`${svgIcon(icon)}<span class="button-label">${escapeHTML(label)}</span>`;button.setAttribute('aria-label',label);});
     const setInspectorButtonLabel=(button,label)=>{const text=button.querySelector('.button-label');if(text)text.textContent=label;else button.textContent=label;};
     $('#p-name').value = item.name;
+    bindCharacterTurnControls(item);
     bindObjectShadowInspector(item);
     for (const name of ['kind', 'align']) { const input = $(`#p-${name}`); if (input) input.value = item[name] || (name === 'align' ? 'center' : 'dialogue'); }
     if ($('#p-action-style')) $('#p-action-style').value = item.actionStyle || 'raised';
@@ -3960,7 +3966,55 @@
     $('#component-sheet-status').value=drawn+' de '+(face?7:10)+' vistas dibujadas';
     renderComponentRotationControl(componentRotationLayer());
   }
+  const oppositeCharacterProfile={left:'right',right:'left'};
+  function mirrorComponentProfile(source,target){
+    if(source?.partType!=='body'||!source.strokes?.length||!oppositeCharacterProfile[source.guideAngle?.id]||
+      oppositeCharacterProfile[source.guideAngle.id]!==target||componentRaster(source))return null;
+    const view=componentGuideViews.find(entry=>entry[0]===target),layer=componentClone(source);
+    layer.id=id();
+    layer.guideAngle={id:target,yaw:view[5],pitch:view[6],expression:null};
+    layer.variantName=view[1];
+    layer.offsetX=-(Number(layer.offsetX)||0);
+    layer.rotation=-componentLayerRotation(source);
+    if(Number.isFinite(layer.pivotX))layer.pivotX=400-layer.pivotX;
+    for (const stroke of layer.strokes) for (const point of stroke.points) {
+      point.x=400-point.x;
+      if(Number.isFinite(point.azimuth))point.azimuth=Math.PI-point.azimuth;
+    }
+    return layer;
+  }
+  function componentMirrorRequest(){
+    if(!componentDrawSheet||componentDraft?.category!=='character'||$('#component-guide-part').value!=='body')return null;
+    const target=oppositeCharacterProfile[componentSheetActive];
+    if(!target)return null;
+    const layers=componentDraft.layers,source=layers.find(layer=>layer.partType==='body'&&layer.guideAngle?.id===componentSheetActive&&layer.strokes?.length&&!componentRaster(layer));
+    const opposite=layers.filter(layer=>layer.partType==='body'&&(layer.guideAngle?.id===target||
+      (!layer.guideAngle&&layer.variantName===characterTurnLabel(target))));
+    if(!source||opposite.some(componentHasArt))return null;
+    return {source,target,opposite};
+  }
+  function copyComponentProfile(){
+    settleComponentInk();
+    const request=componentMirrorRequest();
+    if(!request)return;
+    const {source,target,opposite}=request,layer=mirrorComponentProfile(source,target);
+    if(!layer)return;
+    recordComponentHistory();
+    const first=componentDraft.layers.indexOf(source);
+    layer.visible=false;
+    componentDraft.layers.splice(first+1,0,layer);
+    componentDraft.layers=componentDraft.layers.filter(entry=>!opposite.includes(entry));
+    componentSheetActive=target;componentLayerId=layer.id;
+    renderComponentStudio();
+    const status=$('#component-studio-status');status.classList.remove('is-error');
+    status.textContent='Silueta copiada en espejo. Puedes editarla sin cambiar la original.';
+    $('#component-sheet-status').value+=' · Silueta copiada';
+    $('#component-draw-sheet [data-active="true"] [data-sheet-pick]')?.focus({preventScroll:true});
+  }
   function syncComponentSheetSave(){
+    $('#component-sheet-mirror').hidden=!componentMirrorRequest();
+    const turn=$('#component-studio-save-turn');
+    turn.hidden=!componentDrawSheet||!characterTurnViews(componentDraft,characterTurnExpression($('#component-guide-expression').value)).length;
     const save=$('#component-studio-save'),insert=$('#component-studio-save-insert');
     if(componentDrawSheet){
       save.textContent='Guardar hoja';
@@ -3994,6 +4048,7 @@
     }
     $('#component-sheet-open').onclick=()=>setComponentDrawSheet(true);
     $('#component-sheet-close').onclick=()=>setComponentDrawSheet(false);
+    $('#component-sheet-mirror').onclick=copyComponentProfile;
   }
   function componentSheetPoint(model,event,layer=null,last=null,confine=false){
     const inverse=model.getScreenCTM()?.inverse();
@@ -4242,10 +4297,155 @@
     }
     return `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}">${paths.join('')}</svg>`)}`;
   }
+  // Camera views are drawings on one registered sheet. This order is a turn
+  // around the character, followed by the two separately drawn tilts.
+  const characterTurnOrder=['front','three-right','right','rear-right','back','rear-left','left','three-left','high','low'];
+  const characterTurnLabel=angle=>componentGuideViews.find(view=>view[0]===angle)?.[1]||'Vista guardada';
+  const characterTurnExpression=value=>['neutral','happy','surprise','angry','sad'].includes(value)?value:'neutral';
+  function characterTurnViews(component,expression=characterTurnExpression(component?.turnExpression)){
+    if(component?.category!=='character')return [];
+    const byAngle=new Map();
+    const layers=(component.layers||[]).filter(layer=>componentHasArt(layer)&&characterTurnOrder.includes(layer.guideAngle?.id));
+    if(!layers.some(layer=>layer.partType==='body'))return [];
+    for(const layer of layers){
+      const angle=layer.guideAngle.id;
+      // The sheet keeps alternate slots hidden in the ordinary parts canvas.
+      // That flag is not "undrawn" on the sheet; only prefer visible when two
+      // candidates compete for the same slot within one saved angle.
+      if(componentGuideFaces.has(layer.partType)&&(isRearGuide(angle)||characterTurnExpression(layer.guideAngle.expression)!==expression))continue;
+      if(!byAngle.has(angle))byAngle.set(angle,new Map());
+      const slots=byAngle.get(angle),slot=layer.slotKey||componentSlotKey(layer.partType,layer.side||'center',layer.partLabel);
+      if(!slots.has(slot)||layer.visible!==false)slots.set(slot,layer);
+    }
+    return characterTurnOrder.flatMap(angle=>{
+      const candidates=byAngle.get(angle);
+      if(!candidates?.size||![...candidates.values()].some(layer=>layer.partType==='body'))return [];
+      const selection=new Set(candidates.values());
+      // Preserve the artist's part stacking, not the order of slot names.
+      return [{angle,layers:layers.filter(layer=>selection.has(layer))}];
+    });
+  }
+  function characterTurnComponent(item){
+    return item?.type==='image'&&item.characterTurn
+      ? state.customComponents.find(component=>component.id===item.characterTurn.componentId)
+      : null;
+  }
+  function characterTurnSvg(view,rasterSources=new Map()){
+    const groups=view.layers.map(layer=>{
+      const asset=componentRaster(layer),source=asset&&rasterSources.get(asset.id);
+      const rect=source&&componentRasterBox(asset);
+      const image=rect?`<image href="${svgEscape(source)}" x="${rect.x}" y="${rect.y}" width="${rect.w}" height="${rect.h}"/>`:'';
+      const ink=(layer.strokes||[]).map(stroke=>inkPathMarkup(paintInk(stroke,0,0,stroke.fillColor||stroke.color,'component'))).join('');
+      return `<g transform="${svgEscape(componentLayerTransform(layer))}">${image}${ink}</g>`;
+    });
+    // All angles share the same authored coordinates. Never crop each pose
+    // independently around its art, which would stretch or re-center the turn.
+    return 'data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="400" height="360" viewBox="0 0 400 360">'+groups.join('')+'</svg>');
+  }
+  const characterTurnRasterCache=new Map();
+  async function characterTurnSource(view){
+    const pairs=await Promise.all(view.layers.map(componentRaster).filter(Boolean).map(async asset=>{
+      if(!characterTurnRasterCache.has(asset.id)){
+        const fetch=base64Asset(asset.src).catch(error=>{characterTurnRasterCache.delete(asset.id);throw error;});
+        characterTurnRasterCache.set(asset.id,fetch);
+      }
+      return [asset.id,await characterTurnRasterCache.get(asset.id)];
+    }));
+    return characterTurnSvg(view,new Map(pairs));
+  }
+  async function insertCharacterTurn(component,center=null,preferred='front',expression=characterTurnExpression(component?.turnExpression)){
+    const views=characterTurnViews(component,expression),view=views.find(entry=>entry.angle===preferred)||views[0];
+    if(!view)return false;
+    const destination=state, panel=currentPanel();
+    try{
+      const src=await characterTurnSource(view);
+      if(state!==destination||!state.panels.includes(panel))return false;
+      if(currentPanel()!==panel)setActivePanel(state.panels.indexOf(panel),true,false);
+      const width=190,height=171;
+      const origin=Number.isFinite(center?.x)&&Number.isFinite(center?.y)
+        ? {x:Math.max(0,Math.min(LOGICAL_WIDTH-width,center.x-width/2)),y:Math.max(0,Math.min(state.pageHeight-height,center.y-height/2))}
+        : placeWithoutOverlap(width,height);
+      snapshot();
+      // An angle sheet borrowed from another episode travels with this draft.
+      const source=state.customComponents.find(entry=>entry.id===component.id);
+      if(!source)state.customComponents.push(componentClone(component));
+      const item={id:id(),type:'image',name:component.name,resourceId:component.id,category:'character',
+        characterTurn:{componentId:component.id,angle:view.angle,expression},
+        src,x:origin.x,y:origin.y,w:width,h:height,rotation:0,locked:false};
+      panel.items.push(item);state.selected=item.id;commit();renderResources();
+      toast(views.length>1?'Personaje insertado. Cambia la vista en Propiedades.':'Personaje insertado. Añade más vistas en el Taller para poder girarlo.');
+      return true;
+    }catch{toast('No se pudo preparar esta vista. La hoja sigue guardada en el Taller.');return false;}
+  }
+  function characterTurnControls(item){
+    if(!item.characterTurn)return '';
+    const views=characterTurnViews(characterTurnComponent(item),characterTurnExpression(item.characterTurn.expression));
+    const active=item.characterTurn.angle,hasActive=views.some(view=>view.angle===active);
+    const options=views.map(view=>`<option value="${view.angle}" ${view.angle===active?'selected':''}>${escapeHTML(characterTurnLabel(view.angle))}</option>`).join('');
+    const disabled=views.length<2?'disabled':'';
+    return `<section class="inspector-character character-turn" aria-labelledby="character-turn-title">
+      <h3 id="character-turn-title">Giro del personaje</h3>
+      <label class="character-turn-label" for="character-turn-angle">Vista actual</label>
+      <div class="character-turn-controls">
+        <button id="character-turn-prev" type="button" class="button" aria-label="Vista anterior" ${disabled}><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button>
+        <select id="character-turn-angle" aria-describedby="character-turn-help" ${!views.length?'disabled':''}>
+          ${hasActive?'':`<option selected value="">${escapeHTML(characterTurnLabel(active))} · guardada en la viñeta</option>`}${options}
+        </select>
+        <button id="character-turn-next" type="button" class="button" aria-label="Vista siguiente" ${disabled}><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button>
+      </div>
+      <small id="character-turn-help" role="status">${views.length>1?views.length+' vistas dibujadas. El giro de la capa se ajusta aparte.':views.length?'Dibuja otra vista en el Taller para poder girar al personaje.':'La hoja original no está disponible. Se conserva el dibujo de la viñeta.'}</small>
+      ${characterTurnComponent(item)?'<button class="button" id="character-turn-edit" type="button">Editar hoja en el Taller</button>':''}
+    </section>`;
+  }
+  const characterTurnChanges=new WeakMap();
+  function bindCharacterTurnControls(item){
+    const select=$('#character-turn-angle');
+    if(!select)return;
+    const views=()=>characterTurnViews(characterTurnComponent(item),characterTurnExpression(item.characterTurn.expression));
+    const apply=async (angle,control)=>{
+      if(!angle||item.locked)return;
+      const view=views().find(entry=>entry.angle===angle);
+      if(!view)return;
+      const ticket={};characterTurnChanges.set(item,ticket);
+      try{
+        if (angle===item.characterTurn.angle) return;
+        const src=await characterTurnSource(view);
+        if(characterTurnChanges.get(item)!==ticket||currentItem()!==item||item.locked)return;
+        const keepFocus=document.activeElement?.id===control;
+        snapshot();
+        item.src=src;item.characterTurn={...item.characterTurn,angle};
+        delete item.originalSrc;delete item.backgroundSample;commit();
+        if(keepFocus)$('#'+control)?.focus({preventScroll:true});
+      }catch{
+        if(characterTurnChanges.get(item)!==ticket)return;
+        select.value=item.characterTurn.angle;
+        toast('No pude mostrar esa vista. Se conservó la anterior.');
+      }
+    };
+    select.onchange=()=>apply(select.value,select.id);
+    for(const [key,direction] of [['prev',-1],['next',1]]){
+      const button=$('#character-turn-'+key);
+      button.onclick=()=>{
+        const drawn=views();
+        if(drawn.length<2)return;
+        const from=drawn.findIndex(view=>view.angle===item.characterTurn.angle);
+        const next=from<0?(direction>0?0:drawn.length-1):(from+direction+drawn.length)%drawn.length;
+        apply(drawn[next].angle,button.id);
+      };
+    }
+    const edit=$('#character-turn-edit');
+    if(edit)edit.onclick=()=>{
+      const component=characterTurnComponent(item);
+      if(!component)return;
+      openComponentStudio(component.id);
+      if(componentDraft?.id===component.id){setComponentDrawSheet(true);componentSheetActive=item.characterTurn.angle;$('#component-guide-expression').value=characterTurnExpression(item.characterTurn.expression);renderComponentStudio();}
+    };
+  }
   function componentAsResource(component) {
     const category=['character','object','background','sticker'].includes(component.category)?component.category:'sticker';
-    const src=componentThumbnail(component);
-    return {name:component.name,aliases:[...(component.aliases||[]),...(component.layers||[]).map(layer=>layer.name)],category,approvedCutout:true,customTemplate:true,templateId:component.id,src,variants:[{name:'Plantilla por capas',src}]};
+    const turnViews=characterTurnViews(component),hero=turnViews[0];
+    const src=hero ? componentThumbnail({layers:hero.layers.map(layer=>({...layer,visible:true}))}) : componentThumbnail(component);
+    return {name:component.name,turnViews:turnViews.length,aliases:[...(component.aliases||[]),...(component.layers||[]).map(layer=>layer.name)],category,approvedCutout:true,customTemplate:true,templateId:component.id,src,variants:[{name:'Plantilla por capas',src}]};
   }
   function openComponentStudio(templateId='',characterTarget='new') {
     if($('#component-studio-dialog').open){
@@ -4269,7 +4469,7 @@
     status.classList.remove('is-error');
     componentLibraryRecords=null;
     componentDrawSheet=false;componentSheetActive='front';
-    componentGuideView='none';$('#component-guide-fruit').value=Object.hasOwn(componentFruitGuides,componentDraft.guideFruit)?componentDraft.guideFruit:fruitForCharacter(componentDraft.characterTarget);$('#component-guide-count').value=[6,8,10].includes(componentDraft.guideViewCount)?String(componentDraft.guideViewCount):'6';$('#component-guide-part').value='body';$('#component-guide-side').value='center';$('#component-guide-expression').value='neutral';
+    componentGuideView='none';$('#component-guide-fruit').value=Object.hasOwn(componentFruitGuides,componentDraft.guideFruit)?componentDraft.guideFruit:fruitForCharacter(componentDraft.characterTarget);$('#component-guide-count').value=[6,8,10].includes(componentDraft.guideViewCount)?String(componentDraft.guideViewCount):'6';$('#component-guide-part').value='body';$('#component-guide-side').value='center';$('#component-guide-expression').value=characterTurnExpression(componentDraft.turnExpression);
     componentShowPanel('layers');
     $('#component-studio-new-part').open=false;
     dialog.querySelectorAll('.ink-options').forEach(option=>option.open=false);
@@ -4712,8 +4912,9 @@
     }
     clearComponentInkPreview();renderComponentStudio();
   }
-  function insertCustomComponent(component, center=null) {
+  function insertCustomComponent(component, center=null, forceLayers=false) {
     if (!component) return;
+    if(!forceLayers&&characterTurnViews(component).length)return insertCharacterTurn(component,center);
     const layers=(component.layers||[]).filter(layer=>layer.visible!==false&&componentHasArt(layer));if(!layers.length){toast('Esta plantilla todavía no tiene piezas visibles.');return;}
     let minX=Infinity,maxX=-Infinity,minY=Infinity,maxY=-Infinity;
     for(const layer of layers){
@@ -4751,14 +4952,17 @@
     }
     state.selected=currentPanel().items.at(-1)?.id||null;commit();toast(`“${component.name}” se insertó en ${inserted} capas editables.`);
   }
-  async function saveComponentStudio(insert=false) {
+  async function saveComponentStudio(insert=false,asCharacter=false) {
     if(!componentDraft||componentSaving)return false;
     settleComponentInk();
-    const status=$('#component-studio-status'),buttons=[$('#component-studio-save'),$('#component-studio-save-insert')];
+    const status=$('#component-studio-status'),buttons=[$('#component-studio-save'),$('#component-studio-save-insert'),$('#component-studio-save-turn')];
     if(!componentDraft.layers.some(componentHasArt)){status.textContent='Dibuja al menos un trazo antes de guardar.';status.classList.add('is-error');componentShowFeedback('Todavía no hay trazos para guardar');return false;}
     const sheetSelection=componentDrawSheet?componentSheetSelection(componentSheetActive,true):null;
+    const expression=characterTurnExpression(sheetSelection?.expression||componentDraft.turnExpression);
+    const drawnViews=characterTurnViews(componentDraft,expression);
     const sheetInsert=sheetSelection?componentSheetArtwork(sheetSelection).map(layer=>({...layer,visible:true})):null;
-    if(insert&&!(sheetInsert??componentDraft.layers).some(layer=>layer.visible!==false&&componentHasArt(layer))){status.textContent='Activa una variante que tenga arte para poder insertarla.';status.classList.add('is-error');componentShowFeedback('No hay partes activas que insertar');return false;}
+    if(asCharacter&&!drawnViews.length)return false;
+    if(insert&&!asCharacter&&!(sheetInsert??componentDraft.layers).some(layer=>layer.visible!==false&&componentHasArt(layer))){status.textContent='Activa una variante que tenga arte para poder insertarla.';status.classList.add('is-error');componentShowFeedback('No hay partes activas que insertar');return false;}
     const active=componentDraft.layers.find(layer=>layer.id===componentLayerId),part=active?.name||'Pieza',target=$('#component-studio-character').value;
     let name=$('#component-studio-name').value.trim();
     if(!name){const person=target.startsWith('asset:')?target.slice(6):target==='shared'?'Pieza común':target.startsWith('template:')?state.customComponents.find(entry=>entry.id===target.slice(9))?.name:'Personaje nuevo';name=`${person} · ${part}`;$('#component-studio-name').value=name;}
@@ -4766,6 +4970,7 @@
     buttons.forEach(button=>{button.disabled=true;button.setAttribute('aria-busy','true');});status.classList.remove('is-error');status.textContent='Guardando la pieza en este proyecto…';
     try{
       componentDraft.name=name;componentDraft.category=$('#component-studio-category').value;componentDraft.characterTarget=componentDraft.category==='character'?target:null;componentDraft.updatedAt=Date.now();
+      if(sheetSelection)componentDraft.turnExpression=expression;
       const index=state.customComponents.findIndex(component=>component.id===componentDraft.id),previousComponents=[...state.customComponents],previousUndo=[...undoStack],previousRedo=redoStack,previousUpdatedAt=state.updatedAt;snapshot();
       if(index>=0)state.customComponents[index]=JSON.parse(JSON.stringify(componentDraft));else state.customComponents.push(JSON.parse(JSON.stringify(componentDraft)));
       const saved=componentClone(componentDraft);
@@ -4782,7 +4987,11 @@
       componentLibraryRecords=null;
       if (!$('#component-studio-library').hidden) updateComponentLibrary();
       status.textContent=$('#component-studio-save').textContent==='Guardar pose'?'Pose guardada en este proyecto.':'Pieza guardada en este proyecto.';
-      if(insert){$('#component-studio-dialog').close();insertCustomComponent(sheetInsert?{...saved,layers:sheetInsert}:saved);toast(`“${name}” se guardó y se insertó en el lienzo.`);}
+      if(insert){
+        $('#component-studio-dialog').close();
+        if(asCharacter)await insertCharacterTurn(saved,null,sheetSelection?.view||'front',expression);
+        else insertCustomComponent(sheetInsert?{...saved,layers:sheetInsert}:saved,null,true);
+      }
       else{toast(`“${name}” se guardó en la biblioteca de este proyecto.`);componentShowFeedback('Pieza guardada');}
       return true;
     }catch(error){status.textContent=`No se pudo guardar: ${error?.message||'ocurrió un error inesperado'}`;status.classList.add('is-error');componentShowFeedback('Error al guardar');return false;}
@@ -4949,6 +5158,7 @@
       if(template)openComponentStudio(template.id);
     };
     $('#component-studio-save').onclick=()=>saveComponentStudio(false);$('#component-studio-save-insert').onclick=()=>saveComponentStudio(true);
+    $('#component-studio-save-turn').onclick=()=>saveComponentStudio(true,true);
     $('#component-studio-undo-stroke').onclick=()=>componentUndoAction(false,false);$('#component-studio-redo-stroke').onclick=()=>componentUndoAction(true,false);
     $('#component-studio-view-left').onclick=()=>rotateComponentView(-15);
     $('#component-studio-view-right').onclick=()=>rotateComponentView(15);
@@ -5170,12 +5380,12 @@
       const variant = resource.variants?.[resource.searchVariant || 0];
       const thumb = variant?.src || resource.src;
       card.type = 'button';
-      const caption=resource.customTemplate ? 'Editable por capas'
+      const caption=resource.turnViews ? resource.turnViews+' '+(resource.turnViews===1?'vista dibujada':'vistas dibujadas') : resource.customTemplate ? 'Editable por capas'
         : Number.isInteger(resource.episodeNumber) ? `Episodio ${resource.episodeNumber}.${resource.panelOrder}`
         : resource.searchVariant!==undefined ? variant?.name||'' : '';
       if(resource.src===brandAssets[2].src)card.classList.add('brand-card-on-dark');
       card.innerHTML = `<img src="${escapeHTML(thumb)}" alt="" loading="lazy" decoding="async"><span>${escapeHTML(resource.name)}</span>${caption ? `<small>${escapeHTML(caption)}</small>` : ''}`;
-      if(resource.customTemplate)card.setAttribute('aria-label','Insertar '+resource.name+' como capas editables');
+      if(resource.customTemplate)card.setAttribute('aria-label','Insertar '+resource.name+(resource.turnViews?' como personaje con vistas':' como capas editables'));
       card.onclick=()=>{
         if(Date.now()<(assetClickSuppression.get(card)||0))return;
         if(resource.customTemplate)insertCustomComponent(resource.component);

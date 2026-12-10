@@ -1926,3 +1926,17 @@ dialog.export-preview-dialog[open]{display:flex;flex-direction:column}
 #component-studio-start:not([hidden]){display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
 #component-studio-start button{flex:1 1 120px;min-height:44px;padding:7px 8px;font-weight:600}
 #component-start-drawing{border-color:var(--ink,#302d2a)}
+
+/* Saved character drawings, not the rotation transform of a layer. */
+.character-turn{display:grid;gap:.45rem;min-width:0}
+.character-turn-label{font-size:.82rem;font-weight:600}
+.character-turn-controls{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:.35rem;align-items:center}
+.character-turn-controls .button{min-width:44px;min-height:44px;padding:0;display:grid;place-items:center}
+.character-turn-controls select{width:100%;min-width:0;min-height:44px}
+.character-turn button:focus-visible,.character-turn select:focus-visible,#component-sheet-mirror:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.character-turn small{line-height:1.4}
+#component-sheet-mirror{min-height:44px;justify-self:start}
+#component-sheet-mirror[hidden]{display:none}
+.component-studio-footer>div{flex-wrap:wrap}
+.component-studio-footer #component-studio-save-turn{min-height:44px}
+.component-studio-footer #component-studio-save-turn[hidden]{display:none}

@@ -6,11 +6,11 @@
   <meta name="theme-color" content="#fffaf3">
   <title>Taller Mandarinita · Editor de episodios</title>
   <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
-  <link rel="stylesheet" href="editor.css?v=20261210-ig-original">
+  <link rel="stylesheet" href="editor.css?v=20261210-giro-personaje">
   <script defer src="editor-instagram-schedule.js?v=1"></script>
   <script defer src="editor-instagram-import.js?v=2"></script>
   <script defer src="editor-instagram-publisher.js?v=production-4"></script>
-  <script defer src="editor.js?v=20261210-ig-original"></script>
+  <script defer src="editor.js?v=20261210-giro-personaje"></script>
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -281,6 +281,7 @@
             </div>
         <section id="component-sheet-tools" aria-label="Hoja de giros" hidden>
           <div class="component-sheet-top"><strong>Hoja de giros</strong><output id="component-sheet-status" aria-live="polite"></output><button id="component-sheet-close" type="button">Vista única</button></div>
+            <button id="component-sheet-mirror" type="button" hidden>Copiar silueta en espejo</button>
           <div class="component-sheet-settings">
             <label>Fruta<select id="component-sheet-fruit"></select></label>
             <label>Parte<select id="component-sheet-part"></select></label>
@@ -336,7 +337,7 @@
     </div>
     <footer class="component-studio-footer">
       <p id="component-studio-status" role="status" aria-live="polite">Las piezas se guardan en privado con el proyecto.</p>
-      <div><button id="component-studio-save" type="button">Guardar pieza</button><button id="component-studio-save-insert" class="primary" type="button">Guardar e insertar</button></div>
+      <div><button id="component-studio-save" type="button">Guardar pieza</button><button id="component-studio-save-insert" class="primary" type="button">Guardar e insertar</button><button id="component-studio-save-turn" type="button" hidden>Insertar personaje giratorio</button></div>
     </footer>
   </dialog>
   <dialog id="component-exit-dialog" class="component-exit-dialog" aria-labelledby="component-exit-title" aria-describedby="component-exit-copy">
