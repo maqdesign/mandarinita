@@ -2114,10 +2114,18 @@
     updateBubbleAccessories(item,element);
     element.syncContinuations?.(true);
   }
+  // Keep storage/rendering bounded independently of the publication frame.
+  // Do not shrink larger artwork already present in an imported draft.
+  const MAX_LAYER_RESIZE = 4800;
+  function layerDimension(value,fallback,min,max) {
+    const size=Number(value);
+    return Math.max(Math.min(min,max),Math.min(max,Number.isFinite(size)&&size>0?size:fallback));
+  }
   function resizeBubbleTextBox(item,element,{width,height,vertical}) {
     const floor=Math.max(44,Number(item.bubbleHeightFloor)||item.h);
-    item.w=Math.max(78,Math.min(LOGICAL_WIDTH,Number(width)||item.w));
-    item.bubbleHeightFloor=vertical?Math.max(44,Math.min(state.pageHeight,Number(height)||floor)):floor;
+    const limit=Math.max(MAX_LAYER_RESIZE,item.w,item.h);
+    item.w=layerDimension(width,item.w,78,limit);
+    item.bubbleHeightFloor=vertical?layerDimension(height,floor,44,limit):floor;
     if(vertical)item.h=item.bubbleHeightFloor;
     element.style.width=item.w+'px';
     fitBubbleText(item,element,true);
@@ -3118,7 +3126,7 @@
       const handle=document.createElement('button');
       handle.className='resize-handle';handle.type='button';handle.dataset.resizeAxis=axis;
       handle.setAttribute('aria-label',`Cambiar ${label} de ${item.name}`);
-      handle.title=`Arrastra para cambiar el ${label}`;
+      handle.title=`Arrastra para cambiar el ${label}, incluso fuera de la viñeta`;
       handle.hidden=item.id!==state.selected||Boolean(item.locked);
       element.append(handle);
       attachResize(handle,element,item,boardCanvas,panelIndex,axis,()=>element.syncContinuations(false));
@@ -3249,25 +3257,38 @@
       const horizontal=axis!=='height',vertical=axis!=='width';
       if(item.type==='image'||item.type==='drawing'){
         const growth=axis==='width'?dx:axis==='height'?dy*start.ratio:(Math.abs(dx)>Math.abs(dy)?dx:dy*start.ratio);
-        const width=Math.max(40,start.w+growth);
-        item.w=item.continuousInk?Math.min(LOGICAL_WIDTH*state.panels.length,width):Math.min(LOGICAL_WIDTH-item.x,width);
-        item.h=item.w/start.ratio;
+        const width=layerDimension(start.w+growth,40,40,Math.min(start.limit,start.limit*start.ratio));
+        item.w=width;item.h=width/start.ratio;
       }else{
-        const width=horizontal?Math.max(78,Math.min(LOGICAL_WIDTH-item.x,start.w+dx)):start.w;
-        const height=vertical?Math.max(58,Math.min(state.pageHeight-item.y,start.h+dy)):start.h;
-        if(item.type==='bubble'&&typeof resizeBubbleTextBox==='function'){
-          resizeBubbleTextBox(item,element,{width,height,vertical});
-          return; // The balloon helper also refreshes its contour and continuations.
+        const width=horizontal?layerDimension(start.w+dx,78,78,start.limit):start.w;
+        const height=vertical?layerDimension(start.h+dy,58,58,start.limit):start.h;
+        if(item.type==='bubble')resizeBubbleTextBox(item,element,{width,height,vertical});
+        else{
+          item.w=width;item.h=height;
+          if(vertical)item.autoGrow=false;
         }
-        item.w=width;item.h=height;
-        if(vertical)item.autoGrow=false;
-        if(item.type==='bubble'){applyBubbleShape(item,element);updateBubbleAccessories(item,element);}
       }
-      element.style.width=item.w+'px';element.style.height=item.h+'px';
+      // The opposite corner stays put when a rotated/flipped object grows.
+      // Ink keeps its existing coordinate frame and continuation behavior.
+      if(item.type!=='drawing'){
+        const dw=(item.w-start.w)/2,dh=(item.h-start.h)/2;
+        const delta=rotateViewPoint(dw*(item.flipX?-1:1),dh*(item.flipY?-1:1),item.rotation||0);
+        item.x=start.x+delta.x-dw;item.y=start.y+delta.y-dh;
+      }
+      updateBox();
+    };
+    const updateBox=()=>{
+      for(const [key,value] of Object.entries({left:item.x,top:item.y,width:item.w,height:item.h}))element.style[key]=value+'px';
+      element.classList.toggle('offstage',isFullyOffstage(item));
       syncContinuationCopies?.();
     };
-    const size = () => ({w:item.w,h:item.h,ratio:item.w/item.h});
-    const finish=()=>{autosave();renderInspector();renderOffstage();};
+    const size=()=>({x:item.x,y:item.y,w:item.w,h:item.h,ratio:Math.max(1,item.w)/Math.max(1,item.h),limit:Math.max(MAX_LAYER_RESIZE,item.w,item.h,item.continuousInk?LOGICAL_WIDTH*state.panels.length:0)});
+    const finish=()=>{
+      if(layerBlurMargin(item))applyLayerBlurPreview(element,item);
+      updateObjectShadow(element,item);
+      element.syncContinuations?.(true);
+      autosave();renderInspector();renderOffstage();
+    };
     handle.onpointerdown=event=>{
       if(episodeLayerGesture||pinchZoom||item.locked||state.active!==panelIndex||state.selected!==item.id||event.button!==0
         ||($('#toggle-draw').getAttribute('aria-pressed')==='true'&&(drawWithFinger||event.pointerType!=='touch')))return;
@@ -3300,9 +3321,8 @@
         if(cancelled){
           for(const key of Object.keys(item))delete item[key];
           Object.assign(item,JSON.parse(before));undoStack=previousUndo;redoStack=previousRedo;
-          element.style.width=item.w+'px';element.style.height=item.h+'px';
           if(item.type==='bubble'){fitBubbleText(item,element,false);applyBubbleShape(item,element);updateBubbleAccessories(item,element);}
-          syncContinuationCopies?.();refreshEpisodeHistory();
+          updateBox();refreshEpisodeHistory();
           return;
         }
         stageIgnoreClickUntil=performance.now()+240;

@@ -1,7 +1,7 @@
-const CACHE_NAME = 'mandarinita-editor-v102';
+const CACHE_NAME = 'mandarinita-editor-v103-resize';
 const APP_SHELL = [
   '/editor.css?v=20261211-expresiones',
-  '/editor.js?v=20261211-expresiones-recortes',
+  '/editor.js?v=20261211-capas-fuera-de-vineta',
   '/editor-character-gyro.css?v=2',
   '/editor-character-gyro.js?v=3',
   '/editor-scene-turn.css?v=1',
