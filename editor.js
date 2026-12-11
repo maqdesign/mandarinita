@@ -4367,7 +4367,20 @@
   // around the character, followed by the two separately drawn tilts.
   const characterTurnOrder=['front','three-right','right','rear-right','back','rear-left','left','three-left','high','low'];
   const characterTurnLabel=angle=>componentGuideViews.find(view=>view[0]===angle)?.[1]||'Vista guardada';
-  const characterTurnExpression=value=>['neutral','happy','surprise','angry','sad'].includes(value)?value:'neutral';
+  const characterExpressionLabels={neutral:'Neutral',happy:'Alegría',surprise:'Sorpresa',angry:'Enojo',sad:'Tristeza'};
+  const characterTurnExpression=value=>Object.hasOwn(characterExpressionLabels,value)?value:'neutral';
+  function characterTurnFaces(component,views){
+    const bodyAngles=new Set(views.map(view=>view.angle));
+    const byExpression=new Map();
+    for(const layer of component?.layers||[]){
+      const angle=layer.guideAngle?.id;
+      if(!bodyAngles.has(angle)||isRearGuide(angle)||!componentGuideFaces.has(layer.partType)||!componentHasArt(layer))continue;
+      const value=characterTurnExpression(layer.guideAngle.expression);
+      if(!byExpression.has(value))byExpression.set(value,new Set());
+      byExpression.get(value).add(angle);
+    }
+    return byExpression;
+  }
   function characterTurnViews(component,expression=characterTurnExpression(component?.turnExpression)){
     if(component?.category!=='character')return [];
     const byAngle=new Map();
@@ -4557,10 +4570,19 @@
     const component=characterTurnComponent(item),expression=characterTurnExpression(item.characterTurn.expression);
     const views=characterTurnViews(component,expression);
     const active=item.characterTurn.angle,current=views.find(view=>view.angle===active),hasActive=Boolean(current);
-    const usesExpression=layer=>componentGuideFaces.has(layer.partType)&&componentHasArt(layer)
-      && characterTurnExpression(layer.guideAngle?.expression)===expression
-      && characterTurnOrder.includes(layer.guideAngle?.id);
-    const needsFace=current&&!isRearGuide(active)&&!current.layers.some(usesExpression)&&component.layers.some(usesExpression);
+    const faces=characterTurnFaces(component,views),rear=hasActive&&isRearGuide(active);
+    const faceHere=faces.get(expression)?.has(active);
+    const needsFace=hasActive&&!rear&&!faceHere&&faces.size>0;
+    const expressionKeys=Object.keys(characterExpressionLabels).filter(key=>key===expression||faces.has(key));
+    const expressionOptions=expressionKeys.map(key=>{
+      const detail=rear?'':faces.get(key)?.has(active)?'':faces.has(key)?' · sin dibujo aquí':' · sin dibujo';
+      return `<option value="${key}" ${key===expression?'selected':''}>${characterExpressionLabels[key]}${detail}</option>`;
+    }).join('');
+    const expressionControl=hasActive?`<div class="character-expression">
+      ${faces.size?`<label class="character-turn-label" for="character-turn-expression">Expresión</label>
+      <select id="character-turn-expression" aria-describedby="character-expression-help" ${rear?'disabled':''}>${expressionOptions}</select>`:''}
+      <small id="character-expression-help" role="status">${rear?'No se ve la cara desde este ángulo. La expresión se conserva al girar.':needsFace?'Falta dibujar esta expresión en esta vista.':faces.size?'Cambia la cara sin mover el personaje.':'Dibuja una expresión en la hoja para poder usarla aquí.'}</small>
+    </div>`:'';
     const options=views.map(view=>`<option value="${view.angle}" ${view.angle===active?'selected':''}>${escapeHTML(characterTurnLabel(view.angle))}</option>`).join('');
     const disabled=views.length<2?'disabled':'';
     // Camera views saved by the editor are embedded SVGs. An imported item
@@ -4570,7 +4592,7 @@
     const paper=/^#[0-9a-f]{6}$/i.test(panelColor||'')?panelColor:'#ffffff';
     const preview=src?`<img class="character-turn-preview" src="${escapeHTML(src)}" alt="" width="76" height="76" style="--character-turn-paper:${paper}" decoding="sync">`:'';
     return `<section class="inspector-character character-turn" aria-labelledby="character-turn-title">
-      <h3 id="character-turn-title">Giro del personaje</h3>
+      <h3 id="character-turn-title">Giro y expresión</h3>
       <label class="character-turn-label" for="character-turn-angle">Vista actual</label>
       <div class="character-turn-controls">
         <button id="character-turn-prev" type="button" class="button" aria-label="Vista anterior" ${disabled}><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button>
@@ -4579,9 +4601,9 @@
         </select>
         <button id="character-turn-next" type="button" class="button" aria-label="Vista siguiente" ${disabled}><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button>
       </div>
+      ${expressionControl}
       <div class="character-turn-summary${preview?' has-preview':''}">${preview}<div class="character-turn-notes">
         <small id="character-turn-help" role="status">${views.length>1?views.length+' vistas dibujadas. El giro de la capa se ajusta aparte.':views.length?'Dibuja otra vista en el Taller para poder girar al personaje.':'La hoja original no está disponible. Se conserva el dibujo de la viñeta.'}</small>
-        ${needsFace?'<small class="character-turn-missing" role="status">Falta dibujar esta expresión en esta vista.</small>':''}
         ${component?'<button class="button" id="character-turn-edit" type="button">Editar hoja en el Taller</button>':''}
       </div></div>
     </section>`;
@@ -4590,36 +4612,43 @@
   function bindCharacterTurnControls(item){
     const select=$('#character-turn-angle');
     if(!select)return;
-    const views=()=>characterTurnViews(characterTurnComponent(item),characterTurnExpression(item.characterTurn.expression));
-    const apply=async (angle,control)=>{
-      if(!angle||item.locked)return;
-      const view=views().find(entry=>entry.angle===angle);
+    const expressionControl=$('#character-turn-expression');
+    const stored=()=>({angle:item.characterTurn.angle,expression:characterTurnExpression(item.characterTurn.expression)});
+    const desired=()=>characterTurnChanges.get(item)?.target||stored();
+    const apply=async (target,control)=>{
+      if(!target.angle||item.locked)return;
+      const view=characterTurnViews(characterTurnComponent(item),target.expression).find(entry=>entry.angle===target.angle);
       if(!view)return;
-      const ticket={};characterTurnChanges.set(item,ticket);
+      const origin=item.characterTurn,before=stored(),ticket={target};
+      characterTurnChanges.set(item,ticket);
       try{
-        if (angle===item.characterTurn.angle) return;
+        if(target.angle===before.angle&&target.expression===before.expression)return;
         const src=await characterTurnSource(view);
-        if(characterTurnChanges.get(item)!==ticket||currentItem()!==item||item.locked)return;
+        if(characterTurnChanges.get(item)!==ticket||currentItem()!==item||item.locked||item.characterTurn!==origin)return;
         const keepFocus=document.activeElement?.id===control;
         snapshot();
-        item.src=src;item.characterTurn={...item.characterTurn,angle};
+        item.src=src;item.characterTurn={...origin,...target};
         delete item.originalSrc;delete item.backgroundSample;commit();
         if(keepFocus)$('#'+control)?.focus({preventScroll:true});
       }catch{
-        if(characterTurnChanges.get(item)!==ticket)return;
-        select.value=item.characterTurn.angle;
-        toast('No pude mostrar esa vista. Se conservó la anterior.');
+        if(characterTurnChanges.get(item)!==ticket||currentItem()!==item||item.characterTurn!==origin)return;
+        select.value=before.angle;
+        if(expressionControl)expressionControl.value=before.expression;
+        toast('No pude mostrar el cambio. Se conservó el dibujo anterior.');
+      }finally{
+        if(characterTurnChanges.get(item)===ticket)characterTurnChanges.delete(item);
       }
     };
-    select.onchange=()=>apply(select.value,select.id);
+    select.onchange=()=>apply({...desired(),angle:select.value},select.id);
+    if(expressionControl)expressionControl.onchange=()=>apply({...desired(),expression:characterTurnExpression(expressionControl.value)},expressionControl.id);
     for(const [key,direction] of [['prev',-1],['next',1]]){
       const button=$('#character-turn-'+key);
       button.onclick=()=>{
-        const drawn=views();
+        const target=desired(),drawn=characterTurnViews(characterTurnComponent(item),target.expression);
         if(drawn.length<2)return;
-        const from=drawn.findIndex(view=>view.angle===item.characterTurn.angle);
+        const from=drawn.findIndex(view=>view.angle===target.angle);
         const next=from<0?(direction>0?0:drawn.length-1):(from+direction+drawn.length)%drawn.length;
-        apply(drawn[next].angle,button.id);
+        apply({...target,angle:drawn[next].angle},button.id);
       };
     }
     const edit=$('#character-turn-edit');

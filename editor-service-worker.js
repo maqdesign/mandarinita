@@ -1,7 +1,7 @@
-const CACHE_NAME = 'mandarinita-editor-v100';
+const CACHE_NAME = 'mandarinita-editor-v101';
 const APP_SHELL = [
-  '/editor.css?v=20261211-solo-lienzo-2',
-  '/editor.js?v=20261211-guia-piezas-2',
+  '/editor.css?v=20261211-expresiones',
+  '/editor.js?v=20261211-expresiones',
   '/editor-character-gyro.css?v=2',
   '/editor-character-gyro.js?v=3',
   '/editor-scene-turn.css?v=1',
