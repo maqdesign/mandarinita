@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#fffaf3">
   <title>Taller Mandarinita · Editor de episodios</title>
   <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
-  <link rel="stylesheet" href="editor.css?v=20261211-expresiones">
+  <link rel="stylesheet" href="editor.css?v=20261211-capas">
   <script defer src="editor-instagram-schedule.js?v=1"></script>
   <script defer src="editor-instagram-import.js?v=2"></script>
   <script defer src="editor-instagram-publisher.js?v=production-4"></script>
@@ -14,7 +14,7 @@
   <link rel="stylesheet" href="editor-scene-turn.css?v=1">
   <script defer src="editor-character-gyro.js?v=3"></script>
   <script defer src="editor-scene-turn.js?v=1"></script>
-  <script defer src="editor.js?v=20261211-expresiones-recortes"></script>
+  <script defer src="editor.js?v=20261211-capas"></script>
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -109,7 +109,7 @@
         </section>
         <section id="layers-panel" class="left-tab-panel layers-tab-panel" role="tabpanel" aria-labelledby="tab-layers" hidden>
           <div id="offstage-panel" class="offstage-panel" hidden><div class="layer-title"><span class="eyebrow">FUERA DEL LIENZO</span><span id="offstage-count">0</span></div><div id="offstage-list"></div></div>
-          <div class="layers"><div class="layer-title"><span class="eyebrow">VIÑETA ACTIVA</span><span id="layer-count">0 capas</span></div><div id="layer-commands" class="layer-commands" role="group" aria-label="Acciones de la capa seleccionada" hidden><button type="button" id="layer-command-up" aria-label="Subir capa" title="Subir capa"></button><button type="button" id="layer-command-down" aria-label="Bajar capa" title="Bajar capa"></button><button type="button" id="layer-command-rename" aria-label="Renombrar capa" title="Renombrar capa (F2)"></button></div><span id="layer-order-message" class="layer-order-message" role="status" aria-live="polite"></span><div id="layer-list" role="list" aria-label="Capas de la viñeta"></div></div>
+          <div class="layers"><div class="layer-title"><span class="eyebrow">VIÑETA ACTIVA</span><span id="layer-count">0 capas</span></div><div id="layer-commands" class="layer-commands" role="group" aria-label="Acciones de la capa seleccionada" hidden><span id="layer-position" class="layer-position"></span><button type="button" id="layer-command-up" aria-label="Subir capa" title="Subir capa"></button><button type="button" id="layer-command-down" aria-label="Bajar capa" title="Bajar capa"></button><button type="button" id="layer-command-rename" aria-label="Renombrar capa" title="Renombrar capa (F2)"></button></div><span id="layer-order-message" class="layer-order-message" role="status" aria-live="polite"></span><div id="layer-list" role="list" aria-label="Capas de la viñeta"></div><p id="layer-empty" class="layer-empty" hidden>Añade un componente, texto o dibujo para empezar.</p></div>
         </section>
       </aside>
       <section class="workspace">

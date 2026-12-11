@@ -3523,7 +3523,13 @@
     }
   }
   function focusLayerRow(itemId,control='.layer-name') {
-    $('#layer-list').querySelector(`.layer-row[data-layer-id="${CSS.escape(itemId)}"] ${control}`)?.focus({preventScroll:true});
+    const list=$('#layer-list'),button=list.querySelector(`.layer-row[data-layer-id="${CSS.escape(itemId)}"] ${control}`);
+    if(!button)return;
+    button.focus({preventScroll:true});
+    if(!list.getClientRects().length)return;
+    const row=button.closest('.layer-row'),top=row.offsetTop,bottom=top+row.offsetHeight;
+    if(top<list.scrollTop)list.scrollTop=top;
+    else if(bottom>list.scrollTop+list.clientHeight)list.scrollTop=bottom-list.clientHeight;
   }
   function selectLayerRow(itemId,control='.layer-name') {
     selectItem(itemId);focusLayerRow(itemId,control);
@@ -3537,6 +3543,10 @@
     $('#layer-count-tab').textContent=String(items.length);
     const commands=$('#layer-commands');
     commands.hidden=!items.length;
+    const position=$('#layer-position');
+    position.textContent=activeIndex===0?'Al frente':activeIndex===items.length-1&&active?'Al fondo':active?'Capa '+(activeIndex+1)+' de '+items.length:'Elige una capa';
+    position.title=active?.name?active.name+' · '+position.textContent:position.textContent;
+    $('#layer-empty').hidden=Boolean(items.length);
     const rename=$('#layer-command-rename'),up=$('#layer-command-up'),down=$('#layer-command-down');
     rename.innerHTML=svgIcon('edit');up.innerHTML=svgIcon('up');down.innerHTML=svgIcon('down');
     rename.disabled=!active;up.disabled=activeIndex<=0;down.disabled=activeIndex<0||activeIndex>=items.length-1;
@@ -3575,16 +3585,25 @@
       list.append(row);
     });
     list.scrollTop=scroll;
-    list.onpointermove=moveLayerDrag;
-    list.onpointerup=event=>endLayerDrag(event,true);
-    list.onpointercancel=list.onlostpointercapture=event=>endLayerDrag(event,false);
+
   }
   function beginLayerDrag(list,row,grip,event) {
     if(layerDrag||!event.isPrimary||(event.button!==undefined&&event.button!==0))return;
     event.preventDefault();grip.focus({preventScroll:true});
     layerDrag={list,row,grip,source:row.dataset.layerId,pointerId:event.pointerId,
       panel:currentPanel().id,fromX:event.clientX,fromY:event.clientY,x:event.clientX,y:event.clientY,raf:0,ghost:null};
-    try{list.setPointerCapture(event.pointerId);}catch{layerDrag=null;}
+    // Safari can reject capture. Keep tracking the same pointer on the
+    // window, even if it leaves the grip or skips across a row.
+    const drag=layerDrag;
+    drag.drop=event=>endLayerDrag(event,true);
+    drag.cancel=event=>endLayerDrag(event,false);
+    drag.blur=()=>endLayerDrag({pointerId:drag.pointerId},false);
+    window.addEventListener('pointermove',moveLayerDrag,{capture:true,passive:false});
+    window.addEventListener('pointerup',drag.drop,true);
+    window.addEventListener('pointercancel',drag.cancel,true);
+    window.addEventListener('blur',drag.blur);
+    list.addEventListener('lostpointercapture',drag.cancel);
+    try{list.setPointerCapture(event.pointerId);}catch{ /* Window listeners still own the drag. */ }
   }
   function moveLayerDrag(event) {
     const drag=layerDrag;
@@ -3640,6 +3659,11 @@
     layerDrag=null;
     cancelAnimationFrame(drag.raf);drag.ghost?.remove();
     document.removeEventListener('keydown',cancelLayerDragFromKeyboard,true);
+    window.removeEventListener('pointermove',moveLayerDrag,true);
+    window.removeEventListener('pointerup',drag.drop,true);
+    window.removeEventListener('pointercancel',drag.cancel,true);
+    window.removeEventListener('blur',drag.blur);
+    drag.list.removeEventListener('lostpointercapture',drag.cancel);
     drag.list.classList.remove('layer-reordering');
     drag.row.classList.remove('layer-drag-placeholder');
     try{if(drag.list.hasPointerCapture(drag.pointerId))drag.list.releasePointerCapture(drag.pointerId);}catch{}
@@ -3648,6 +3672,9 @@
     const drag=layerDrag;
     if(!drag||event.pointerId!==drag.pointerId)return;
     const bounds=drag.list.getBoundingClientRect();
+    if(drop&&drag.ghost&&Number.isFinite(event.clientY)){
+      drag.x=event.clientX;drag.y=event.clientY;drawLayerDrag(drag);
+    }
     const before=layerRects(drag.list);
     if(drag.ghost) before.set(drag.source,drag.ghost.getBoundingClientRect().top);
     const order=[...drag.list.children].map(row=>row.dataset.layerId);
@@ -3684,7 +3711,10 @@
     snapshot();const [moved]=items.splice(from,1);items.splice(to,0,moved);commit();
     animateLayerPositions(list,before);
     $('#layer-order-message').textContent=`${moved.name||'Capa'}, posición ${items.length-to} de ${items.length}.`;
-    if(focus instanceof HTMLElement){if(focus.disabled)focusLayerRow(itemId);else focus.focus({preventScroll:true});}
+    if(focus instanceof HTMLElement){
+      focusLayerRow(itemId);
+      if(!focus.disabled)focus.focus({preventScroll:true});
+    }
     else if(focus)focusLayerRow(itemId,focus);
     return true;
   }

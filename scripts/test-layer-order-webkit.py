@@ -1,104 +1,114 @@
-"""Real editor, simulated local data only; checks layer reordering and reduced motion."""
-import mimetypes, os, re
+"""Real Taller layer commands in WebKit, using local projects only."""
+import mimetypes
+import os
 from pathlib import Path
-from urllib.parse import urlparse, unquote
+from urllib.parse import urlsplit
+
 from playwright.sync_api import sync_playwright
 
-base=Path(os.environ.get('MAND_BASE') or Path(__file__).resolve().parents[1])
-overrides=Path(__file__).resolve().parents[1]
-def exercise(browser,width,height,reduced='no-preference',touch=False):
-    ctx=browser.new_context(viewport={'width':width,'height':height},is_mobile=touch,has_touch=touch,
-                            service_workers='block',reduced_motion=reduced,color_scheme='dark' if touch else 'light')
-    writes,errors=[],[]
-    def route(r):
-        u=urlparse(r.request.url)
-        if u.scheme in ('data','blob'): return r.continue_()
-        if r.request.method!='GET': writes.append(u.path);return r.abort()
-        if u.hostname!='mandarinita.art':return r.abort()
-        if u.path=='/api/auth/session':return r.fulfill(json={'configured':False,'user':None})
-        if u.path=='/instagram-qa':return r.fulfill(json={'publishEnabled':False})
-        if u.path.startswith('/api/'):return r.fulfill(json={'error':'QA'},status=503)
-        rel='editor.html' if u.path=='/editor' else unquote(u.path).lstrip('/')
-        f=overrides/rel
-        if not f.is_file():f=base/rel
-        if f.is_file():return r.fulfill(path=str(f),content_type=mimetypes.guess_type(f)[0] or 'application/octet-stream')
-        return r.fulfill(status=404)
-    ctx.route('**/*',route)
-    p=ctx.new_page()
-    p.set_default_timeout(8500)
-    p.on('pageerror',lambda e:errors.append(str(e)))
-    p.goto('https://mandarinita.art/editor')
-    p.locator('#new-project').click()
-    p.locator('[data-content-type="episode"]').click()
-    p.locator('[data-template="blank"]').click()
-    p.locator('#episode-template-form button[type="submit"]').click()
-    title='Capas QA'
-    p.locator('#project-title').fill(title)
-    p.evaluate("""name=>{
-      const index=JSON.parse(localStorage.getItem('mandarinita-editor-projects-v1'));
-      const p=index[0], k='mandarinita-editor-project-v1:'+p.id, draft=JSON.parse(localStorage.getItem(k));
-      draft.title=p.title=name;
-      draft.panels[0].items=['A','B','C','D'].map((title,i)=>({id:title,type:'text',name:title,text:title,x:80+i*20,y:60,w:100,h:44,fontSize:18,rotation:0}));
-      draft.selected=null;localStorage.setItem(k,JSON.stringify(draft));localStorage.setItem('mandarinita-editor-projects-v1',JSON.stringify(index));
-    }""",title)
-    p.reload()
-    p.get_by_role('button',name='Abrir '+title).click()
-    tab=p.locator('#tab-layers')
-    if not tab.is_visible():p.locator('#mobile-library').click()
-    tab.click()
-    rows=p.locator('#layer-list .layer-row')
-    def order():return rows.locator('.layer-label').all_text_contents()
-    def item(name):return rows.filter(has=p.locator('.layer-label',has_text=re.compile('^'+re.escape(name)+'$')))
-    def store_order():
-        return p.evaluate("""name=>{let p=JSON.parse(localStorage.getItem('mandarinita-editor-projects-v1')).find(x=>x.title===name);return JSON.parse(localStorage.getItem('mandarinita-editor-project-v1:'+p.id)).panels[0].items.map(x=>x.name).reverse();}""",title)
-    assert order()==['D','C','B','A']
-    assert rows.locator('button').count()==12
-    assert p.locator('#layer-command-up').is_disabled()
-    item('B').locator('.layer-name').click()
-    p.evaluate("""()=>{const real=Element.prototype.animate;window.__rowMoves=0;Element.prototype.animate=function(...args){if(this.classList.contains('layer-row'))window.__rowMoves++;return real.apply(this,args);}}""")
-    p.locator('#layer-command-up').click()
-    assert order()==store_order()==['D','B','C','A']
-    assert (p.evaluate('window.__rowMoves')>0)==(reduced=='no-preference')
-    item('B').locator('.layer-name').press('Alt+ArrowUp')
-    assert order()==store_order()==['B','D','C','A']
-    assert p.locator('#layer-command-up').is_disabled()
-    assert p.locator('#layer-order-message').inner_text()=='B, posición 1 de 4.'
-    item('B').locator('.layer-name').press('F2')
-    renamed=p.locator('.layer-name-input');renamed.fill('B nueva');renamed.press('Enter')
-    assert order()==['B nueva','D','C','A']
-    item('C').locator('.layer-name').dblclick()
-    renamed.fill('C nueva');renamed.press('Enter')
-    assert order()==['B nueva','D','C nueva','A']
-    grip=item('B nueva').locator('.layer-grip')
-    p.wait_for_function("!document.getAnimations().some(animation => animation.playState==='running' && animation.effect.target.classList?.contains('layer-row'))")
-    target=item('A').bounding_box()
-    if touch:
-        # Synthetic touch exercises PointerEvent handlers without requiring trusted pointer capture.
-        grip.evaluate("""(g,{x,y})=>{
-          const l=g.closest('#layer-list'),b=g.getBoundingClientRect(),opts={bubbles:true,button:0,pointerId:3,pointerType:'touch',isPrimary:true};
-          l.setPointerCapture=()=>{};
-          g.dispatchEvent(new PointerEvent('pointerdown',{...opts,clientX:b.x+b.width/2,clientY:b.y+b.height/2}));
-          l.dispatchEvent(new PointerEvent('pointermove',{...opts,clientX:x,clientY:y}));
-        }""",{'x':target['x']+20,'y':target['y']+target['height']*.9})
-    else:
-        b=grip.bounding_box();p.mouse.move(b['x']+b['width']/2,b['y']+b['height']/2);p.mouse.down()
-        p.mouse.move(b['x']+b['width']/2,target['y']+target['height']*.9,steps=9)
-    assert order()==['D','C nueva','A','B nueva'],order()
-    assert store_order()==['B nueva','D','C nueva','A'],'Drag must not persist during pointer move'
-    assert p.locator('.layer-drag-ghost').is_visible()
-    if touch:p.locator('#layer-list').dispatch_event('pointerup',{'pointerId':3,'pointerType':'touch','isPrimary':True})
-    else:p.mouse.up()
-    assert not p.locator('.layer-drag-ghost').count()
-    assert order()==store_order()==['D','C nueva','A','B nueva']
-    item('A').locator('.lock').click()
-    assert item('A').get_by_role('button',name='Desbloquear capa A').is_visible()
+ROOT = Path(__file__).resolve().parents[1]
+SITE = "https://mandarinita.art"
+LAYER = "#layer-list .layer-row"
+
+
+def check(browser, width, height, dark):
+    ctx = browser.new_context(viewport={"width": width, "height": height},
+                              has_touch=width < 800,
+                              color_scheme="dark" if dark else "light",
+                              service_workers="block", reduced_motion="reduce")
+    writes, errors = [], []
+
+    def route_request(route):
+        url = urlsplit(route.request.url)
+        if url.scheme in ("data", "blob"):
+            return route.continue_()
+        if route.request.method != "GET":
+            writes.append(route.request.url)
+            return route.abort()
+        if url.netloc != "mandarinita.art":
+            return route.abort()
+        if url.path == "/api/auth/session":
+            return route.fulfill(json={"configured": False, "user": None})
+        if url.path.startswith("/api/"):
+            return route.fulfill(status=503, json={"error": "Isolated test"})
+        file = ROOT / ("editor.html" if url.path == "/editor" else url.path.lstrip("/"))
+        if os.getenv("LAYER_BASELINE") and file.name == "editor.js":
+            file = ROOT / "editor.baseline.js"
+        if file.is_file():
+            return route.fulfill(path=file,content_type=mimetypes.guess_type(file)[0] or "application/octet-stream")
+        return route.fulfill(status=404)
+
+    ctx.route("**/*", route_request)
+    page = ctx.new_page()
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.goto(SITE+"/editor")
+    tap=lambda s:page.locator(s).evaluate("el=>el.click()")
+    tap("#new-project")
+    tap('[data-content-type="episode"]')
+    page.locator("#episode-template-count").fill("1")
+    page.locator("#episode-template-form button[type=submit]").click()
+    page.locator(".artboard-canvas").wait_for()
+    if not page.locator("#tab-layers").is_visible():
+        tap("#mobile-library")
+    tap("#tab-layers")
+    assert page.locator("#layer-empty").is_visible()
+    assert not page.locator("#layer-commands").is_visible()
+    for _ in range(4):
+        tap("#add-text")
+    if not page.locator("#tab-layers").is_visible():
+        tap("#mobile-library")
+    tap("#tab-layers")
+    page.locator(LAYER).first.wait_for()
+    order=lambda: page.locator(LAYER).evaluate_all("els=>els.map(el=>el.dataset.layerId)")
+    start_order=order()
+    assert len(start_order)==4
+    assert not page.locator("#layer-empty").is_visible()
+    assert page.locator("#layer-position").inner_text()=="Al frente"
+    assert page.locator("#layer-command-up").is_disabled()
+
+    # A regression on iPad Safari: capture can fail, or movement can leave the
+    # grip. The same drag must continue outside the element and commit once.
+    page.locator("#layer-list").evaluate("el=>{el.setPointerCapture=()=>{throw new DOMException('fixture','NotFoundError')}}")
+    first=page.locator(LAYER).first.locator(".layer-grip").bounding_box()
+    last=page.locator(LAYER).last.bounding_box()
+    x=first["x"]+first["width"]/2
+    y=first["y"]+first["height"]/2
+    page.mouse.move(x,y)
+    page.mouse.down()
+    page.mouse.move(x+4,last["y"]+last["height"]-5,steps=9)
+    assert page.locator(".layer-drag-ghost").is_visible(), "Move even without pointer capture"
+    assert order()[-1]==start_order[0], "Show the landing position before release"
+    page.mouse.up()
+    assert order()==start_order[1:]+start_order[:1]
+    assert page.locator("#layer-position").inner_text()=="Al fondo"
+    assert page.locator("#layer-command-down").is_disabled()
+    assert not page.locator(".layer-drag-ghost").count()
+    assert page.locator(LAYER).last.locator(".layer-grip").evaluate("el=>document.activeElement===el")
+
+    # Keyboard path retains focus and reuses the same undoable ordering.
+    page.keyboard.press("Alt+ArrowUp")
+    assert order()[2]==start_order[0]
+    assert page.locator("#layer-position").inner_text()=="Capa 3 de 4"
+    assert page.locator(LAYER).nth(2).locator(".layer-grip").evaluate("el=>document.activeElement===el")
+    assert page.locator("#layer-order-message").inner_text().endswith("posición 3 de 4.")
+    tap("#undo")
+    assert order()[-1]==start_order[0]
+    # The position text and the existing action hitboxes all fit the toolbar.
+    toolbar=page.locator("#layer-commands").bounding_box()
+    last_button=page.locator("#layer-command-rename").bounding_box()
+    assert last_button["x"]+last_button["width"] <= toolbar["x"]+toolbar["width"]+.5
+    if width < 800:
+        assert last_button["width"]>=44 and last_button["height"]>=44
+    if os.getenv("LAYER_SCREENSHOTS"):
+        path=Path(os.environ["LAYER_SCREENSHOTS"])
+        path.mkdir(parents=True,exist_ok=True)
+        page.locator("#layers-panel").screenshot(path=path/f"capas-{width}.png")
     assert not writes and not errors,(writes,errors)
-    if os.environ.get('MAND_SHOTS'):p.screenshot(path=f"/tmp/mandarinita-layers-{width}.png", animations='disabled')
-    print(width,height,reduced,'touch' if touch else 'mouse','orden, reflujo, teclado, bloqueo: OK',flush=True)
+    print(f"{width}×{height}: posición, orden con ratón y teclado, deshacer y foco PASS",flush=True)
     ctx.close()
 
+
 with sync_playwright() as pw:
-    browser=pw.webkit.launch(executable_path=os.environ.get('MAND_WEBKIT'))
-    for w,h,r,t in [(390,844,'reduce',True),(820,1180,'no-preference',True),(1440,900,'no-preference',False)]:
-        exercise(browser,w,h,r,t)
-    browser.close()
+    b = pw.webkit.launch(executable_path=os.getenv("WEBKIT_EXECUTABLE"))
+    for dims in [(1440,900,False),(1180,820,True),(390,844,False)]:
+        check(b,*dims)

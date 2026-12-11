@@ -505,7 +505,10 @@ dialog.publish-episode-dialog::backdrop{background:#171411a8;backdrop-filter:blu
 /* The layer list stays quiet; actions apply to the selected layer. */
 #layer-list{position:relative;overflow-anchor:none;overscroll-behavior:contain}
 .layer-commands{display:flex;flex:none;justify-content:flex-end;gap:3px;padding:2px 0 5px;border-bottom:1px solid var(--line);margin:0 0 3px}
-.layer-commands[hidden]{display:none}
+.layer-commands[hidden],.layer-empty[hidden]{display:none}
+.layer-position{align-self:center;flex:1;min-width:0;padding-inline:3px;color:var(--ink);font-size:11px;line-height:1.35;font-weight:600;font-variant-numeric:tabular-nums}
+.layer-empty{margin:6px 4px 12px;font-size:12px;line-height:1.5;color:var(--ink)}
+.layers:has(.layer-empty:not([hidden])) #layer-list{flex:none;padding:0}
 .layer-commands button,.layer-row .lock{display:grid;place-items:center;min-width:36px;min-height:36px;background:none;border:0;border-radius:5px;color:var(--ink)}
 .layer-commands button:hover:not(:disabled),.layer-row .lock:hover{background:var(--surface-soft)}
 .layer-commands button:disabled{opacity:.38;cursor:default}
