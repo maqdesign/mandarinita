@@ -8766,7 +8766,19 @@
       const panels=project.panels.map((panel,index)=>({id:panel.id,index,label:`Viñeta ${index+1}`}));
       void window.MandarinitaAnimation.open({
         key:`episode:${project.projectId}`,title:project.title,panels,
-        renderPanel:entry=>renderPanelPng(project.panels[entry.index],entry.index,'image/png',{project,thumbnail:true})
+        renderPanel:entry=>renderPanelPng(project.panels[entry.index],entry.index,'image/png',{project,thumbnail:true}),
+        async renderVideoPanel(entry,width,height) {
+          const panel=project.panels[entry.index], h=project.pageHeight;
+          const fit=Math.min(width/LOGICAL_WIDTH,height/h);
+          const budget=Math.sqrt(24000000/(panels.length*LOGICAL_WIDTH*h));
+          const scale=Math.min(fit,budget);
+          const artwork={width:Math.max(1,Math.round(LOGICAL_WIDTH*scale)),height:Math.max(1,Math.round(h*scale))};
+          const canvas=await renderPanelPng(panel,entry.index,'image/png',{project,artwork});
+          const ctx=canvas.getContext('2d');
+          ctx.save();ctx.globalCompositeOperation='destination-over';ctx.fillStyle=panel.backgroundColor||'#fff';
+          ctx.fillRect(0,0,canvas.width,canvas.height);ctx.restore();
+          return canvas;
+        }
       });
     };
     $('#export-preview-destination').onchange = event=>openExportPreview(event.target.value);

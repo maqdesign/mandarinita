@@ -22,6 +22,12 @@
     <div class="anim-transport"><button type="button" data-a="play" disabled>Reproducir</button><output data-a="clock">0:00.00</output><button type="button" data-a="rewind" disabled>−2 s</button></div>
     <div class="anim-track"><canvas data-a="wave" width="640" height="54" aria-hidden="true"></canvas><div data-a="markers" aria-hidden="true"></div><label>Posición del audio <input data-a="seek" type="range" min="0" max="0" step=".01" value="0" disabled></label></div>
     <details class="anim-plans"><summary>Viñetas de la animación</summary><p>Las viñetas mantienen su orden. Puedes ajustar cuándo empieza cada plano.</p><div data-a="plans"></div></details>
+    <section class="anim-video" aria-label="Exportación de video">
+      <div class="anim-video-actions"><button type="button" data-a="video" disabled>Exportar video</button><button type="button" data-a="stop-video" hidden>Cancelar exportación</button><a data-a="download-video" hidden>Descargar video</a></div>
+      <p data-a="video-note">El video incluye tu audio y las frases con tiempo marcado.</p>
+      <progress data-a="video-progress" max="100" value="0" aria-label="Progreso de exportación" hidden></progress>
+      <p data-a="video-status" role="status"></p>
+    </section>
     <section class="anim-lyrics" aria-label="Letra sincronizada"><h3>Letra sincronizada</h3>
     <details data-a="paste" open><summary>Pegar letra</summary><label for="anim-paste">Una frase por línea</label><textarea id="anim-paste" data-a="lyrics" rows="3" maxlength="40000"></textarea><button type="button" data-a="import">Crear pista de letra</button></details>
     <p data-a="instruction">Reproduce el audio y toca «Marcar» justo al empezar cada frase.</p>
@@ -56,14 +62,14 @@
     return new File([buffer],'Compás de muestra.wav',{type:'audio/wav'});
   }
   let active = false, pending = Promise.resolve();
-  async function open({key,title,panels=[],renderPanel,demo=false}) {
+  async function open({key,title,panels=[],renderPanel,renderVideoPanel=renderPanel,demo=false}) {
     if(active)return;
     active=true;
     const trigger=document.activeElement;
     const dlg=document.createElement('dialog');dlg.className='anim-dialog';dlg.setAttribute('aria-labelledby','anim-title');dlg.innerHTML=intro;
     const e=k=>$(dlg,`[data-a="${k}"]`);
     const audio=e('audio'), art=e('art'), frame=art.parentElement;
-    let savingRevision=0, selecting=false, unsavedAudio=null;
+    let savingRevision=0, selecting=false, unsavedAudio=null, currentFile=null, exporting=null, outputUrl="";
     let model={format:'vertical',lines:[],starts:{},framing:{},audioName:null}, storageOK=true, url='', ready=false, peaks=null, waveSeq=0, visibleId=null, revision=0, dirty=false;
     const cache=new Map();
     const total=()=>Number.isFinite(audio.duration)?audio.duration:0;
@@ -109,7 +115,7 @@
     function loadAudio(file,reset=false) {
       audio.pause();if(url)URL.revokeObjectURL(url);
       if(reset){model.lines=model.lines.map(l=>({text:l.text,t:null,end:null}));model.starts={};}
-      model.audioName=file.name; peaks=null; ++waveSeq;
+      currentFile=file;model.audioName=file.name; peaks=null; ++waveSeq;
       url=URL.createObjectURL(file);audio.src=url;audio.load();
       e('filename').textContent=file.name||'Audio local';drawWave();if(reset)void save();
       void decode(file,waveSeq);
@@ -119,6 +125,7 @@
         const el=document.createElement('span');el.style.left=`${c.start/d*100}%`;el.style.width=`${(c.end-c.start)/d*100}%`;return el;
       }));
       e('vtt').disabled=!cues().length;
+      e('video').disabled=!total()||!panels.length||Boolean(exporting)||!window.MandarinitaAnimationVideo?.supported();
     }
     function setLine(i, t, end=false, focus=false) {
       const line=model.lines[i];if(!line||!total()||!Number.isFinite(t))return;
@@ -257,13 +264,50 @@
       const href=URL.createObjectURL(new Blob([vtt],{type:'text/vtt;charset=utf-8'}));
       const a=document.createElement('a');a.href=href;a.download='letra-mandarinita.vtt';a.click();setTimeout(()=>URL.revokeObjectURL(href),2000);
     };
+    const videoMessage=text=>{e('video-status').textContent=text;};
+    const clearOutput=()=>{
+      if(outputUrl)URL.revokeObjectURL(outputUrl);
+      outputUrl='';e('download-video').hidden=true;e('download-video').removeAttribute('href');
+    };
+    e('stop-video').onclick=()=>exporting?.abort();
+    e('video').onclick=async()=>{
+      if(exporting||!currentFile||!total())return;
+      audio.pause();clearOutput();
+      const cancel=new AbortController();exporting=cancel;
+      const lyricTrack=cues(),orientation=model.format;
+      const planned=frames().map(p=>({...p,framing:{...(model.framing[`${p.id}:${orientation}`]||{})}}));
+      const meter=e('video-progress');meter.value=0;meter.hidden=false;
+      e('stop-video').hidden=false;renderMarkers();
+      const omitted=model.lines.length-lyricTrack.length;
+      videoMessage('Preparando el video. Mantén el Taller abierto mientras termina.');
+      try {
+        const result=await window.MandarinitaAnimationVideo.render({
+          file:currentFile,orientation,plans:planned,subtitles:lyricTrack,loadPanel:renderVideoPanel,signal:cancel.signal,
+          progress:value=>{meter.value=value;}
+        });
+        if(!dlg.open||cancel.signal.aborted)return;
+        const filename=(title||'mandarinita').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,60)||'mandarinita';
+        outputUrl=URL.createObjectURL(result.blob);
+        const link=e('download-video');link.href=outputUrl;link.download=`${filename}-${orientation}.${result.extension}`;link.hidden=false;
+        link.textContent=`Descargar ${result.extension.toUpperCase()}`;
+        videoMessage(`Video listo · ${result.width} × ${result.height}.${omitted?` No incluí ${omitted===1?'una frase sin marcar':omitted+' frases sin marcar'}.`:''}`);
+        link.focus();
+      }catch(error){
+        if(dlg.open)videoMessage(error?.name==='AbortError'?'Exportación cancelada. Puedes volver a intentarlo.':error?.message||'No pude exportar el video.');
+      }finally{
+        exporting=null;
+        if(dlg.open){e('stop-video').hidden=true;meter.hidden=true;renderMarkers();}
+      }
+    };
     async function close(){
+      if(exporting&&!confirm('¿Cancelar la exportación y volver al lienzo?'))return;
+      exporting?.abort();
       audio.pause();if(document.activeElement?.matches('.anim-line input'))document.activeElement.blur();await pending;
       if((dirty||!storageOK&&Boolean(model.audioName||model.lines.length))&&!confirm('Los cambios no quedaron guardados. ¿Cerrar de todos modos?'))return;
       dlg.close();
     }
     e('close').onclick=close;dlg.oncancel=ev=>{ev.preventDefault();void close();};
-    dlg.onclose=()=>{++waveSeq;audio.pause();audio.removeAttribute('src');audio.load();if(url)URL.revokeObjectURL(url);dlg.remove();active=false;trigger?.focus();};
+    dlg.onclose=()=>{++waveSeq;audio.pause();audio.removeAttribute('src');audio.load();if(url)URL.revokeObjectURL(url);clearOutput();dlg.remove();active=false;trigger?.focus();};
     e('title').textContent=title;
     e('file').disabled=e('sample').disabled=e('import').disabled=e('format').disabled=true;
     document.body.append(dlg);dlg.showModal();
@@ -277,6 +321,7 @@
     if(demo&&!model.lines.length)e('lyrics').value='La mandarina rueda\nDa una vuelta y se va\nY vuelve por el café';
     if(model.lines.length)e('paste').open=false;
     audioState();drawWave();
+    if(!window.MandarinitaAnimationVideo?.supported())e('video-note').textContent='Este navegador no admite exportación de video. Puedes descargar el .vtt.';
     announce(storageOK?'El montaje y el audio se guardan solo en este navegador. El episodio no cambia.':'El navegador no permitió guardar. Puedes exportar los subtítulos antes de salir.');
   }
   window.MandarinitaAnimation={open};

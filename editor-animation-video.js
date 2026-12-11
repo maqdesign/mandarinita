@@ -1,0 +1,169 @@
+(() => {
+  'use strict';
+  const Ctx = window.AudioContext || window.webkitAudioContext;
+  const formats = [
+    ['video/mp4;codecs=avc1.420028,mp4a.40.2','mp4'],
+    ['video/mp4;codecs=avc1,mp4a.40.2','mp4'],
+    ['video/mp4','mp4'],
+    ['video/webm;codecs=vp8,opus','webm'],
+    ['video/webm','webm']
+  ];
+  const supported = () => Boolean(Ctx && window.MediaRecorder && HTMLCanvasElement.prototype.captureStream
+    && formats.some(([mime]) => MediaRecorder.isTypeSupported(mime)));
+  const abort = () => new DOMException('Exportación cancelada','AbortError');
+  function captionLines(ctx, text, width) {
+    const rows = [];
+    let line = '';
+    for (const word of text.trim().split(/\s+/)) {
+      const next = line ? line + ' ' + word : word;
+      if (ctx.measureText(next).width <= width) {line = next;continue;}
+      if(line) rows.push(line);
+      line = '';
+      for (const g of Array.from(word)) {
+        if (line && ctx.measureText(line + g).width > width) {rows.push(line);line = '';}
+        line += g;
+      }
+    }
+    if(line)rows.push(line);
+    return rows;
+  }
+  function paintCaption(ctx, text, width, height) {
+    const font = size => '650 '+size+'px "Work Sans", sans-serif';
+    let size = Math.round(width * (height > width ? .041 : .027));
+    let rows;
+    do {
+      ctx.font = font(size);rows = captionLines(ctx,text,width*.78);
+      if(rows.length * size * 1.22 < height*.62 || size <= 18)break;
+      size -= 2;
+    } while(true);
+    const step = Math.round(size*1.23), pad = Math.round(size*.34);
+    const bottom = height * (height > width ? .83 : .90);
+    const run = Math.max(...rows.map(row=>ctx.measureText(row).width));
+    const top = bottom - rows.length*step - 2*pad;
+    ctx.fillStyle = 'rgba(23,19,16,.94)';
+    ctx.fillRect(Math.round((width-run)/2-pad),Math.round(top),Math.ceil(run+pad*2),rows.length*step+pad*2);
+    ctx.fillStyle = '#fff';ctx.textAlign = 'center';ctx.textBaseline = 'middle';
+    rows.forEach((row,i)=>ctx.fillText(row,width/2,top+pad+(i+.5)*step,width*.78));
+  }
+  function paint(ctx, width, height, image, framing, caption) {
+    ctx.fillStyle = '#211c19';ctx.fillRect(0,0,width,height);
+    if (image) {
+      const iw = image.naturalWidth || image.width, ih = image.naturalHeight || image.height;
+      const zoom = Math.min(width/iw,height/ih) * (framing?.zoom ?? 1);
+      const drawWidth = iw*zoom, drawHeight = ih*zoom;
+      ctx.drawImage(image,(width-drawWidth)/2+(framing?.x??0)*width/100,
+        (height-drawHeight)/2+(framing?.y??0)*height/100,drawWidth,drawHeight);
+    }
+    if(caption) paintCaption(ctx,caption,width,height);
+  }
+
+  async function render({file,orientation,plans,subtitles,loadPanel,signal,progress=()=>{}}) {
+    if (!supported()) throw Error('Este navegador no puede grabar la exportación. Prueba en Safari o Chrome actualizado.');
+    if(signal?.aborted)throw abort();
+    const engine = new Ctx();
+    // Resume from the original button gesture, before any awaited operations.
+    const unlocked = engine.resume();
+    void unlocked.catch(()=>{});
+    let videoStream, destination, source, rec, wake, raf, timeout, detach, frameCanvas;
+    const cleanup = () => {
+      cancelAnimationFrame(raf); clearTimeout(timeout); detach?.();
+      if(rec && rec.state!=='inactive') {try{rec.stop();}catch{}}
+      if(source) {source.onended=null; try{source.stop();}catch{} source.disconnect();}
+      videoStream?.getTracks().forEach(t=>t.stop());
+      destination?.stream.getTracks().forEach(t=>t.stop());
+      if(wake)void wake.release().catch(()=>{});
+      void engine.close().catch(()=>{});
+    };
+    try {
+      const buffer=await engine.decodeAudioData(await file.arrayBuffer());
+      if(!Number.isFinite(buffer.duration)||buffer.duration<=0)throw Error('No pude preparar la pista de audio.');
+      const [width,height] = orientation==='horizontal'?[1920,1080]:[1080,1920];
+      frameCanvas=document.createElement('canvas');
+      frameCanvas.width=width;frameCanvas.height=height;
+      const ctx=frameCanvas.getContext('2d',{alpha:false});
+      const scenes=[];
+      for(const plan of plans){
+        if(signal?.aborted||document.hidden)throw abort();
+        const image=await loadPanel(plan,width,height);
+        if(!image)throw Error('No pude preparar una de las viñetas.');
+        scenes.push({...plan,image});
+      }
+      if(!scenes.length)throw Error('Agrega una viñeta antes de exportar.');
+      if(signal?.aborted||document.hidden)throw abort();
+      await unlocked;
+      const currentFrame = t => {
+        const scene=scenes.findLast(p=>p.t<=t)??scenes[0];
+        const text=subtitles.find(c=>t>=c.start&&t<c.end)?.text||'';
+        paint(ctx,width,height,scene.image,scene.framing,text);
+      };
+      currentFrame(0);
+      videoStream = frameCanvas.captureStream(30);
+      destination = engine.createMediaStreamDestination();
+      source=engine.createBufferSource();source.buffer=buffer;source.connect(destination);
+      const stream=new MediaStream([...videoStream.getVideoTracks(),...destination.stream.getAudioTracks()]);
+      if(stream.getVideoTracks().length!==1||stream.getAudioTracks().length!==1)throw Error('No se pudo combinar el video con la canción.');
+      let extension;
+      for(const [mime,ext] of formats){
+        if(!MediaRecorder.isTypeSupported(mime))continue;
+        try {rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:5_500_000,audioBitsPerSecond:160_000});extension=ext;break;}catch{/* Try another supported container. */}
+      }
+      if(!rec)throw Error('No pude iniciar el codificador de video.');
+      if(navigator.wakeLock?.request)void navigator.wakeLock.request('screen').then(lock=>{
+        if(engine.state==='closed')void lock.release();else wake=lock;
+      }).catch(()=>{});
+      return await new Promise((resolve,reject)=>{
+        let finished=false,start=null, stoppedNormally=false,lastTick=-1,totalBytes=0;
+        const chunks=[];
+        const fail=error=>{if(finished)return;finished=true;reject(error);};
+        const hidden=()=>{if(document.hidden)fail(abort());};
+        const cancelled=()=>fail(abort());
+        const interrupted=()=>{if(engine.state==='interrupted')fail(Error('El sistema interrumpió el audio. Vuelve a exportar con el Taller abierto.'));};
+        detach=()=>{signal?.removeEventListener('abort',cancelled);document.removeEventListener('visibilitychange',hidden);engine.removeEventListener('statechange',interrupted);};
+        signal?.addEventListener('abort',cancelled,{once:true});
+        document.addEventListener('visibilitychange',hidden);
+        engine.addEventListener('statechange',interrupted);
+        if(signal?.aborted||document.hidden){fail(abort());return;}
+        rec.ondataavailable=event=>{
+          if(!event.data.size)return;
+          totalBytes+=event.data.size;
+          if(totalBytes>450_000_000){fail(Error('El video es demasiado grande para exportarlo en este navegador.'));return;}
+          chunks.push(event.data);
+        };
+        rec.onerror=()=>fail(Error('El navegador interrumpió la grabación. No se guardó un video incompleto.'));
+        rec.onstop=()=>{
+          if(finished)return;
+          if(!stoppedNormally||!totalBytes){fail(Error('No se creó un video completo.'));return;}
+          finished=true;
+          const mime=rec.mimeType?.split(';')[0] || chunks[0].type?.split(';')[0] || 'video/'+extension;
+          resolve({blob:new Blob(chunks,{type:mime}),extension:mime==='video/mp4'?'mp4':extension,width,height,duration:buffer.duration});
+        };
+        rec.onstart=()=>{
+          if(finished)return;
+          clearTimeout(timeout);
+          try{
+            start=engine.currentTime;
+            source.start(start);
+            const draw=()=>{
+              if(finished||stoppedNormally)return;
+              const t=Math.max(0,Math.min(buffer.duration,engine.currentTime-start));
+              try{currentFrame(t);}catch(error){fail(error);return;}
+              const pct=Math.floor(t/buffer.duration*100);
+              if(pct!==lastTick){lastTick=pct;progress(pct);}
+              raf=requestAnimationFrame(draw);
+            };
+            draw();
+            timeout=setTimeout(()=>fail(Error('La exportación no pudo terminar. Intenta nuevamente con el Taller abierto.')),(buffer.duration+15)*1000);
+          }catch(error){fail(error);}
+        };
+        source.onended=()=>{
+          if(finished)return;
+          stoppedNormally=true;progress(100);
+          try {rec.stop();}catch(error){fail(error);}
+        };
+        timeout=setTimeout(()=>fail(Error('El navegador no inició la exportación.')),6000);
+        try{rec.start(800);}catch(error){fail(error);}
+      });
+    }finally{cleanup();}
+  }
+  window.MandarinitaAnimationVideo={supported,render};
+})();

@@ -81,3 +81,12 @@ body:has(.anim-dialog[open]){overscroll-behavior:none}
 .anim-reframe input{flex:0 1 65%;accent-color:var(--anim-accent)}
 .anim-demo body{margin:0;background:var(--surface,#fffaf3);color:var(--ink,#302d2a);font:15px system-ui,sans-serif}
 .anim-demo main{padding:20px}
+.anim-video{padding-block:9px;border-bottom:1px solid var(--line,#e1d7ca)}
+.anim-video-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.anim-video p{margin:4px 0;color:var(--anim-secondary)}
+.anim-video a{display:inline-flex;align-items:center;min-height:44px;border-radius:7px;padding:7px 10px;background:#8e340e;color:white;text-decoration:none;font-weight:650}
+.theme-dark .anim-video a{background:#ffc18b;color:#2c1d11}
+.anim-video a:focus-visible{outline:2px solid var(--anim-accent);outline-offset:2px}
+.anim-video progress{width:100%;accent-color:var(--anim-accent)}
+.anim-frame[data-format=vertical] [data-a=caption]{bottom:17%;max-width:84%}
+.anim-frame[data-format=horizontal] [data-a=caption]{bottom:10%;max-width:84%}

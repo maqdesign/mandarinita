@@ -12,4 +12,10 @@ El audio y los ajustes quedan en el navegador, separados por borrador. No se sin
 
 La ruta de demostración no abre borradores ni cuenta, contiene tres dibujos de prueba y permite cargar un compás de muestra. Es el mismo componente que abre el Taller; debe retirarse del paquete antes de publicar la función oficial si no se quiere mostrar como demo.
 
-Pendiente: transcribir canto desde el audio, fotogramas clave, edición cuadro a cuadro y exportación de video. No se envía audio a terceros.
+Pendiente: transcribir canto desde el audio, fotogramas clave y edición cuadro a cuadro. No se envía audio a terceros.
+
+## Exportar video con audio y letra integrada
+
+Pulsa **Exportar video** y mantén el Taller abierto hasta que aparezca la descarga. El archivo incluye la canción, las viñetas con su encuadre del formato elegido y las frases marcadas dibujadas sobre el video. No necesita un .vtt para reproducir el texto; ese archivo sigue siendo opcional. Exporta toda la pista en 1080 × 1920 o 1920 × 1080. Usa MP4 si el navegador puede codificarlo y WebM como alternativa; la extensión indica el formato real.
+
+La grabación se genera en el navegador y tarda aproximadamente lo que dura la canción. No usa el micrófono, no sube el audio y no publica. Cambiar de pestaña cancela la grabación para evitar lagunas; puedes cancelarla manualmente sin alterar el montaje. La transcripción automática y las exportaciones por rango siguen fuera de esta prueba.
