@@ -75,6 +75,7 @@ function publicEpisode(record) {
     panels: record.panels.map(panel => ({
       order: panel.order,
       src: `/api/published-episodes/${record.id}/${panel.order}.png?v=${record.revision}`,
+      watermarkedSrc: `/api/published-episodes/${record.id}/${panel.order}.png?v=${record.revision}&download=1`,
       alt: panel.alt
     }))
   };
@@ -143,6 +144,9 @@ export async function onRequestPost(context) {
     checkedPanels.push({ order, alt, file });
   }
 
+  const submittedCover = form.get('share-cover');
+  const cover = submittedCover instanceof File && submittedCover.type === 'image/jpeg' && submittedCover.size > 3 && submittedCover.size <= 260000
+    && new Uint8Array(await submittedCover.slice(0,3).arrayBuffer()).join(',') === '255,216,255' ? submittedCover : null;
   const bucket = env.MANDARINITA_PROJECTS;
   const manifestKey = `${PREFIX}${id}/manifest.json`;
   let previousObject;
@@ -208,6 +212,14 @@ export async function onRequestPost(context) {
         httpMetadata: { contentType: 'image/png', cacheControl: 'public, max-age=31536000, immutable' },
         customMetadata: { episodeId: id, order: String(order) }
       });
+    }
+    if (cover) {
+      try {
+        await bucket.put(`${PREFIX}${id}/releases/${revision}/share.jpg`, cover.stream(), {
+          httpMetadata: { contentType: 'image/jpeg', cacheControl: 'no-store' }
+        });
+        next.shareCover = true;
+      } catch { /* The signed first panel remains a usable social fallback. */ }
     }
     await bucket.put(manifestKey, JSON.stringify(next), {
       httpMetadata: { contentType: 'application/json; charset=utf-8', cacheControl: 'no-store' },

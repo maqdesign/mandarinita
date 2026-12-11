@@ -71,6 +71,42 @@ window.mandarinitaSetEpisodeThumbnail = (image, source, sizes, onFailure) => {
     } else onFailure?.();
   });
 };
+// Extend the paper visually on cards without cropping or changing the drawing.
+const coverEdgeColors = new Map();
+window.mandarinitaMatchCoverBackground = (target, cover, colors) => {
+  const fallback = Array.isArray(colors) && colors.find(color => /^#[0-9a-f]{6}$/i.test(color));
+  const apply = () => {
+    if (!cover.naturalWidth || cover.naturalWidth / cover.naturalHeight >= .96) return;
+    if (fallback) target.style.backgroundColor=fallback;
+    try {
+      const key=cover.currentSrc || cover.src;
+      if (!coverEdgeColors.has(key)) {
+        const canvas=document.createElement('canvas');
+        canvas.width=24;canvas.height=24;
+        const ctx=canvas.getContext('2d',{willReadFrequently:true});
+        if(!ctx)return;
+        ctx.drawImage(cover,0,0,24,24);
+        const {data}=ctx.getImageData(0,0,24,24),bins=new Map();
+        for(let y=2;y<22;y++)for(const x of [0,1,2,21,22,23]){
+          const k=(y*24+x)*4,r=data[k],g=data[k+1],b=data[k+2];
+          if(data[k+3]<225)continue;
+          const bucket=(r>>5)*64+(g>>5)*8+(b>>5);
+          const c=bins.get(bucket)||[0,0,0,0];c[0]+=r;c[1]+=g;c[2]+=b;c[3]++;
+          bins.set(bucket,c);
+        }
+        const best=[...bins.values()].sort((a,b)=>b[3]-a[3])[0];
+        if(best){
+          if(coverEdgeColors.size>=250)coverEdgeColors.delete(coverEdgeColors.keys().next().value);
+          coverEdgeColors.set(key,`rgb(${best.slice(0,3).map(v=>Math.round(v/best[3])).join(',')})`);
+        }
+      }
+      const color=coverEdgeColors.get(key);
+      if(color)target.style.backgroundColor=color;
+    } catch { /* Same-origin covers can be sampled; keep the original theme if not. */ }
+  };
+  if(cover.complete&&cover.naturalWidth)apply();
+  else cover.addEventListener('load',apply,{once:true});
+};
 const accessibleEnglish = {
   aria: {
     'Mandarinita, inicio': 'Mandarinita, home',
@@ -360,14 +396,14 @@ async function loadApprovedEpisodes() {
           : language === 'es' ? ordered.length + (ordered.length === 1 ? ' viñeta' : ' viñetas') : ordered.length + (ordered.length === 1 ? ' panel' : ' panels');
         const article=document.createElement('article');article.className='work-card catalog-card';
         const button=document.createElement('button');button.className='work-image';button.type='button';button.setAttribute('aria-label',`${actionCopy()} ${entry.episodeNumber}: ${catalogTitle(entry)}`);
-        const cover=document.createElement('img');const fullResolutionSrc=ordered[0].sourceSrc||ordered[0].src;cover.alt=ordered[0].alt[language]||ordered[0].alt.es;cover.loading='lazy';cover.decoding='async';window.mandarinitaSetEpisodeThumbnail(cover,fullResolutionSrc,'(min-width:1200px) 32vw, (min-width:641px) 40vw, 80vw');button.append(cover);button.addEventListener('click',()=>openReader(key));
+        const cover=document.createElement('img');const fullResolutionSrc=ordered[0].sourceSrc||ordered[0].src;cover.alt=ordered[0].alt[language]||ordered[0].alt.es;cover.loading='lazy';cover.decoding='async';window.mandarinitaSetEpisodeThumbnail(cover,fullResolutionSrc,'(min-width:1200px) 32vw, (min-width:641px) 40vw, 80vw');button.append(cover);window.mandarinitaMatchCoverBackground(button,cover,entry.colors);button.addEventListener('click',()=>openReader(key));
         const copy=document.createElement('div');copy.className='work-copy';
         const meta=document.createElement('p');meta.className='work-meta home-episode-meta';
         const number=document.createElement('span');number.textContent=language==='es'?`Episodio ${entry.episodeNumber}`:`Episode ${entry.episodeNumber}`;meta.append(number);
         const controls=document.createElement('div');controls.className='home-episode-icons';
         const favorite=window.createMandarinitaFavoriteButton?.(entry.id);if(favorite)controls.append(favorite);
         const share=document.createElement('button');share.type='button';share.className='episode-share';share.setAttribute('aria-label',language==='es'?'Compartir episodio':'Share episode');share.title=share.getAttribute('aria-label');share.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="m8.2 10.8 7.5-4.4M8.2 13.2l7.5 4.4"/></svg>';share.addEventListener('click',event=>{event.stopPropagation();window.shareMandarinitaEpisode?.(entry.id);});controls.append(share);
-        if(ordered[0].watermarkedSrc)controls.append(markedDownloadLink(ordered[0].watermarkedSrc,`episodio-${entry.episodeNumber}-portada.webp`,language==='es'?'Descargar imagen con firma':'Download credited image'));
+        if(ordered[0].watermarkedSrc)controls.append(markedDownloadLink(ordered[0].watermarkedSrc,`episodio-${entry.episodeNumber}-portada.${window.mandarinitaEpisodeImageExtension(ordered[0].watermarkedSrc)}`,language==='es'?'Descargar imagen con firma':'Download credited image'));
         const heading=document.createElement('h3');heading.textContent=catalogTitle(entry);heading.title=heading.textContent;
         const summary=document.createElement('p');summary.className='home-episode-count';summary.textContent=summaryCopy();
         if (entry.publishedAt) { const date=document.createElement('time');date.className='episode-date';date.dateTime=entry.publishedAt;date.textContent=formatCatalogDate(entry.publishedAt);meta.append(date); } copy.append(meta,heading,summary);
@@ -468,6 +504,10 @@ async function loadCharacterEpisodeActions() {
 
 loadApprovedEpisodes();
 loadCharacterEpisodeActions();
+window.mandarinitaEpisodeImageExtension = src => {
+  const path = new URL(src, location.href).pathname;
+  return path.match(/\.(png|webp|jpe?g)$/i)?.[1]?.toLowerCase() || 'webp';
+};
 function markedDownloadLink(src,filename,label){const link=document.createElement('a');link.className='episode-download';link.href=src;link.download=filename;link.title=label;link.setAttribute('aria-label',label);link.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v11m0 0 4-4m-4 4-4-4M5 17v3h14v-3"/></svg>';return link;}
 function installPortraitDownloadLinks(){
   document.querySelectorAll('.character-group .cast-portrait img[data-download-src]').forEach(img=>{
@@ -613,7 +653,7 @@ function renderPanel(direction = 0) {
   }
   count.textContent = video ? '' : `${panelIndex+1} / ${work.images.length}`;
   const downloadLink=document.querySelector('.reader-download');
-  if(downloadLink){downloadLink.hidden=!panel.downloadSrc;if(panel.downloadSrc){downloadLink.href=panel.downloadSrc;downloadLink.download=`${work.episodeId||activeWork}-viñeta-${panelIndex+1}.webp`;downloadLink.setAttribute('aria-label',language==='es'?'Descargar viñeta con firma':'Download credited panel');downloadLink.title=downloadLink.getAttribute('aria-label');}}
+  if(downloadLink){downloadLink.hidden=!panel.downloadSrc;if(panel.downloadSrc){downloadLink.href=panel.downloadSrc;downloadLink.download=`${work.episodeId||activeWork}-viñeta-${panelIndex+1}.${window.mandarinitaEpisodeImageExtension(panel.downloadSrc)}`;downloadLink.setAttribute('aria-label',language==='es'?'Descargar viñeta con firma':'Download credited panel');downloadLink.title=downloadLink.getAttribute('aria-label');}}
   if (swipePreview) { swipePreview.removeAttribute('src'); swipePreview.removeAttribute('data-panel-src'); swipePreview.alt = ''; }
   stage?.classList.remove('has-swipe-preview','swipe-preview-from-left');
   preloadNeighborPanels(work, panelIndex);
@@ -677,7 +717,7 @@ window.shareMandarinitaEpisode = async episodeId => {
   if(!work)return false;
   const english=language==='en';
   const dynamic = work.images[0]?.src?.startsWith('/api/published-episodes/');
-  const url = new URL(dynamic?'episodios.html':english?`share/en/${episodeId}.html`:`share/${episodeId}.html`,location.origin);
+  const url = new URL(dynamic?'/episodios':english?`share/en/${episodeId}.html`:`share/${episodeId}.html`,location.origin);
   if(dynamic){url.searchParams.set('episode',episodeId);if(english)url.searchParams.set('lang','en');}
   const episodeTitle=english?work.titleEn:work.title;
   let status=dialog?.open ? dialog.querySelector('#reader-share-status') : document.querySelector('#page-share-status');

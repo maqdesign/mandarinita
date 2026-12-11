@@ -152,6 +152,7 @@ function renderBatch() {
     const video = entry.type === 'reel';
     const link=document.createElement('button');link.className='work-image is-loading';link.type='button';link.setAttribute('aria-label',lang==='en'?`${video?'Watch':'Read'} episode ${entry.episodeNumber}: ${title}`:`${video?'Ver':'Leer'} episodio ${entry.episodeNumber}: ${title}`);link.setAttribute('aria-busy','true');link.addEventListener('click',()=>openEpisodeFromArchive(entry.id));
     const cover=document.createElement('img');const original=entry.panels[0].sourceSrc||entry.panels[0].src;cover.dataset.original=entry.panels[0].src;cover.alt=entry.panels[0].alt[lang]||entry.panels[0].alt.es;cover.loading=shown===0?'eager':'lazy';cover.decoding='async';cover.width=480;cover.height=480;if(shown===0)cover.fetchPriority='high';window.mandarinitaSetEpisodeThumbnail(cover,original,'(min-width:3400px) 8.3vw, (min-width:2560px) 12vw, (min-width:1900px) 14vw, (min-width:1440px) 16vw, (min-width:1200px) 21vw, (min-width:981px) 30vw, (min-width:641px) 40vw, 80vw',()=>{link.classList.remove('is-loading');link.setAttribute('aria-busy','false')});cover.addEventListener('load',()=>{link.classList.remove('is-loading');link.setAttribute('aria-busy','false')},{once:true});link.append(cover);
+    window.mandarinitaMatchCoverBackground(link,cover,entry.colors);
     const copy = document.createElement('div');
     copy.className = 'work-copy';
     article.dataset.episodeId = entry.id;
@@ -216,7 +217,7 @@ function renderBatch() {
       const download = document.createElement('a');
       download.className = 'episode-download';
       download.href = entry.panels[0].watermarkedSrc;
-      download.download = `episodio-${entry.episodeNumber}-portada.webp`;
+      download.download = `episodio-${entry.episodeNumber}-portada.${window.mandarinitaEpisodeImageExtension(entry.panels[0].watermarkedSrc)}`;
       download.title = lang === 'en' ? 'Download credited cover' : 'Descargar portada con firma';
       download.setAttribute('aria-label', download.title);
       download.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v11m0 0 4-4m-4 4-4-4M5 17v3h14v-3"/></svg>';
