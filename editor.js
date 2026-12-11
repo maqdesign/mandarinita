@@ -5421,19 +5421,40 @@
         componentBeginStroke(event);return;
       }
       if(componentStroke?.pointerType==='pen')return;
-      event.preventDefault();event.stopPropagation();const point=componentRawPoint(event);componentPointers.set(event.pointerId,{point,start:{x:event.clientX,y:event.clientY}});
-      if(!componentTapCandidate)componentTapCandidate={count:1,time:performance.now(),moved:false};else componentTapCandidate.count=componentPointers.size;
+      event.preventDefault();event.stopPropagation();const point=componentRawPoint(event);const screen={x:event.clientX,y:event.clientY};componentPointers.set(event.pointerId,{point,start:screen,screen});
+      if(!componentTapCandidate)componentTapCandidate={count:1,time:event.timeStamp,firstRelease:null,moved:false,invalid:false};
+      else {
+        const tap=componentTapCandidate;
+        tap.count=Math.max(tap.count,componentPointers.size);
+        tap.invalid ||= tap.firstRelease!==null||event.timeStamp-tap.time>TAP_JOIN_MS||tap.count>3;
+      }
       try{canvas.setPointerCapture(event.pointerId);}catch{}
-      if(componentPointers.size>=2){abandonComponentTap();componentTapCandidate.count=componentPointers.size;const entries=[...componentPointers.entries()].slice(0,2),a=entries[0][1].point,b=entries[1][1].point,center={x:(a.x+b.x)/2,y:(a.y+b.y)/2};componentGesture={mode:'pinch',ids:entries.map(([id])=>id),startDistance:Math.max(1,Math.hypot(a.x-b.x,a.y-b.y)),startAngle:degrees(Math.atan2(b.y-a.y,b.x-a.x)),startView:{...componentView},anchor:componentViewAnchor(center)};return;}
+      if(componentPointers.size>=2){
+        abandonComponentTap();
+        if(componentPointers.size!==2){componentGesture=null;return;}
+        const entries=[...componentPointers.entries()],a=entries[0][1].point,b=entries[1][1].point;
+        const center={x:(a.x+b.x)/2,y:(a.y+b.y)/2},[first,second]=entries.map(([,data])=>data.screen);
+        componentGesture={mode:'pinch',ids:entries.map(([id])=>id),startDistance:Math.max(1,Math.hypot(a.x-b.x,a.y-b.y)),
+          startAngle:degrees(Math.atan2(b.y-a.y,b.x-a.x)),startView:{...componentView},anchor:componentViewAnchor(center),
+          screenDistance:Math.hypot(first.x-second.x,first.y-second.y),screenCenter:{x:(first.x+second.x)/2,y:(first.y+second.y)/2}};
+        return;
+      }
       if(drawWithFinger)componentBeginStroke(event);else componentGesture={mode:'pan',pointerId:event.pointerId,start:point,startView:{...componentView}};
     });
     const movePointer=event=>{
       if(!componentDraft)return;
-      if(event.pointerType==='touch'&&componentPointers.has(event.pointerId)){event.preventDefault();const entry=componentPointers.get(event.pointerId);entry.point=componentRawPoint(event);if(Math.hypot(event.clientX-entry.start.x,event.clientY-entry.start.y)>8&&componentTapCandidate)componentTapCandidate.moved=true;
+      if(event.pointerType==='touch'&&componentPointers.has(event.pointerId)){event.preventDefault();const entry=componentPointers.get(event.pointerId);entry.point=componentRawPoint(event);entry.screen={x:event.clientX,y:event.clientY};const tap=componentTapCandidate;
+        const drift=componentPointers.size===1?STAGE_TAP_DRIFT:TAP_CONTACT_DRIFT;
+        if(tap&&Math.hypot(event.clientX-entry.start.x,event.clientY-entry.start.y)>drift)tap.moved=true;
         if(componentGesture?.mode==='pan'&&componentTapCandidate?.moved&&componentGesture.pointerId===event.pointerId){componentView={...componentGesture.startView,x:componentGesture.startView.x+entry.point.x-componentGesture.start.x,y:componentGesture.startView.y+entry.point.y-componentGesture.start.y};applyComponentView();}
-        else if(componentGesture?.mode==='pinch'&&componentTapCandidate?.moved&&componentPointers.size===2){
-          const a=componentPointers.get(componentGesture.ids[0])?.point,b=componentPointers.get(componentGesture.ids[1])?.point;
-          if(a&&b){
+        else if(componentGesture?.mode==='pinch'&&tap&&componentPointers.size===2){
+          const [first,second]=componentGesture.ids.map(id=>componentPointers.get(id));
+          if(first&&second){
+            const {point:a,screen:sa}=first,{point:b,screen:sb}=second;
+            const {screenCenter,screenDistance}=componentGesture;
+            tap.moved ||= Math.abs(Math.hypot(sa.x-sb.x,sa.y-sb.y)-screenDistance)>TAP_CONTACT_DRIFT
+              ||Math.hypot((sa.x+sb.x)/2-screenCenter.x,(sa.y+sb.y)/2-screenCenter.y)>STAGE_TAP_DRIFT;
+            if(!tap.moved)return;
             const center={x:(a.x+b.x)/2,y:(a.y+b.y)/2};
             const scale=Math.max(.5,Math.min(4,componentGesture.startView.scale*Math.hypot(a.x-b.x,a.y-b.y)/componentGesture.startDistance));
             const angle=wrapAngle(componentGesture.startView.angle+degrees(Math.atan2(b.y-a.y,b.x-a.x))-componentGesture.startAngle);
@@ -5450,11 +5471,17 @@
     const finishPointer=event=>{
       if(componentStroke?.pointerId===event.pointerId){componentMoveStroke(event);componentFinishStroke(event);}
       if(event.pointerType!=='touch')return;
+      const entry=componentPointers.get(event.pointerId),tapState=componentTapCandidate;
+      if(!entry)return;
+      if(tapState){
+        tapState.firstRelease ??= event.timeStamp;
+        if(Math.hypot(event.clientX-entry.start.x,event.clientY-entry.start.y)>TAP_CONTACT_DRIFT)tapState.moved=true;
+      }
       componentPointers.delete(event.pointerId);try{if(canvas.hasPointerCapture(event.pointerId))canvas.releasePointerCapture(event.pointerId);}catch{}
       if(componentPointers.size===0){
         const tap=componentTapCandidate, gesture=componentGesture;
         componentGesture=null;componentTapCandidate=null;
-        if(tap&&!tap.moved&&performance.now()-tap.time<480){
+        if(tap&&!tap.moved&&!tap.invalid&&event.timeStamp-tap.time<=TAP_GROUP_MS&&event.timeStamp-tap.firstRelease<=TAP_RELEASE_MS){
           if(tap.count===2)componentUndoAction(false,true);
           else if(tap.count===3)componentUndoAction(true,true);
         }else if(tap?.count===2&&tap.moved&&gesture?.mode==='pinch'&&gesture.lastCenter){
@@ -5468,7 +5495,7 @@
     canvas.addEventListener('pointerup',finishPointer);
     const finalizeInterrupted = event => {
       if(componentStroke?.pointerId===event.pointerId)componentFinishStroke(event);
-      if(componentPointers.delete(event.pointerId)) { componentGesture=null; if(!componentPointers.size)componentTapCandidate=null; }
+      if(componentPointers.delete(event.pointerId)) { componentGesture=null; if(componentTapCandidate)componentTapCandidate.invalid=true; if(!componentPointers.size)componentTapCandidate=null; }
     };
     canvas.addEventListener('pointercancel',finalizeInterrupted);
     canvas.addEventListener('lostpointercapture',finalizeInterrupted);
@@ -6343,7 +6370,7 @@
       if(point&&(a.y>point.y)!==(b.y>point.y)&&point.x<(b.x-a.x)*(point.y-a.y)/(b.y-a.y)+a.x)inside=!inside;
     }
     const span=Math.min(maxX-minX,maxY-minY),area=Math.abs(area2)*.5;
-    // Studio tolerance measures the space between the visible ink edges,
+    // Bucket tolerance measures the space between the visible ink edges,
     // not the distance between the centers of the two end caps.
     const profile=INK_PROFILES[stroke.brush]||INK_PROFILES.pen;
     const endCaps=visibleGap?(Number(stroke.strokeWidth)||5)*profile.width*.5:0;
@@ -6365,7 +6392,7 @@
     }
     return {area};
   }
-  function studioBucketRegion(stroke,point){
+  function bucketContourRegion(stroke,point){
     const region=contourRegion(stroke,point,{visibleGap:true});
     const points=stroke.points;
     if(region||!points||points.length<6||points.length>1800)return region;
@@ -6395,10 +6422,10 @@
     }
     return null;
   }
-  function findBucketContour(strokes,point,studio=false){
+  function findBucketContour(strokes,point){
     let match=null;
     strokes.forEach((stroke,index)=>{
-      const region=studio?studioBucketRegion(stroke,point):contourRegion(stroke,point);
+      const region=bucketContourRegion(stroke,point);
       if(region&&(!match||region.area<=match.area))match={index,...region};
     });
     return match;
@@ -6414,7 +6441,7 @@
       if(!layer||(componentDrawSheet?!sheet:layer.visible===false)){componentShowFeedback(componentDrawSheet?'Toca una vista con un contorno dibujado.':'Selecciona una capa visible para rellenar.');return false;}
       const point=sheet?componentSheetPoint(sheet.model,event,layer):componentInkTransform(canvas,layer)(event);
       if(!point)return false;
-      const match=findBucketContour(layer.strokes,point,true);
+      const match=findBucketContour(layer.strokes,point);
       if(!match){componentShowFeedback('No hay un contorno cerrado en esta capa. Revisa la capa o ajusta la abertura.');return false;}
       if(layer.strokes[match.index].bucketFill!==color){
         recordComponentHistory();
@@ -6442,7 +6469,7 @@
     const {item,index,owner}=match;
     if(item.strokes[index].bucketFill===color)return;
     snapshot();
-    item.strokes=item.strokes.map((stroke,i)=>i===index?{...stroke,bucketFill:color}:stroke);
+    item.strokes=item.strokes.map((stroke,i)=>i===index?{...stroke,bucketFill:color,bucketRange:match.range}:stroke);
     setActivePanel(owner,false,false);
     state.selected=item.id;
     commit();
@@ -6494,6 +6521,7 @@
     button.innerHTML = svgIcon(continuousDraw ? 'joinedPanels' : 'columns') + `<span aria-hidden="true">${continuousDraw ? 'Continuo' : 'Separado'}</span>`;
   }
   const STAGE_TAP_DRIFT = 9;
+  const TAP_GROUP_MS=580,TAP_JOIN_MS=280,TAP_RELEASE_MS=260,TAP_CONTACT_DRIFT=14;
   function beginDrawing(event, board = event.currentTarget) {
     if (brushMode==='bucket'||$('#toggle-draw').getAttribute('aria-pressed') !== 'true' || pinchZoom || !event.isPrimary || !canStartInk(event)) return;
     $('#stage-wrap').focus({preventScroll:true});
@@ -8729,7 +8757,6 @@
     const touchInk = () => (drawing || erasing)?.pointerType === 'touch';
     const touchDistance=(a,b)=>Math.hypot(b.clientX-a.clientX,b.clientY-a.clientY);
     const overTapDrift=(a,b)=>touchDistance(a,b)>STAGE_TAP_DRIFT;
-    const TAP_GROUP_MS=580,TAP_JOIN_MS=280,TAP_RELEASE_MS=260,TAP_CONTACT_DRIFT=14;
     const newTouchStream=()=>({contacts:new Map(),points:new Map(),started:null,firstRelease:null,total:0,peak:0,moved:false,invalid:false});
     // The paper, frames and pasteboard are one work surface. A contact need not
     // hit the absolutely positioned artwork element to navigate or undo.
@@ -9334,21 +9361,28 @@
     window.visualViewport?.addEventListener('resize', update);
     window.visualViewport?.addEventListener('scroll', update);
   }
-  function installStudioSwatchDrag(palette){
-    const dialog=$('#component-studio-dialog'),canvas=$('#component-studio-canvas');
+  function installInkSwatchDrag(palette,studio){
+    const host=studio?$('#component-studio-dialog'):$('#editor-view');
+    const studioCanvas=$('#component-studio-canvas');
+    const enabled=()=>studio?(host.open&&studioBucketEnabled()):(!host.hidden&&$('#toggle-draw').getAttribute('aria-pressed')==='true');
+    const canvasHit=event=>{
+      const hit=document.elementFromPoint(event.clientX,event.clientY);
+      if(studio)return studioCanvas.contains(hit)&&!hit.closest('[data-sheet-pick],.component-cutout-handle')?studioCanvas:null;
+      return hit?.closest('#stage .artboard-canvas.draw-active')||
+        (panelFocusActive()&&hit?.closest('#stage-wrap')?activeCanvas():null);
+    };
     let drag=null,swallowClick=null;
     const clear=()=>{
       if(!drag)return;
       drag.preview?.remove();
-      canvas.classList.remove('studio-color-drop');
+      drag.target?.classList.remove('studio-color-drop');
       drag=null;
     };
-    const canvasHit=event=>canvas.contains(document.elementFromPoint(event.clientX,event.clientY));
     palette.addEventListener('pointerdown',event=>{
       const swatch=event.target.closest('button[data-color]');
       swallowClick=null;
-      if(drag||!swatch||event.isPrimary===false||event.button!==0||!dialog.open||!studioBucketEnabled())return;
-      drag={id:event.pointerId,x:event.clientX,y:event.clientY,swatch,draft:componentDraft,layerId:componentLayerId};
+      if(drag||!swatch||event.isPrimary===false||event.button!==0||!enabled())return;
+      drag={id:event.pointerId,x:event.clientX,y:event.clientY,swatch,draft:componentDraft,layerId:componentLayerId,projectId:state?.projectId};
       try{swatch.setPointerCapture(event.pointerId);}catch{}
     });
     window.addEventListener('pointerdown',event=>{if(drag&&event.pointerId!==drag.id)clear();},true);
@@ -9360,20 +9394,27 @@
         preview.className='studio-color-drag-preview';
         preview.style.backgroundColor=drag.swatch.dataset.color;
         preview.setAttribute('aria-hidden','true');
-        dialog.append(preview);
+        host.append(preview);
         drag.preview=preview;
       }
       event.preventDefault();
       drag.preview.style.transform=`translate3d(${event.clientX+10}px,${event.clientY-30}px,0)`;
-      canvas.classList.toggle('studio-color-drop',canvasHit(event));
+      const target=canvasHit(event);
+      if(drag.target!==target){
+        drag.target?.classList.remove('studio-color-drop');
+        target?.classList.add('studio-color-drop');
+        drag.target=target;
+      }
     },true);
     window.addEventListener('pointerup',event=>{
       if(drag?.id!==event.pointerId)return;
-      const {swatch,draft,layerId,preview}=drag;
+      const {swatch,draft,layerId,projectId,preview}=drag;
       clear();
       if(!preview)return;
       swallowClick=swatch;
-      if(dialog.open&&draft===componentDraft&&layerId===componentLayerId&&canvasHit(event)){
+      if(!enabled()||projectId!==state?.projectId||(studio&&(draft!==componentDraft||layerId!==componentLayerId)))return;
+      const canvas=canvasHit(event);
+      if(canvas){
         swatch.closest('details').open=false;
         paintBucketTap(canvas,event,swatch.dataset.color);
       }
@@ -9385,7 +9426,7 @@
     },true);
     for(const type of ['pointercancel','lostpointercapture'])window.addEventListener(type,event=>{if(event.pointerId===drag?.id)clear();},true);
     window.addEventListener('blur',clear);
-    dialog.addEventListener('close',clear);
+    if(studio)host.addEventListener('close',clear);
   }
   function installInkControls(){
     installInkBucket();
@@ -9423,12 +9464,12 @@
         ['Blanco','#FFFFFF'],['Amarillo','#F7C843'],['Verde agua','#6CA8A4'],['Coral claro','#F5B6A8'],['Lavanda','#B7B2E7']];
       for(const [label,color] of colors){
         const button=document.createElement('button');button.type='button';button.className=studio?'component-studio-color':'color-swatch';
-        button.dataset.color=color;button.style.backgroundColor=color;button.title=studio?`${label} · arrastra al dibujo para rellenar`:label;button.setAttribute('aria-label',`Color: ${label}`);
+        button.dataset.color=color;button.style.backgroundColor=color;button.title=`${label} · arrastra al dibujo para rellenar`;button.setAttribute('aria-label',`Color: ${label}`);
         button.onclick=()=>{selectedColor=color;refreshInkControls();const popup=root.closest('details');popup.open=false;popup.querySelector('summary').focus();};root.append(button);
       }
       const custom=document.createElement('input');custom.type='color';custom.className='ink-color-custom';custom.setAttribute('aria-label','Elegir otro color');custom.title='Elegir otro color';
       custom.oninput=()=>{selectedColor=custom.value;refreshInkControls();};root.append(custom);
-      if(studio)installStudioSwatchDrag(root);
+      installInkSwatchDrag(root,studio);
     }
     refreshInkControls();
   }
