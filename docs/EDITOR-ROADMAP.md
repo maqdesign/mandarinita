@@ -74,3 +74,9 @@ La última validación local confirmó la reapertura de un `.mandarinita` de dos
 2. Conectar y autorizar una Meta App para Instagram Graph API; después implementar el Worker programado y el calendario. Hasta contar con permisos y credenciales de Meta, la interfaz no debe indicar que una publicación de Instagram está en cola o publicada. La publicación web funciona de forma independiente.
 4. Seguir aprobando recortes de personajes, objetos y fondos a partir de fuentes originales; las referencias pendientes no deben habilitarse como piezas insertables sin revisión.
 5. Evaluar una interfaz de revisión previa al estreno que reúna títulos, textos alternativos, numeración, fechas, firma de marca y vista previa en una sola lista de comprobación.
+
+## Animación: primer reel musical (propuesta, 11 dic 2026)
+
+- Empezar con un animatic vertical 9:16 de 10–15 segundos: importar audio, ver la forma de onda, marcar golpes y alinear los fotogramas. Añadir papel cebolla con opacidad y vista de fotograma anterior/siguiente. Validar previsualización con el audio y exportación MP4 sin esperar a tener un animador completo.
+- La regla de Mandarinita sigue siendo dibujo a mano. Suno Visuals es un experimento opcional con dibujos originales como referencia; si se usa un resultado, acreditar por pieza qué se hizo con apoyo de IA. No tratarlo como reemplazo del flujo dibujado.
+- Separar el motor reutilizable (lienzo, capas, secuencia, audio, exportación) de la marca y de la edición/página pública. Cualquier reutilización deberá esperar a que el flujo de Mandarinita esté estable.
