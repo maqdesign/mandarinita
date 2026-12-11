@@ -2088,3 +2088,13 @@ dialog.export-preview-dialog[open]{display:flex;flex-direction:column}
 .character-expression{display:grid;gap:4px;min-width:0;padding-block:3px}
 .character-expression select{width:100%;min-height:44px;font:inherit;color:var(--ink);background:var(--surface)}
 .character-expression small{color:var(--ink);overflow-wrap:anywhere}
+
+/* Effect tips share a single slot to keep the drawing surface open. */
+.ink-workbar .ink-effect-options > summary.effect-active{border-color:var(--orange);background:var(--surface-soft)}
+.ink-workbar .ink-effects-menu [data-ink-tip]{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:0 8px!important;text-align:start;font-size:12px}
+.ink-workbar .ink-effects-menu{gap:2px}
+.ink-workbar [data-effect-controls]:not([hidden]){display:grid;gap:8px;padding-block-start:7px;border-block-start:1px solid var(--line)}
+.ink-workbar [data-effect-controls] .ink-effect-mask{justify-content:flex-start;min-height:32px;gap:6px;font-size:11px}
+.ink-workbar [data-effect-controls] input[type=checkbox]{width:16px;height:16px;flex:none;accent-color:var(--orange)}
+.ink-workbar [data-effect-controls] input[type=range]{width:72px}
+.ink-workbar [data-effect-controls] small{font-size:11px;line-height:1.35}

@@ -190,7 +190,9 @@
   let brushMode = 'calligraphy';
   let lastInkBrush = 'calligraphy';
   let eraserMode = 'segment';
-  const tipSizes = {pen:5,pencil:5,felt:8,marker:9,calligraphy:6,eraser:12};
+  const tipSizes = {pen:5,pencil:5,felt:8,marker:9,calligraphy:6,eraser:12,airbrush:70,glaze:44};
+  const effectStrength={airbrush:60,glaze:60};
+  let effectInside=false;
   let drawing = null;
   let drawingObjectId = null;
   let erasing = null;
@@ -266,6 +268,8 @@
     copy: '<rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/>',
     grip: '<circle cx="9" cy="5" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="9" cy="19" r="1"/><circle cx="15" cy="5" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="15" cy="19" r="1"/>',
     move: '<path d="M12 2v20M2 12h20M12 2l-3 3m3-3 3 3M12 22l-3-3m3 3 3-3M2 12l3-3m-3 3 3 3m16-3-3-3m3 3-3 3"/>',
+    airbrush: '<circle cx="6" cy="12" r="2"/><circle cx="13" cy="8" r="1"/><circle cx="13" cy="16" r="1"/><path d="M19 5h.01M20 12h.01M19 19h.01" stroke-linecap="round"/>',
+    glaze: '<path d="M12 3c2.4 4.1 6 7.1 6 11a6 6 0 0 1-12 0c0-3.9 3.6-6.9 6-11Z"/><path d="M9 15a3 3 0 0 0 3 2"/>',
     eraser: '<path d="m7 21-4.3-4.3a2.4 2.4 0 0 1 0-3.4L13.3 2.7a2.4 2.4 0 0 1 3.4 0l4.6 4.6a2.4 2.4 0 0 1 0 3.4L11 21H7zM5 14l5 5M12 21h9"/>'
     ,marker: '<path d="m15 4 5 5M4 20l4.5-1 11-11a2.1 2.1 0 0 0-3-3l-11 11L4 20zM3 21h18"/>',
     felt: '<path d="m14 5 5 5M3 21l2-7 11-11 5 5-11 11-7 2zm2-7 5 5M3 21l4-4"/>',
@@ -2698,9 +2702,7 @@
       m.translate(-item.w/2,-item.h/2);
       if(item.continuousInk)m.scale(item.w/frame.w,item.h/frame.h);
       for(const stroke of drawingStrokes(item))for(const part of paintInk({...stroke,color:stroke.color||item.color},frame.x,frame.y,item.fillEnabled?(item.fillColor||stroke.fillColor||'#F87209'):'none')){
-        m.globalAlpha=part.opacity;const path=new Path2D(part.d);
-        if(part.fill!=='none'){m.fillStyle=part.fill;m.fill(path);}
-        if(part.stroke!=='none'){m.strokeStyle=part.stroke;m.lineWidth=part.width;m.lineCap=m.lineJoin='round';m.setLineDash(part.dash||[]);m.stroke(path);}
+        drawInkPart(m,part);
       }
     }
     // Fit to painted pixels after rotation/flip, not the transparent PNG box.
@@ -2948,9 +2950,7 @@
     ctx.save();ctx.translate(-item.w/2,-item.h/2);
     if(item.continuousInk)ctx.scale(item.w/frame.w,item.h/frame.h);
     for(const stroke of drawingStrokes(item))for(const part of paintInk({...stroke,color:stroke.color||item.color},frame.x,frame.y,item.fillEnabled?(item.fillColor||stroke.fillColor||'#F87209'):'none')){
-      ctx.globalAlpha=part.opacity;const path=new Path2D(part.d);
-      if(part.fill!=='none'){ctx.fillStyle=part.fill;ctx.fill(path);}
-      if(part.stroke!=='none'){ctx.strokeStyle=part.stroke;ctx.lineWidth=part.width;ctx.lineCap=ctx.lineJoin='round';ctx.setLineDash(part.dash||[]);ctx.stroke(path);}
+      drawInkPart(ctx,part);
     }
     ctx.restore();
   }
@@ -4314,7 +4314,7 @@
     return {x:p.x+x*c-y*t+(inverse?0:tx),y:p.y+x*t+y*c+(inverse?0:ty)};
   }
   function componentLayerArtPoints(layer) {
-    const points=(layer.strokes||[]).flatMap(stroke=>(stroke.points||[]).filter(point=>Number.isFinite(point?.x)&&Number.isFinite(point?.y)));
+    const points=(layer.strokes||[]).flatMap(stroke=>(stroke.effectClip||stroke.points||[]).filter(point=>Number.isFinite(point?.x)&&Number.isFinite(point?.y)));
     const asset=componentRaster(layer);
     if(asset){
       const b=componentRasterBox(asset);
@@ -5030,15 +5030,19 @@
   }
   function componentBeginStroke(event){
     if(brushMode==='bucket'||componentStroke||!canStartInk(event))return;
-    const sheet=componentDrawSheet?componentSheetContact(event,brushMode!=='eraser'):null;
+    const masked=isEffectInk(brushMode)&&effectInside;
+    const sheet=componentDrawSheet?componentSheetContact(event,brushMode!=='eraser'&&!masked):null;
+    if(masked&&componentDrawSheet&&!sheet){componentShowFeedback('Empieza dentro de una silueta dibujada.');return;}
     const layer=sheet?.layer||componentDraft?.layers.find(item=>item.id===componentLayerId);
     if(!layer||(componentDrawSheet?!sheet:layer.visible===false))return;
     event.preventDefault();event.stopPropagation();
     const canvas=event.currentTarget;
     const initial=sheet?componentSheetPoint(sheet.model,event,layer):componentInkTransform(canvas,layer)(event);
     if(!initial)return;
+    const effectClip=masked?effectContour(layer.strokes,initial,true):null;
+    if(masked&&!effectClip){componentShowFeedback('Empieza dentro de un contorno cerrado de esta capa.');return;}
     canvas.focus({preventScroll:true});
-    componentStroke={...inkPointerSession(event,canvas),sheet,layerId:layer.id,points:[initial],color:selectedColor,width:tipSizes[brushMode],brush:brushMode,eraserMode};
+    componentStroke={...inkPointerSession(event,canvas),sheet,layerId:layer.id,points:[initial],color:selectedColor,width:tipSizes[brushMode],brush:brushMode,eraserMode,effectClip,strength:effectStrength[brushMode]};
     if (componentStroke.brush==='eraser') {
       componentStroke.originalInk=componentStroke.workingInk=layer.strokes;
       if(event.pointerType==='touch')componentStroke.tapOrigin={x:event.clientX,y:event.clientY};
@@ -5104,7 +5108,7 @@
     }else{
       // Don't flash a fill as a moving Pencil passes near its starting point.
       // The contour fills only when the pointer lifts and the shape commits.
-      stroke.liveInk=updateLiveInk(group,freshInk(stroke.brush,stroke.color,stroke.width,stroke.points),stroke.liveInk);
+      stroke.liveInk=updateLiveInk(group,freshInk(stroke.brush,stroke.color,stroke.width,stroke.points,false,stroke.strength,stroke.effectClip),stroke.liveInk);
     }
   }
   function componentFinishStroke(event){
@@ -5122,7 +5126,7 @@
         if(layer.strokes===stroke.originalInk)next=stroke.workingInk;
       } else {
         const closed=componentContour(stroke);
-        next=[...next,{...freshInk(stroke.brush,stroke.color,stroke.width,stroke.points,closed),fillColor:stroke.color}];
+        next=[...next,{...freshInk(stroke.brush,stroke.color,stroke.width,stroke.points,closed,stroke.strength,stroke.effectClip),fillColor:stroke.color}];
       }
       if(next!==layer.strokes){
         recordComponentHistory();
@@ -5167,7 +5171,8 @@
       }
       if(!layer.strokes?.length)continue;
       inserted++;
-      const strokes=layer.strokes.map(stroke=>({...stroke,points:stroke.points.map(point=>{const {x,y}=componentLayerPoint(layer,point);return {...point,x:origin.x+(x-minX)*scale,y:origin.y+(y-minY)*scale};}),strokeWidth:(Number(stroke.strokeWidth)||5)*scale}));
+      const move=point=>{const {x,y}=componentLayerPoint(layer,point);return {...point,x:origin.x+(x-minX)*scale,y:origin.y+(y-minY)*scale};};
+      const strokes=layer.strokes.map(stroke=>({...stroke,points:stroke.points.map(move),effectClip:stroke.effectClip?.map(move),strokeWidth:(Number(stroke.strokeWidth)||5)*scale}));
       const item={id:id(),type:'drawing',name:`${component.name} · ${layer.name}`,resourceId:component.id,category:component.category,templateLayer:layer.name,templateVariant:layer.variantName,guideAngle,componentPartKey:layer.partType,characterTarget:component.characterTarget||null,x:origin.x,y:origin.y,w:width,h:height,path:'',strokes,color:strokes[0].color,strokeWidth:strokes[0].strokeWidth,fillEnabled:strokes.some(stroke=>stroke.closed),fillColor:strokes.find(stroke=>stroke.closed)?.fillColor||'#F87209',locked:false,rotation:0};updateDrawingBounds(item);currentPanel().items.push(item);
     }
     state.selected=currentPanel().items.at(-1)?.id||null;commit();toast(`“${component.name}” se insertó en ${inserted} capas editables.`);
@@ -6010,13 +6015,42 @@
     felt: { label:'Felpa', icon:'felt', width:1.3, opacity:.9 },
     marker: { label:'Marcador', icon:'marker', width:2.2, opacity:.5 },
     calligraphy: { label:'Pluma', icon:'nib', width:1.15, opacity:.94 },
+    airbrush: { label:'Aerógrafo', icon:'airbrush' },
+    glaze: { label:'Veladura', icon:'glaze' },
     eraser: { label:'Borrador', icon:'eraser' },
     bucket: { label:'Rellenar', icon:'bucket' }
   };
+  const isEffectInk = brush => brush==='airbrush'||brush==='glaze';
+  function effectContour(strokes,point,studio=false){
+    const match=findBucketContour(strokes,point,studio);
+    if(!match)return null;
+    const points=strokes[match.index].points;
+    return (match.range?points.slice(...match.range):points).map(({x,y})=>({x,y}));
+  }
+  // Editable feathered envelopes. Same paths for live ink, saved art and all exports.
+  function effectInkPaths(stroke,x,y){
+    const clip=Array.isArray(stroke.effectClip)&&stroke.effectClip.length>=4&&stroke.effectClip.length<=1800
+      &&stroke.effectClip.every(p=>Number.isFinite(p?.x)&&Number.isFinite(p?.y))
+      ? inkPath({points:stroke.effectClip,closed:true},x,y) : null;
+    const strength=Math.max(.05,Math.min(1,(Number(stroke.strength)||60)/100));
+    const soft=stroke.brush==='airbrush', steps=soft?14:8, color=safeComponentColor(stroke.color);
+    const size=Math.max(.1,Math.min(2000,Number(stroke.strokeWidth)||44));
+    const stride=Math.max(1,Math.ceil(stroke.points.length/1400));
+    const points=stride===1?stroke.points:stroke.points.filter((_,i)=>i%stride===0||i===stroke.points.length-1);
+    let previous=0;
+    return Array.from({length:steps},(_,i)=>{
+      const r=1-(i+.5)/steps;
+      const target=strength*(soft ? .63*Math.pow(1-r*r,3.1) : .51*Math.min(1,Math.pow((1-r)/.34,1.65)));
+      const opacity=(target-previous)/(1-previous);previous=target;
+      const core={...stroke,points,brush:'pen',roundEnvelope:true,strokeWidth:size*r};
+      return {d:vectorInkRange(core,x,y,0,core.points.length).profilePath,fill:color,stroke:'none',opacity,clip,detail:true};
+    }).filter(part=>part.opacity>.0001);
+  }
   function paintInk(stroke, x=0, y=0, fill='none', context='episode') {
     const color=safeComponentColor(stroke.color);
     const profile=INK_PROFILES[stroke.brush] || INK_PROFILES.pen;
     const size=Number(stroke.strokeWidth)||5, points=stroke.points;
+    if(isEffectInk(stroke.brush)&&points?.length)return effectInkPaths(stroke,x,y);
     const bucketFill=points?.length>=5&&stroke.bucketFill ? safeComponentColor(stroke.bucketFill) : 'none';
     const closedFill=bucketFill!=='none'?bucketFill:stroke.closed?fill:'none';
     const fillPath=()=>inkPath({...stroke,closed:true,points:bucketFill!=='none'&&stroke.bucketRange ? points.slice(...stroke.bucketRange) : points},x,y);
@@ -6080,7 +6114,11 @@
     const profile=INK_PROFILES[stroke.brush] || INK_PROFILES.pen;
     const size=Number(stroke.strokeWidth)||5, points=stroke.points;
     const polygon=(...pts)=>'M'+pts.map(([a,b])=>[a-x,b-y].map(v=>v.toFixed(2)).join(',')).join('L')+'Z';
-    const disc=(px,py,r)=>polygon(...Array.from({length:8},(_,i)=>[px+Math.cos(i*Math.PI/4)*r,py+Math.sin(i*Math.PI/4)*r]));
+    const disc=(px,py,r)=>{
+      if(!stroke.roundEnvelope)return polygon(...Array.from({length:8},(_,i)=>[px+Math.cos(i*Math.PI/4)*r,py+Math.sin(i*Math.PI/4)*r]));
+      const a=(px-x-r).toFixed(2),b=(px-x+r).toFixed(2),yy=(py-y).toFixed(2),rr=r.toFixed(2);
+      return `M${a},${yy}A${rr},${rr} 0 1 1 ${b},${yy}A${rr},${rr} 0 1 1 ${a},${yy}Z`;
+    };
     const width=(p,angle=0)=>{
       const pressure=Math.min(1,Math.max(.08,p.pressure??.65));
       const tilt=p.tilt||0;
@@ -6107,6 +6145,12 @@
   const INK_PREVIEW_CHUNK = 40;
   function updateLiveInk(root,stroke,preview) {
     const svg = tag => document.createElementNS('http://www.w3.org/2000/svg',tag);
+    if(isEffectInk(stroke.brush)){
+      if(preview?.rendered===stroke.points.length)return preview;
+      root.replaceChildren();
+      appendInkPaths(root,effectInkPaths(stroke,0,0));
+      return {rendered:stroke.points.length};
+    }
     if(!preview) {
       const profile=INK_PROFILES[stroke.brush] || INK_PROFILES.pen;
       const color=safeComponentColor(stroke.color);
@@ -6144,15 +6188,51 @@
     for(const [key,value] of Object.entries({d:part.d,fill:part.fill,stroke:part.stroke,'stroke-width':part.width||0,
       'stroke-dasharray':part.dash?.join(' ')||'none','stroke-linecap':'round','stroke-linejoin':'round',opacity:part.opacity}))path.setAttribute(key,value);
   }
+  let effectClipSequence=0;
   function appendInkPaths(root, parts) {
+    const make=tag=>document.createElementNS('http://www.w3.org/2000/svg',tag);
+    let previousClip, parent=root;
     for(const part of parts) {
-      const path=document.createElementNS('http://www.w3.org/2000/svg','path');
-      applyInkPath(path,part);if(!part.detail)path.dataset.inkTrace='';root.append(path);
+      if(part.clip!==previousClip){
+        previousClip=part.clip;parent=root;
+        if(part.clip){
+          const clip=make('clipPath'),outline=make('path'),group=make('g');
+          clip.id='ink-tone-'+(++effectClipSequence);outline.setAttribute('d',part.clip);
+          clip.append(outline);group.setAttribute('clip-path','url(#'+clip.id+')');
+          root.append(clip,group);parent=group;
+        }
+      }
+      const path=make('path');
+      applyInkPath(path,part);if(!part.detail)path.dataset.inkTrace='';parent.append(path);
     }
   }
-  const inkPathMarkup = parts => parts.map(part=>`<path d="${svgEscape(part.d)}" fill="${svgEscape(part.fill)}" stroke="${svgEscape(part.stroke)}" stroke-width="${part.width||0}" stroke-dasharray="${part.dash?.join(' ')||'none'}" stroke-linecap="round" stroke-linejoin="round" opacity="${Number(part.opacity)||0}"/>`).join('');
-  function freshInk(brush,color,width,points,closed=false) {
-    return {inkVersion:2,brush,color,strokeWidth:width,points,closed};
+  function inkPathMarkup(parts){
+    const path=part=>`<path d="${svgEscape(part.d)}" fill="${svgEscape(part.fill)}" stroke="${svgEscape(part.stroke)}" stroke-width="${part.width||0}" stroke-dasharray="${part.dash?.join(' ')||'none'}" stroke-linecap="round" stroke-linejoin="round" opacity="${Number(part.opacity)||0}"/>`;
+    let result='',clip=null;
+    for(const part of parts){
+      const next=part.clip||null;
+      if(next!==clip){
+        if(clip)result+='</g>';
+        if(next){
+          const key='ink-tone-'+(++effectClipSequence);
+          result+=`<clipPath id="${key}"><path d="${svgEscape(next)}"/></clipPath><g clip-path="url(#${key})">`;
+        }
+        clip=next;
+      }
+      result+=path(part);
+    }
+    return result+(clip?'</g>':'');
+  }
+  function drawInkPart(ctx,part){
+    ctx.save();
+    if(part.clip)ctx.clip(new Path2D(part.clip));
+    ctx.globalAlpha=part.opacity;const path=new Path2D(part.d);
+    if(part.fill!=='none'){ctx.fillStyle=part.fill;ctx.fill(path);}
+    if(part.stroke!=='none'){ctx.strokeStyle=part.stroke;ctx.lineWidth=part.width;ctx.lineCap=ctx.lineJoin='round';ctx.setLineDash(part.dash||[]);ctx.stroke(path);}
+    ctx.restore();
+  }
+  function freshInk(brush,color,width,points,closed=false,strength,effectClip) {
+    return {inkVersion:2,brush,color,strokeWidth:width,points,closed,...(isEffectInk(brush)?{strength,effectClip}:null)};
   }
   function inkSample(event, fallback) {
     const pressure=inkPressure(event,fallback?.pressure);
@@ -6273,8 +6353,8 @@
       ? frame : item;
   }
   function updateDrawingBounds(item) {
-    const points = item.strokes.flatMap(stroke => stroke.points || []); if (!points.length) return;
-    const pad = Math.max(...item.strokes.map(stroke => (stroke.strokeWidth || 4) * (stroke.inkVersion===2?1.9:.8)));
+    const points = item.strokes.flatMap(stroke => stroke.effectClip || stroke.points || []); if (!points.length) return;
+    const pad = Math.max(...item.strokes.map(stroke => stroke.effectClip ? 0 : (stroke.strokeWidth || 4) * (stroke.inkVersion===2?1.9:.8)));
     const minX = Math.min(...points.map(p => p.x)) - pad; const minY = Math.min(...points.map(p => p.y)) - pad;
     const maxX = Math.max(...points.map(p => p.x)) + pad; const maxY = Math.max(...points.map(p => p.y)) + pad;
     if(item.continuousInk){
@@ -6329,6 +6409,7 @@
   let fillGap=14;
   try{const saved=localStorage.getItem(FILL_GAP_KEY);if(saved!==null)fillGap=clampFillGap(saved);}catch{}
   function contourRegion(stroke,point=null,{range,visibleGap=false}={}){
+    if(isEffectInk(stroke.brush))return null;
     const points=range?stroke.points.slice(...range):stroke.points;
     if(!points||points.length<5||points.length>1800||!points.every(p=>Number.isFinite(p?.x)&&Number.isFinite(p?.y)))return null;
     let polygon=points;
@@ -6515,9 +6596,18 @@
       else eraseAtPoint(pointOnCanvas(event,target));
       return;
     }
-    const first = pointOnCanvas(event,target);
+    let first = pointOnCanvas(event,target), tone=null;
+    if(isEffectInk(brushMode)&&effectInside){
+      const layers=state.panels[panelIndex].items.filter(item=>item.type==='drawing'&&!item.hidden&&!item.locked&&item.strokes?.length).reverse();
+      layers.sort((a,b)=>Number(b.id===state.selected)-Number(a.id===state.selected));
+      for(const item of layers){
+        const local=projectPointToInk(item,first),effectClip=effectContour(item.strokes,local,true);
+        if(effectClip){tone={item,effectClip};first=local;break;}
+      }
+      if(!tone){toast('Empieza dentro de un contorno cerrado para que la pintura no se salga.');return;}
+    }
     const isolated=panelFocusActive();
-    drawing = { ...session, isolated, continuous:!isolated&&continuousDraw, segments:new Map([[panelIndex,{canvas:target,points:[first]}]]), color:selectedColor, size:tipSizes[brushMode], brush:brushMode, panelIndex, objectId:drawingObjectId, lastClient:{...first,x:event.clientX,y:event.clientY} };
+    drawing = { ...session, isolated, continuous:!isolated&&continuousDraw, segments:new Map([[panelIndex,{canvas:target,points:[first]}]]), color:selectedColor, size:tipSizes[brushMode], brush:brushMode, panelIndex, objectId:drawingObjectId,tone,strength:effectStrength[brushMode], lastClient:{...first,x:event.clientX,y:event.clientY} };
     captureInkPointer(drawing);
     scheduleInkPreview();
   }
@@ -6615,7 +6705,10 @@
       if (!belongsToInk(session, sample)) continue;
       session.lastTime = sample.timeStamp;
       if (erasing) eraseAtPoint(pointOnCanvas(sample, erasing.canvas));
-      else routeDrawingPoint(sample, drawing.boards);
+      else if(drawing.tone){
+        const point=pointOnCanvas(sample,drawing.canvas);
+        appendDrawingPoint(drawing.panelIndex,drawing.canvas,projectPointToInk(drawing.tone.item,point));
+      }else routeDrawingPoint(sample, drawing.boards);
     }
     session.lastTime = Math.max(session.lastTime, event.timeStamp);
     if (drawing) scheduleInkPreview();
@@ -6676,7 +6769,14 @@
         if(drawing.continuous||drawing.isolated)svg.style.overflow='visible';
         segment.canvas.append(svg);segment.preview=svg;
       }
-      segment.liveInk=updateLiveInk(segment.preview,freshInk(drawing.brush,drawing.color,drawing.size,segment.points),segment.liveInk);
+      const tone=drawing.tone,item=tone?.item,frame=item&&inkGeometry(item);
+      if(tone&&!segment.toneGroup){
+        const g=document.createElementNS('http://www.w3.org/2000/svg','g');
+        g.setAttribute('transform',`translate(${item.x+item.w/2} ${item.y+item.h/2}) rotate(${item.rotation||0}) scale(${item.w/frame.w*(item.flipX?-1:1)} ${item.h/frame.h*(item.flipY?-1:1)}) translate(${-frame.x-frame.w/2} ${-frame.y-frame.h/2})`);
+        segment.preview.append(g);segment.toneGroup=g;
+      }
+      const width=tone?drawing.size*Math.min(frame.w/item.w,frame.h/item.h):drawing.size;
+      segment.liveInk=updateLiveInk(segment.toneGroup||segment.preview,freshInk(drawing.brush,drawing.color,width,segment.points,false,drawing.strength,tone?.effectClip),segment.liveInk);
     }
   }
   function finishDrawing(event) {
@@ -6697,12 +6797,22 @@
     const current = drawing; drawing=null; captureInkPointer(current,true);
     if (inkPreviewFrame) { cancelAnimationFrame(inkPreviewFrame); inkPreviewFrame=0; }
     for(const segment of current.segments.values()) segment.preview?.remove();
+    if(current.tone){
+      const {item,effectClip}=current.tone,frame=inkGeometry(item);
+      const panel=state.panels[current.panelIndex],points=current.segments.get(current.panelIndex)?.points;
+      if(!points?.length||!panel?.items.includes(item))return;
+      const width=current.size*Math.min(frame.w/item.w,frame.h/item.h);
+      snapshot();
+      // Masked paint cannot change the bounding box of the underlying drawing.
+      item.strokes=[...item.strokes,freshInk(current.brush,current.color,width,points,false,current.strength,effectClip)];
+      state.selected=item.id;commit();return;
+    }
     const strokes=[];
     for(const [panelIndex,segment] of current.segments){
       if(!segment.points.length || !state.panels[panelIndex])continue;
       const first=segment.points[0],last=segment.points.at(-1);
-      const closed=segment.points.length>4&&Math.hypot(first.x-last.x,first.y-last.y)<=Math.max(14,current.size*2);
-      strokes.push({panelIndex,stroke:freshInk(current.brush,current.color,current.size,segment.points,closed)});
+      const closed=!isEffectInk(current.brush)&&segment.points.length>4&&Math.hypot(first.x-last.x,first.y-last.y)<=Math.max(14,current.size*2);
+      strokes.push({panelIndex,stroke:freshInk(current.brush,current.color,current.size,segment.points,closed,current.strength)});
     }
     if(!strokes.length)return;
     snapshot(); let selectedItem=null;
@@ -9269,10 +9379,22 @@
       const active=button.dataset.inkTip===brushMode;
       button.setAttribute('aria-pressed',String(active));button.classList.toggle('active',active);
     });
+    const effect=isEffectInk(brushMode);
+    $$('[data-effect-controls]').forEach(group=>{
+      group.hidden=!effect;
+      group.querySelector('[data-effect-strength]').value=effectStrength[brushMode]||60;
+      group.querySelector('output').textContent=(effectStrength[brushMode]||60)+'%';
+      group.querySelector('[data-effect-mask]').checked=effectInside;
+    });
+    $$('.ink-effect-options > summary').forEach(summary=>{
+      summary.classList.toggle('effect-active',effect);
+      summary.title=effect ? INK_PROFILES[brushMode].label : 'Pinceles de efecto';
+      summary.setAttribute('aria-label',effect ? 'Pinceles de efecto: '+INK_PROFILES[brushMode].label : 'Pinceles de efecto');
+    });
     const filling=brushMode==='bucket';
     document.documentElement.classList.toggle('ink-bucket-active',filling);
     const activeWidth=tipSizes[brushMode]||tipSizes[lastInkBrush];
-    for(const id of ['#brush-size','#component-studio-width'])$(id).value=activeWidth;
+    for(const id of ['#brush-size','#component-studio-width']){$(id).max=effect?160:34;$(id).value=activeWidth;}
     for(const id of ['#draw-ink-width-value','#component-studio-width-value'])$(id).value=activeWidth;
     $$('.ink-width-preset').forEach(button=>button.setAttribute('aria-pressed',String(Number(button.dataset.inkWidth)===tipSizes[brushMode])));
     $$('[data-ink-erase-mode]').forEach(group=>{group.hidden=brushMode!=='eraser';group.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.eraseAs===eraserMode)));});
@@ -9400,9 +9522,18 @@
     });
     $$('[data-ink-tip]').forEach(button=>{
       const mode=button.dataset.inkTip,{icon,label}=INK_PROFILES[mode];
-      button.innerHTML=svgIcon(icon);
+      button.innerHTML=svgIcon(icon)+(isEffectInk(mode)?'<span>'+label+'</span>':'');
       button.title=label;button.setAttribute('aria-label',label);
-      button.onclick=()=>chooseDrawingBrush(mode);
+      button.onclick=()=>{
+        chooseDrawingBrush(mode);
+        const menu=button.closest('.ink-effect-options');
+        if(menu){menu.open=false;menu.querySelector('summary').focus();}
+      };
+    });
+    $$('.ink-effect-options > summary').forEach(summary=>summary.innerHTML=svgIcon('airbrush'));
+    $$('[data-effect-controls]').forEach(group=>{
+      group.querySelector('[data-effect-strength]').oninput=event=>{if(isEffectInk(brushMode)){effectStrength[brushMode]=Number(event.target.value);refreshInkControls();}};
+      group.querySelector('[data-effect-mask]').onchange=event=>{effectInside=event.target.checked;refreshInkControls();};
     });
     $$('.ink-controls').forEach(group=>{
       const range=group.querySelector('.ink-width-controls input[type=range]');
