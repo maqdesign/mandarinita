@@ -1,4 +1,22 @@
-# Taller Mandarinita: alcance y decisiones
+# Bitácora técnica del Taller de Mandarinita
+
+Última actualización: 11 de diciembre de 2026.
+
+## Para retomar
+
+| Estado | Cambio | Evidencia o siguiente paso |
+| --- | --- | --- |
+| En el Taller oficial | Hoja de giros compacta, con espacio para dibujar y guía por parte. | [Versión de referencia](https://github.com/maqdesign/mandarinita/commit/286f0a4426e773a9aff58916c698437c52856072). |
+| En el Taller oficial | Selector de expresión por ángulo y recortes originales en Componentes. | [Versión de referencia](https://github.com/maqdesign/mandarinita/commit/1ae71978044f23c917e7ae9e91c297fd965b87f9). |
+| En rama, no publicado | Arrastrar color para rellenar en las viñetas; tolerancia de cierre compartida y ajustes de deshacer/rehacer con varios dedos en el Taller de piezas. | [Cambio y prueba reproducible](https://github.com/maqdesign/mandarinita/commit/fbcde9bcbb4038203ebed7c544ea43126a51865d). Verificado en WebKit con tres tamaños de pantalla; falta prueba en iPad con Apple Pencil físico. |
+| Validado en producción | Un episodio programado salió tanto en web como en Instagram con el Taller cerrado. | «La pizza va así», 9 de diciembre: web a las 10:00 p. m.; Instagram a las 10:01 p. m., hora de Santo Domingo. |
+| Siguiente | Verificar el relleno y los gestos en hardware real, y conservar la opción de volver a la última versión estable antes de desplegar. | Probar por separado el lienzo de la viñeta y el Taller de piezas, con un proyecto de prueba. |
+
+Al actualizar la bitácora, distinguir **En producción**, **En prueba** y **Pendiente**. Anotar qué se verificó, enlazar el cambio y dejar claro el siguiente paso. No guardar credenciales, datos de cuenta ni borradores editoriales en este repositorio.
+
+## Histórico
+
+Lo que sigue documenta la primera etapa. Para el estado actual, manda la tabla de arriba.
 
 ## Flujo actual
 
