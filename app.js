@@ -76,10 +76,13 @@ const coverEdgeColors = new Map();
 window.mandarinitaMatchCoverBackground = (target, cover, colors) => {
   const fallback = Array.isArray(colors) && colors.find(color => /^#[0-9a-f]{6}$/i.test(color));
   const apply = () => {
-    if (!cover.naturalWidth || cover.naturalWidth / cover.naturalHeight >= .96) return;
+    if (!cover.naturalWidth) return;
+    const ratio=cover.naturalWidth/cover.naturalHeight;
+    if(Math.abs(ratio-.8)<.015)return;
+    const vertical=ratio>.8;
     if (fallback) target.style.backgroundColor=fallback;
     try {
-      const key=cover.currentSrc || cover.src;
+      const key=(vertical?'vertical:':'horizontal:')+(cover.currentSrc || cover.src);
       if (!coverEdgeColors.has(key)) {
         const canvas=document.createElement('canvas');
         canvas.width=24;canvas.height=24;
@@ -87,8 +90,8 @@ window.mandarinitaMatchCoverBackground = (target, cover, colors) => {
         if(!ctx)return;
         ctx.drawImage(cover,0,0,24,24);
         const {data}=ctx.getImageData(0,0,24,24),bins=new Map();
-        for(let y=2;y<22;y++)for(const x of [0,1,2,21,22,23]){
-          const k=(y*24+x)*4,r=data[k],g=data[k+1],b=data[k+2];
+        for(let along=2;along<22;along++)for(const edge of [0,1,2,21,22,23]){
+          const k=(vertical?edge*24+along:along*24+edge)*4,r=data[k],g=data[k+1],b=data[k+2];
           if(data[k+3]<225)continue;
           const bucket=(r>>5)*64+(g>>5)*8+(b>>5);
           const c=bins.get(bucket)||[0,0,0,0];c[0]+=r;c[1]+=g;c[2]+=b;c[3]++;
