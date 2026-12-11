@@ -1,12 +1,18 @@
 (() => {
   'use strict';
   const Ctx = window.AudioContext || window.webkitAudioContext;
+  // Older Safari can record AVC/AAC in MP4 without advertising codec strings.
+  // On other browsers prefer WebM to an unspecified MP4 track combination.
+  const appleWebKit = /AppleWebKit/.test(navigator.userAgent) &&
+    (!/Chrome|Chromium|Edg|OPR/.test(navigator.userAgent) || /iPhone|iPad|iPod/.test(navigator.userAgent));
+  const basicMp4 = ['video/mp4','mp4'];
   const formats = [
     ['video/mp4;codecs=avc1.420028,mp4a.40.2','mp4'],
     ['video/mp4;codecs=avc1,mp4a.40.2','mp4'],
-    ['video/mp4','mp4'],
+    ...(appleWebKit?[basicMp4]:[]),
     ['video/webm;codecs=vp8,opus','webm'],
-    ['video/webm','webm']
+    ['video/webm','webm'],
+    ...(!appleWebKit?[basicMp4]:[])
   ];
   const supported = () => Boolean(Ctx && window.MediaRecorder && HTMLCanvasElement.prototype.captureStream
     && formats.some(([mime]) => MediaRecorder.isTypeSupported(mime)));
@@ -137,31 +143,27 @@
           const mime=rec.mimeType?.split(';')[0] || chunks[0].type?.split(';')[0] || 'video/'+extension;
           resolve({blob:new Blob(chunks,{type:mime}),extension:mime==='video/mp4'?'mp4':extension,width,height,duration:buffer.duration});
         };
-        rec.onstart=()=>{
-          if(finished)return;
-          clearTimeout(timeout);
-          try{
-            start=engine.currentTime;
-            source.start(start);
-            const draw=()=>{
-              if(finished||stoppedNormally)return;
-              const t=Math.max(0,Math.min(buffer.duration,engine.currentTime-start));
-              try{currentFrame(t);}catch(error){fail(error);return;}
-              const pct=Math.floor(t/buffer.duration*100);
-              if(pct!==lastTick){lastTick=pct;progress(pct);}
-              raf=requestAnimationFrame(draw);
-            };
-            draw();
-            timeout=setTimeout(()=>fail(Error('La exportación no pudo terminar. Intenta nuevamente con el Taller abierto.')),(buffer.duration+15)*1000);
-          }catch(error){fail(error);}
-        };
         source.onended=()=>{
           if(finished)return;
           stoppedNormally=true;progress(100);
           try {rec.stop();}catch(error){fail(error);}
         };
-        timeout=setTimeout(()=>fail(Error('El navegador no inició la exportación.')),6000);
-        try{rec.start(800);}catch(error){fail(error);}
+        try{
+          rec.start(800);
+          start=engine.currentTime+.12;
+          source.start(start);
+          const draw=()=>{
+            if(finished||stoppedNormally)return;
+            const t=Math.max(0,Math.min(buffer.duration,engine.currentTime-start));
+            try{currentFrame(t);}catch(error){fail(error);return;}
+            const pct=Math.floor(t/buffer.duration*100);
+            if(pct!==lastTick){lastTick=pct;progress(pct);}
+            raf=requestAnimationFrame(draw);
+          };
+          draw();
+          if(!finished)timeout=setTimeout(()=>fail(Error('La exportación no pudo terminar. Intenta nuevamente con el Taller abierto.')),(buffer.duration+15)*1000);
+        }catch(error){fail(error);}
+
       });
     }finally{cleanup();}
   }
