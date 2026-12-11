@@ -420,7 +420,11 @@ async function loadCharacterEpisodeActions() {
   try {
     const catalog = await window.mandarinitaEpisodesCatalogPromise;
     if (catalog.schemaVersion !== 1 || !Array.isArray(catalog.episodes)) throw new Error('Invalid episode catalog');
-    const episodes = catalog.episodes.filter(entry => entry.status === 'published' && entry.type === 'comic' && entry.complete === true && Number.isInteger(entry.episodeNumber));
+    const episodes = catalog.episodes.filter(entry => {
+      const numberedAnimation = entry.type === 'reel' && /^assets\/episodes\/[a-z0-9-]+\/[a-z0-9-]+\.mp4$/i.test(entry.videoSrc || '');
+      return entry.status === 'published' && (entry.type === 'comic' || numberedAnimation)
+        && entry.complete === true && Number.isInteger(entry.episodeNumber);
+    });
     for (const card of cards) {
       const characterId = card.dataset.characterId;
       const button = card.querySelector('.character-episode-button');

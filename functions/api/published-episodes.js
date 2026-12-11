@@ -1,3 +1,4 @@
+import { publicEpisodeCharacters } from '../_lib/episode-character-backfill.js';
 import { episodeMoment, publicEpisodeAvailable, santoDomingoMinute, validEpisodeTime } from '../_lib/episode-schedule.js';
 import { authorizeProjectRequest, isValidProjectId } from '../_lib/projects.js';
 import { json } from '../_lib/session.js';
@@ -64,7 +65,7 @@ function publicEpisode(record) {
     type: 'comic',
     complete: true,
     exportTemplate: record.exportTemplate,
-    characters: record.metadata?.characters || [],
+    characters: publicEpisodeCharacters(record),
     objects: record.metadata?.objects || [],
     themes: record.metadata?.themes || [],
     colors: record.metadata?.colors || [],
