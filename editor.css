@@ -2060,7 +2060,7 @@ dialog.export-preview-dialog[open]{display:flex;flex-direction:column}
 .focus-drawing .component-studio-header .component-sheet-top{gap:4px 8px;min-width:0}
 .focus-drawing .component-studio-header .component-sheet-top output{margin:0}
 .focus-drawing .component-studio-header .component-sheet-settings{gap:3px 8px;min-width:0}
-.focus-drawing .component-studio-header #component-sheet-instruction{flex:0 0 100%}
+.focus-drawing .component-studio-header #component-sheet-instruction{display:block;flex:0 0 100%;color:var(--ink)}
 .component-studio-dialog[data-draw-sheet=true].focus-drawing .component-studio-drawing{
   grid-template-rows:auto minmax(0,1fr) auto
 }

@@ -59,6 +59,7 @@ with sync_playwright() as playwright:
         toggle.click()
         assert studio.evaluate("(el)=>el.classList.contains('focus-drawing')")
         assert page.locator('.component-studio-header #component-sheet-tools').is_visible()
+        assert guide.is_visible()
         assert page.locator('#component-studio-title').bounding_box()['width'] == 1
         focus=canvas.bounding_box()
         assert focus['width']*focus['height'] > normal['width']*normal['height'], (width,normal,focus)
@@ -84,6 +85,7 @@ with sync_playwright() as playwright:
         assert page.locator('.component-studio-drawing #component-sheet-tools').is_visible()
         toggle.click()
         assert page.locator('.component-studio-header #component-sheet-tools').is_visible()
+        assert guide.is_visible()
         assert not errors and not writes,(errors,writes)
         if width==1180 and os.environ.get('MAND_STUDIO_CAPTURE'):
             page.screenshot(path=os.environ['MAND_STUDIO_CAPTURE'])
