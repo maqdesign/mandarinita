@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src blob: data:; media-src blob:;">
+<title>Animática · Taller Mandarinita</title>
+<style>
+:root{color-scheme:light dark;--bg:#faf7f0;--panel:#fffdf8;--ink:#30221a;--sub:#654b3b;--line:#a88c77;--accent:#9f3b13;--button:#fff}
+@media(prefers-color-scheme:dark){:root{--bg:#211911;--panel:#31241a;--ink:#fff2e4;--sub:#e2c4ab;--line:#ad927d;--accent:#ffc29f;--button:#211911}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:1rem/1.5 system-ui,sans-serif}main{width:min(100% - 2rem,66rem);margin:auto;padding:2rem 0}header{border-bottom:1px solid var(--line);padding-bottom:1rem}.overline{color:var(--accent);font-weight:700;font-size:.875rem}h1{font-size:clamp(2rem,5vw,3rem);line-height:1;margin:.5rem 0}h2{font-size:1.1rem;margin:0 0 .5rem}p{margin:.5rem 0;color:var(--sub)}.columns{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(17rem,1fr);gap:1rem;margin:1rem 0}.panel{background:var(--panel);border:1px solid var(--line);padding:1rem}.row{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap}button,input,select{font:inherit;max-width:100%;color:inherit}button{min-height:44px;padding:.33rem .7rem;border:1px solid var(--line);background:transparent;border-radius:.3rem;cursor:pointer}button[aria-pressed=true],.primary{background:var(--accent);border-color:var(--accent);color:var(--button)}button:disabled{opacity:.65;cursor:default}:focus-visible{outline:3px solid var(--accent);outline-offset:3px}.stage{width:min(100%,38vh);min-width:min(100%,13rem);margin:1rem auto;overflow:hidden;position:relative;background:#fadbba;color:#462f24;aspect-ratio:9/16;isolation:isolate}.stage[data-format=h]{width:100%;aspect-ratio:16/9}.cell{position:absolute;inset:0;display:grid;place-items:center;transform:translate(var(--x,0%),var(--y,0%)) scale(var(--zoom,1));pointer-events:none}.cell img{width:100%;height:100%;object-fit:contain;min-height:0;display:block}.ghost{opacity:var(--skin,.24);z-index:2}.ghost img{mix-blend-mode:multiply}.blank{font-weight:800;font-size:clamp(1.2rem,4vw,2rem);text-align:center;padding:1rem}.stage-guides{pointer-events:none;position:absolute;inset:8%;border:1px dashed #684734;z-index:3}label{display:block;font-weight:650;min-width:0}input[type=range]{width:100%;accent-color:var(--accent);min-height:36px;display:block}input[type=file]{display:block;margin:.25rem 0 .7rem;width:100%;min-height:42px}label.row{align-items:center}.scenes{display:flex;flex-wrap:wrap;gap:.45rem}output,small{color:var(--sub)}.time{font-variant-numeric:tabular-nums}.spaced{justify-content:space-between}.subgroup{margin-top:.7rem;padding-top:.7rem;border-top:1px solid var(--line)}@media(max-width:680px){main{padding:1.2rem 0}.columns{grid-template-columns:1fr}.stage{width:min(72%,13rem)}} 
+</style>
+<main>
+<header><div class="overline">Taller Mandarinita / Vista de prueba</div><h1>Animática musical</h1><p>Una canción, una línea de tiempo y dos encuadres. Los archivos se quedan en este navegador y se pierden al cerrar la página.</p><div class="row"><button type="button" id="sample">Cargar audio de muestra</button><a href="#archivos">Usar mi canción</a></div></header>
+<div class="columns">
+<section class="panel" aria-labelledby="vista">
+<div class="row spaced"><h2 id="vista">Vista previa</h2><div class="row" role="group" aria-label="Formato de vista">
+<button id="vertical" type="button" aria-pressed="true">Vertical 9:16</button><button id="horizontal" type="button" aria-pressed="false">Horizontal 16:9</button>
+</div></div>
+<div class="stage" id="stage" data-format="v" aria-label="Encuadre del plano actual"><div class="cell" id="current"></div><div class="cell ghost" id="prev" aria-hidden="true" hidden></div><div class="cell ghost" id="next" aria-hidden="true" hidden></div><div class="stage-guides" id="guides" hidden></div></div>
+<p><strong id="sceneLabel">Plano 1</strong> <span id="formatLabel">· Vertical 9:16</span></p>
+</section>
+<section class="panel" id="archivos"><h2>Archivos y encuadre</h2><label>Canción local <input id="song" type="file" accept="audio/*"></label><label>Imagen del plano actual <input id="art" type="file" accept="image/png,image/jpeg,image/webp,image/gif"></label>
+<label>Desplazamiento horizontal <output id="xVal">0%</output><input id="x" type="range" min="-100" max="100" value="0"></label>
+<label>Desplazamiento vertical <output id="yVal">0%</output><input id="y" type="range" min="-100" max="100" value="0"></label>
+<label>Escala uniforme <output id="zoomVal">100%</output><input id="zoom" type="range" min="25" max="250" value="100"></label>
+<div class="row"><button id="reset" type="button">Restablecer encuadre</button><label class="row"><input id="safe" type="checkbox" checked> Guía de zona segura</label></div>
+<div class="subgroup"><label class="row"><input id="onion" type="checkbox"> Papel cebolla: planos vecinos</label><label>Opacidad <input id="opacity" type="range" min="5" max="65" value="24"></label><small>Superpone las imágenes de los planos anterior y siguiente. Aún no permite dibujar cuadros.</small></div>
+</section>
+</div>
+<section class="panel" id="linea-tiempo">
+<div class="row spaced"><h2>Línea de tiempo</h2><strong class="time" id="time">0:00.00 / 0:12.00</strong></div>
+<label>Posición <input id="seek" type="range" min="0" max="12" step="0.01" value="0"></label>
+<div class="row"><button id="play" class="primary" type="button" disabled>Reproducir</button><button id="add" type="button">Añadir plano aquí</button><button id="remove" type="button">Eliminar plano</button></div>
+<p id="status" role="status">Carga tu canción para reproducir. Los tres planos iniciales son de muestra.</p>
+<div class="scenes" id="scenes" role="group" aria-label="Saltar a plano"></div>
+<audio id="audio" preload="metadata"></audio>
+</section></main>
+<script>
+/* MODEL START */
+const freshFrame=()=>({x:0,y:0,zoom:100});
+const newScene=(id,start)=>({id,start,src:"",name:"",frames:{v:freshFrame(),h:freshFrame()}});
+const sceneIndex=(scenes,seconds)=>{
+  let lo=0,hi=scenes.length;
+  while(lo<hi){const mid=(lo+hi)>>>1;if(scenes[mid].start<=seconds+1e-7)lo=mid+1;else hi=mid;}
+  return Math.max(0,lo-1);
+};
+const insertScene=(scenes,at,duration,id)=>{
+  const start=Math.round(at*100)/100;
+  if(!Number.isFinite(start)||start<=0||start>=duration||scenes.some(s=>Math.abs(s.start-start)<.1))return false;
+  scenes.splice(sceneIndex(scenes,start)+1,0,newScene(id,start));return true;
+};
+const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
+const timecode=t=>{
+  const cs=Math.round(Math.max(0,t)*100);
+  return Math.floor(cs/6000)+":"+String(Math.floor(cs/100)%60).padStart(2,"0")+"."+String(cs%100).padStart(2,"0");
+};
+/* MODEL END */
+const $=id=>document.getElementById(id);
+const media=$("audio"), stage=$("stage");
+let duration=12, at=0, format="v", scenes=[newScene(1,0),newScene(2,4),newScene(3,8)], nextId=4;
+let audioURL="", ready=false, raf=0, lastScene=-1, lastAudioRequest=0;
+const frameFields=["x","y","zoom"];
+const current=()=>scenes[sceneIndex(scenes,at)];
+const say=t=>$("status").textContent=t;
+const draw=(element,scene,fallback)=>{
+  element.style.setProperty("--x",(scene?.frames[format].x??0)+"%");
+  element.style.setProperty("--y",(scene?.frames[format].y??0)+"%");
+  element.style.setProperty("--zoom",(scene?.frames[format].zoom??100)/100);
+  const key=scene?(scene.src||"blank-"+scene.id):"none";
+  if(element.dataset.key===key)return;
+  element.dataset.key=key;element.replaceChildren();
+  if(scene?.src){const img=document.createElement("img");img.alt=fallback?scene.name:"";img.src=scene.src;element.append(img);}
+  else if(scene&&fallback){const label=document.createElement("span");label.className="blank";label.textContent="Plano "+(sceneIndex(scenes,at)+1);element.append(label);}
+};
+function refreshFrame(i){
+  const here=scenes[i];
+  draw($("current"),here,true);
+  const onion=$("onion").checked;
+  [["prev",scenes[i-1]],["next",scenes[i+1]]].forEach(([id,s])=>{
+    const e=$(id);e.hidden=!onion||!s?.src;
+    e.style.display=e.hidden?"none":"grid";
+    if(!e.hidden)draw(e,s,false);
+  });
+  frameFields.forEach(f=>{$(f).value=here.frames[format][f];$(f+"Val").value=here.frames[format][f]+"%";});
+  $("sceneLabel").textContent="Plano "+(i+1);
+  $("formatLabel").textContent=format==="v"?"· Vertical 9:16":"· Horizontal 16:9";
+  $("remove").disabled=i===0;
+  document.querySelectorAll("#scenes button").forEach((b,j)=>b.setAttribute("aria-pressed",String(i===j)));
+}
+function render(force=false){
+  const i=sceneIndex(scenes,at);
+  $("seek").value=at;$("seek").setAttribute("aria-valuetext",timecode(at));
+  $("time").textContent=timecode(at)+" / "+timecode(duration);
+  if(i!==lastScene||force){lastScene=i;refreshFrame(i);}
+}
+function sceneButtons(){
+  $("scenes").replaceChildren();
+  scenes.forEach((s,i)=>{
+    const b=document.createElement("button");b.type="button";b.textContent="Plano "+(i+1)+" · "+timecode(s.start);
+    b.disabled=s.start>=duration;b.onclick=()=>seek(s.start);$("scenes").append(b);
+  });render(true);
+}
+function seek(t){
+  at=clamp(t,0,duration);
+  if(ready)media.currentTime=at;
+  render();
+}
+function tick(){
+  if(ready){at=media.currentTime;render();}
+  if(!media.paused&&!media.ended)raf=requestAnimationFrame(tick);
+}
+function loadSong(f,onReady){
+  if(!f)return;
+  const request=++lastAudioRequest;
+  const candidate=URL.createObjectURL(f);
+  const probe=new Audio();probe.preload="metadata";
+  const finish=()=>{probe.removeAttribute("src");probe.load();};
+  probe.onloadedmetadata=()=>{
+    const d=probe.duration;
+    probe.onloadedmetadata=null;probe.onerror=null;finish();
+    if(request!==lastAudioRequest||!Number.isFinite(d)||d<=0){URL.revokeObjectURL(candidate);if(request===lastAudioRequest)say("No pude leer la duración del audio.");return;}
+    const old=audioURL;const savedAt=clamp(at,0,d);
+    media.pause();ready=false;audioURL=candidate;media.src=candidate;if(old)URL.revokeObjectURL(old);
+    media.onloadedmetadata=()=>{
+      if(request!==lastAudioRequest)return;
+      ready=true;duration=d;$("seek").max=duration;
+      const removed=scenes.filter(s=>s.start>=duration);
+      
+      $("play").disabled=false;seek(savedAt);sceneButtons();
+      say("Canción cargada: "+f.name+(removed.length?". Quedaron fuera del audio "+removed.length+" planos; no se borraron.":""));
+      onReady?.();
+    };
+    media.onerror=()=>{if(request===lastAudioRequest){ready=false;$("play").disabled=true;say("No pude reproducir ese audio.");}};
+  };
+  probe.onerror=()=>{probe.onerror=null;probe.onloadedmetadata=null;finish();URL.revokeObjectURL(candidate);if(request===lastAudioRequest)say("No pude abrir ese audio. Prueba con WAV o MP3.");};
+  probe.src=candidate;
+}
+$("song").onchange=e=>loadSong(e.target.files[0]);
+$("sample").onclick=()=>{
+  const hz=8000,n=hz*12,b=new ArrayBuffer(44+n*2),v=new DataView(b);
+  const tag=(off,t)=>[...t].forEach((c,i)=>v.setUint8(off+i,c.charCodeAt(0)));
+  tag(0,"RIFF");v.setUint32(4,36+n*2,true);tag(8,"WAVE");tag(12,"fmt ");v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,hz,true);v.setUint32(28,hz*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);tag(36,"data");v.setUint32(40,n*2,true);
+  for(let i=0;i<n;i++){const t=i/hz,beat=Math.floor(t*2),local=t-beat/2,f=[261.63,329.63,392,329.63][Math.floor(beat/2)%4];const envelope=Math.min(local*100,1)*Math.exp(-local*15);v.setInt16(44+i*2,Math.round(Math.sin(t*2*Math.PI*f)*envelope*5200),true);}
+  loadSong(new File([b],"Audio de muestra.wav",{type:"audio/wav"}),()=>{$("linea-tiempo").scrollIntoView({block:"start"});$("play").focus({preventScroll:true});});
+};
+$("art").onchange=e=>{
+  const f=e.target.files[0],s=current();e.target.value="";if(!f)return;
+  if(!/^image\/(png|jpeg|webp|gif)$/.test(f.type)){say("Usa una imagen PNG, JPEG, WebP o GIF.");return;}
+  const version=(s.imageVersion??0)+1;s.imageVersion=version;
+  const url=URL.createObjectURL(f), image=new Image();
+  image.onload=()=>{
+    if(!scenes.includes(s)||s.imageVersion!==version){URL.revokeObjectURL(url);return;}
+    const previous=s.src;s.src=url;s.name=f.name;render(true);if(previous)URL.revokeObjectURL(previous);
+    say("Imagen cargada en el plano "+(scenes.indexOf(s)+1)+".");
+  };
+  image.onerror=()=>{URL.revokeObjectURL(url);say("No pude abrir esa imagen.");};
+  image.src=url;
+};
+$("seek").oninput=e=>seek(Number(e.target.value));
+$("play").onclick=async()=>{
+  if(!ready)return;
+  if(!media.paused){media.pause();return;}
+  try{if(media.ended)seek(0);await media.play();}catch{say("No pude reproducir ese audio. Prueba con WAV o MP3.");}
+};
+media.addEventListener("play",()=>{cancelAnimationFrame(raf);$("play").textContent="Pausar";tick();});
+["pause","ended","seeked"].forEach(type=>media.addEventListener(type,()=>{if(media.paused||media.ended){cancelAnimationFrame(raf);$("play").textContent="Reproducir";}if(ready){at=media.currentTime;render();}}));
+$("add").onclick=()=>{if(!insertScene(scenes,at,duration,nextId)){say("Mueve el cursor al menos 0,1 s de un plano existente y antes del final.");return;}nextId++;seek(Math.round(at*100)/100);sceneButtons();say("Plano añadido en "+timecode(at)+".");};
+$("remove").onclick=()=>{
+  const i=sceneIndex(scenes,at);
+  if(i===0)return;
+  const [s]=scenes.splice(i,1);if(s.src)URL.revokeObjectURL(s.src);
+  sceneButtons();say("Plano eliminado.");
+};
+function setFormat(nextFormat){format=nextFormat;stage.dataset.format=format;$("vertical").setAttribute("aria-pressed",String(format==="v"));$("horizontal").setAttribute("aria-pressed",String(format==="h"));render(true);}
+$("vertical").onclick=()=>setFormat("v");$("horizontal").onclick=()=>setFormat("h");
+frameFields.forEach(f=>$(f).oninput=()=>{current().frames[format][f]=Number($(f).value);render(true);});
+$("reset").onclick=()=>{current().frames[format]=freshFrame();render(true);};
+$("safe").onchange=()=>$("guides").hidden=!$("safe").checked;
+$("onion").onchange=()=>render(true);
+$("opacity").oninput=e=>stage.style.setProperty("--skin",Number(e.target.value)/100);
+$("guides").hidden=false;$("prev").style.display="none";$("next").style.display="none";sceneButtons();
+</script></html>
