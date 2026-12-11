@@ -75,8 +75,11 @@ La última validación local confirmó la reapertura de un `.mandarinita` de dos
 4. Seguir aprobando recortes de personajes, objetos y fondos a partir de fuentes originales; las referencias pendientes no deben habilitarse como piezas insertables sin revisión.
 5. Evaluar una interfaz de revisión previa al estreno que reúna títulos, textos alternativos, numeración, fechas, firma de marca y vista previa en una sola lista de comprobación.
 
-## Animación: primer reel musical (propuesta, 11 dic 2026)
+## Animación: canciones completas y versiones por formato (11 dic 2026)
 
-- Empezar con un animatic vertical 9:16 de 10–15 segundos: importar audio, ver la forma de onda, marcar golpes y alinear los fotogramas. Añadir papel cebolla con opacidad y vista de fotograma anterior/siguiente. Validar previsualización con el audio y exportación MP4 sin esperar a tener un animador completo.
+- Objetivo: animar una canción completa para YouTube en horizontal 16:9 (1920 × 1080) y sacar uno o varios cortes verticales 9:16 (1080 × 1920) para Reels. Los 10–15 segundos solo son una prueba técnica inicial, no un límite del Taller ni de los cortes.
+- Una línea de tiempo maestra con el audio completo, forma de onda, marcadores y escenas. Papel cebolla regulable con fotogramas anteriores y posteriores en ambos formatos; previsualización sincronizada y MP4 con audio. Exportar la canción entera o un rango sin reemplazar el proyecto. No imponer al proyecto el límite de un canal; validar las reglas vigentes solo al publicar.
+- Conversiones sin estirar ni destruir: conservar los trazos y capas en un lienzo de trabajo amplio. Cada formato guarda un encuadre independiente por escena: posición y escala uniforme, guías de zona segura, reencuadre y extensión lateral del fondo cuando haga falta. «Crear versión horizontal/vertical» conserva la original, la animación y los tiempos. Avisar cuando queden personajes o texto fuera del cuadro, con vista previa y ajuste manual por plano.
+- Prueba de aceptación: crear primero en vertical, derivar 16:9 y volver al 9:16 sin pérdida de trazos ni desfase de audio. Exportar un MP4 16:9 por toda la canción y un MP4 9:16 de un rango del mismo proyecto.
 - La regla de Mandarinita sigue siendo dibujo a mano. Suno Visuals es un experimento opcional con dibujos originales como referencia; si se usa un resultado, acreditar por pieza qué se hizo con apoyo de IA. No tratarlo como reemplazo del flujo dibujado.
 - Separar el motor reutilizable (lienzo, capas, secuencia, audio, exportación) de la marca y de la edición/página pública. Cualquier reutilización deberá esperar a que el flujo de Mandarinita esté estable.
