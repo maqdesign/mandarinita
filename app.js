@@ -510,6 +510,12 @@ let panelIndex = 0;
 const readerHasEpisodeNavigation = () => Boolean(works[activeWork]?.episodeId);
 const readerReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 let readerTurnSheet = null;
+let stopReaderSwipe = () => {};
+function clearSwipePreview(stage) {
+  stage?.classList.remove('is-swipe-handoff','has-swipe-preview','swipe-preview-from-left');
+  if(swipePreview?.hasAttribute('src'))swipePreview.removeAttribute('src');
+  if(swipePreview)delete swipePreview.dataset.panelSrc;
+}
 function clearReaderTurn() {
   readerTurnSheet?.remove();
   readerTurnSheet = null;
@@ -534,6 +540,7 @@ function prepareReaderTurn(direction) {
 function finishReaderLoad(success) {
   const stage = image.closest('.reader-stage');
   stage?.classList.remove('is-loading','is-turn-pending');
+  if(stage?.classList.contains('is-swipe-handoff'))clearSwipePreview(stage);
   if (!readerTurnSheet) return;
   if (!success || readerReducedMotion.matches || !dialog.open) { clearReaderTurn(); return; }
   const sheet = readerTurnSheet;
@@ -544,7 +551,7 @@ function finishReaderLoad(success) {
   sheet.classList.add('is-turning');
 }
 function stopReaderMotion() {
-  if (readerReducedMotion.matches) clearReaderTurn();
+  if (readerReducedMotion.matches) { clearReaderTurn(); stopReaderSwipe(); }
 }
 readerReducedMotion.addEventListener('change',stopReaderMotion);
 const panelThumbnailCache = new Map();
@@ -563,15 +570,19 @@ function preloadNeighborPanels(work, index) {
     panelThumbnailCache.set(src, preload);
   }
 }
-function renderPanel(direction = 0) {
+function renderPanel(direction = 0, fromSwipe = false) {
+  if(!fromSwipe)stopReaderSwipe();
   const work = works[activeWork];
   window.MandarinitaPrintReader?.update(dialog,work,language);
   window.MandarinitaInstagramReader?.update(dialog,work,language);
   const panel = work.images[panelIndex];
   const stage = document.querySelector('.reader-stage');
   const video = Boolean(work.videoSrc);
-  prepareReaderTurn(direction);
+  prepareReaderTurn(fromSwipe?0:direction);
   const nextImage = !video && image.getAttribute('src') !== panel.src;
+  const keepPreview=Boolean(fromSwipe&&nextImage&&swipePreview?.complete&&swipePreview.naturalWidth);
+  stage?.classList.toggle('is-swipe-handoff',keepPreview);
+  if(!keepPreview)clearSwipePreview(stage);
   stage?.classList.toggle('is-loading', !video && (nextImage || !image.complete));
   stage?.classList.toggle('is-video', video);
   stage?.classList.toggle('is-single-panel', work.images.length === 1);
@@ -614,8 +625,6 @@ function renderPanel(direction = 0) {
   count.textContent = video ? '' : `${panelIndex+1} / ${work.images.length}`;
   const downloadLink=document.querySelector('.reader-download');
   if(downloadLink){downloadLink.hidden=!panel.downloadSrc;if(panel.downloadSrc){downloadLink.href=panel.downloadSrc;downloadLink.download=`${work.episodeId||activeWork}-viñeta-${panelIndex+1}.webp`;downloadLink.setAttribute('aria-label',language==='es'?'Descargar viñeta con firma':'Download credited panel');downloadLink.title=downloadLink.getAttribute('aria-label');}}
-  if (swipePreview) { swipePreview.removeAttribute('src'); swipePreview.removeAttribute('data-panel-src'); swipePreview.alt = ''; }
-  stage?.classList.remove('has-swipe-preview','swipe-preview-from-left');
   preloadNeighborPanels(work, panelIndex);
   const atEnd = panelIndex === work.images.length - 1;
   const multiple = work.images.length > 1;
@@ -706,60 +715,139 @@ window.shareMandarinitaEpisode = async episodeId => {
   }catch{return window.prompt(copyText,url.href)!==null;}
 };
 document.querySelectorAll('[data-reader]').forEach(button=>button.addEventListener('click',()=>openReader(button.dataset.reader)));
-function movePanel(direction) {
+function movePanel(direction, fromSwipe = false) {
   const length = works[activeWork].images.length;
   const nextIndex = panelIndex + direction;
   if (nextIndex < 0 || nextIndex >= length) return;
   panelIndex = nextIndex;
-  renderPanel(direction);
+  renderPanel(direction,fromSwipe);
 }
 if (dialog) {
   const stage=document.querySelector('.reader-stage');
-  let swipe=null;
-  const swipeThreshold=118;
-  const resetSwipe=()=>{stage?.classList.remove('is-swiping','is-next-episode-pull','is-advancing-episode','is-swipe-edge','has-swipe-preview','swipe-preview-from-left');stage?.style.removeProperty('--swipe-distance');stage?.style.removeProperty('--swipe-progress');swipe=null;};
-  stage?.addEventListener('pointerdown',event=>{
-    if(!event.isPrimary){resetSwipe();return;}
-    if(!['touch','pen'].includes(event.pointerType)||works[activeWork]?.videoSrc||event.target.closest('button'))return;
-    clearReaderTurn();
-    swipe={id:event.pointerId,x:event.clientX,y:event.clientY,horizontal:false,dx:0};
-  });
-  stage?.addEventListener('pointermove',event=>{
-    if(!swipe||event.pointerId!==swipe.id)return;
-    const dx=event.clientX-swipe.x,dy=event.clientY-swipe.y;
-    if(!swipe.horizontal&&Math.abs(dx)>10&&Math.abs(dx)>Math.abs(dy)*1.2){swipe.horizontal=true;stage.setPointerCapture(event.pointerId);}
-    if(!swipe.horizontal){if(Math.abs(dy)>18)swipe=null;return;}
-    event.preventDefault();swipe.dx=dx;
-    const atEnd=panelIndex===works[activeWork].images.length-1;
-    const pullNext=readerHasEpisodeNavigation()&&atEnd&&dx<0&&typeof window.advanceMandarinitaEpisode==='function';
-    stage.classList.add('is-swiping');stage.style.setProperty('--swipe-distance',`${Math.max(-150,Math.min(150,dx*.72))}px`);
-    stage.classList.toggle('is-next-episode-pull',pullNext);
-    const neighborIndex=panelIndex+(dx<0?1:-1);
-    const neighbor=works[activeWork].images[neighborIndex];
-    if(!pullNext&&neighbor&&swipePreview){
-      const fromLeft=dx>0;
-      const previewSrc=panelThumbnailSource(neighbor);
-      if(swipePreview.dataset.panelSrc!==previewSrc){swipePreview.dataset.panelSrc=previewSrc;swipePreview.src=previewSrc;}
-      swipePreview.alt=language==='es'?'Vista previa de la siguiente viñeta':'Preview of the adjacent panel';
-      stage.classList.toggle('swipe-preview-from-left',fromLeft);
+  let swipe=null, settle=null, frame=0;
+  const episodePullDistance=118;
+  const canPullEpisode=()=>readerHasEpisodeNavigation()&&approvedEpisodeKeys.length>1&&panelIndex===works[activeWork].images.length-1;
+  const clearSwipeMotion=()=>{
+    if(frame)cancelAnimationFrame(frame);
+    frame=0;
+    stage.classList.remove('is-swiping','is-swipe-settling','is-next-episode-pull');
+    stage.style.removeProperty('--swipe-distance');
+    stage.style.removeProperty('--swipe-progress');
+    stage.style.removeProperty('--swipe-duration');
+  };
+  stopReaderSwipe=()=>{
+    swipe=null;
+    if(settle){clearTimeout(settle.timer);settle=null;}
+    clearSwipeMotion();
+    clearSwipePreview(stage);
+  };
+  const selectSwipeNeighbor=direction=>works[activeWork]?.images[panelIndex+direction];
+  function paintSwipe(gesture) {
+    frame=0;
+    if(swipe!==gesture||readerReducedMotion.matches)return;
+    const dx=gesture.dx,direction=dx<0?1:-1;
+    const neighbor=selectSwipeNeighbor(direction),pull=!neighbor&&direction===1&&canPullEpisode();
+    const limit=pull?Math.min(120,gesture.width*.40):52;
+    const distance=neighbor?Math.min(gesture.width,Math.abs(dx))
+      :limit*(1-Math.exp(-Math.abs(dx)/(pull?95:125)));
+    stage.classList.add('is-swiping');
+    stage.style.setProperty('--swipe-distance',`${Math.sign(dx)*distance}px`);
+    stage.classList.toggle('is-next-episode-pull',pull&&Math.abs(dx)>=26);
+    stage.style.setProperty('--swipe-progress',String(pull?Math.min(1,Math.abs(dx)/episodePullDistance):0));
+    if(neighbor&&swipePreview){
+      const src=panelThumbnailSource(neighbor);
+      if(swipePreview.dataset.panelSrc!==src){
+        swipePreview.dataset.panelSrc=src;
+        swipePreview.onerror=()=>{if(swipePreview.getAttribute('src')===src&&neighbor.src!==src)swipePreview.src=neighbor.src;};
+        swipePreview.src=src;
+      }
+      stage.classList.toggle('swipe-preview-from-left',direction<0);
       stage.classList.add('has-swipe-preview');
-    } else {
-      stage.classList.remove('has-swipe-preview','swipe-preview-from-left');
+    } else stage.classList.remove('has-swipe-preview','swipe-preview-from-left');
+  }
+  function finishSwipeSettle(){
+    if(!settle)return;
+    const result=settle;settle=null;clearTimeout(result.timer);
+    clearSwipeMotion();
+    if(!dialog.open||result.work!==activeWork||result.index!==panelIndex){clearSwipePreview(stage);return;}
+    if(result.direction)movePanel(result.direction,true);
+    else {
+      clearSwipePreview(stage);
+      if(result.nextEpisode)window.advanceMandarinitaEpisode?.();
     }
-    if(pullNext)stage.style.setProperty('--swipe-progress',String(Math.min(1,Math.abs(dx)/swipeThreshold)));
+  }
+  function releaseSwipe(commit=false,event=null){
+    const gesture=swipe;
+    if(!gesture)return;
+    if(frame){cancelAnimationFrame(frame);frame=0;}
+    if(event&&gesture.horizontal)updateSwipePoint(gesture,event);
+    if(!gesture.horizontal){stopReaderSwipe();return;}
+    paintSwipe(gesture);swipe=null;
+    const magnitude=Math.abs(gesture.dx),direction=gesture.dx<0?1:-1;
+    const threshold=Math.min(110,Math.max(50,gesture.width*.22));
+    const directedSpeed=gesture.speed*Math.sign(gesture.dx);
+    const advance=commit&&Boolean(selectSwipeNeighbor(direction))
+      &&(magnitude>=threshold||(magnitude>=26&&directedSpeed>=.5));
+    // The last panel keeps a distinct, deliberate pull to change episodes.
+    const nextEpisode=commit&&direction===1&&canPullEpisode()&&magnitude>=episodePullDistance;
+    if(readerReducedMotion.matches||!stage.classList.contains('is-swiping')){
+      stopReaderSwipe();
+      if(advance)movePanel(direction,true);
+      else if(nextEpisode)window.advanceMandarinitaEpisode?.();
+      return;
+    }
+    const duration=advance?Math.min(255,Math.max(145,(gesture.width-magnitude)/Math.max(1.6,directedSpeed))):nextEpisode?175:170;
+    // Resolve the drag transform once before transitioning to the snap target.
+    // Keeping the same two surfaces avoids re-playing the button-triggered page turn.
+    void image.getBoundingClientRect();
+    stage.classList.add('is-swipe-settling');
+    stage.style.setProperty('--swipe-duration',`${duration}ms`);
+    stage.style.setProperty('--swipe-distance',`${advance||nextEpisode?-direction*gesture.width:0}px`);
+    settle={direction:advance?direction:0,nextEpisode,index:panelIndex,work:activeWork,timer:setTimeout(finishSwipeSettle,duration+28)};
+  }
+  function updateSwipePoint(gesture,event){
+    const dx=event.clientX-gesture.x,time=event.timeStamp;
+    if(dx!==gesture.dx){
+      const dt=Math.max(8,time-gesture.time);
+      const sample=(dx-gesture.dx)/dt;
+      gesture.speed=dt>110?sample:gesture.speed*.35+sample*.65;
+      gesture.lastMove=time;
+    }else if(time-gesture.lastMove>85)gesture.speed=0;
+    gesture.dx=dx;gesture.time=time;
+  }
+  stage?.addEventListener('pointerdown',event=>{
+    if(!event.isPrimary||!['touch','pen'].includes(event.pointerType)||works[activeWork]?.videoSrc||
+      event.target.closest('button,a,video,input,select,textarea'))return;
+    if(settle)finishSwipeSettle();
+    if(!image.complete||!image.naturalWidth)return;
+    clearReaderTurn();
+    swipe={id:event.pointerId,x:event.clientX,y:event.clientY,horizontal:false,dx:0,speed:0,
+      time:event.timeStamp,lastMove:event.timeStamp,width:Math.max(1,image.parentElement.clientWidth)};
   });
-  stage?.addEventListener('pointerup',event=>{
-    if(!swipe||event.pointerId!==swipe.id)return;
-    const {horizontal,dx}=swipe;
-    if(horizontal){
-      const atEnd=panelIndex===works[activeWork].images.length-1;
-      const pullNext=readerHasEpisodeNavigation()&&atEnd&&dx<=-swipeThreshold&&typeof window.advanceMandarinitaEpisode==='function';
-      if(pullNext&&readerReducedMotion.matches){resetSwipe();window.advanceMandarinitaEpisode?.();}
-      else if(pullNext){stage.classList.add('is-advancing-episode');setTimeout(()=>{resetSwipe();if(dialog.open)window.advanceMandarinitaEpisode?.();},170);}
-      else{resetSwipe();if(Math.abs(dx)>=54){if(dx<0&&panelIndex<works[activeWork].images.length-1)movePanel(1);else if(dx>0&&panelIndex>0)movePanel(-1);else{stage.classList.add('is-swipe-edge');setTimeout(()=>stage.classList.remove('is-swipe-edge'),240);}}}
-    }else resetSwipe();
+  // Window listeners continue a drag if Safari cannot capture its touch pointer.
+  window.addEventListener('pointerdown',event=>{
+    if(swipe&&event.pointerType==='touch'&&event.pointerId!==swipe.id)stopReaderSwipe();
+  },true);
+  window.addEventListener('pointermove',event=>{
+    const gesture=swipe;
+    if(!gesture||event.pointerId!==gesture.id)return;
+    const dx=event.clientX-gesture.x,dy=event.clientY-gesture.y;
+    if(!gesture.horizontal){
+      if(Math.abs(dy)>9&&Math.abs(dy)>=Math.abs(dx)*.83){stopReaderSwipe();return;}
+      if(Math.abs(dx)<7||Math.abs(dx)<=Math.abs(dy)*1.18)return;
+      gesture.horizontal=true;
+    }
+    if(event.cancelable)event.preventDefault();
+    updateSwipePoint(gesture,event);
+    if(!frame)frame=requestAnimationFrame(()=>paintSwipe(gesture));
+  },{passive:false});
+  window.addEventListener('pointerup',event=>{
+    if(swipe?.id===event.pointerId)releaseSwipe(true,event);
   });
-  stage?.addEventListener('pointercancel',resetSwipe);
+  window.addEventListener('pointercancel',event=>{
+    if(swipe?.id===event.pointerId)releaseSwipe();
+  });
+  window.addEventListener('blur',()=>{if(swipe)releaseSwipe();});
   document.querySelector('.reader-prev')?.addEventListener('click',()=>movePanel(-1));
   document.querySelector('.reader-next')?.addEventListener('click',()=>movePanel(1));
   document.querySelectorAll('.reader-restart').forEach(button=>button.addEventListener('click',()=>{panelIndex=0;renderPanel();}));
@@ -777,7 +865,7 @@ if (dialog) {
   dialog.addEventListener('click',event=>{if(event.target===dialog)dialog.close()});
   dialog.addEventListener('close',()=>{
     if(dialog.open)return;
-    resetSwipe();
+    stopReaderSwipe();
     clearReaderTurn();
     stopReaderVideo();
     const status = dialog.querySelector('#reader-share-status');
