@@ -3672,9 +3672,6 @@
     const drag=layerDrag;
     if(!drag||event.pointerId!==drag.pointerId)return;
     const bounds=drag.list.getBoundingClientRect();
-    if(drop&&drag.ghost&&Number.isFinite(event.clientY)){
-      drag.x=event.clientX;drag.y=event.clientY;drawLayerDrag(drag);
-    }
     const before=layerRects(drag.list);
     if(drag.ghost) before.set(drag.source,drag.ghost.getBoundingClientRect().top);
     const order=[...drag.list.children].map(row=>row.dataset.layerId);
