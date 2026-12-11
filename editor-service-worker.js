@@ -1,7 +1,7 @@
-const CACHE_NAME = 'mandarinita-editor-v101';
+const CACHE_NAME = 'mandarinita-editor-v102';
 const APP_SHELL = [
   '/editor.css?v=20261211-expresiones',
-  '/editor.js?v=20261211-expresiones',
+  '/editor.js?v=20261211-expresiones-recortes',
   '/editor-character-gyro.css?v=2',
   '/editor-character-gyro.js?v=3',
   '/editor-scene-turn.css?v=1',
@@ -15,6 +15,8 @@ const APP_SHELL = [
   '/assets/taller-revision/mandy-confundida-18-3.webp',
   '/assets/taller-revision/mando-mascara-respirador-18-3.webp',
   '/assets/taller-revision/fogata-15-3.webp',
+  '/assets/taller-revision/mandy-fregando-45-1.webp',
+  '/assets/taller-revision/portarrollos-vacio-45-4.webp',
   '/assets/print/product-fronts.webp',
   '/assets/taller-revision/aguacatelo-brazo-pinza-80-2.webp',
   '/assets/taller-revision/aguacatelo-brazo-sujeta-80-2.webp',
