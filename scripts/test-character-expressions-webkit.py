@@ -100,6 +100,7 @@ with sync_playwright() as playwright:
         show_first()
         initial_src=item()['src']
         assert expr.input_value()=='surprise' and angle.input_value()=='front'
+        assert expr.bounding_box()['height']>=44
         expr.select_option('happy')
         settle('front','happy')
         smile_src=item()['src']

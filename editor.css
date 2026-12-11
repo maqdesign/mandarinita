@@ -2086,5 +2086,5 @@ dialog.export-preview-dialog[open]{display:flex;flex-direction:column}
 }
 /* The face and the camera view are independent controls on the same instance. */
 .character-expression{display:grid;gap:4px;min-width:0;padding-block:3px}
-.character-expression select{font:inherit;color:var(--ink);background:var(--surface)}
+.character-expression select{width:100%;min-height:44px;font:inherit;color:var(--ink);background:var(--surface)}
 .character-expression small{color:var(--ink);overflow-wrap:anywhere}
