@@ -77,10 +77,17 @@ def run(browser, viewport, reduced=False):
     p.evaluate(INPUT)
     counter=p.locator('#reader-count')
     assert counter.inner_text()=='1 / 3'
+    p.wait_for_function("!document.getAnimations().some(a=>a.effect.target.id==='reader' && a.playState==='running')")
+    dialog = p.locator('#reader')
+    origin=dialog.bounding_box()
+    scroll_position=lambda:dialog.evaluate('el=>[el.scrollTop,window.scrollY]')
+    start_scroll=scroll_position()
+    fixed=lambda: scroll_position()==start_scroll and all(abs(dialog.bounding_box()[key]-origin[key])<1 for key in ('x','y','width','height'))
+    assert 'pan-y' not in p.locator(STAGE).evaluate("el=>getComputedStyle(el).touchAction")
     event=lambda name,dx,dy,stamp,id=21: p.evaluate('args=>swipeEvent(...args)',[name,dx,dy,stamp,id])
     gesture=lambda moves:p.evaluate('moves=>moves.forEach(args=>swipeEvent(...args))',moves)
     css=lambda name:p.locator(STAGE).evaluate('(el,name)=>el.classList.contains(name)',name)
-    # No axial gesture must hijack a vertical or multi-finger move.
+    # Mixed movement locks to one axis; it never bounces the dialog.
     gesture([['pointerdown',0,0,0],['pointermove',-8,21,45],['pointermove',-105,24,70],['pointerup',-105,24,80]])
     assert counter.inner_text()=='1 / 3' and not css('is-swiping')
     gesture([['pointerdown',0,0,100],['pointermove',-48,2,200],['pointerdown',3,0,215,22],['pointerup',-120,2,240]])
@@ -88,7 +95,8 @@ def run(browser, viewport, reduced=False):
     # Small, slow pull follows exactly, then returns without changing pages.
     gesture([['pointerdown',0,0,300],['pointermove',-20,2,500]])
     if not reduced:
-        p.wait_for_function("document.querySelector('.reader-stage').style.getPropertyValue('--swipe-distance')==='-20px'")
+        p.wait_for_function("parseFloat(document.querySelector('.reader-stage').style.getPropertyValue('--sheet-angle'))<0")
+        assert fixed()
         assert p.locator('#reader-swipe-preview').evaluate("el=>getComputedStyle(el).visibility")=='visible'
     else:
         assert not css('is-swiping')
@@ -102,8 +110,14 @@ def run(browser, viewport, reduced=False):
     assert p.locator('.reader-turn-sheet').count()==0
     if not reduced:
         p.wait_for_function("document.querySelector('.reader-stage').classList.contains('is-swipe-handoff')")
-        assert p.locator('#reader-swipe-preview').evaluate("el=>getComputedStyle(el).visibility")=='visible'
+        assert p.locator('#reader-swipe-fallback').evaluate("el=>getComputedStyle(el).visibility")=='visible'
         assert pending, 'Full-resolution next panel should be held'
+        gesture([['pointerdown',0,0,850],['pointermove',-18,0,945]])
+        p.wait_for_function("document.querySelector('.reader-stage').classList.contains('is-swiping')")
+        assert fixed() and counter.inner_text()=='2 / 3'
+        event('pointercancel',-18,0,950)
+        p.wait_for_function("!document.querySelector('.is-swipe-settling')")
+        assert css('is-swipe-handoff'), 'Cancel restores the current placeholder during load'
         hold[0]=False
         for request in pending: svg(request,2)
         pending.clear()
@@ -122,13 +136,20 @@ def run(browser, viewport, reduced=False):
     p.locator('.reader-next').click()
     assert counter.inner_text()=='3 / 3'
     p.wait_for_function("document.querySelector('#reader-image').complete && document.querySelector('#reader-image').naturalWidth")
-    # A quick flick at the end never opens a new episode unintentionally.
-    gesture([['pointerdown',0,0,1700],['pointermove',-38,0,1720],['pointerup',-38,0,1725]])
+    # Even a full horizontal drag at the last panel cannot change episode.
+    gesture([['pointerdown',0,0,1700],['pointermove',-160,0,1790],['pointerup',-160,0,1800]])
     p.wait_for_function("!document.querySelector('.is-swipe-settling')")
     assert counter.inner_text()=='3 / 3'
-    gesture([['pointerdown',0,0,1750],['pointermove',-136,0,1970],['pointerup',-136,0,2000]])
+    # Vertical preview shows the destination without budging the modal.
+    gesture([['pointerdown',0,0,1870],['pointermove',0,-178,1970]])
+    p.wait_for_function("document.querySelector('.is-next-episode-pull')")
+    assert p.locator('[data-episode-pull-title]').inner_text()=='ep-second-qa'
+    assert fixed()
+    if os.getenv('PAPER_SHOTS') and viewport['width']==390 and not reduced:
+        p.locator('#reader').screenshot(path=str(ROOT/'paper-next-episode.png'))
+    event('pointerup',0,-178,2000)
     p.wait_for_function("document.querySelector('#reader-title').textContent==='ep-second-qa'")
-    assert counter.inner_text()=='1 / 2'
+    assert counter.inner_text()=='1 / 2' and fixed()
     p.keyboard.press('Escape')
     assert not p.locator('#reader[open]').count()
     assert not writes and not errors,(writes,errors)
