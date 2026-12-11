@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#fffaf3">
   <title>Taller Mandarinita · Editor de episodios</title>
   <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
-  <link rel="stylesheet" href="editor.css?v=20261210-giro-personaje-3">
+  <link rel="stylesheet" href="editor.css?v=20261211-solo-lienzo">
   <script defer src="editor-instagram-schedule.js?v=1"></script>
   <script defer src="editor-instagram-import.js?v=2"></script>
   <script defer src="editor-instagram-publisher.js?v=production-4"></script>
@@ -14,7 +14,7 @@
   <link rel="stylesheet" href="editor-scene-turn.css?v=1">
   <script defer src="editor-character-gyro.js?v=3"></script>
   <script defer src="editor-scene-turn.js?v=1"></script>
-  <script defer src="editor.js?v=20261210-titulos-borradores"></script>
+  <script defer src="editor.js?v=20261211-guia-piezas"></script>
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -303,6 +303,7 @@
             <label id="component-sheet-side-field" hidden>Lado<select id="component-sheet-side"></select></label>
             <label id="component-sheet-expression-field" hidden>Expresión<select id="component-sheet-expression"></select></label>
           </div>
+          <p id="component-sheet-instruction" aria-live="polite"></p>
         </section>
         <div class="component-studio-canvas-wrap"><svg id="component-studio-canvas" tabindex="0" viewBox="0 0 400 360" role="application" aria-label="Lienzo de la pieza" aria-describedby="component-studio-input-hint"><defs><pattern id="component-studio-grid" width="16" height="16" patternUnits="userSpaceOnUse"><rect width="16" height="16" fill="#fffdf8"/><path d="M16 0H0V16" fill="none" stroke="#e9e2d7" stroke-width=".8"/></pattern></defs><g id="component-studio-view"><rect width="400" height="360" fill="url(#component-studio-grid)"/><image id="component-studio-character-reference" x="30" y="14" width="340" height="332" preserveAspectRatio="xMidYMid meet" opacity=".2" style="display:none;pointer-events:none"/><g id="component-guide-overlay" aria-hidden="true" pointer-events="none"></g><g id="component-studio-layer-stack"></g><g id="component-studio-temp" class="component-studio-temp"></g><g id="component-draw-sheet" style="display:none"></g></g></svg><div id="component-studio-gesture-feedback" class="component-studio-gesture-feedback" role="status" aria-live="polite" aria-atomic="true"></div><span id="component-studio-input-hint" class="component-studio-hint">Pencil o ratón dibujan. Con dos dedos, mueve, acerca o gira la vista.</span></div>
         <div class="component-studio-tools"><label class="component-studio-fill" for="component-studio-ink-style">Acabado <select id="component-studio-ink-style"><option value="line">Solo líneas</option><option value="manual">Color manual</option><option value="auto">Relleno al cerrar</option></select></label><div class="component-studio-zoom" role="group" aria-label="Vista del lienzo"><button id="component-studio-zoom-out" type="button" aria-label="Alejar">−</button><output id="component-studio-zoom-value">100%</output><button id="component-studio-zoom-in" type="button" aria-label="Acercar">＋</button><button id="component-studio-zoom-reset" type="button" title="Restablecer zoom, posición y giro de la vista">Ajustar</button></div><div class="component-studio-zoom view-angle-controls" role="group" aria-label="Giro de la vista"><button id="component-studio-view-left" type="button" aria-label="Girar vista 15 grados a la izquierda"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 9a5 5 0 1 1 1.6 3.65M3 4.5v4.5h4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button><output id="component-studio-view-angle">0°</output><button id="component-studio-view-right" type="button" aria-label="Girar vista 15 grados a la derecha"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13 9a5 5 0 1 0-1.6 3.65M13 4.5v4.5H8.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div></div>

@@ -3885,6 +3885,16 @@
       if(event.currentTarget.open&&componentDraft)renderComponentGuideSheet(componentGuideOptions());
     });
   }
+  const componentGuideInstructions = {
+    body:'Dibuja solo la silueta de la fruta. Añade hoja, cara, brazos y piernas como piezas aparte.',
+    arm:'Dibuja solo el brazo y la mano. Los puntos marcan hombro, codo y mano.',
+    leg:'Dibuja solo la pierna y el pie. Los puntos marcan cadera, rodilla y pie.',
+    expression:'Dibuja ojos y boca en esta vista, sin repetir el cuerpo.',
+    eyes:'Dibuja solo los ojos. Usa la línea para mantener la altura entre vistas.',
+    mouth:'Dibuja solo la boca, siguiendo el giro de la cara.',
+    leaf:'Dibuja solo la hoja y su tallo. La punta puede salir de la línea punteada; el cuerpo es referencia.',
+    accessory:'Dibuja solo el accesorio. Usa el cuerpo para colocarlo en cada vista.'
+  };
   function renderComponentGuide() {
     const menu=$('#component-drawing-guide'),overlay=$('#component-guide-overlay');
     const options=componentGuideOptions(),face=componentGuideFaces.has(options.part),back=isRearGuide(options.view);
@@ -3902,7 +3912,7 @@
     button.disabled=!enabled||(back&&face);
     $('#component-guide-instruction').textContent=!enabled?'Elige una vista para mostrar sus líneas en el lienzo.'
       :back&&face?'De espalda no se ve la cara. Elige otra vista para dibujarla.'
-      :{body:'Usa la silueta y sus ejes para colocar el cuerpo.',arm:'Apoya el hombro en el círculo alto y dobla el brazo por el del medio.',leg:'Sigue los puntos de cadera, rodilla y pie.',expression:'Dibuja ojos y boca siguiendo el eje de la cara.',eyes:'Usa la línea de los ojos para mantener la altura.',mouth:'Coloca la boca según el giro de la cara.',leaf:'Dibuja la hoja siguiendo la parte alta de la figura.',accessory:'Dibuja el accesorio en la misma posición en cada vista.'}[options.part];
+      :componentGuideInstructions[options.part];
     overlay.replaceChildren();
     if(enabled&&!componentDrawSheet)drawComponentGuide(overlay,options);
     renderComponentDrawSheet(options);
@@ -3955,6 +3965,8 @@
     const face=componentGuideFaces.has(options.part);
     $('#component-sheet-side-field').hidden=!componentGuideLimbs.has(options.part);
     $('#component-sheet-expression-field').hidden=!face;
+    const instruction=$('#component-sheet-instruction'), guidance=componentGuideInstructions[options.part]||'';
+    if(instruction.textContent!==guidance)instruction.textContent=guidance;
     const paper=componentSheetNode('rect',{x:0,y:0,width:400,height:360,fill:'var(--sheet-shadow)'});
     sheet.append(paper);
     for (const row of [0,1,2,3]){
@@ -4162,7 +4174,12 @@
     const fruit=componentFruitGuides[options.fruit]||componentFruitGuides.mandarin;
     const body=node('g',{transform:side?'translate(54 0) scale(.73 1)':quarter?'translate(19 0) scale(.90 1)':elevated?'translate(0 '+(above?39:52)+') scale(1 .73)':'translate(0 0)'},'',group);
     if(fruit.contour)path(fruit.contour,options.part==='body',body);
-    if(fruit.anchor&&(!elevated||above))path(fruit.anchor,false,body);
+    if(options.part==='leaf'){
+      // The leaf uses the same registration as the body, but has its own target.
+      const leafY={mandarin:72,avocado:52,berry:71,watermelon:91,free:72}[options.fruit]||72;
+      const leaf=node('g',{transform:'translate(199 '+leafY+')'},'',body);
+      path('M0 0Q9 -13 13 -24 C21 -36 42 -41 60 -39 C54 -21 36 -10 13 -10',true,leaf);
+    }else if(fruit.anchor&&(!elevated||above))path(fruit.anchor,false,body);
     if(elevated&&fruit.contour)path(above?'M133 108Q200 71 267 108':'M137 234Q200 269 263 234',false);
     path('M61 299H339 M'+cx+' 52V282');
     if(!back&&options.part==='body'){

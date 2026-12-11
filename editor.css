@@ -1956,3 +1956,89 @@ dialog.export-preview-dialog[open]{display:flex;flex-direction:column}
     min-height:0;overflow:auto;
   }
 }
+
+/* Solo lienzo: reserve the middle for ink; keep save and exit in reach. */
+#component-sheet-instruction{margin:0;color:var(--ink);font-size:12px;line-height:1.35;overflow-wrap:anywhere}
+.component-studio-dialog.focus-drawing[open]{
+  grid-template-rows:auto minmax(0,1fr) auto;
+  gap:0;padding-block:max(5px,env(safe-area-inset-top)) max(5px,env(safe-area-inset-bottom));
+}
+.component-studio-dialog.focus-drawing .component-studio-header{
+  display:flex;justify-content:space-between;margin:0;padding:0 0 3px;min-height:44px;gap:4px
+}
+.component-studio-dialog.focus-drawing .component-studio-header h2{font-size:15px;margin:0}
+.component-studio-dialog.focus-drawing .component-studio-header-actions{display:flex;gap:3px;min-width:0}
+.component-studio-dialog.focus-drawing .component-studio-footer{
+  margin:0;padding:3px 0 0;display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;gap:3px
+}
+.component-studio-dialog.focus-drawing .component-studio-footer>div{gap:4px;margin-inline-start:auto;min-width:0}
+.component-studio-dialog.focus-drawing .component-studio-footer button{min-height:44px;white-space:normal}
+.component-studio-dialog.focus-drawing #component-studio-status:not(.is-error),
+.component-studio-dialog.focus-drawing #component-studio-input-hint{
+  position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;margin:0;padding:0
+}
+.component-studio-dialog.focus-drawing .component-studio-canvas-wrap{grid-template-rows:minmax(0,1fr);min-width:0}
+.focus-drawing #component-sheet-tools{padding:3px 5px;gap:3px 8px}
+.focus-drawing .component-sheet-settings select{min-height:34px}
+@media(max-width:580px){
+  .component-studio-dialog.focus-drawing .component-studio-header>div:first-child{
+    position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)
+  }
+  .component-studio-dialog.focus-drawing .component-studio-header-actions{margin-inline-start:auto}
+  .component-studio-dialog.focus-drawing:has(#component-drawing-guide:not([hidden])) .component-studio-header-actions{width:100%;justify-content:space-between}
+  .focus-drawing #component-drawing-guide>summary{min-height:42px;padding-inline:6px;font-size:11px}
+  .focus-drawing #component-studio-focus{white-space:nowrap}
+}
+@media (min-width:700px) and (min-height:350px){
+  .component-studio-dialog.focus-drawing .component-studio-drawing{
+    grid-template-columns:92px minmax(0,1fr) 108px;
+    grid-template-rows:minmax(0,1fr);
+    column-gap:5px;overflow:visible
+  }
+  .component-studio-dialog[data-draw-sheet=true].focus-drawing .component-studio-drawing{
+    grid-template-rows:auto minmax(0,1fr);
+  }
+  .focus-drawing #component-sheet-tools{
+    grid-column:2;grid-row:1;
+    grid-template-columns:minmax(0,1fr);min-width:0
+  }
+  .focus-drawing #studio-ink-toolbar{
+    grid-column:1;grid-row:1/-1;align-content:start;align-items:stretch;gap:3px;
+    flex-flow:column nowrap;padding:0;border-block-end:0;border-inline-end:1px solid var(--line)
+  }
+  .focus-drawing #studio-ink-toolbar :is(.ink-history,.ink-tip-controls,.ink-finish-controls){
+    display:grid;grid-template-columns:repeat(2,44px);gap:1px;padding:0 0 3px;
+    border-inline-end:0;border-block-end:1px solid var(--line)
+  }
+  .focus-drawing #studio-ink-toolbar :is(button.ink-history-action,[data-ink-tip],.ink-finger-control,.ink-new-layer,.ink-options>summary){
+    width:44px;height:44px;min-height:44px
+  }
+  .focus-drawing #studio-ink-toolbar .ink-options-panel{
+    top:0;inset-inline-start:calc(100% + 6px);
+  }
+  .focus-drawing .component-studio-canvas-wrap{grid-column:2;grid-row:-2/-1}
+  .focus-drawing .component-studio-tools{
+    grid-column:3;grid-row:1/-1;align-self:start;display:flex;flex-direction:column;align-items:stretch;
+    gap:6px;overflow:visible;padding:3px;min-height:0;border-inline-start:1px solid var(--line)
+  }
+  .focus-drawing .component-studio-tools .component-studio-fill{display:grid;gap:2px;min-width:0}
+  .focus-drawing .component-studio-fill select{width:100%;min-height:36px;text-overflow:ellipsis}
+  .focus-drawing .component-studio-zoom{
+    flex-direction:column;gap:1px;padding:4px 0 0;border:0;border-block-start:1px solid var(--line)
+  }
+  .focus-drawing .component-studio-zoom button{min-width:44px;min-height:44px!important}
+  .focus-drawing .component-studio-zoom output{line-height:1.15}
+}
+@media (min-width:700px) and (350px <= height < 510px){
+  .component-studio-dialog.focus-drawing .component-studio-drawing{
+    grid-template-columns:136px minmax(0,1fr) 108px
+  }
+  .focus-drawing #studio-ink-toolbar :is(.ink-history,.ink-tip-controls,.ink-finish-controls){
+    grid-template-columns:repeat(3,44px)
+  }
+  .focus-drawing .component-studio-zoom{
+    display:grid;grid-template-columns:repeat(2,minmax(0,1fr));justify-items:center
+  }
+  .focus-drawing .component-studio-zoom output{grid-row:2;grid-column:1/-1}
+  .focus-drawing .component-studio-zoom #component-studio-zoom-reset{grid-row:3;grid-column:1/-1}
+}
