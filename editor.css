@@ -2042,3 +2042,45 @@ dialog.export-preview-dialog[open]{display:flex;flex-direction:column}
   .focus-drawing .component-studio-zoom output{grid-row:2;grid-column:1/-1}
   .focus-drawing .component-studio-zoom #component-studio-zoom-reset{grid-row:3;grid-column:1/-1}
 }
+
+/* In the focused sheet, replace the generic heading with one working header. */
+.component-studio-dialog[data-draw-sheet=true].focus-drawing .component-studio-header{
+  display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:2px 8px
+}
+.component-studio-dialog[data-draw-sheet=true].focus-drawing .component-studio-header>div:first-child{
+  position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);
+}
+.component-studio-dialog[data-draw-sheet=true].focus-drawing .component-studio-header #component-sheet-tools{
+  grid-row:1;grid-column:1;min-width:0;padding:0;border:0;background:transparent;
+  display:flex;align-items:center;align-content:start;flex-wrap:wrap;gap:2px 12px
+}
+.component-studio-dialog[data-draw-sheet=true].focus-drawing .component-studio-header-actions{
+  grid-row:1;grid-column:2;justify-content:flex-end
+}
+.focus-drawing .component-studio-header .component-sheet-top{gap:4px 8px;min-width:0}
+.focus-drawing .component-studio-header .component-sheet-top output{margin:0}
+.focus-drawing .component-studio-header .component-sheet-settings{gap:3px 8px;min-width:0}
+.focus-drawing .component-studio-header #component-sheet-instruction{flex:0 0 100%}
+.component-studio-dialog[data-draw-sheet=true].focus-drawing .component-studio-drawing{
+  grid-template-rows:auto minmax(0,1fr) auto
+}
+.component-studio-dialog.focus-drawing .component-studio-footer :is(button,#component-studio-save-turn){
+  min-height:34px;padding-block:3px
+}
+@media(pointer:coarse){
+  .component-studio-dialog.focus-drawing .component-studio-footer :is(button,#component-studio-save-turn){min-height:40px}
+}
+@media (min-width:700px) and (min-height:350px){
+  .component-studio-dialog[data-draw-sheet=true].focus-drawing .component-studio-drawing{grid-template-rows:minmax(0,1fr)}
+}
+@media (max-width:580px){
+  .component-studio-dialog[data-draw-sheet=true].focus-drawing .component-studio-header{
+    grid-template-columns:minmax(0,1fr) auto
+  }
+  .component-studio-dialog[data-draw-sheet=true].focus-drawing .component-studio-header #component-sheet-tools{
+    grid-column:1/-1;grid-row:2;gap:3px 8px
+  }
+  .component-studio-dialog[data-draw-sheet=true].focus-drawing .component-studio-header-actions{
+    grid-column:1/-1;grid-row:1
+  }
+}

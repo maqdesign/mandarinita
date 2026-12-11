@@ -3951,12 +3951,19 @@
     if(!includeEmpty&&componentGuideFaces.has(options.part)&&isRearGuide(angle))return null;
     return {...options,yaw:view[5],pitch:view[6]};
   }
+  function placeComponentSheetTools() {
+    const tools=$('#component-sheet-tools');
+    const header=$('.component-studio-header-actions');
+    const canvas=$('.component-studio-canvas-wrap');
+    const anchor=componentFocusMode&&!tools.hidden?header:canvas;
+    if(tools.parentElement!==anchor.parentElement)anchor.before(tools);
+  }
   function renderComponentDrawSheet(options) {
     const sheet=$('#component-draw-sheet'),tools=$('#component-sheet-tools');
     const enabled=componentDrawSheet&&componentDraft?.category==='character';
     $('#component-studio-dialog').dataset.drawSheet=String(enabled);
     $('#component-studio-canvas').setAttribute('aria-label',enabled?'Hoja de giros del personaje':'Lienzo de la pieza');
-    tools.hidden=!enabled;sheet.style.display=enabled?'':'none';
+    tools.hidden=!enabled;placeComponentSheetTools();sheet.style.display=enabled?'':'none';
     sheet.replaceChildren();
     if(!enabled)return;
     for(const control of ['fruit','part','side','expression']){
@@ -5253,6 +5260,7 @@
       $('#component-studio-dialog').classList.toggle('focus-drawing',componentFocusMode);
       $('#component-studio-focus').setAttribute('aria-pressed',String(componentFocusMode));
       $('#component-studio-focus').textContent=componentFocusMode?'Ver panel':'Solo lienzo';
+      placeComponentSheetTools();
     };
     $('#component-studio-layers-tab').onclick=()=>componentShowPanel('layers');
     $('#component-studio-library-tab').onclick=()=>componentShowPanel('library');
