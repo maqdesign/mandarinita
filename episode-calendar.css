@@ -17,9 +17,9 @@
 .ma-calendar-year-number{font:600 clamp(2rem,4.1vw,4rem)/1 'Fredoka',sans-serif;letter-spacing:-.045em;font-variant-numeric:tabular-nums}
 .ma-calendar-year-count{font-size:.75rem;line-height:1.28;color:var(--text-secondary,var(--muted))}
 .ma-calendar-covers{display:flex;align-items:center;min-width:0;gap:clamp(4px,1.15vw,15px);overflow:hidden}
-.ma-calendar-cover{display:block;background:color-mix(in srgb,var(--orange) 16%,var(--canvas));border-radius:4px;aspect-ratio:1;overflow:hidden}
+.ma-calendar-cover{display:block;background:color-mix(in srgb,var(--orange) 16%,var(--canvas));border-radius:4px;aspect-ratio:4 / 5;overflow:hidden}
 .ma-calendar-covers .ma-calendar-cover{flex:0 1 95px;min-width:0}
-.ma-calendar-cover img{width:100%;height:100%;object-fit:cover;object-position:center top}
+.ma-calendar-cover img{width:100%;height:100%;object-fit:contain;object-position:center}
 .ma-calendar-more{white-space:nowrap;font-size:.75rem;font-variant-numeric:tabular-nums;font-weight:660;margin-left:3px}
 .ma-calendar-arrow{width:12px;height:12px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);justify-self:center;transition:transform 150ms}
 .ma-calendar-year[data-expanded=true] .ma-calendar-arrow{transform:rotate(225deg)}

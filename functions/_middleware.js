@@ -1,3 +1,4 @@
+import { episodeShareRequest, rewriteEpisodeShare } from './_lib/episode-share.js';
 import { isManagedSectionPage, renderPublicSections } from './_lib/site-sections.js';
 import { analyticsDay, analyticsPath } from './_lib/analytics.js';
 import { isAllowedEmail, isAuthConfigured, missingAuthSettings, readSession } from './_lib/session.js';
@@ -94,8 +95,9 @@ export async function onRequest(context) {
   const url = new URL(request.url);
   if (!PRIVATE_EDITOR_PATHS.has(url.pathname)) {
     const managed = Boolean(env.MANDARINITA_INBOX && isManagedSectionPage(request));
+    const share = episodeShareRequest(url, request.method);
     let readAsset = next;
-    if (managed) {
+    if (managed || share) {
       // Do not revalidate dynamic HTML against an ETag for the unedited static file.
       const headers = new Headers(request.headers);
       headers.delete('If-None-Match');
@@ -107,8 +109,9 @@ export async function onRequest(context) {
       response = await updateHomeShareImage(request, env, readAsset);
     } else response = await readAsset();
     await recordPublicPageView(context, response);
-    if (!managed || !response.ok || !response.headers.get('content-type')?.startsWith('text/html')) return response;
-    const rendered = await renderPublicSections(request, env, response);
+    if (!(managed || share) || !response.ok || !response.headers.get('content-type')?.startsWith('text/html')) return response;
+    let rendered = managed ? await renderPublicSections(request, env, response) : response;
+    if (share) rendered = await rewriteEpisodeShare(url, env, rendered, share);
     const headers = new Headers(rendered.headers);
     headers.delete('ETag');
     headers.delete('Last-Modified');

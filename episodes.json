@@ -733,7 +733,8 @@
       "editorialNote": "Revisión visual completada el 2026-11-04; se verificó la secuencia de lectura y se conservaron las viñetas completas.",
       "publishedAt": "2023-11-27",
       "characters": [
-        "greg-el-zanahorio"
+        "greg-el-zanahorio",
+        "mando-mandarinita"
       ],
       "objects": [
         "car",
@@ -813,7 +814,10 @@
       "characters": [
         "mandy-mandarinita",
         "mando-mandarinita",
-        "greg-el-zanahorio"
+        "greg-el-zanahorio",
+        "aguacatelo",
+        "don-guineo",
+        "don-manzanillo"
       ],
       "objects": [
         "calendar",
@@ -1044,7 +1048,8 @@
       "editorialNote": "Revisión visual completada el 2026-11-04; se verificó la secuencia de lectura y se conservaron las viñetas completas.",
       "publishedAt": "2024-04-29",
       "characters": [
-        "limon-agrio"
+        "limon-agrio",
+        "mando-mandarinita"
       ],
       "objects": [
         "motorcycle",
@@ -1159,7 +1164,8 @@
       "editorialNote": "Revisión visual completada el 2026-11-04; se verificó la secuencia de lectura y se conservaron las viñetas completas.",
       "publishedAt": "2023-09-12",
       "characters": [
-        "mandy-mandarinita"
+        "mandy-mandarinita",
+        "mando-mandarinita"
       ],
       "objects": [
         "computer",
@@ -1545,7 +1551,8 @@
       "publishedAt": "2022-09-26",
       "characters": [
         "mando-mandarinita",
-        "greg-el-zanahorio"
+        "greg-el-zanahorio",
+        "mandy-mandarinita"
       ],
       "objects": [
         "asteroid"
@@ -1916,7 +1923,8 @@
       "editorialNote": "Revisión visual completada el 2026-11-04; se verificó la secuencia de lectura y se conservaron las viñetas completas.",
       "publishedAt": "2022-04-28",
       "characters": [
-        "mando-mandarinita"
+        "mando-mandarinita",
+        "mandy-mandarinita"
       ],
       "objects": [
         "phone"
@@ -2772,7 +2780,9 @@
         }
       ],
       "videoSrc": "assets/episodes/ep-075-notificaciones/notificaciones.mp4",
-      "characters": [],
+      "characters": [
+        "mando-mandarinita"
+      ],
       "objects": []
     },
     {
@@ -2845,7 +2855,8 @@
       "editorialNote": "Revisión visual completada el 2026-11-04; se verificó la secuencia de lectura y se conservaron las viñetas completas.",
       "publishedAt": "2021-07-11",
       "characters": [
-        "mando-mandarinita"
+        "mando-mandarinita",
+        "mandy-mandarinita"
       ],
       "objects": [
         "stove",
@@ -3054,7 +3065,9 @@
       "editorialNote": "Revisión visual completada el 2026-11-04; se verificó la secuencia de lectura y se conservaron las viñetas completas.",
       "publishedAt": "2021-05-09",
       "characters": [
-        "mando-mandarinita"
+        "mando-mandarinita",
+        "greg-el-zanahorio",
+        "mandy-mandarinita"
       ],
       "objects": [
         "soap",
@@ -3135,7 +3148,9 @@
       "editorialNote": "Revisión visual completada el 2026-11-04; se verificó la secuencia de lectura y se conservaron las viñetas completas.",
       "publishedAt": "2021-04-16",
       "characters": [
-        "mando-mandarinita"
+        "mando-mandarinita",
+        "aguacatelo",
+        "mandy-mandarinita"
       ],
       "objects": []
     },
@@ -3259,7 +3274,8 @@
       "editorialNote": "Revisión visual completada el 2026-11-04; se verificó la secuencia de lectura y se conservaron las viñetas completas.",
       "publishedAt": "2021-02-14",
       "characters": [
-        "mando-mandarinita"
+        "mando-mandarinita",
+        "morita"
       ],
       "objects": [
         "paper",
@@ -3852,7 +3868,8 @@
       "editorialNote": "Revisión visual completada el 2026-11-04; se verificó la secuencia de lectura y se conservaron las viñetas completas.",
       "publishedAt": "2020-12-19",
       "characters": [
-        "mando-mandarinita"
+        "mando-mandarinita",
+        "mandy-mandarinita"
       ],
       "objects": [
         "cup",
@@ -4324,7 +4341,8 @@
       "editorialNote": "Revisión visual completada el 2026-11-04; se verificó la secuencia de lectura y se conservaron las viñetas completas.",
       "publishedAt": "2020-10-10",
       "characters": [
-        "mando-mandarinita"
+        "mando-mandarinita",
+        "mandy-mandarinita"
       ],
       "objects": [
         "stove",
@@ -4636,7 +4654,8 @@
       "editorialNote": "Revisión visual completada el 2026-11-04; se verificó la secuencia de lectura y se conservaron las viñetas completas.",
       "publishedAt": "2020-09-05",
       "characters": [
-        "mando-mandarinita"
+        "mando-mandarinita",
+        "mandy-mandarinita"
       ],
       "objects": [
         "glass",
@@ -4791,7 +4810,8 @@
       "publishedAt": "2020-08-22",
       "characters": [
         "mandy-mandarinita",
-        "mando-mandarinita"
+        "mando-mandarinita",
+        "greg-el-zanahorio"
       ],
       "objects": [
         "ticket",
@@ -4870,7 +4890,8 @@
       "publishedAt": "2020-08-15",
       "characters": [
         "mandy-mandarinita",
-        "mando-mandarinita"
+        "mando-mandarinita",
+        "morita"
       ],
       "objects": [
         "leash",
@@ -5103,7 +5124,8 @@
       "publishedAt": "2020-07-25",
       "characters": [
         "mandy-mandarinita",
-        "mando-mandarinita"
+        "mando-mandarinita",
+        "limon-agrio"
       ],
       "objects": [
         "shopping-cart"
@@ -6817,7 +6839,9 @@
       ],
       "editorialNote": "Published pages 1–4 in reading order. The fifth source image is a rough storyboard of another scene and remains outside the public episode sequence.",
       "characters": [
-        "sra-pera"
+        "sra-pera",
+        "mando-mandarinita",
+        "mandy-mandarinita"
       ],
       "objects": [
         "chair",
@@ -7053,7 +7077,8 @@
       "editorialNote": "Revisión visual completada el 2026-11-04; se verificó la secuencia de lectura y se conservaron las viñetas completas.",
       "publishedAt": "2020-02-08",
       "characters": [
-        "mando-mandarinita"
+        "mando-mandarinita",
+        "mandy-mandarinita"
       ],
       "objects": [
         "bed",

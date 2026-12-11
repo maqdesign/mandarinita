@@ -1137,3 +1137,9 @@ body[data-page=coloring]{font-family:"Mandarinita Contact Work Sans","Work Sans"
   .reader-loading, .reader-swipe-hint { transition: none; }
 }
 .page-share-status { position: fixed; bottom: max(12px, env(safe-area-inset-bottom)); }
+
+
+/* A single portrait frame across the public episode cards. Fit the full ink. */
+.work-card.catalog-card .work-image{aspect-ratio:4 / 5;padding:0;overflow:hidden}
+.work-card.catalog-card .work-image img{height:100%;width:100%;aspect-ratio:auto;object-fit:contain}
+.work-card.catalog-card .work-image:hover img{transform:none}

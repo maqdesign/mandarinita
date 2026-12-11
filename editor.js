@@ -6861,6 +6861,25 @@
       ctx.restore();
     });
   }
+  async function makeSocialEpisodeCover(png) {
+    const url=URL.createObjectURL(png);
+    try {
+      const image=await loadImage(url);
+      const scale=Math.min(1,1080/Math.max(image.naturalWidth,image.naturalHeight));
+      const canvas=document.createElement('canvas');
+      canvas.width=Math.max(1,Math.round(image.naturalWidth*scale));
+      canvas.height=Math.max(1,Math.round(image.naturalHeight*scale));
+      const ctx=canvas.getContext('2d');
+      if(!ctx)return null;
+      ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);
+      ctx.drawImage(image,0,0,canvas.width,canvas.height);
+      for(const quality of [.86,.73,.60,.47]){
+        const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',quality));
+        if(blob?.type==='image/jpeg'&&blob.size<=260000)return blob;
+      }
+      return null;
+    } finally { URL.revokeObjectURL(url); }
+  }
   async function renderPanelPng(panel, panelIndex = state.panels.indexOf(panel), encoding = 'image/png', {project = state, thumbnail = false, artwork = null} = {}) {
     await document.fonts?.ready;
     const preset = FORMAT[project.format] || FORMAT.web;
@@ -7601,6 +7620,10 @@
       for (const [index, entry] of webPanels.entries()) {
         const image = await renderPanelPng(entry.panel, entry.index);
         payload.append(`panel-${index + 1}`, image, `episodio-${episodeNumber}-vineta-${index + 1}.png`);
+        if(index===0){
+          const cover=await makeSocialEpisodeCover(image).catch(()=>null);
+          if(cover)payload.append('share-cover',cover,'portada.jpg');
+        }
         submit.textContent = `Subiendo viñeta ${index + 1} de ${webPanels.length}…`;
       }
       const response = await fetch('/api/published-episodes', { method: 'POST', credentials: 'same-origin', body: payload });

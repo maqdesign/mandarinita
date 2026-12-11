@@ -119,9 +119,10 @@ La página en blanco salió más blanca de lo previsto.|The blank page came out 
   const grid=document.querySelector('.episode-archive-layout');
   function cover(entry,small=false){
     const frame=n('span','ma-calendar-cover');const img=n('img');
-    img.alt=''; img.loading=small?'lazy':'auto';img.decoding='async';img.width=104;img.height=104;
+    img.alt=''; img.loading=small?'lazy':'auto';img.decoding='async';img.width=104;img.height=130;
     const data=entry.panels[0]; frame.append(img);
     window.mandarinitaSetEpisodeThumbnail(img,data.src,small?'72px':'104px',()=>img.remove());
+    window.mandarinitaMatchCoverBackground(frame,img,entry.colors);
     return frame;
   }
   function episode(entry,lang){
