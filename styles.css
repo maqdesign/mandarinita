@@ -1110,7 +1110,9 @@ body[data-page=coloring]{font-family:"Mandarinita Contact Work Sans","Work Sans"
   }
   .reader-stage.is-video, .reader-stage.is-single-panel { --reader-panel-controls: 0px; }
   .reader-stage.is-single-panel .reader-arrow { display: none; }
-  .reader-arrow, .reader-arrow:hover:not(:disabled) { top: auto; bottom: 0; transform: none; }
+  /* La viñeta recorta su animación, no el borde ni el foco de las flechas. */
+  .reader-arrow, .reader-arrow:hover:not(:disabled) { top: auto; bottom: 2px; transform: none; box-shadow: none; }
+  .reader .reader-arrow:focus-visible { outline-offset: -4px; }
   .reader-prev { left: 8px; }
   .reader-next { right: 8px; }
   .reader-stage .reader-image-viewport img { border-radius: 0; }
@@ -1137,3 +1139,40 @@ body[data-page=coloring]{font-family:"Mandarinita Contact Work Sans","Work Sans"
   .reader-loading, .reader-swipe-hint { transition: none; }
 }
 .page-share-status { position: fixed; bottom: max(12px, env(safe-area-inset-bottom)); }
+
+
+/* Reader toolbar: reserve the utility row and separate episode navigation. */
+.reader-bottom:has(.reader-actions #reader-count) .reader-footer-meta {
+  min-width: 0; flex-wrap: nowrap; justify-content: flex-start; gap: 6px;
+}
+.reader-actions #reader-count {
+  flex: none; white-space: nowrap; padding-inline: 4px; font-variant-numeric: tabular-nums;
+}
+.reader-actions #reader-count:empty { display: none; }
+.reader-bottom:has(.reader-actions #reader-count) .reader-actions { flex-wrap: nowrap; }
+@media (max-width: 960px) {
+  .reader-actions:has(#reader-count) .reader-episode-label-long { display: none; }
+  .reader-actions:has(#reader-count) .reader-episode-label-short { display: inline; }
+  .reader-bottom:has(.reader-actions #reader-count) .reader-shortcuts summary {
+    width: 44px; min-height: 44px; justify-content: center; padding: 0;
+  }
+  .reader-bottom:has(.reader-actions #reader-count) .reader-shortcuts summary span {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+  }
+}
+@media (max-width: 760px) {
+  .reader-bottom:has(.reader-actions #reader-count) {
+    display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px;
+  }
+  .reader-bottom:has(.reader-actions #reader-count) .reader-footer-meta {
+    position: relative; justify-content: center; gap: clamp(2px, 1.25vw, 6px);
+  }
+  .reader-bottom:has(.reader-actions #reader-count) .reader-shortcuts { position: static; }
+  .reader-bottom:has(.reader-actions #reader-count) .reader-shortcuts-panel { left: 0; }
+  .reader-bottom:has(.reader-actions #reader-count) .reader-actions {
+    width: 100%; justify-content: center; gap: 6px;
+  }
+  .reader-actions:has(#reader-count) :is(.reader-prev-episode,.reader-next-episode,.reader-restart) {
+    flex: 1 1 0; min-width: 0; min-height: 44px;
+  }
+}
