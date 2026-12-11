@@ -14,7 +14,9 @@
   <link rel="stylesheet" href="editor-scene-turn.css?v=1">
   <script defer src="editor-character-gyro.js?v=3"></script>
   <script defer src="editor-scene-turn.js?v=1"></script>
-  <script defer src="editor.js?v=20261211-episodio-compartible"></script>
+  <link rel="stylesheet" href="editor-animation.css?v=1">
+  <script defer src="editor-animation.js?v=1"></script>
+  <script defer src="editor.js?v=20261211-animacion-letra"></script>
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -71,6 +73,7 @@
       <div class="project"><span class="eyebrow">TALLER MANDARINITA</span><strong id="project-title" contenteditable="true" aria-label="Título del episodio">Un episodio nuevo</strong><small id="save-state" role="status" aria-live="polite">Borrador local</small><small id="editor-cloud-status" role="status" aria-live="polite"></small><button id="editor-retry-cloud" class="button cloud-retry" type="button" hidden>Reintentar sincronización</button></div>
       <div class="top-actions">
         <button id="undo" title="Deshacer · Toca el lienzo con dos dedos" aria-label="Deshacer"></button><button id="redo" title="Rehacer · Toca el lienzo con tres dedos" aria-label="Rehacer"></button>
+        <button id="open-animation" type="button" hidden>Animación</button>
         <button id="download-source" class="quiet">Archivo editable</button>
         <button id="export-project" class="primary">Exportar revisión</button>
         <button id="theme-toggle" title="Tema según el sistema" aria-label="Tema según el sistema"><span class="ui-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z"/></svg></span></button>

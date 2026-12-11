@@ -2506,6 +2506,7 @@
     $('#zoom-label').textContent = `${Math.round(scale * 100)}%`;
   }
   function render() {
+    $('#open-animation').hidden = !state || state.contentType !== 'episode' || !window.MandarinitaAnimation;
     characterGyroscope?.schedule();
     refreshEpisodeHistory();
     if(drawingObjectId && drawingObjectId!=='__new_drawing_object__' && !currentPanel()?.items.some(layer=>layer.id===drawingObjectId && !layer.locked && !layer.hidden)){
@@ -8758,6 +8759,16 @@
     $('#download-source').onclick = exportSource;
     $('#export-project').onclick = exportReview;
     $('#preview-export').onclick = openExportPreview;
+    $('#open-animation').onclick = () => {
+      if (!state || !window.MandarinitaAnimation || state.contentType !== 'episode') return;
+      settleInk();
+      const project=structuredClone(state);
+      const panels=project.panels.map((panel,index)=>({id:panel.id,index,label:`Viñeta ${index+1}`}));
+      void window.MandarinitaAnimation.open({
+        key:`episode:${project.projectId}`,title:project.title,panels,
+        renderPanel:entry=>renderPanelPng(project.panels[entry.index],entry.index,'image/png',{project,thumbnail:true})
+      });
+    };
     $('#export-preview-destination').onchange = event=>openExportPreview(event.target.value);
     $('#closing-form').onsubmit=saveClosingPanel;
     $('#closing-cancel').onclick=()=>$('#closing-dialog').close();

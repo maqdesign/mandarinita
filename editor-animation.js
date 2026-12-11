@@ -1,0 +1,283 @@
+(() => {
+  'use strict';
+  const $ = (root, name) => root.querySelector(name);
+  const clamp = (n,a,b) => Math.max(a, Math.min(n,b));
+  const time = s => new Date(Math.round(s * 1000)).toISOString().slice(11,23);
+  const short = s => time(s).slice(3,11).replace(/^0(?=\d:)/,'');
+  const button = (text, action) => { const el = document.createElement('button'); el.type='button'; el.textContent=text; el.onclick=action; return el; };
+  const intro = `<header class="anim-head"><div><small>TALLER MANDARINITA</small><h2 id="anim-title">Animación</h2><p data-a="title"></p></div><button type="button" data-a="close" autofocus>Volver al lienzo</button></header>
+  <div class="anim-body"><section class="anim-monitor" aria-label="Vista previa">
+    <div class="anim-frame"><div data-a="art"></div><p data-a="caption" hidden></p></div>
+    <label>Formato <select data-a="format"><option value="vertical">Vertical · 9:16</option><option value="horizontal">Horizontal · 16:9</option></select></label>
+    <p data-a="shot"></p>
+    <details class="anim-reframe"><summary>Encuadre de esta viñeta</summary>
+      <label>Horizontal <input data-a="x" type="range" min="-100" max="100" step="1"></label>
+      <label>Vertical <input data-a="y" type="range" min="-100" max="100" step="1"></label>
+      <label>Acercar <input data-a="zoom" type="range" min="1" max="3" step=".01"></label>
+      <button data-a="reset" type="button">Restaurar encuadre</button>
+    </details>
+  </section><section class="anim-editor" aria-label="Montaje y subtítulos">
+    <div class="anim-audio"><label>Audio de la animación <input data-a="file" type="file" accept="audio/*,.wav,.mp3,.m4a"></label><span data-a="filename"></span>
+    <audio preload="metadata" data-a="audio"></audio><button type="button" data-a="sample" hidden>Cargar audio de muestra</button></div>
+    <div class="anim-transport"><button type="button" data-a="play" disabled>Reproducir</button><output data-a="clock">0:00.00</output><button type="button" data-a="rewind" disabled>−2 s</button></div>
+    <div class="anim-track"><canvas data-a="wave" width="640" height="54" aria-hidden="true"></canvas><div data-a="markers" aria-hidden="true"></div><label>Posición del audio <input data-a="seek" type="range" min="0" max="0" step=".01" value="0" disabled></label></div>
+    <details class="anim-plans"><summary>Viñetas de la animación</summary><p>Las viñetas mantienen su orden. Puedes ajustar cuándo empieza cada plano.</p><div data-a="plans"></div></details>
+    <section class="anim-lyrics" aria-label="Letra sincronizada"><h3>Letra sincronizada</h3>
+    <details data-a="paste" open><summary>Pegar letra</summary><label for="anim-paste">Una frase por línea</label><textarea id="anim-paste" data-a="lyrics" rows="3" maxlength="40000"></textarea><button type="button" data-a="import">Crear pista de letra</button></details>
+    <p data-a="instruction">Reproduce el audio y toca «Marcar» justo al empezar cada frase.</p>
+    <div class="anim-markbar"><button class="primary" type="button" data-a="next" disabled>Marcar siguiente frase</button><button type="button" data-a="vtt" disabled>Descargar subtítulos (.vtt)</button></div>
+    <ol data-a="lines"></ol></section>
+    <p class="anim-status" data-a="status" role="status"></p>
+  </section></div>`;
+  function db() {
+    return new Promise((resolve,reject) => {
+      const req=indexedDB.open('mandarinita-animation',1);
+      req.onupgradeneeded=()=>req.result.createObjectStore('projects');
+      req.onsuccess=()=>resolve(req.result); req.onerror=()=>reject(req.error);
+    });
+  }
+  async function io(key, record, replacementAudio) {
+    const d=await db();
+    try {return await new Promise((resolve,reject)=>{
+      const tx=d.transaction('projects',record?'readwrite':'readonly'), os=tx.objectStore('projects');
+      const req=record?os.put(record,key):os.get(key);
+      const audioKey=`${key}:audio-data`;
+      const sound=record?(replacementAudio?os.put(replacementAudio,audioKey):null):os.get(audioKey);
+      tx.oncomplete=()=>resolve(record?null:{record:req.result,sound:sound.result});
+      tx.onabort=tx.onerror=()=>reject(tx.error||req.error);
+    });} finally {d.close();}
+  }
+  function makeSample() {
+    const rate=16000, length=rate*12, buffer=new ArrayBuffer(44+length*2), v=new DataView(buffer);
+    for (const [offset,s] of [[0,'RIFF'],[8,'WAVEfmt '],[36,'data']]) [...s].forEach((c,i)=>v.setUint8(offset+i,c.charCodeAt(0)));
+    v.setUint32(4,36+length*2,true);v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);
+    v.setUint32(24,rate,true);v.setUint32(28,rate*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);v.setUint32(40,length*2,true);
+    for(let i=0;i<length;i++){const t=i/rate;const phase=t%0.5;v.setInt16(44+i*2,Math.sin(t*2*Math.PI*(Math.floor(t*2)%4===0?392:294))*Math.max(0,1-phase*4)*6000,true);}
+    return new File([buffer],'Compás de muestra.wav',{type:'audio/wav'});
+  }
+  let active = false, pending = Promise.resolve();
+  async function open({key,title,panels=[],renderPanel,demo=false}) {
+    if(active)return;
+    active=true;
+    const trigger=document.activeElement;
+    const dlg=document.createElement('dialog');dlg.className='anim-dialog';dlg.setAttribute('aria-labelledby','anim-title');dlg.innerHTML=intro;
+    const e=k=>$(dlg,`[data-a="${k}"]`);
+    const audio=e('audio'), art=e('art'), frame=art.parentElement;
+    let savingRevision=0, selecting=false, unsavedAudio=null;
+    let model={format:'vertical',lines:[],starts:{},framing:{},audioName:null}, storageOK=true, url='', ready=false, peaks=null, waveSeq=0, visibleId=null, revision=0, dirty=false;
+    const cache=new Map();
+    const total=()=>Number.isFinite(audio.duration)?audio.duration:0;
+    const announce=s=>{e('status').textContent=s;};
+    const save=()=>{
+      if(!ready||!storageOK)return pending;
+      const snapshot=structuredClone(model); dirty=true;
+      const revision=++savingRevision, replacement=unsavedAudio;
+      pending=pending.catch(()=>{}).then(()=>io(key,snapshot,replacement&&unsavedAudio===replacement?replacement:null)).then(()=>{
+        if(unsavedAudio===replacement)unsavedAudio=null;
+        if(revision===savingRevision)dirty=false;
+      },()=>{
+        dirty=true; announce('No pude guardar en este dispositivo. Descarga los subtítulos antes de cerrar.');
+      });
+      return pending;
+    };
+    const frames=()=>{
+      const span=total()||panels.length*3;
+      return panels.map((p,i)=>({...p,t:Number.isFinite(model.starts[p.id])?model.starts[p.id]:panels.length?i*span/panels.length:0})).sort((a,b)=>a.t-b.t);
+    };
+    const cues=()=>model.lines.flatMap((line,i)=>{
+      if(!Number.isFinite(line.t)||line.t>=total())return [];
+      const next=model.lines.slice(i+1).find(l=>Number.isFinite(l.t));
+      const end=Math.min(total(),next?.t??total(),line.end??(line.t+5));
+      return end>line.t?[{start:line.t,end,text:line.text}]:[];
+    });
+    function drawWave() {
+      const c=e('wave'),ctx=c.getContext('2d'), w=c.width,h=c.height;
+      ctx.clearRect(0,0,w,h); ctx.fillStyle=getComputedStyle(dlg).getPropertyValue('--anim-accent');
+      if(!peaks) {ctx.globalAlpha=.28;ctx.fillRect(0,h/2,w,1);ctx.globalAlpha=1;return;}
+      for(let i=0;i<peaks.length;i++){const v=Math.max(1,peaks[i]*h*.47);ctx.fillRect(i*w/peaks.length,h/2-v,1.2,v*2);}
+    }
+    async function decode(file,seq){
+      const C=window.AudioContext||window.webkitAudioContext;if(!C||file.size>30_000_000)return;
+      let ctx;
+      try {
+        ctx=new C();const buf=await ctx.decodeAudioData(await file.arrayBuffer());
+        if(seq!==waveSeq||!dlg.open)return;
+        const data=buf.getChannelData(0), count=520, stride=Math.max(1,Math.floor(data.length/count));
+        peaks=Array.from({length:count},(_,i)=>{let p=0;for(let j=i*stride;j<Math.min((i+1)*stride,data.length);j+=Math.max(1,Math.floor(stride/64)))p=Math.max(p,Math.abs(data[j]));return p;});drawWave();
+      }catch{/* Playback and time marking still work without a waveform. */}finally{if(ctx)void ctx.close().catch(()=>{});}
+    }
+    function loadAudio(file,reset=false) {
+      audio.pause();if(url)URL.revokeObjectURL(url);
+      if(reset){model.lines=model.lines.map(l=>({text:l.text,t:null,end:null}));model.starts={};}
+      model.audioName=file.name; peaks=null; ++waveSeq;
+      url=URL.createObjectURL(file);audio.src=url;audio.load();
+      e('filename').textContent=file.name||'Audio local';drawWave();if(reset)void save();
+      void decode(file,waveSeq);
+    }
+    function renderMarkers(){
+      const d=total();e('markers').replaceChildren(...cues().map(c=>{
+        const el=document.createElement('span');el.style.left=`${c.start/d*100}%`;el.style.width=`${(c.end-c.start)/d*100}%`;return el;
+      }));
+      e('vtt').disabled=!cues().length;
+    }
+    function setLine(i, t, end=false, focus=false) {
+      const line=model.lines[i];if(!line||!total()||!Number.isFinite(t))return;
+      t=Math.round(t*100)/100;
+      if(end){
+        const next=model.lines.slice(i+1).find(l=>Number.isFinite(l.t));
+        if(!Number.isFinite(line.t)||t<=line.t||t>Math.min(total()+.005,next?.t??Infinity)){announce('El final debe quedar después del inicio y antes de la frase siguiente.');return;}
+        line.end=Math.min(total(),t);
+      }else{
+        const prev=model.lines.slice(0,i).reverse().find(l=>Number.isFinite(l.t));
+        const next=model.lines.slice(i+1).find(l=>Number.isFinite(l.t));
+        if(t<0||t>=total()||prev&&t<=prev.t||next&&t>=next.t){announce('Marca el inicio entre la frase anterior y la siguiente.');return;}
+        line.t=t;if(line.end!==null&&line.end<=t)line.end=null;
+      }
+      refreshLines(focus?i:null);renderMarkers();tick();void save();
+      announce(`Frase ${i+1}: ${end?'final':'inicio'} en ${short(t)}.`);
+    }
+    function refreshLines(focus=null){
+      const d=total(), idx=model.lines.findIndex(l=>!Number.isFinite(l.t));
+      e('next').disabled=!d||idx<0;
+      e('next').textContent=idx<0&&model.lines.length?'Todas las frases marcadas':idx>=0?`Marcar frase ${idx+1}`:'Marcar siguiente frase';
+      const nodes=model.lines.map((line,i)=>{
+        const li=document.createElement('li');if(i===idx)li.dataset.next='';
+        const row=document.createElement('div');row.className='anim-line';
+        const input=document.createElement('input');input.type='text';input.maxLength=1000;input.value=line.text;input.setAttribute('aria-label',`Texto de la frase ${i+1}`);
+        input.oninput=()=>{if(input.value.trim()){line.text=input.value.trim();tick();}};
+        input.onchange=()=>{void save();};
+        input.onblur=()=>{input.value=line.text;};
+        const seek=button(Number.isFinite(line.t)?short(line.t):'Sin marcar',()=>{audio.currentTime=line.t;});seek.disabled=!d||!Number.isFinite(line.t);seek.setAttribute('aria-label',`Ir al inicio de la frase ${i+1}`);
+        const mark=button(Number.isFinite(line.t)?'Volver a marcar':'Marcar',()=>setLine(i,audio.currentTime,false,true));mark.disabled=!d;mark.setAttribute('aria-label',`Marcar inicio de la frase ${i+1}`);
+        row.append(input,seek,mark);
+        const fine=document.createElement('details');const summary=document.createElement('summary');summary.textContent='Ajustar tiempo';fine.append(summary);
+        const timeField=(label,v,fn)=>{
+          const wrap=document.createElement('label');wrap.textContent=label;
+          const n=document.createElement('input');n.type='number';n.inputMode='decimal';n.min='0';n.max=String(d);n.step='.01';n.disabled=!d;n.value=Number.isFinite(v)?v:'';n.onchange=()=>{fn(n.valueAsNumber);if(dlg.contains(n))n.value=Number.isFinite(label.startsWith('Inicio')?line.t:line.end)?(label.startsWith('Inicio')?line.t:line.end):'';};wrap.append(n);return wrap;
+        };
+        fine.append(timeField('Inicio (s)',line.t,v=>setLine(i,v)),timeField('Fin (s)',line.end,v=>{if(Number.isNaN(v)){line.end=null;renderMarkers();tick();void save();}else setLine(i,v,true);}));
+        const clear=button('Quitar marca',()=>{line.t=null;line.end=null;refreshLines(i);renderMarkers();tick();void save();});clear.disabled=!Number.isFinite(line.t);fine.append(clear);
+        li.append(row,fine);return li;
+      });
+      const list=e('lines');const openRows=[...list.children].map(el=>el.querySelector('details').open);list.replaceChildren(...nodes);
+      nodes.forEach((row,i)=>{row.querySelector('details').open=!!openRows[i];});
+      if(focus!==null)nodes[focus]?.querySelector('.anim-line button:last-child')?.focus({preventScroll:true});
+      else if(document.activeElement===document.body&&openRows.some(Boolean))nodes[openRows.lastIndexOf(true)]?.querySelector('summary')?.focus({preventScroll:true});
+    }
+    function refreshPlans(){
+      const rows=panels.map((p,i)=>{
+        const label=document.createElement('label');label.textContent=p.label;
+        const input=document.createElement('input');input.type='number';input.min=0;input.step='.01';input.inputMode='decimal';input.setAttribute('aria-label',`Inicio de ${p.label} en segundos`);
+        const span=total()||panels.length*3;input.max=span;input.value=Number.isFinite(model.starts[p.id])?model.starts[p.id]:+(i*span/panels.length).toFixed(2);
+        input.onchange=()=>{const t=input.valueAsNumber;if(!Number.isFinite(t)){input.value=model.starts[p.id]??+(i*span/panels.length).toFixed(2);return;}model.starts[p.id]=clamp(t,0,span);input.value=model.starts[p.id];tick();void save();};
+        label.append(input);return label;
+      }); e('plans').replaceChildren(...rows);
+    }
+    const framingKey=()=>visibleId?`${visibleId}:${model.format}`:null;
+    function reframe(){
+      const key=framingKey(), values=model.framing[key]||{x:0,y:0,zoom:1};
+      art.style.transform=`translate(${values.x}%,${values.y}%) scale(${values.zoom})`;
+      for(const k of ['x','y','zoom']){e(k).disabled=!key;e(k).value=values[k];}
+      e('reset').disabled=!key;
+    }
+    for(const k of ['x','y','zoom']){
+      e(k).oninput=()=>{
+        const key=framingKey();if(!key)return;
+        model.framing[key]={...(model.framing[key]||{x:0,y:0,zoom:1}),[k]:Number(e(k).value)};
+        reframe();
+      };
+      e(k).onchange=()=>{void save();};
+    }
+    e('reset').onclick=()=>{delete model.framing[framingKey()];reframe();void save();};
+    function tick() {
+      const t=audio.currentTime||0; e('clock').textContent=short(t);
+      if(e('seek')!==document.activeElement)e('seek').value=t;
+      const c=cues().find(c=>t>=c.start&&t<c.end);
+      e('caption').hidden=!c;e('caption').textContent=c?.text??'';
+      const list=frames(), panel=list.findLast(p=>p.t<=t)??list[0];
+      e('shot').textContent=panel?.label??'Este borrador no tiene viñetas.';
+      if((panel?.id??null)===visibleId)return;
+      visibleId=panel?.id??null; reframe(); const seq=++revision; art.replaceChildren();
+      if(!panel)return;
+      if(!cache.has(panel.id)){
+        if(cache.size>=8)cache.delete(cache.keys().next().value);
+        cache.set(panel.id,Promise.resolve().then(()=>renderPanel(panel)));
+      }
+      cache.get(panel.id).then(node=>{if(seq===revision&&dlg.open&&node)art.replaceChildren(node);}).catch(()=>{if(seq===revision){art.textContent='No pude mostrar esta viñeta.'; cache.delete(panel.id);}});
+    }
+    function audioState() {
+      const d=total();e('seek').max=d;e('seek').disabled=!d;e('play').disabled=!d;e('rewind').disabled=!d;
+      refreshLines();refreshPlans();renderMarkers();tick();
+    }
+    audio.onloadedmetadata=audio.ondurationchange=audioState;
+    audio.ontimeupdate=audio.onseeked=tick;
+    audio.onplay=()=>{e('play').textContent='Pausar';};
+    audio.onpause=audio.onended=()=>{e('play').textContent='Reproducir';tick();};
+    audio.onerror=()=>{audioState();announce('No pude reproducir este archivo. Prueba con MP3, M4A o WAV.');};
+    e('play').onclick=()=>audio.paused?audio.play().catch(()=>announce('No pude iniciar la reproducción.')):audio.pause();
+    e('rewind').onclick=()=>{audio.currentTime=Math.max(0,audio.currentTime-2);};
+    e('seek').oninput=()=>{audio.currentTime=Number(e('seek').value);tick();};
+    e('format').onchange=()=>{model.format=e('format').value;frame.dataset.format=model.format;reframe();void save();};
+    async function choose(file){
+      if(!ready||selecting)return;
+      if(file.size>100_000_000){announce('El archivo supera el límite local de 100 MB. Prueba con un MP3.');return;}
+      selecting=true;
+      const probe=document.createElement('audio'), candidate=URL.createObjectURL(file);
+      try{
+        await new Promise((resolve,reject)=>{
+          const timer=setTimeout(reject,12000);
+          const done=fn=>{clearTimeout(timer);fn();};
+          probe.onloadedmetadata=()=>done(Number.isFinite(probe.duration)&&probe.duration>0?resolve:reject);
+          probe.onerror=()=>done(reject);
+          probe.preload='metadata';probe.src=candidate;probe.load();
+        });
+        if(!dlg.open)return;
+        if(model.audioName&&model.lines.some(l=>Number.isFinite(l.t))&&!confirm('Cambiar de audio conservará el texto, pero quitará los tiempos marcados. ¿Continuar?'))return;
+        const bytes=await file.arrayBuffer();
+        if(!dlg.open)return;
+        unsavedAudio={bytes,name:file.name,type:file.type};
+        loadAudio(file,true);announce('Audio cargado solo en este dispositivo.');
+      }catch{if(dlg.open)announce('No pude abrir ese audio. No se cambió nada. Prueba con MP3, M4A o WAV.');}
+      finally{probe.removeAttribute('src');probe.load();URL.revokeObjectURL(candidate);selecting=false;}
+    }
+    e('file').onchange=()=>{const file=e('file').files?.[0];if(file)choose(file);e('file').value='';};
+    e('sample').hidden=!demo;e('sample').onclick=()=>choose(makeSample());
+    e('import').onclick=()=>{
+      const lines=e('lyrics').value.split(/\r?\n/).map(l=>l.trim()).filter(Boolean);
+      if(!lines.length){announce('Pega la letra primero.');return;}
+      if(lines.length>300||lines.some(l=>l.length>1000)){announce('Usa hasta 300 frases, una por línea, de hasta 1000 caracteres.');return;}
+      if(model.lines.length&&!confirm('¿Reemplazar toda la pista y sus marcas? También puedes corregir cada frase sin reemplazarla.'))return;
+      model.lines=lines.map(text=>({text,t:null,end:null}));e('paste').open=false;
+      refreshLines();renderMarkers();tick();void save(); e('next').focus();announce(`${lines.length} frases en la pista.`);
+    };
+    e('next').onclick=()=>{const i=model.lines.findIndex(l=>!Number.isFinite(l.t));if(i>=0){setLine(i,audio.currentTime);if(!e('next').disabled)e('next').focus({preventScroll:true});}};
+    e('vtt').onclick=()=>{
+      const plain=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+      const vtt='WEBVTT\n\n'+cues().map(c=>`${time(c.start)} --> ${time(c.end)}\n${plain(c.text)}\n`).join('\n');
+      const href=URL.createObjectURL(new Blob([vtt],{type:'text/vtt;charset=utf-8'}));
+      const a=document.createElement('a');a.href=href;a.download='letra-mandarinita.vtt';a.click();setTimeout(()=>URL.revokeObjectURL(href),2000);
+    };
+    async function close(){
+      audio.pause();if(document.activeElement?.matches('.anim-line input'))document.activeElement.blur();await pending;
+      if((dirty||!storageOK&&Boolean(model.audioName||model.lines.length))&&!confirm('Los cambios no quedaron guardados. ¿Cerrar de todos modos?'))return;
+      dlg.close();
+    }
+    e('close').onclick=close;dlg.oncancel=ev=>{ev.preventDefault();void close();};
+    dlg.onclose=()=>{++waveSeq;audio.pause();audio.removeAttribute('src');audio.load();if(url)URL.revokeObjectURL(url);dlg.remove();active=false;trigger?.focus();};
+    e('title').textContent=title;
+    e('file').disabled=e('sample').disabled=e('import').disabled=e('format').disabled=true;
+    document.body.append(dlg);dlg.showModal();
+    let restoredSound;
+    try {const result=await io(key);model={...model,...result.record};restoredSound=result.sound;}catch{storageOK=false;}
+    if(!dlg.open)return;
+    ready=true;
+    e('file').disabled=e('sample').disabled=e('import').disabled=e('format').disabled=false;
+    e('format').value=model.format;frame.dataset.format=model.format;
+    if(restoredSound)loadAudio(new File([restoredSound.bytes],restoredSound.name,{type:restoredSound.type}));
+    if(demo&&!model.lines.length)e('lyrics').value='La mandarina rueda\nDa una vuelta y se va\nY vuelve por el café';
+    if(model.lines.length)e('paste').open=false;
+    audioState();drawWave();
+    announce(storageOK?'El montaje y el audio se guardan solo en este navegador. El episodio no cambia.':'El navegador no permitió guardar. Puedes exportar los subtítulos antes de salir.');
+  }
+  window.MandarinitaAnimation={open};
+})();

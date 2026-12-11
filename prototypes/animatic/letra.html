@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="es" class="anim-demo">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex,nofollow">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self'; media-src blob:; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+  <title>Probar letra sincronizada · Taller Mandarinita</title>
+  <link rel="stylesheet" href="/editor-animation.css?v=1">
+  <script defer src="/editor-animation.js?v=1"></script>
+</head>
+<body>
+  <main>
+    <h1>Probar letra sincronizada</h1>
+    <p>Demostración del modo Animación con tres viñetas de muestra. No abre ni cambia tus borradores.</p>
+    <button type="button" id="demo-open">Abrir la prueba</button>
+  </main>
+  <script>
+    document.addEventListener('DOMContentLoaded',()=>{
+      const trigger=document.querySelector('#demo-open');
+      trigger.onclick=()=>window.MandarinitaAnimation.open({
+        key:'demo:letra-v1',title:'Prueba guiada · tres viñetas',
+        panels:[{id:'a',label:'Viñeta 1'},{id:'b',label:'Viñeta 2'},{id:'c',label:'Viñeta 3'}],demo:true,
+        renderPanel(panel){
+          const canvas=document.createElement('canvas');canvas.width=460;canvas.height=300;
+          const ctx=canvas.getContext('2d'),i=['a','b','c'].indexOf(panel.id);
+          ctx.fillStyle=['#efd385','#e6aa71','#d3dc9a'][i];ctx.fillRect(0,0,460,300);
+          ctx.strokeStyle='#70452d';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(20,240);ctx.lineTo(440,240);ctx.stroke();
+          const x=123+i*100;
+          ctx.fillStyle='#e67a35';ctx.beginPath();ctx.ellipse(x,171,69,51,-.14+i*.15,0,Math.PI*2);ctx.fill();ctx.stroke();
+          ctx.fillStyle='#527335';ctx.beginPath();ctx.ellipse(x+21,116,28,8,-.54,0,Math.PI*2);ctx.fill();
+          ctx.fillStyle='#442719';for(const dx of [-12,14]){ctx.beginPath();ctx.arc(x+dx,163,3,0,Math.PI*2);ctx.fill();}
+          ctx.beginPath();ctx.arc(x+2,175,7,0,Math.PI);ctx.stroke();
+          ctx.font='bold 14px system-ui';ctx.fillText(panel.label,19,27);
+          return canvas;
+        }
+      });
+      trigger.click();
+    });
+  </script>
+</body>
+</html>
