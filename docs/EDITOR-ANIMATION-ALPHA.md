@@ -45,3 +45,13 @@ En [/prototypes/animatic/mando](../prototypes/animatic/mando.html), el cuerpo de
 En Papel cebolla, **− / +** acorta o alarga el dibujo actual sin multiplicar sus trazos. Cambiar de encuadre mueve juntos el dibujo de animación y su fondo en el visor y en la exportación. Los ajustes permanecen en este navegador. La muestra tiene su propio montaje, separado del episodio y de la demo de letra.
 
 Salida → GIF animado permite verlo antes de descargarlo, una vez o en bucle. El montaje también puede salir como video según los formatos que admita el navegador. Pendiente: insertar componentes del catálogo directamente por cuadro y animar varias capas de un personaje de forma independiente.
+
+### Verificación desde un borrador del Taller
+
+`scripts/test-editor-animation-draft.py` abre el editor real, crea una viñeta desde «Nuevo contenido», dibuja dos cuadros, alarga uno, reproduce sin exportar, reabre el borrador y comprueba el archivo descargado. El navegador de prueba no tiene acceso a las cuentas o API del Taller. La prueba verifica que el registro del episodio no cambia al editar y exportar la animación.
+
+- WebKit con tamaños de iPhone y iPad: descarga GIF, valida los trazos y confirma persistencia local.
+- Chromium con audio de prueba: descarga video vertical de 1080 × 1920, verifica pista de audio y reproduce el mismo archivo en el visor.
+- Pendiente antes de publicar: abrir el Taller de pruebas desde Safari en un iPhone o iPad físico, generar un clip y reproducirlo en el visor y en Archivos. WebKit en Linux no confirma el codificador ni la descarga de iOS/iPadOS.
+
+No publicar la muestra de Mando ni la demo de letra como parte del Taller oficial. La rama de pruebas no cambia la producción.
