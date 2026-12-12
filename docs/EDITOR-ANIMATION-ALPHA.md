@@ -19,3 +19,7 @@ Pendiente: transcribir canto desde el audio, fotogramas clave y edición cuadro 
 Pulsa **Exportar video** y mantén el Taller abierto hasta que aparezca la descarga. El archivo incluye la canción, las viñetas con su encuadre del formato elegido y las frases marcadas dibujadas sobre el video. No necesita un .vtt para reproducir el texto; ese archivo sigue siendo opcional. Exporta toda la pista en 1080 × 1920 o 1920 × 1080. Usa MP4 si el navegador puede codificarlo y WebM como alternativa; la extensión indica el formato real.
 
 La grabación se genera en el navegador y tarda aproximadamente lo que dura la canción. No usa el micrófono, no sube el audio y no publica. Cambiar de pestaña cancela la grabación para evitar lagunas; puedes cancelarla manualmente sin alterar el montaje. La transcripción automática y las exportaciones por rango siguen fuera de esta prueba.
+
+### Exportar un fragmento
+
+En Animación → Qué exportar, elige «Solo un fragmento», marca inicio y final desde el cabezal y usa «Escuchar fragmento» si quieres comprobar el corte. También puedes ajustar ambos tiempos con los campos en segundos. El mismo rango sirve en vertical y horizontal; solo cambia el encuadre. La descarga contiene únicamente ese fragmento, con sus viñetas, audio y letra sincronizada, incluso si el corte comienza a mitad de una frase. La opción de canción completa sigue disponible. Descargar el .vtt exporta la letra de la línea de tiempo completa. Esto no modifica el audio original ni el borrador.

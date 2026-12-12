@@ -63,7 +63,7 @@
     if(caption) paintCaption(ctx,caption,width,height);
   }
 
-  async function render({file,orientation,plans,subtitles,loadPanel,signal,progress=()=>{}}) {
+  async function render({file,orientation,range,plans,subtitles,loadPanel,signal,progress=()=>{}}) {
     if (!supported()) throw Error('Este navegador no puede grabar la exportación. Prueba en Safari o Chrome actualizado.');
     if(signal?.aborted)throw abort();
     const engine = new Ctx();
@@ -83,12 +83,17 @@
     try {
       const buffer=await engine.decodeAudioData(await file.arrayBuffer());
       if(!Number.isFinite(buffer.duration)||buffer.duration<=0)throw Error('No pude preparar la pista de audio.');
+      const from=range?.start??0, to=Math.min(range?.end??buffer.duration,buffer.duration), duration=to-from;
+      if(!Number.isFinite(duration)||from<0||duration<=0||(range?.end!=null&&duration<.245))
+        throw Error('El fragmento queda fuera de la pista. Ajusta el inicio o el final.');
+      const firstPlan=plans.findLastIndex(p=>p.t<=from);
+      const visiblePlans=plans.slice(Math.max(0,firstPlan)).filter((p,i)=>i===0||p.t<to);
       const [width,height] = orientation==='horizontal'?[1920,1080]:[1080,1920];
       frameCanvas=document.createElement('canvas');
       frameCanvas.width=width;frameCanvas.height=height;
       const ctx=frameCanvas.getContext('2d',{alpha:false});
       const scenes=[];
-      for(const plan of plans){
+      for(const plan of visiblePlans){
         if(signal?.aborted||document.hidden)throw abort();
         const image=await loadPanel(plan,width,height);
         if(!image)throw Error('No pude preparar una de las viñetas.');
@@ -102,7 +107,7 @@
         const text=subtitles.find(c=>t>=c.start&&t<c.end)?.text||'';
         paint(ctx,width,height,scene.image,scene.framing,text);
       };
-      currentFrame(0);
+      currentFrame(from);
       videoStream = frameCanvas.captureStream(30);
       destination = engine.createMediaStreamDestination();
       source=engine.createBufferSource();source.buffer=buffer;source.connect(destination);
@@ -141,7 +146,7 @@
           if(!stoppedNormally||!totalBytes){fail(Error('No se creó un video completo.'));return;}
           finished=true;
           const mime=rec.mimeType?.split(';')[0] || chunks[0].type?.split(';')[0] || 'video/'+extension;
-          resolve({blob:new Blob(chunks,{type:mime}),extension:mime==='video/mp4'?'mp4':extension,width,height,duration:buffer.duration});
+          resolve({blob:new Blob(chunks,{type:mime}),extension:mime==='video/mp4'?'mp4':extension,width,height,duration});
         };
         source.onended=()=>{
           if(finished)return;
@@ -151,17 +156,17 @@
         try{
           rec.start(800);
           start=engine.currentTime+.12;
-          source.start(start);
+          source.start(start,from,duration);
           const draw=()=>{
             if(finished||stoppedNormally)return;
-            const t=Math.max(0,Math.min(buffer.duration,engine.currentTime-start));
-            try{currentFrame(t);}catch(error){fail(error);return;}
-            const pct=Math.floor(t/buffer.duration*100);
+            const t=Math.max(0,Math.min(duration,engine.currentTime-start));
+            try{currentFrame(from+t);}catch(error){fail(error);return;}
+            const pct=Math.floor(t/duration*100);
             if(pct!==lastTick){lastTick=pct;progress(pct);}
             raf=requestAnimationFrame(draw);
           };
           draw();
-          if(!finished)timeout=setTimeout(()=>fail(Error('La exportación no pudo terminar. Intenta nuevamente con el Taller abierto.')),(buffer.duration+15)*1000);
+          if(!finished)timeout=setTimeout(()=>fail(Error('La exportación no pudo terminar. Intenta nuevamente con el Taller abierto.')),(duration+15)*1000);
         }catch(error){fail(error);}
 
       });

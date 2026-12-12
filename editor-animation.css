@@ -90,3 +90,11 @@ body:has(.anim-dialog[open]){overscroll-behavior:none}
 .anim-video progress{width:100%;accent-color:var(--anim-accent)}
 .anim-frame[data-format=vertical] [data-a=caption]{bottom:17%;max-width:84%}
 .anim-frame[data-format=horizontal] [data-a=caption]{bottom:10%;max-width:84%}
+
+.anim-export-scope{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:7px}
+.anim-export-range{padding:7px 0 10px}
+.anim-export-range p{margin:4px 0 8px}
+.anim-export-points{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:8px}
+.anim-export-points label{display:grid;gap:3px}
+.anim-export-points input{min-height:44px;width:100%;min-width:0;font-size:16px}
+.anim-export-range [data-a=clip-duration]{font-variant-numeric:tabular-nums}
