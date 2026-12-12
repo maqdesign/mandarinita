@@ -31,3 +31,9 @@ En «Encuadre de esta viñeta», activa «Mover el encuadre durante la viñeta»
 ### Textos en pantalla
 
 «Añadir texto aquí» crea una pieza de texto en la posición del cabezal. Se puede ajustar el inicio, el final, el estilo y la ubicación. Si dos textos coinciden, se muestra el último añadido. Esta pista se guarda en el navegador, aparece en el MP4/WebM completo o recortado y no entra en el .vtt. No cambia el dibujo del episodio.
+
+### Estudio de animación
+
+El visor separa «Montaje» del «Video final». La línea de tiempo mantiene a mano la forma de onda, las posiciones de las viñetas, los textos y la letra. En el inspector están Montaje, Textos y Salida. Desde Salida puedes generar el video, verlo con audio en el visor o descargar exactamente el mismo archivo. El tema Sistema, Oscuro o Claro se guarda en el navegador.
+
+Las onomatopeyas nuevas de las viñetas usan Lilita One. Las existentes conservan su tipografía; se pueden cambiar individualmente desde Propiedades, en «Letra del sonido». La letra gruesa también se usa en las exportaciones de viñeta con ese estilo.

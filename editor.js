@@ -1487,7 +1487,7 @@
       y: Math.round(Math.min(Math.max(0, point.y - size.h / 2), state.pageHeight - size.h))
     } : placeWithoutOverlap(size.w, size.h);
     snapshot();
-    const item = { id: id(), type: 'bubble', kind, name: kind === 'sfx' ? 'Efecto de sonido' : `Globo · ${SPEECH_COMPONENTS[kind][0]}`, text: kind === 'sfx' ? 'POW!' : '', ...pos, ...size, fontSize: kind === 'sfx' ? 42 : kind === 'shout' ? 24 : 17, align: 'center', shape:'auto', bubbleGeometry:'contour', tail: ['dialogue', 'shout', 'thought'].includes(kind), tailAngle: 90, tailLength: 34, actionStyle: 'raised', bubbleHeightFloor: size.h, locked: false };
+    const item = { id: id(), type: 'bubble', kind, name: kind === 'sfx' ? 'Efecto de sonido' : `Globo · ${SPEECH_COMPONENTS[kind][0]}`, text: kind === 'sfx' ? 'POW!' : '', ...pos, ...size, fontSize: kind === 'sfx' ? 42 : kind === 'shout' ? 24 : 17, align: 'center', shape:'auto', bubbleGeometry:'contour', tail: ['dialogue', 'shout', 'thought'].includes(kind), tailAngle: 90, tailLength: 34, actionStyle: 'raised', ...(kind==='sfx'?{soundLettering:'bold'}:{}), bubbleHeightFloor: size.h, locked: false };
     currentPanel().items.push(item); selectItem(item.id); commit();
   }
   const TEXT_STYLES={comic:{fontFamily:'Comic Neue',fontSize:34,fontWeight:700,color:'#302d2a'},baloo:{fontFamily:'Baloo 2',fontSize:38,fontWeight:700,color:'#282522'},lilita:{fontFamily:'Lilita One',fontSize:42,fontWeight:400,color:'#607D3B'},fredoka:{fontFamily:'Fredoka',fontSize:32,fontWeight:600,color:'#282522'},arc:{fontFamily:'Comic Neue',fontSize:38,fontWeight:700,color:'#F87209',textCurve:34}};
@@ -1805,7 +1805,9 @@
   function bubbleTypography(item) {
     const loud=item.kind==='sfx'||item.kind==='shout';
     const size=Math.max(item.kind==='shout'?24:item.kind==='sfx'?30:10,Number(item.fontSize)||(item.kind==='sfx'?42:17));
-    return {size,width:Math.max(24,item.w*.78),align:item.align||'center',loud,leading:size*1.2,font:(loud?'700 ':'400 ')+size+'px "Comic Neue", sans-serif'};
+    const boldSound=item.kind==='sfx'&&item.soundLettering==='bold';
+    const family=boldSound?'Lilita One':'Comic Neue', weight=boldSound?400:loud?700:400;
+    return {size,width:Math.max(24,item.w*(boldSound?.9:.78)),align:item.align||'center',loud,leading:size*(boldSound?1.03:1.2),family,weight,font:`${weight} ${size}px "${family}", sans-serif`};
   }
   function bubbleLines(item,metrics=bubbleTypography(item)) {
     bubbleMeasure.font=metrics.font;
@@ -3348,7 +3350,7 @@
 
 
     const bubbleLetteringControl=item.type==='bubble'&&item.kind!=='sfx'?'<div class="field bubble-lettering-field"><button type="button" id="p-bubble-lettering" class="button">Editar texto con formato</button></div>':'';
-    const bubbleControls = item.type === 'bubble' ? `<div class="field"><label>Tipo</label><select id="p-kind"><option value="dialogue">Diálogo</option><option value="thought">Pensamiento</option><option value="narration">Narración</option><option value="shout">Voz fuerte</option><option value="sfx">Efecto de sonido</option></select></div>${['dialogue','thought'].includes(item.kind) ? `<div class="field"><label>Forma</label><select id="p-shape"><option value="auto">Adaptar al texto</option><option value="oval">Óvalo</option><option value="rounded">Rectángulo redondeado</option></select></div>` : ''}${item.kind === 'sfx' ? `<div class="field"><label>Estilo de efecto</label><select id="p-action-style"><option value="raised">Naranja con sombra</option><option value="outline">Contorno blanco</option><option value="impact">Sombra dramática</option></select></div>` : ''}<div class="field"><label>Tamaño de letra</label><input id="p-font" type="range" min="10" max="56" value="${item.fontSize || 17}"></div><div class="field"><label>Alineación</label><select id="p-align"><option value="center">Centrada</option><option value="left">Izquierda</option><option value="right">Derecha</option></select></div>${bubbleTailControls(item)}<label class="check-field"><input id="p-autogrow" type="checkbox" ${item.autoGrow === false ? '' : 'checked'}> Reducir al quitar texto</label>` : '';
+    const bubbleControls = item.type === 'bubble' ? `<div class="field"><label>Tipo</label><select id="p-kind"><option value="dialogue">Diálogo</option><option value="thought">Pensamiento</option><option value="narration">Narración</option><option value="shout">Voz fuerte</option><option value="sfx">Efecto de sonido</option></select></div>${['dialogue','thought'].includes(item.kind) ? `<div class="field"><label>Forma</label><select id="p-shape"><option value="auto">Adaptar al texto</option><option value="oval">Óvalo</option><option value="rounded">Rectángulo redondeado</option></select></div>` : ''}${item.kind === 'sfx' ? `<div class="field"><label>Estilo de efecto</label><select id="p-action-style"><option value="raised">Naranja con sombra</option><option value="outline">Contorno blanco</option><option value="impact">Sombra dramática</option></select></div><div class="field"><label for="p-sound-lettering">Letra del sonido</label><select id="p-sound-lettering"><option value="bold">Gruesa · Lilita One</option><option value="classic">Clásica · Comic Neue</option></select></div>` : ''}<div class="field"><label>Tamaño de letra</label><input id="p-font" type="range" min="10" max="56" value="${item.fontSize || 17}"></div><div class="field"><label>Alineación</label><select id="p-align"><option value="center">Centrada</option><option value="left">Izquierda</option><option value="right">Derecha</option></select></div>${bubbleTailControls(item)}<label class="check-field"><input id="p-autogrow" type="checkbox" ${item.autoGrow === false ? '' : 'checked'}> Reducir al quitar texto</label>` : '';
     const drawingControls = item.type === 'drawing' ? `<div class="field"><label>Relleno del contorno cerrado</label><label class="check-field"><input id="p-fill" type="checkbox" ${item.fillEnabled ? 'checked' : ''}> Aplicar relleno</label><input id="p-fill-color" type="color" value="${item.fillColor || '#F87209'}"></div><div class="field"><label>Color del trazo</label><input id="p-color" type="color" value="${item.color || '#282522'}"></div><div class="field"><label>Grosor</label><input id="p-stroke-width" type="range" min="1" max="40" value="${item.strokeWidth || 5}"></div>` : '';
     const recoverControl = isOffstage(item) ? '<button id="bring-in" class="button recovery">Recuperar dentro del lienzo</button>' : '';
     const flipControls = ['image','drawing'].includes(item.type) ? `<div class="field"><label>Voltear</label><div class="inspector-buttons flip-buttons"><button id="flip-x" aria-pressed="${!!item.flipX}">Horizontal</button><button id="flip-y" aria-pressed="${!!item.flipY}">Vertical</button></div></div>` : '';
@@ -3363,6 +3365,7 @@
     bindObjectShadowInspector(item);
     for (const name of ['kind', 'align']) { const input = $(`#p-${name}`); if (input) input.value = item[name] || (name === 'align' ? 'center' : 'dialogue'); }
     if ($('#p-action-style')) $('#p-action-style').value = item.actionStyle || 'raised';
+    if ($('#p-sound-lettering')) $('#p-sound-lettering').value = item.soundLettering==='bold'?'bold':'classic';
     if ($('#p-shape')) $('#p-shape').value = item.shape || 'auto';
     if ($('#p-text-align')) $('#p-text-align').value=item.align||'center';
     const setProp = (selector, property, numeric = true) => $(`#p-${selector}`)?.addEventListener('change', event => { snapshot(); item[property] = numeric ? Number(event.target.value) : event.target.value; const keepFocus=property==='rotation'&&document.activeElement===event.target; commit(); if(keepFocus)$('#p-rot')?.focus({preventScroll:true}); });
@@ -3425,6 +3428,7 @@
     $('#p-bubble-lettering')?.addEventListener('click',()=>openBubbleLettering(item));
     $('#p-kind')?.addEventListener('change', event => { snapshot(); item.kind = event.target.value; item.name = item.kind === 'sfx' ? 'Efecto de sonido' : `Globo · ${({dialogue:'Diálogo',thought:'Pensamiento',narration:'Narración',shout:'Voz fuerte'})[item.kind]}`; item.tail = ['dialogue','thought','shout'].includes(item.kind); item.fontSize = item.kind === 'sfx' ? Math.max(item.fontSize,42) : item.kind === 'shout' ? Math.max(item.fontSize,24) : item.fontSize; commit(); });
     $('#p-action-style')?.addEventListener('change', event => { snapshot(); item.actionStyle = event.target.value; commit(); });
+    $('#p-sound-lettering')?.addEventListener('change',event=>{snapshot();item.soundLettering=event.target.value==='bold'?'bold':'classic';commit();});
     $('#p-shape')?.addEventListener('change', event => { snapshot(); item.shape = event.target.value; commit(); });
     $('#p-align')?.addEventListener('change', event => { snapshot(); item.align = event.target.value; commit(); });
     const refreshBubble=(height=false)=>{
@@ -6882,6 +6886,7 @@
     } finally { URL.revokeObjectURL(url); }
   }
   async function renderPanelPng(panel, panelIndex = state.panels.indexOf(panel), encoding = 'image/png', {project = state, thumbnail = false, artwork = null} = {}) {
+    if(panel.items.some(item=>item.kind==='sfx'&&item.soundLettering==='bold'))await document.fonts?.load('400 42px "Lilita One"').catch(()=>{});
     await document.fonts?.ready;
     const preset = FORMAT[project.format] || FORMAT.web;
     const configuredHeight = Number(project.pageHeight);
@@ -7131,10 +7136,11 @@
     return `<image data-raster-effect="blur" x="${-surface.pad}" y="${-surface.pad}" width="${surface.width}" height="${surface.height}" transform="${transform}" href="${surface.canvas.toDataURL('image/png')}" preserveAspectRatio="none"/>`;
   }
   async function renderPanelSvg(panel,printSize=null) {
+    if(panel.items.some(item=>item.kind==='sfx'&&item.soundLettering==='bold'))await document.fonts?.load('400 42px "Lilita One"').catch(()=>{});
     await document.fonts?.ready;
     const hasMockup=(state.contentType||'')==='mockup';
     const fontFiles={'Fredoka':'/assets/fonts/fredoka-latin.woff2','Baloo 2':'/assets/fonts/baloo-2-latin.woff2','Bangers':'/assets/fonts/bangers-latin.woff2','Comic Neue':'/assets/fonts/comic-neue-regular.ttf','Lilita One':'/assets/fonts/lilita-one-latin.woff2'};
-    const usedFonts=[...new Set(panel.items.filter(item=>(item.type==='text'&&!item.mockupOnly)||item.type==='bubble').map(item=>item.type==='bubble'?'Comic Neue':item.fontFamily).filter(font=>fontFiles[font]))];
+    const usedFonts=[...new Set(panel.items.filter(item=>(item.type==='text'&&!item.mockupOnly)||item.type==='bubble').map(item=>item.type==='bubble'?bubbleTypography(item).family:item.fontFamily).filter(font=>fontFiles[font]))];
     const fontFaces=await Promise.all(usedFonts.flatMap(font=>(font==='Comic Neue'?[['400','/assets/fonts/comic-neue-regular.ttf'],['700','/assets/fonts/comic-neue-bold.ttf']]:[['100 900',fontFiles[font]]]).map(async ([weight,path])=>`@font-face{font-family:'${font}';src:url('${await base64Asset(path)}') format('${font==='Comic Neue'?'truetype':'woff2'}');font-weight:${weight};font-style:normal}`)));
     const content=[];
     if(!hasMockup&&panel.backgroundColor)content.push(`<rect width="${LOGICAL_WIDTH}" height="${state.pageHeight}" fill="${svgEscape(panel.backgroundColor)}"/>`);
@@ -7173,7 +7179,7 @@
           shape=`<path d="${organicBubblePath(item.w,item.h,item)}" fill="${item.kind==='narration'?'#fff5df':'#fff'}" stroke="#302d2a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`;
           if(item.kind==='thought'&&item.tail)shape+=thoughtDots(item).map(({x,y,radius})=>`<circle cx="${item.w/2+x}" cy="${item.h/2+y}" r="${radius}" fill="#fff" stroke="#302d2a" stroke-width="2"/>`).join('');
         }
-        const family=isBubble?'Comic Neue':font,weight=item.fontWeight||(isBubble&&['shout','sfx'].includes(item.kind)?700:isBubble?400:700),color=item.color||(item.kind==='sfx'?'#F87209':'#302d2a');
+        const family=metrics?.family||font,weight=metrics?.weight||(item.fontWeight||700),color=item.color||(item.kind==='sfx'?'#F87209':'#302d2a');
         const effect=item.textEffect==='outline'?'stroke="#fff" stroke-width="2" paint-order="stroke fill"':item.textEffect==='shadow'?'filter="url(#text-shadow)"':'';
         const textLines=lines.map((line,index)=>`<tspan x="${x}" y="${startY+index*leading}"${isBubble?' dominant-baseline="central"':''}>${svgEscape(line)}</tspan>`).join('');
         const curveId=`curve-export-${String(item.id).replace(/[^a-zA-Z0-9_-]/g,'')}`,curveBase=item.h*.58,curvePath=`M 4 ${curveBase} Q ${item.w/2} ${curveBase-(item.textCurve||0)*1.8} ${item.w-4} ${curveBase}`;

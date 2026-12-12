@@ -11,14 +11,35 @@
   }
   const short = s => time(s).slice(3,11).replace(/^0(?=\d:)/,'');
   const button = (text, action) => { const el = document.createElement('button'); el.type='button'; el.textContent=text; el.onclick=action; return el; };
-  const intro = `<header class="anim-head"><div><small>TALLER MANDARINITA</small><h2 id="anim-title">Animación</h2><p data-a="title"></p></div><button type="button" data-a="close" autofocus>Volver al lienzo</button></header>
-  <div class="anim-body"><section class="anim-monitor" aria-label="Vista previa">
-    <div class="anim-frame"><div data-a="art"></div><canvas data-a="title-preview" aria-hidden="true" hidden></canvas><p data-a="caption" hidden></p></div>
-    <label>Formato <select data-a="format"><option value="vertical">Vertical · 9:16</option><option value="horizontal">Horizontal · 16:9</option></select></label>
-    <p data-a="shot"></p>
+  const intro = `<header class="anim-head">
+    <button type="button" data-a="close" aria-label="Volver al lienzo" title="Volver al lienzo"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M10 5l-7 7 7 7M3 12h18" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <div class="anim-heading"><h2 id="anim-title">Animación</h2><p data-a="title"></p></div>
+    <div class="anim-themes anim-segment" role="group" aria-label="Apariencia"><button type="button" data-theme-choice="system" aria-pressed="true">Sistema</button><button type="button" data-theme-choice="dark" aria-pressed="false">Oscuro</button><button type="button" data-theme-choice="light" aria-pressed="false">Claro</button></div>
+  </header>
+  <div class="anim-body">
+    <section class="anim-monitor" aria-label="Visor de animación">
+       <div class="anim-monitor-top"><span data-a="shot"></span><div class="anim-segment" role="group" aria-label="Vista del visor"><button type="button" data-a="see-edit" aria-pressed="true">Montaje</button><button type="button" data-a="switch-final" aria-pressed="false" disabled>Video final</button></div></div>
+       <div class="anim-stage">    <div class="anim-frame"><div data-a="art"></div><canvas data-a="title-preview" aria-hidden="true" hidden></canvas><p data-a="caption" hidden></p></div>
+<video data-a="preview-file" controls playsinline preload="metadata" aria-label="Video final generado" hidden></video></div>
+       <div class="anim-monitor-bottom"><p data-a="screen-note" hidden>Vista del archivo generado</p><button type="button" data-a="open-output">Salida</button>
+         <div class="anim-segment anim-formats" role="group" aria-label="Formato del video"><button type="button" data-format-choice="vertical" aria-pressed="true">9:16</button><button type="button" data-format-choice="horizontal" aria-pressed="false">16:9</button></div>    <label class="anim-fallback" hidden>Formato <select data-a="format"><option value="vertical">Vertical · 9:16</option><option value="horizontal">Horizontal · 16:9</option></select></label>
+</div>
+    </section>
+    <section class="anim-timeline" aria-label="Línea de tiempo">
+      <div class="anim-track-top"><h3>Línea de tiempo</h3>    <div class="anim-transport"><button type="button" class="anim-play" data-a="play" disabled>Reproducir</button><output data-a="clock">0:00.00</output><button type="button" data-a="rewind" disabled>−2 s</button></div>
+</div>
+          <div class="anim-track"><canvas data-a="wave" width="640" height="54" aria-hidden="true"></canvas><div data-a="markers" aria-hidden="true"></div><label>Posición del audio <input data-a="seek" type="range" min="0" max="0" step=".01" value="0" disabled></label></div>
+
+      <div class="anim-scene-strip" data-a="scene-strip" aria-label="Viñetas de la línea de tiempo"></div>
+    </section>
+    <section class="anim-editor" aria-label="Herramientas de animación">
+      <div class="anim-tabs" role="tablist" aria-label="Herramientas"><button type="button" id="anim-tab-edit" data-pane="edit" role="tab" aria-controls="anim-pane-edit" aria-selected="true">Montaje</button><button type="button" id="anim-tab-text" data-pane="text" role="tab" aria-controls="anim-pane-text" aria-selected="false" tabindex="-1">Textos</button><button type="button" id="anim-tab-output" data-pane="output" role="tab" aria-controls="anim-pane-output" aria-selected="false" tabindex="-1">Salida</button></div>
+      <section role="tabpanel" id="anim-pane-edit" aria-labelledby="anim-tab-edit">    <div class="anim-audio"><label class="anim-file-pick"><span>Elegir audio</span><input data-a="file" type="file" accept="audio/*,.wav,.mp3,.m4a"></label><span data-a="filename"></span>
+    <audio preload="metadata" data-a="audio"></audio><button type="button" data-a="sample" hidden>Cargar audio de muestra</button></div>
+    <details class="anim-plans"><summary>Viñetas de la animación</summary><p>Las viñetas mantienen su orden. Puedes ajustar cuándo empieza cada plano.</p><div data-a="plans"></div></details>
     <details class="anim-reframe"><summary>Encuadre de esta viñeta</summary>
       <div class="anim-motion">
-        <label><input type="checkbox" data-a="motion"> Mover el encuadre durante la viñeta</label>
+        <label><input type="checkbox" role="switch" data-a="motion"> Mover el encuadre durante la viñeta</label>
         <div data-a="motion-controls" hidden>
           <p>Ajusta el inicio y el final. La cámara se mueve suavemente entre ambos.</p>
           <label>Editar <select data-a="motion-edge"><option value="start">Encuadre inicial</option><option value="end">Encuadre final</option></select></label>
@@ -29,12 +50,12 @@
       <label>Acercar <input data-a="zoom" type="range" min="1" max="3" step=".01"></label>
       <button data-a="reset" type="button">Restaurar encuadre</button>
     </details>
-  </section><section class="anim-editor" aria-label="Montaje y subtítulos">
-    <div class="anim-audio"><label>Audio de la animación <input data-a="file" type="file" accept="audio/*,.wav,.mp3,.m4a"></label><span data-a="filename"></span>
-    <audio preload="metadata" data-a="audio"></audio><button type="button" data-a="sample" hidden>Cargar audio de muestra</button></div>
-    <div class="anim-transport"><button type="button" data-a="play" disabled>Reproducir</button><output data-a="clock">0:00.00</output><button type="button" data-a="rewind" disabled>−2 s</button></div>
-    <div class="anim-track"><canvas data-a="wave" width="640" height="54" aria-hidden="true"></canvas><div data-a="markers" aria-hidden="true"></div><label>Posición del audio <input data-a="seek" type="range" min="0" max="0" step=".01" value="0" disabled></label></div>
-    <details class="anim-plans"><summary>Viñetas de la animación</summary><p>Las viñetas mantienen su orden. Puedes ajustar cuándo empieza cada plano.</p><div data-a="plans"></div></details>
+</section>
+      <section role="tabpanel" id="anim-pane-text" aria-labelledby="anim-tab-text" hidden>    <section class="anim-lyrics" aria-label="Letra sincronizada"><h3>Letra sincronizada</h3>
+    <details data-a="paste" open><summary>Pegar letra</summary><label for="anim-paste">Una frase por línea</label><textarea id="anim-paste" data-a="lyrics" rows="3" maxlength="40000"></textarea><button type="button" data-a="import">Crear pista de letra</button></details>
+    <p data-a="instruction">Reproduce el audio y toca «Marcar» justo al empezar cada frase.</p>
+    <div class="anim-markbar"><button class="primary" type="button" data-a="next" disabled>Marcar siguiente frase</button><button type="button" data-a="vtt" disabled>Descargar subtítulos (.vtt)</button></div>
+    <ol data-a="lines"></ol></section>
     <details class="anim-text">
       <summary>Textos en pantalla</summary>
       <p>Agrega un título o una onomatopeya. Estos textos van en el video, no en los subtítulos .vtt.</p>
@@ -42,8 +63,9 @@
       <p data-a="title-status" role="status"></p>
       <ol data-a="titles"></ol>
     </details>
-    <section class="anim-video" aria-label="Exportación de video">
-      <label class="anim-export-scope">Qué exportar <select data-a="export-scope" disabled><option value="full">Canción completa</option><option value="clip">Solo un fragmento</option></select></label>
+</section>
+      <section role="tabpanel" id="anim-pane-output" aria-labelledby="anim-tab-output" hidden>    <section class="anim-video" aria-label="Exportación de video">
+      <div class="anim-segment anim-export-choices" role="group" aria-label="Qué exportar"><button type="button" data-range-choice="full" aria-pressed="true">Canción completa</button><button type="button" data-range-choice="clip" aria-pressed="false">Fragmento</button></div><label hidden>Qué exportar <select data-a="export-scope" disabled><option value="full">Canción completa</option><option value="clip">Solo un fragmento</option></select></label>
       <div class="anim-export-range" data-a="export-range" hidden>
         <p>Mueve el cabezal, marca el inicio y el final, y escucha el corte antes de exportar.</p>
         <div class="anim-export-points">
@@ -55,18 +77,15 @@
         <p data-a="clip-duration" role="status"></p>
         <button type="button" data-a="play-clip">Escuchar fragmento</button>
       </div>
-      <div class="anim-video-actions"><button type="button" data-a="video" disabled>Exportar video</button><button type="button" data-a="stop-video" hidden>Cancelar exportación</button><a data-a="download-video" hidden>Descargar video</a></div>
-      <p data-a="video-note">El video incluye tu audio y las frases con tiempo marcado.</p>
+      <div class="anim-video-actions"><button type="button" data-a="video" disabled>Generar video</button><button type="button" data-a="see-final" hidden>Ver video final</button><button type="button" data-a="stop-video" hidden>Cancelar exportación</button><a data-a="download-video" hidden>Descargar video</a></div>
+      <p data-a="video-note">Incluye el audio, los textos en pantalla y la letra marcada. Puedes verlo aquí antes de descargarlo.</p>
       <progress data-a="video-progress" max="100" value="0" aria-label="Progreso de exportación" hidden></progress>
       <p data-a="video-status" role="status"></p>
     </section>
-    <section class="anim-lyrics" aria-label="Letra sincronizada"><h3>Letra sincronizada</h3>
-    <details data-a="paste" open><summary>Pegar letra</summary><label for="anim-paste">Una frase por línea</label><textarea id="anim-paste" data-a="lyrics" rows="3" maxlength="40000"></textarea><button type="button" data-a="import">Crear pista de letra</button></details>
-    <p data-a="instruction">Reproduce el audio y toca «Marcar» justo al empezar cada frase.</p>
-    <div class="anim-markbar"><button class="primary" type="button" data-a="next" disabled>Marcar siguiente frase</button><button type="button" data-a="vtt" disabled>Descargar subtítulos (.vtt)</button></div>
-    <ol data-a="lines"></ol></section>
-    <p class="anim-status" data-a="status" role="status"></p>
-  </section></div>`;
+</section>
+      <p class="anim-status" data-a="status" role="status"></p>
+    </section>
+  </div>`;
   function db() {
     return new Promise((resolve,reject) => {
       const req=indexedDB.open('mandarinita-animation',1);
@@ -101,6 +120,52 @@
     const dlg=document.createElement('dialog');dlg.className='anim-dialog';dlg.setAttribute('aria-labelledby','anim-title');dlg.innerHTML=intro;
     const e=k=>$(dlg,`[data-a="${k}"]`);
     const audio=e('audio'), art=e('art'), frame=art.parentElement;
+    const tabs=[...dlg.querySelectorAll('[data-pane]')];
+    function pane(name) {
+      for(const tab of tabs){
+        const active=tab.dataset.pane===name;
+        tab.setAttribute('aria-selected',active);tab.tabIndex=active?0:-1;
+        dlg.querySelector('#'+tab.getAttribute('aria-controls')).hidden=!active;
+      }
+    }
+    tabs.forEach((tab,i)=>{
+      tab.onclick=()=>pane(tab.dataset.pane);
+      tab.onkeydown=ev=>{
+        const target=ev.key==='ArrowLeft'?tabs[(i+2)%3]:ev.key==='ArrowRight'?tabs[(i+1)%3]:ev.key==='Home'?tabs[0]:ev.key==='End'?tabs[2]:null;
+        if(target){ev.preventDefault();target.click();target.focus();}
+      };
+    });
+    const themes=[...dlg.querySelectorAll('[data-theme-choice]')];
+    function theme(value){
+      if(!['system','dark','light'].includes(value))value='system';
+      dlg.dataset.appearance=value;
+      for(const control of themes)control.setAttribute('aria-pressed',control.dataset.themeChoice===value);
+      try{localStorage.setItem('mandarinita-animation-appearance',value);}catch{}
+    }
+    let initialTheme='system';try{initialTheme=localStorage.getItem('mandarinita-animation-appearance')||'system';}catch{}
+    theme(initialTheme);
+    for(const control of themes)control.onclick=()=>theme(control.dataset.themeChoice);
+    const formatControls=[...dlg.querySelectorAll('[data-format-choice]')];
+    const rangeControls=[...dlg.querySelectorAll('[data-range-choice]')];
+    function syncFormat(){
+      for(const c of formatControls){c.setAttribute('aria-pressed',e('format').value===c.dataset.formatChoice);c.disabled=e('format').disabled;}
+    }
+    for(const c of formatControls)c.onclick=()=>{e('format').value=c.dataset.formatChoice;e('format').dispatchEvent(new Event('change'));};
+    for(const c of rangeControls)c.onclick=()=>{e('export-scope').value=c.dataset.rangeChoice;e('export-scope').dispatchEvent(new Event('change'));};
+    const final=e('preview-file');
+    function viewFinal(show,scroll=false){
+      if(show&&!outputUrl)return;
+      if(show){stopAudition();audio.pause();}
+      else {final.pause();}
+      final.hidden=!show;frame.hidden=show;e('screen-note').hidden=!show;
+      e('see-edit').setAttribute('aria-pressed',!show);e('switch-final').setAttribute('aria-pressed',show);
+      if(show&&scroll){dlg.querySelector('.anim-monitor').scrollIntoView({block:'nearest'});final.focus({preventScroll:true});}
+    }
+    final.onerror=()=>{if(outputUrl){viewFinal(false);videoMessage('El navegador no abrió el reproductor. Puedes descargar el archivo.');}};
+    e('open-output').onclick=()=>{pane('output');const control=dlg.querySelector('#anim-tab-output');control.scrollIntoView({block:'nearest'});control.focus({preventScroll:true});};
+    e('see-edit').onclick=()=>viewFinal(false);
+    e('switch-final').onclick=()=>viewFinal(true,true);
+    e('see-final').onclick=()=>viewFinal(true,true);
     let savingRevision=0, selecting=false, unsavedAudio=null, currentFile=null, exporting=null, outputUrl="";
     let model={format:'vertical',lines:[],titles:[],starts:{},framing:{},motion:{},audioName:null}, storageOK=true, url='', ready=false, peaks=null, waveSeq=0, visibleId=null, revision=0, dirty=false;
     const cache=new Map();
@@ -111,6 +176,7 @@
     const announce=s=>{e('status').textContent=s;};
     const save=()=>{
       if(!ready||!storageOK)return pending;
+      if(outputUrl){clearOutput();videoMessage('Genera el video de nuevo para incluir tus cambios.');}
       const snapshot=structuredClone(model); dirty=true;
       const revision=++savingRevision, replacement=unsavedAudio;
       pending=pending.catch(()=>{}).then(()=>io(key,snapshot,replacement&&unsavedAudio===replacement?replacement:null)).then(()=>{
@@ -156,8 +222,10 @@
       void decode(file,waveSeq);
     }
     function renderMarkers(){
-      const d=total();e('markers').replaceChildren(...cues().map(c=>{
-        const el=document.createElement('span');el.style.left=`${c.start/d*100}%`;el.style.width=`${(c.end-c.start)/d*100}%`;return el;
+      const d=total();
+      const marks=[...cues().map(c=>({...c,kind:'lyric'})),...model.titles.filter(c=>c.text.trim()&&Number.isFinite(c.start)&&Number.isFinite(c.end)).map(c=>({...c,kind:'text'}))];
+      e('markers').replaceChildren(...marks.map(c=>{
+        const el=document.createElement('span');el.dataset.kind=c.kind;el.style.left=`${c.start/d*100}%`;el.style.width=`${(c.end-c.start)/d*100}%`;return el;
       }));
       e('vtt').disabled=!cues().length;
       renderRange();
@@ -206,12 +274,24 @@
       if(focus!==null)nodes[focus]?.querySelector('.anim-line button:last-child')?.focus({preventScroll:true});
       else if(document.activeElement===document.body&&openRows.some(Boolean))nodes[openRows.lastIndexOf(true)]?.querySelector('summary')?.focus({preventScroll:true});
     }
+    function refreshSceneStrip(){
+      const d=total(), list=frames();
+      e('scene-strip').replaceChildren(...list.map((panel,i)=>{
+        const from=i===0?0:panel.t, end=list[i+1]?.t??d;
+        const jump=button(panel.label,()=>{viewFinal(false);editingPose=false;audio.currentTime=from;tick();});
+        jump.disabled=!d; jump.dataset.shot=panel.id; jump.setAttribute('aria-label',`Ir a ${panel.label}, ${short(from)}`);
+        jump.setAttribute('aria-current',panel.id===visibleId?'true':'false');
+        jump.style.flexGrow=String(Math.max(.1,end-from));
+        return jump;
+      }));
+    }
     function refreshPlans(){
+      refreshSceneStrip();
       const rows=panels.map((p,i)=>{
         const label=document.createElement('label');label.textContent=p.label;
         const input=document.createElement('input');input.type='number';input.min=0;input.step='.01';input.inputMode='decimal';input.setAttribute('aria-label',`Inicio de ${p.label} en segundos`);
         const span=total()||panels.length*3;input.max=span;input.value=Number.isFinite(model.starts[p.id])?model.starts[p.id]:+(i*span/panels.length).toFixed(2);
-        input.onchange=()=>{const t=input.valueAsNumber;if(!Number.isFinite(t)){input.value=model.starts[p.id]??+(i*span/panels.length).toFixed(2);return;}model.starts[p.id]=clamp(t,0,span);input.value=model.starts[p.id];tick();void save();};
+        input.onchange=()=>{const t=input.valueAsNumber;if(!Number.isFinite(t)){input.value=model.starts[p.id]??+(i*span/panels.length).toFixed(2);return;}model.starts[p.id]=clamp(t,0,span);input.value=model.starts[p.id];refreshSceneStrip();tick();void save();};
         label.append(input);return label;
       }); e('plans').replaceChildren(...rows);
     }
@@ -268,7 +348,7 @@
     }
     function titleStatus(text){e('title-status').textContent=text;}
     function titleChanged(){
-      clearOutput(); videoMessage('');paintTitle(audio.currentTime||0);void save();
+      clearOutput(); videoMessage('');paintTitle(audio.currentTime||0);renderMarkers();void save();
     }
     function refreshTitles(){
       const d=total(), list=e('titles');
@@ -322,7 +402,7 @@
       const list=frames(), panel=list.findLast(p=>p.t<=t)??list[0];
       e('shot').textContent=panel?.label??'Este borrador no tiene viñetas.';
       if((panel?.id??null)===visibleId){reframe(t,list);return;}
-      visibleId=panel?.id??null; reframe(t,list); const seq=++revision; art.replaceChildren();
+      visibleId=panel?.id??null;for(const c of e('scene-strip').children)c.setAttribute('aria-current',String(c.dataset.shot===visibleId)); reframe(t,list); const seq=++revision; art.replaceChildren();
       if(!panel)return;
       if(!cache.has(panel.id)){
         if(cache.size>=8)cache.delete(cache.keys().next().value);
@@ -351,10 +431,10 @@
     };
     audio.onpause=audio.onended=()=>{cancelAnimationFrame(motionRaf);stopAudition();e('play').textContent='Reproducir';tick();};
     audio.onerror=()=>{audioState();announce('No pude reproducir este archivo. Prueba con MP3, M4A o WAV.');};
-    e('play').onclick=()=>audio.paused?audio.play().catch(()=>announce('No pude iniciar la reproducción.')):audio.pause();
+    e('play').onclick=()=>{viewFinal(false);return audio.paused?audio.play().catch(()=>announce('No pude iniciar la reproducción.')):audio.pause();};
     e('rewind').onclick=()=>{audio.currentTime=Math.max(0,audio.currentTime-2);};
-    e('seek').oninput=()=>{editingPose=false;if(auditionEnd!==null){stopAudition();audio.pause();}audio.currentTime=Number(e('seek').value);tick();};
-    e('format').onchange=()=>{model.format=e('format').value;frame.dataset.format=model.format;reframe();paintTitle(audio.currentTime||0);void save();};
+    e('seek').oninput=()=>{viewFinal(false);editingPose=false;if(auditionEnd!==null){stopAudition();audio.pause();}audio.currentTime=Number(e('seek').value);tick();};
+    e('format').onchange=()=>{syncFormat();clearOutput();videoMessage('');model.format=e('format').value;frame.dataset.format=model.format;reframe();paintTitle(audio.currentTime||0);void save();};
     async function choose(file){
       if(!ready||selecting||exporting)return;
       if(file.size>100_000_000){announce('El archivo supera el límite local de 100 MB. Prueba con un MP3.');return;}
@@ -396,7 +476,10 @@
     };
     const videoMessage=text=>{e('video-status').textContent=text;};
     const clearOutput=()=>{
-      if(outputUrl)URL.revokeObjectURL(outputUrl);
+      if(outputUrl){
+        viewFinal(false);final.removeAttribute('src');final.load();URL.revokeObjectURL(outputUrl);
+      }
+      e('see-final').hidden=true;e('switch-final').disabled=true;
       outputUrl='';e('download-video').hidden=true;e('download-video').removeAttribute('href');
     };
     function rangeValues(){
@@ -419,6 +502,7 @@
       const d=total(), busy=Boolean(exporting), scoped=e('export-scope').value==='clip', range=rangeValues();
       e('export-range').hidden=!scoped;
       e('export-scope').disabled=!d||busy;
+      for(const c of rangeControls){c.disabled=!d||busy;c.setAttribute('aria-pressed',c.dataset.rangeChoice===e('export-scope').value);}
       for(const name of ['clip-start','clip-end','mark-start','mark-end','play-clip'])e(name).disabled=!d||busy;
       e('play-clip').disabled=!range||busy;
       e('clip-duration').textContent=!d?'Carga un audio primero.':range
@@ -449,7 +533,7 @@
     e('play-clip').onclick=()=>{
       if(auditionEnd!==null){stopAudition();audio.pause();return;}
       const range=rangeValues();if(!range||range.end===null)return;
-      audio.currentTime=range.start;auditionEnd=range.end;tick();
+      viewFinal(false);audio.currentTime=range.start;auditionEnd=range.end;tick();
       e('play-clip').textContent='Detener escucha';
       audio.play().catch(()=>{stopAudition();announce('No pude reproducir el fragmento.');});
       const watch=()=>{
@@ -485,10 +569,11 @@
         if(!dlg.open||cancel.signal.aborted)return;
         const filename=(title||'mandarinita').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,60)||'mandarinita';
         outputUrl=URL.createObjectURL(result.blob);
+        final.src=outputUrl;e('see-final').hidden=false;e('switch-final').disabled=false;
         const link=e('download-video');link.href=outputUrl;link.download=`${filename}-${orientation}${range.end===null?'':'-fragmento'}.${result.extension}`;link.hidden=false;
         link.textContent=`Descargar ${result.extension.toUpperCase()}`;
         videoMessage(`Video listo · ${result.width} × ${result.height}${range.end===null?'':' · '+short(result.duration)}.${omitted?` No incluí ${omitted===1?'una frase sin marcar':omitted+' frases sin marcar'}.`:''}`);
-        link.focus();
+        e('see-final').focus();
       }catch(error){
         if(dlg.open)videoMessage(error?.name==='AbortError'?'Exportación cancelada. Puedes volver a intentarlo.':error?.message||'No pude exportar el video.');
       }finally{
@@ -507,13 +592,13 @@
     dlg.onclose=()=>{cancelAnimationFrame(motionRaf);stopAudition();++waveSeq;audio.pause();audio.removeAttribute('src');audio.load();if(url)URL.revokeObjectURL(url);clearOutput();dlg.remove();active=false;trigger?.focus();};
     e('title').textContent=title;
     e('file').disabled=e('sample').disabled=e('import').disabled=e('format').disabled=true;
-    document.body.append(dlg);dlg.showModal();
+    syncFormat();document.body.append(dlg);dlg.showModal();
     let restoredSound;
     try {const result=await io(key);model={...model,...result.record};restoredSound=result.sound;}catch{storageOK=false;}
     if(!dlg.open)return;
     ready=true;
     e('file').disabled=e('sample').disabled=e('import').disabled=e('format').disabled=false;
-    e('format').value=model.format;frame.dataset.format=model.format;
+    e('format').value=model.format;frame.dataset.format=model.format;syncFormat();
     e('export-scope').value=model.exportClip?'clip':'full';
     if(restoredSound)loadAudio(new File([restoredSound.bytes],restoredSound.name,{type:restoredSound.type}));
     if(demo&&!model.lines.length)e('lyrics').value='La mandarina rueda\nDa una vuelta y se va\nY vuelve por el café';
