@@ -27,3 +27,7 @@ En Animación → Qué exportar, elige «Solo un fragmento», marca inicio y fin
 ### Movimiento de cámara por viñeta
 
 En «Encuadre de esta viñeta», activa «Mover el encuadre durante la viñeta». Ajusta la posición y el zoom en «Encuadre inicial» y «Encuadre final». Al reproducir, el encuadre se mueve entre esos dos puntos con una entrada y salida suaves. El video completo y los fragmentos usan el mismo tiempo de la canción: recortar el video no reinicia el movimiento. Los encuadres se guardan localmente por viñeta y formato; el dibujo del episodio queda intacto.
+
+### Textos en pantalla
+
+«Añadir texto aquí» crea una pieza de texto en la posición del cabezal. Se puede ajustar el inicio, el final, el estilo y la ubicación. Si dos textos coinciden, se muestra el último añadido. Esta pista se guarda en el navegador, aparece en el MP4/WebM completo o recortado y no entra en el .vtt. No cambia el dibujo del episodio.

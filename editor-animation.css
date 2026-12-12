@@ -104,3 +104,14 @@ body:has(.anim-dialog[open]){overscroll-behavior:none}
 .anim-motion input[type=checkbox]{flex:0 0 auto;width:20px;height:20px}
 .anim-motion p{margin:0 0 5px;color:var(--anim-secondary)}
 .anim-motion select{max-width:100%}
+
+.anim-frame [data-a=title-preview]{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.anim-frame [data-a=caption]{z-index:1}
+.anim-text{padding-block:9px;border-bottom:1px solid var(--line,#e1d7ca)}
+.anim-text p{margin:5px 0;color:var(--anim-secondary)}
+.anim-text ol{list-style:none;margin:0;padding:0}
+.anim-title-row{padding-block:8px;border-top:1px solid var(--line,#e1d7ca);display:grid;gap:6px}
+.anim-title-row label{display:grid;gap:3px;min-width:0}
+.anim-title-row input,.anim-title-row select{font-size:16px;min-height:44px;min-width:0;width:100%}
+.anim-title-row>button{justify-self:start}
+.anim-title-fields{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:end}

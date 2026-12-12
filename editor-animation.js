@@ -13,7 +13,7 @@
   const button = (text, action) => { const el = document.createElement('button'); el.type='button'; el.textContent=text; el.onclick=action; return el; };
   const intro = `<header class="anim-head"><div><small>TALLER MANDARINITA</small><h2 id="anim-title">Animación</h2><p data-a="title"></p></div><button type="button" data-a="close" autofocus>Volver al lienzo</button></header>
   <div class="anim-body"><section class="anim-monitor" aria-label="Vista previa">
-    <div class="anim-frame"><div data-a="art"></div><p data-a="caption" hidden></p></div>
+    <div class="anim-frame"><div data-a="art"></div><canvas data-a="title-preview" aria-hidden="true" hidden></canvas><p data-a="caption" hidden></p></div>
     <label>Formato <select data-a="format"><option value="vertical">Vertical · 9:16</option><option value="horizontal">Horizontal · 16:9</option></select></label>
     <p data-a="shot"></p>
     <details class="anim-reframe"><summary>Encuadre de esta viñeta</summary>
@@ -35,6 +35,13 @@
     <div class="anim-transport"><button type="button" data-a="play" disabled>Reproducir</button><output data-a="clock">0:00.00</output><button type="button" data-a="rewind" disabled>−2 s</button></div>
     <div class="anim-track"><canvas data-a="wave" width="640" height="54" aria-hidden="true"></canvas><div data-a="markers" aria-hidden="true"></div><label>Posición del audio <input data-a="seek" type="range" min="0" max="0" step=".01" value="0" disabled></label></div>
     <details class="anim-plans"><summary>Viñetas de la animación</summary><p>Las viñetas mantienen su orden. Puedes ajustar cuándo empieza cada plano.</p><div data-a="plans"></div></details>
+    <details class="anim-text">
+      <summary>Textos en pantalla</summary>
+      <p>Agrega un título o una onomatopeya. Estos textos van en el video, no en los subtítulos .vtt.</p>
+      <button type="button" data-a="add-title" disabled>Añadir texto aquí</button>
+      <p data-a="title-status" role="status"></p>
+      <ol data-a="titles"></ol>
+    </details>
     <section class="anim-video" aria-label="Exportación de video">
       <label class="anim-export-scope">Qué exportar <select data-a="export-scope" disabled><option value="full">Canción completa</option><option value="clip">Solo un fragmento</option></select></label>
       <div class="anim-export-range" data-a="export-range" hidden>
@@ -95,8 +102,9 @@
     const e=k=>$(dlg,`[data-a="${k}"]`);
     const audio=e('audio'), art=e('art'), frame=art.parentElement;
     let savingRevision=0, selecting=false, unsavedAudio=null, currentFile=null, exporting=null, outputUrl="";
-    let model={format:'vertical',lines:[],starts:{},framing:{},motion:{},audioName:null}, storageOK=true, url='', ready=false, peaks=null, waveSeq=0, visibleId=null, revision=0, dirty=false;
+    let model={format:'vertical',lines:[],titles:[],starts:{},framing:{},motion:{},audioName:null}, storageOK=true, url='', ready=false, peaks=null, waveSeq=0, visibleId=null, revision=0, dirty=false;
     const cache=new Map();
+    let lastOverlay='';
     let auditionEnd=null, auditionFrame=0, editingPose=false, poseKey=null, motionRaf=0;
     const roundSec=n=>Math.round(n*1000)/1000;
     const total=()=>Number.isFinite(audio.duration)?audio.duration:0;
@@ -141,7 +149,7 @@
     }
     function loadAudio(file,reset=false) {
       audio.pause();if(url)URL.revokeObjectURL(url);
-      if(reset){model.lines=model.lines.map(l=>({text:l.text,t:null,end:null}));model.starts={};model.exportClip=null;if(ready){e('export-scope').value='full';clearOutput();videoMessage('');}}
+      if(reset){model.lines=model.lines.map(l=>({text:l.text,t:null,end:null}));model.starts={};model.titles=model.titles.map(item=>({...item,start:null,end:null}));model.exportClip=null;if(ready){e('export-scope').value='full';clearOutput();videoMessage('');}}
       currentFile=file;model.audioName=file.name; peaks=null; ++waveSeq;
       url=URL.createObjectURL(file);audio.src=url;audio.load();
       e('filename').textContent=file.name||'Audio local';drawWave();if(reset)void save();
@@ -246,9 +254,69 @@
       e(k).onchange=()=>{void save();};
     }
     e('reset').onclick=()=>{const key=framingKey();if(!key)return;targetPose(key)[key]={...rest};editingPose=true;changedCamera();};
+    const activeTitle=(items,t)=>items.findLast(item=>item.text.trim()&&Number.isFinite(item.start)&&Number.isFinite(item.end)&&t>=item.start&&t<item.end);
+    function paintTitle(t){
+      const item=activeTitle(model.titles,t), canvas=e('title-preview');
+      const identity=item?JSON.stringify([model.format,item.text,item.style,item.position]):'';
+      if(identity===lastOverlay)return;
+      lastOverlay=identity; canvas.hidden=!item;
+      if(!item)return;
+      const [w,h]=model.format==='horizontal'?[960,540]:[540,960];
+      if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
+      const ctx=canvas.getContext('2d');ctx.clearRect(0,0,w,h);
+      window.MandarinitaAnimationVideo?.paintTitle(ctx,w,h,item);
+    }
+    function titleStatus(text){e('title-status').textContent=text;}
+    function titleChanged(){
+      clearOutput(); videoMessage('');paintTitle(audio.currentTime||0);void save();
+    }
+    function refreshTitles(){
+      const d=total(), list=e('titles');
+      e('add-title').disabled=!d||model.titles.length>=20;
+      list.replaceChildren(...model.titles.map((item,i)=>{
+        const row=document.createElement('li');row.className='anim-title-row';
+        const lab=(text,node)=>{const label=document.createElement('label');label.append(text,node);return label;};
+        const input=document.createElement('input');input.type='text';input.maxLength=100;input.value=item.text;input.placeholder='Ej. ¡PLOP!';
+        input.oninput=()=>{item.text=input.value;titleChanged();};
+        const fields=document.createElement('div');fields.className='anim-title-fields';
+        for(const edge of ['start','end']){
+          const start=edge==='start', desc=start?'Inicio':'Final', field=document.createElement('input');
+          field.type='number';field.min=0;field.step='.01';field.inputMode='decimal';field.max=Math.ceil(d*100)/100;
+          field.value=Number.isFinite(item[edge])?Math.round(item[edge]*100)/100:'';
+          const set=raw=>{
+            const value=raw===Number(field.max)?d:raw;
+            if(!Number.isFinite(value)||value<0||value>d||(start?(item.end!=null&&value>=item.end||value>=d):(item.start!=null&&value<=item.start))){
+              titleStatus('El inicio debe quedar antes del final, dentro del audio.');
+              field.value=Number.isFinite(item[edge])?Math.round(item[edge]*100)/100:'';
+              return;
+            }
+            item[edge]=value;field.value=Math.round(value*100)/100;titleStatus('');titleChanged();
+          };
+          field.onchange=()=>set(field.valueAsNumber); field.disabled=!d;
+          const mark=button(start?'Marcar inicio aquí':'Marcar final aquí',()=>set(Math.round(audio.currentTime*100)/100));
+          mark.disabled=!d;fields.append(lab(desc+' (s)',field),mark);
+        }
+        const style=document.createElement('select'), position=document.createElement('select');
+        style.append(new Option('Título','title'),new Option('Onomatopeya','impact'));
+        position.append(new Option('Arriba','top'),new Option('Centro','center'));
+        style.value=item.style;position.value=item.position;
+        style.onchange=()=>{item.style=style.value;titleChanged();};
+        position.onchange=()=>{item.position=position.value;titleChanged();};
+        const remove=button('Quitar texto',()=>{model.titles.splice(i,1);titleChanged();refreshTitles();e('add-title').focus();});
+        row.append(lab('Texto '+(i+1),input),fields,lab('Estilo',style),lab('Posición',position),remove);
+        return row;
+      }));
+    }
+    e('add-title').onclick=()=>{
+      if(!total()||model.titles.length>=20)return;
+      const start=Math.min(Math.round(audio.currentTime*100)/100,Math.max(0,total()-.25));
+      model.titles.push({text:'',style:'title',position:'top',start,end:Math.min(start+2,total())});
+      titleChanged();refreshTitles();e('titles').lastElementChild?.querySelector('input')?.focus();
+    };
     function tick() {
       const t=audio.currentTime||0; e('clock').textContent=short(t);
       if(e('seek')!==document.activeElement)e('seek').value=t;
+      paintTitle(t);
       const c=cues().find(c=>t>=c.start&&t<c.end);
       e('caption').hidden=!c;e('caption').textContent=c?.text??'';
       const list=frames(), panel=list.findLast(p=>p.t<=t)??list[0];
@@ -264,7 +332,7 @@
     }
     function audioState() {
       const d=total();e('seek').max=d;e('seek').disabled=!d;e('play').disabled=!d;e('rewind').disabled=!d;
-      refreshLines();refreshPlans();syncRangeFields();renderMarkers();tick();
+      refreshLines();refreshPlans();refreshTitles();syncRangeFields();renderMarkers();tick();
     }
     audio.onloadedmetadata=audio.ondurationchange=audioState;
     audio.ontimeupdate=audio.onseeked=tick;
@@ -272,6 +340,7 @@
       editingPose=false;e('play').textContent='Pausar';reframe();cancelAnimationFrame(motionRaf);
       const drawMotion=()=>{
         if(audio.paused||!dlg.open)return;
+        paintTitle(audio.currentTime);
         const t=audio.currentTime,list=frames();
         const panel=list.findLast(p=>p.t<=t)??list[0];
         if((panel?.id??null)!==visibleId)tick();
@@ -285,7 +354,7 @@
     e('play').onclick=()=>audio.paused?audio.play().catch(()=>announce('No pude iniciar la reproducción.')):audio.pause();
     e('rewind').onclick=()=>{audio.currentTime=Math.max(0,audio.currentTime-2);};
     e('seek').oninput=()=>{editingPose=false;if(auditionEnd!==null){stopAudition();audio.pause();}audio.currentTime=Number(e('seek').value);tick();};
-    e('format').onchange=()=>{model.format=e('format').value;frame.dataset.format=model.format;reframe();void save();};
+    e('format').onchange=()=>{model.format=e('format').value;frame.dataset.format=model.format;reframe();paintTitle(audio.currentTime||0);void save();};
     async function choose(file){
       if(!ready||selecting||exporting)return;
       if(file.size>100_000_000){announce('El archivo supera el límite local de 100 MB. Prueba con un MP3.');return;}
@@ -300,7 +369,7 @@
           probe.preload='metadata';probe.src=candidate;probe.load();
         });
         if(!dlg.open)return;
-        if(model.audioName&&model.lines.some(l=>Number.isFinite(l.t))&&!confirm('Cambiar de audio conservará el texto, pero quitará los tiempos marcados. ¿Continuar?'))return;
+        if(model.audioName&&(model.lines.some(l=>Number.isFinite(l.t))||model.titles.some(l=>Number.isFinite(l.start)))&&!confirm('Cambiar de audio conservará el texto, pero quitará los tiempos marcados. ¿Continuar?'))return;
         const bytes=await file.arrayBuffer();
         if(!dlg.open)return;
         unsavedAudio={bytes,name:file.name,type:file.type};
@@ -396,7 +465,7 @@
       if(exporting||!currentFile||!range)return;
       stopAudition();audio.pause();clearOutput();
       const cancel=new AbortController();exporting=cancel;
-      const lyricTrack=cues(),orientation=model.format;
+      const lyricTrack=cues(),orientation=model.format, titles=structuredClone(model.titles);
       const shots=frames();
       const planned=shots.map((p,i)=>{
         const key=`${p.id}:${orientation}`;
@@ -410,7 +479,7 @@
       videoMessage('Preparando el video. Mantén el Taller abierto mientras termina.');
       try {
         const result=await window.MandarinitaAnimationVideo.render({
-          file:currentFile,orientation,range,plans:planned,subtitles:lyricTrack,loadPanel:renderVideoPanel,signal:cancel.signal,
+          file:currentFile,orientation,range,plans:planned,subtitles:lyricTrack,titleAt:t=>activeTitle(titles,t),loadPanel:renderVideoPanel,signal:cancel.signal,
           progress:value=>{meter.value=value;}
         });
         if(!dlg.open||cancel.signal.aborted)return;
