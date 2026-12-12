@@ -58,7 +58,7 @@
   <div class="anim-body">
     <section class="anim-monitor" aria-label="Visor de animación">
        <div class="anim-monitor-top"><span data-a="shot"></span><div class="anim-segment" role="group" aria-label="Vista del visor"><button type="button" data-a="see-edit" aria-pressed="true">Montaje</button><button type="button" data-a="switch-final" aria-pressed="false" disabled><span>Video final</span></button></div></div>
-       <div class="anim-stage">    <div class="anim-frame"><div data-a="art"></div><canvas data-a="title-preview" aria-hidden="true" hidden></canvas><p data-a="caption" hidden></p><div class="anim-film-fade" data-a="film-fade" aria-hidden="true"></div></div>
+       <div class="anim-stage">    <div class="anim-frame"><div data-a="art"></div><canvas class="anim-ink-preview" data-a="cel-preview" aria-hidden="true" hidden></canvas><canvas data-a="title-preview" aria-hidden="true" hidden></canvas><p data-a="caption" hidden></p><div class="anim-film-fade" data-a="film-fade" aria-hidden="true"></div></div>
 <video data-a="preview-file" controls playsinline preload="metadata" aria-label="Video final generado" hidden></video><img data-a="preview-gif" class="anim-gif-preview" alt="GIF animado generado" tabindex="-1" hidden></div>
        <div class="anim-monitor-bottom"><button type="button" class="anim-monitor-play" data-a="play" aria-label="Reproducir montaje" disabled><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path class="a-play" d="M8 5v14l12-7z" fill="currentColor"/><path class="a-pause" d="M8 5v14m8-14v14" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg><span>Reproducir</span></button><p data-a="screen-note" hidden>Vista del archivo generado</p><button type="button" data-a="open-output">Salida</button>
          <div class="anim-segment anim-formats" role="group" aria-label="Formato del video"><button type="button" data-format-choice="vertical" aria-pressed="true">9:16</button><button type="button" data-format-choice="horizontal" aria-pressed="false">16:9</button></div>    <label class="anim-fallback" hidden>Formato <select data-a="format"><option value="vertical">Vertical · 9:16</option><option value="horizontal">Horizontal · 16:9</option></select></label>
@@ -69,7 +69,7 @@
 </div>
           <div class="anim-track"><canvas data-a="wave" width="640" height="54" aria-hidden="true"></canvas><div data-a="markers" aria-hidden="true"></div><label>Posición del audio <input data-a="seek" type="range" min="0" max="0" step=".01" value="0" disabled></label></div>
 
-      <div class="anim-board-actions"><button type="button" data-a="board-title">Texto</button><button type="button" data-a="board-fade">Fundido</button><div class="anim-board-history" role="group" aria-label="Historial de la línea de tiempo"><button type="button" data-a="board-undo" disabled></button><button type="button" data-a="board-redo" disabled></button></div><button type="button" data-a="board-zoom" aria-pressed="false"></button></div>
+      <div class="anim-board-actions"><button type="button" data-a="board-title">Texto</button><button type="button" data-a="board-fade">Fundido</button><button type="button" data-a="board-cels" disabled>Papel cebolla</button><div class="anim-board-history" role="group" aria-label="Historial de la línea de tiempo"><button type="button" data-a="board-undo" disabled></button><button type="button" data-a="board-redo" disabled></button></div><button type="button" data-a="board-zoom" aria-pressed="false"></button></div>
       <p class="anim-board-tip">Arrastra un bloque para moverlo o sus bordes para ajustar el tiempo. Toca la regla para ir a ese punto.</p>
       <div class="anim-board" data-a="board" aria-label="Pistas editables"></div>
       <div class="anim-scene-strip" data-a="scene-strip" hidden></div>
@@ -174,7 +174,7 @@
       ['board-zoom','zoomIn','Ampliar línea de tiempo'],['prev-cut','chevronLeft','Viñeta anterior'],['next-cut','chevronRight','Viñeta siguiente']
     ])decorate(e(control),icon,label,true);
     for(const [control,icon] of [
-      ['board-title','text'],['board-fade','sparkles'],['open-output','fileDown'],['vtt','download'],
+      ['board-title','text'],['board-fade','sparkles'],['board-cels','layers'],['open-output','fileDown'],['vtt','download'],
       ['remove-audio','close'],['see-final','eye'],['video','fileDown'],['stop-video','stop'],['add-title','text'],['reset','replace'],['import','text']
     ])decorate(e(control),icon);
     decorate(dlg.querySelector('.anim-file-pick'),'upload');
@@ -243,12 +243,49 @@
     e('switch-final').onclick=()=>viewFinal(true,true);
     e('see-final').onclick=()=>viewFinal(true,true);
     let savingRevision=0, selecting=false, unsavedAudio=null, currentFile=null, playbackFile=null, exporting=null, outputUrl="";
-    let model={format:'vertical',lines:[],titles:[],starts:{},framing:{},motion:{},fades:[],audioName:null}, storageOK=true, url='', ready=false, peaks=null, waveSeq=0, visibleId=null, revision=0, dirty=false;
+    let model={format:'vertical',lines:[],titles:[],starts:{},framing:{},motion:{},fades:[],celTracks:[],audioName:null}, storageOK=true, url='', ready=false, peaks=null, waveSeq=0, visibleId=null, revision=0, dirty=false;
     let silentAt=0,silentStart=null,silentRaf=0, monitorObserver=null;
     let decodedAudio=null, sourceDuration=0, restoreTime=null, preparingSound=false, soundRevision=0;
     const cache=new Map(), boardThumbs=new Map();
     let thumbObserver;
-    let lastOverlay='';
+    let lastOverlay='', celPaintKey='', celRevision=0, celDialog=null;
+    const celTools=window.MandarinitaAnimationCels;
+    const celPainter=celTools?.makePainter();
+    const celOf=(id,tracks=model.celTracks)=>(tracks||[]).find(x=>x.id===id);
+    function paintCells(t,list){
+      const panel=list.findLast(p=>p.t<=t)??list[0], track=panel&&celOf(panel.id), ink=e('cel-preview');
+      const i=celTools?.indexAt(track,t-(panel?.t??0))??-1;
+      if(i<0){ink.hidden=true;celPaintKey='';return;}
+      const key=`${panel.id}:${i}:${model.format}:${celRevision}`;
+      if(key===celPaintKey)return;celPaintKey=key;
+      const [w,h]=model.format==='horizontal'?[896,504]:[504,896];
+      if(ink.width!==w||ink.height!==h){ink.width=w;ink.height=h;}
+      ink.hidden=false;const ctx=ink.getContext('2d');ctx.clearRect(0,0,w,h);
+      celPainter(ctx,w,h,track.frames[i]);
+    }
+    function openCells(){
+      if(!ready||exporting||preparingSound||!celTools||celDialog?.open)return;
+      viewFinal(false);stopSilent();audio.pause();
+      const list=frames(), t=total()?audio.currentTime:silentAt;
+      const i=Math.max(0,list.findLastIndex(p=>p.t<=t)), panel=list[i];
+      if(!panel)return;
+      const begin=i===0?0:panel.t, stop=list[i+1]?.t??(total()||panels.length*3);
+      if(stop<=begin||begin>=total()){announce('Coloca esta viñeta dentro de la duración del montaje para dibujar.');return;}
+      celDialog=celTools.open({
+        track:celOf(panel.id),title:panel.label,orientation:model.format,length:stop-begin,appearance:dlg.dataset.appearance,
+        background:()=>renderPanel(panel),
+        onEdit:track=>{
+          model.celTracks=[...(model.celTracks||[]).filter(x=>x.id!==panel.id),{...track,id:panel.id}];
+          celRevision++;renderMarkers();tick();void save();
+        },
+        onExit:play=>{
+          celDialog=null;if(!dlg.open)return;
+          e('board-cels').focus({preventScroll:true});
+          if(play){audio.currentTime=begin;tick();if(audio.paused)togglePreview();}
+        }
+      });
+    }
+    e('board-cels').onclick=openCells;
     let timelineUndo=[], timelineRedo=[], timelineAfter=null, historyBusy=false, zoomBoard=false, boardDrag=false, boardFrame=0, autoFollowBoard=false;
     const boardFocus=(kind,part,edge)=>[...e('board').querySelectorAll('[data-clip]')].find(el=>el.dataset.clip===kind+':'+part)?.querySelector('[data-edge='+edge+']');
     let auditionEnd=null, auditionFrame=0, editingPose=false, poseKey=null, motionRaf=0;
@@ -556,6 +593,7 @@
       const c=cues().find(c=>t>=c.start&&t<c.end);
       e('caption').hidden=!c;e('caption').textContent=c?.text??'';
       const list=frames(), panel=list.findLast(p=>p.t<=t)??list[0];
+      paintCells(t,list);
       const navBlocked=Boolean(exporting)||preparingSound||Boolean(currentFile&&!total());
       e('prev-cut').disabled=navBlocked||!list.some(p=>p.t<t-.12);
       e('next-cut').disabled=navBlocked||!list.some(p=>p.t>t+.02);
@@ -613,7 +651,7 @@
       const drawMotion=()=>{
         if(audio.paused||!dlg.open)return;
         paintTitle(audio.currentTime);
-        const t=audio.currentTime,list=frames();updateBoardPosition(t);
+        const t=audio.currentTime,list=frames();updateBoardPosition(t);paintCells(t,list);
         e('film-fade').style.opacity=String(window.MandarinitaAnimationVideo?.fadeAt(model.fades,t)??0);
         const panel=list.findLast(p=>p.t<=t)??list[0];
         if((panel?.id??null)!==visibleId)tick();
@@ -635,7 +673,7 @@
     }
     e('prev-cut').onclick=()=>moveCut(-1);e('next-cut').onclick=()=>moveCut(1);
     e('seek').oninput=()=>{viewFinal(false);editingPose=false;if(auditionEnd!==null){stopAudition();audio.pause();}audio.currentTime=Number(e('seek').value);tick();};
-    e('format').onchange=()=>{syncFormat();clearOutput();videoMessage('');model.format=e('format').value;frame.dataset.format=model.format;reframe();paintTitle(audio.currentTime||0);void save();};
+    e('format').onchange=()=>{syncFormat();clearOutput();videoMessage('');model.format=e('format').value;frame.dataset.format=model.format;tick();void save();};
     async function choose(file){
       if(!ready||selecting||exporting)return;
       if(file.size>100_000_000){announce('El archivo supera el límite local de 100 MB. Prueba con un MP3.');return;}
@@ -752,6 +790,7 @@
       e('span-value').textContent=d?short(d):'';
       e('less-time').disabled=busy||d<=1;e('more-time').disabled=busy||d>=1800;
       e('play').disabled=Boolean(exporting)||preparingSound||!((d||currentFile)?d&&audio.readyState>=1:panels.length);
+      e('board-cels').disabled=busy||!d||!panels.length||!celTools;
     }
     function saveRange(){
       if(auditionEnd!==null){stopAudition();audio.pause();}
@@ -795,7 +834,12 @@
       stopAudition();audio.pause();clearOutput();
       const cancel=new AbortController();exporting=cancel;
       const lyricTrack=cues(),orientation=model.format, titles=structuredClone(model.titles), fades=structuredClone(model.fades);
-      const shots=frames();
+      const shots=frames(), drawingTracks=structuredClone(model.celTracks||[]);
+      const outputInk=drawingTracks.length?celTools?.makePainter():null;
+      const inkAt=outputInk?(ctx,w,h,t,shot)=>{
+        const track=celOf(shot.id,drawingTracks);
+        outputInk(ctx,w,h,celTools.frameAt(track,t-shot.t));
+      }:null;
       const planned=shots.map((p,i)=>{
         const key=`${p.id}:${orientation}`;
         const start={...(model.framing[key]||rest)}, end=model.motion[key]?{...model.motion[key]}:null;
@@ -809,7 +853,7 @@
       try {
         const engine=window.MandarinitaAnimationVideo;
         const result=await (gif?engine.renderGif:engine.render)({
-          loop:repeatGif,file:playbackFile,silentDuration:total(),orientation,range,plans:planned,subtitles:lyricTrack,fades,titleAt:t=>activeTitle(titles,t),loadPanel:renderVideoPanel,signal:cancel.signal,
+          loop:repeatGif,file:playbackFile,silentDuration:total(),orientation,range,plans:planned,subtitles:lyricTrack,fades,inkAt,titleAt:t=>activeTitle(titles,t),loadPanel:renderVideoPanel,signal:cancel.signal,
           progress:value=>{meter.value=value;}
         });
         if(!dlg.open||cancel.signal.aborted)return;
@@ -918,7 +962,9 @@
       const scroll=board.scrollLeft, stack=document.createElement('div');stack.className='anim-board-stack';
       stack.classList.toggle('is-zoomed',zoomBoard);
       const lanes = {};
-      for(const [key,label] of [['ruler','Tiempo'],['panel','Viñetas'],['sound','Audio'],['range','Salida'],['lyric','Letra'],['title','Texto'],['fade','Efectos']]){
+      const hasCels=Boolean(model.celTracks?.length);
+      stack.classList.toggle('has-cels',hasCels);
+      for(const [key,label] of [['ruler','Tiempo'],['panel','Viñetas'],...(hasCels?[['ink','Dibujo']]:[]),['sound','Audio'],['range','Salida'],['lyric','Letra'],['title','Texto'],['fade','Efectos']]){
         const row=document.createElement('div');row.className='anim-board-row';
         const tag=document.createElement('span');tag.className='anim-board-label';tag.textContent=label;
         const lane=document.createElement('div');lane.className='anim-board-lane';lane.dataset.lane=key;
@@ -985,12 +1031,12 @@
           const el=button(visibleText,null);el.dataset.edge=edge;
           el.setAttribute('aria-label',caption+' '+label);el.title=caption+' '+label;
           el.disabled=Boolean(exporting)||preparingSound;
-          el.onclick=()=>{if(edge==='move')jump(start);};
+          el.onclick=()=>{if(edge==='move'){jump(start);options.onVisit?.();}};
           el.onpointerdown=ev=>{
             if(!ev.isPrimary||ev.button!==0||exporting||preparingSound)return;
             const x=ev.clientX,w=lanes[kind].clientWidth;let changed=false;
             if(!w)return;
-            el.onclick=()=>{if(edge==='move')jump(start);};boardDrag=true;el.setPointerCapture(ev.pointerId);
+            el.onclick=()=>{if(edge==='move'){jump(start);options.onVisit?.();}};boardDrag=true;el.setPointerCapture(ev.pointerId);
             el.onpointermove=m=>{
               if(!changed&&Math.abs(m.clientX-x)<4)return;
               changed=true;place(...movement(edge,(m.clientX-x)/w*d));
@@ -1042,6 +1088,12 @@
         clip('panel',p.id,p.label,start,end,[i?base+min:0,shots[i+2]?.t?shots[i+2].t-min:(shots[i+1]?d-min:d)],change,
           {edges:true,edgesOnly:!i||!shots[i+1],noLeft:!i,noRight:!shots[i+1],motion:Boolean(model.motion[p.id+':'+orientation])});
       });
+      if(hasCels)shots.forEach((p,i)=>{
+        const track=celOf(p.id), start=i?p.t:0, end=Math.min(shots[i+1]?.t??d,start+(track?.frames?.length??0)/(track?.fps||12));
+        if(!track?.frames?.length||end<=start)return;
+        const label=track.frames.length===1?'1 cuadro':track.frames.length+' cuadros';
+        clip('ink',p.id,label,start,end,[start,end],null,{edgesOnly:true,onVisit:openCells});
+      });
       if(decodedAudio){
         wave.classList.add('anim-source-wave');
         const old=trackBounds(), finish=old.at+old.out-old.in;
@@ -1086,7 +1138,7 @@
       dlg.close();
     }
     e('close').onclick=close;dlg.oncancel=ev=>{ev.preventDefault();void close();};
-    dlg.onclose=()=>{monitorObserver?.disconnect();stopSilent(true);++soundRevision;thumbObserver?.disconnect();cancelAnimationFrame(boardFrame);cancelAnimationFrame(motionRaf);stopAudition();++waveSeq;audio.pause();audio.removeAttribute('src');audio.load();if(url)URL.revokeObjectURL(url);clearOutput();dlg.remove();active=false;trigger?.focus();};
+    dlg.onclose=()=>{if(celDialog?.open)celDialog.close();monitorObserver?.disconnect();stopSilent(true);++soundRevision;thumbObserver?.disconnect();cancelAnimationFrame(boardFrame);cancelAnimationFrame(motionRaf);stopAudition();++waveSeq;audio.pause();audio.removeAttribute('src');audio.load();if(url)URL.revokeObjectURL(url);clearOutput();dlg.remove();active=false;trigger?.focus();};
     e('title').textContent=title;
     e('file').disabled=e('sample').disabled=e('import').disabled=e('format').disabled=true;
     syncFormat();document.body.append(dlg);dlg.showModal();

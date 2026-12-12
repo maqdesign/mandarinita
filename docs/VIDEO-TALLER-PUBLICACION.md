@@ -25,3 +25,6 @@
 
 ## GIF animado
 En **Salida → GIF animado**, elegir **Una vez** o **En bucle**. El GIF exporta el montaje completo o el fragmento seleccionado, sin pista de audio. Conserva cortes, encuadres, textos, letra visible y efectos. Usa 360 × 640 en vertical, 640 × 360 en horizontal y un máximo de 20 segundos; para videos más largos, exportar el video o seleccionar un fragmento. El archivo se genera en el dispositivo, se previsualiza ahí mismo y no cambia el borrador ni lo publica.
+
+## Papel cebolla
+En la línea de tiempo, ubica el cabezal en una viñeta y abre **Papel cebolla**. Dibuja sobre la viñeta sin cambiar el arte original. **Nuevo** añade un cuadro vacío; **Duplicar** copia el dibujo actual para retocarlo. **Guías** muestra el cuadro anterior en rojo y el siguiente en azul: solo aparecen al dibujar. La pista **Dibujo** abre el grupo de cuadros de cada viñeta. La secuencia empieza con la viñeta y conserva el último cuadro hasta el siguiente corte. Puedes cambiar la velocidad en **Cuadros/s**. Video y GIF incluyen el dibujo, nunca las guías. Se guarda localmente en el mismo montaje, sin publicarlo.

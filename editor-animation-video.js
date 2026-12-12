@@ -85,7 +85,7 @@
     });
     ctx.restore();
   }
-  function paint(ctx, width, height, image, framing, caption, title) {
+  function paint(ctx, width, height, image, framing, caption, title, drawInk) {
     ctx.fillStyle = '#211c19';ctx.fillRect(0,0,width,height);
     if (image) {
       const iw = image.naturalWidth || image.width, ih = image.naturalHeight || image.height;
@@ -94,6 +94,7 @@
       ctx.drawImage(image,(width-drawWidth)/2+(framing?.x??0)*width/100,
         (height-drawHeight)/2+(framing?.y??0)*height/100,drawWidth,drawHeight);
     }
+    drawInk?.(ctx,width,height);
     if(title)paintTitle(ctx,width,height,title);
     if(caption) paintCaption(ctx,caption,width,height);
   }
@@ -105,7 +106,7 @@
       return Math.max(alpha,1-Math.abs(x*2-1));
     },0);
   }
-  async function render({file,silentDuration,orientation,range,plans,subtitles,fades,titleAt,loadPanel,signal,progress=()=>{}}) {
+  async function render({file,silentDuration,orientation,range,plans,subtitles,fades,titleAt,inkAt,loadPanel,signal,progress=()=>{}}) {
     const silent=!file;
     if (!supported(silent)) throw Error('Este navegador no puede grabar la exportación. Prueba en Safari o Chrome actualizado.');
     if(signal?.aborted)throw abort();
@@ -150,7 +151,7 @@
       const currentFrame = t => {
         const scene=scenes.findLast(p=>p.t<=t)??scenes[0];
         const text=subtitles.find(c=>t>=c.start&&t<c.end)?.text||'';
-        paint(ctx,width,height,scene.image,scene.framingAt?.(t)??scene.framing,text,titleAt?.(t));
+        paint(ctx,width,height,scene.image,scene.framingAt?.(t)??scene.framing,text,titleAt?.(t),inkAt?((...args)=>inkAt(...args,t,scene)):null);
         const alpha=fadeAt(fades,t);
         if(alpha){ctx.save();ctx.globalAlpha=alpha;ctx.fillStyle='#000';ctx.fillRect(0,0,width,height);ctx.restore();}
 
@@ -316,7 +317,7 @@
     data[target]=0;
     return data;
   }
-  async function renderGif({orientation,range,silentDuration,plans,subtitles,fades,titleAt,loadPanel,signal,progress=()=>{},loop=true}){
+  async function renderGif({orientation,range,silentDuration,plans,subtitles,fades,titleAt,inkAt,loadPanel,signal,progress=()=>{},loop=true}){
     const start=range?.start??0,end=Math.min(range?.end??silentDuration,silentDuration),duration=end-start;
     if(!Number.isFinite(duration)||duration<.245||start<0)throw Error('El fragmento del GIF debe durar al menos 0.25 s.');
     if(duration>GIF_LIMIT+.0005)throw Error('Elige un fragmento de hasta '+GIF_LIMIT+' segundos para el GIF.');
@@ -333,7 +334,7 @@
     const frameAt=t=>{
       const scene=scenes.findLast(p=>p.t<=t)??scenes[0];
       const text=subtitles.find(c=>t>=c.start&&t<c.end)?.text||'';
-      paint(ctx,width,height,scene.image,scene.framingAt?.(t)??scene.framing,text,titleAt?.(t));
+      paint(ctx,width,height,scene.image,scene.framingAt?.(t)??scene.framing,text,titleAt?.(t),inkAt?((...args)=>inkAt(...args,t,scene)):null);
       const alpha=fadeAt(fades,t);
       if(alpha){ctx.save();ctx.globalAlpha=alpha;ctx.fillStyle='#000';ctx.fillRect(0,0,width,height);ctx.restore();}
       return ctx.getImageData(0,0,width,height).data;
