@@ -268,3 +268,6 @@ body:has(.anim-dialog[open]){overscroll-behavior:none}
 @media(min-width:801px){.anim-dialog .anim-editor{min-height:0}.anim-dialog .anim-editor .anim-tabs{top:0}}
 .anim-board-lane[data-lane=ruler]>span:last-of-type{transform:translateX(-100%)}
 .anim-dialog .anim-board-clip [data-edge=move]:active{cursor:grabbing}
+.anim-board-lane canvas.anim-source-wave{opacity:.14}
+.anim-board-clip[data-kind=sound] canvas{opacity:.52}
+.anim-dialog .anim-board-clip[data-kind=sound] [data-edge=move]{text-shadow:0 1px var(--surface),0 -1px var(--surface);font-weight:740}

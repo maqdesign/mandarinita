@@ -4,7 +4,7 @@
 
 ## Montaje
 - Un visor y una línea de tiempo común para viñetas, audio (forma de onda), letra, texto y efectos. Regla desplazable, zoom, cabezal, cambios visibles y edición por arrastre con alternativa de teclado.
-- Separar ajuste de la pista de audio de la selección de lo que se exporta. Comprobar que recortar/desplazar audio no mueve viñetas o letra; cualquier acción que sí las vincule debe decirlo.
+- La pista de audio y el fragmento de salida son independientes. Al recortar o desplazar audio se conserva el largo del montaje, se rellena con silencio y no se mueven dibujos ni letra. La vista previa y exportación consumen la misma pista preparada; el archivo original se conserva. Probar con canciones largas y Safari físico antes de publicar.
 - Mostrar los encuadres inicial/final como marcas visibles. Falta validar edición directa de esas marcas, pulso de reproducción y cambios cuadro a cuadro/papel cebolla como pista propia.
 - Primer uso: elegir audio, marcar una frase, insertar un texto en el cabezal, reproducir y ver el archivo final sin descargar. Mantener el tema Sistema/Claro/Oscuro.
 - Verificar un proyecto desde el Taller con toque real o emulado, teclado y tamaños iPhone/iPad/escritorio; comparar visor y archivo final con el mismo tramo, audio, letra, texto y efecto.

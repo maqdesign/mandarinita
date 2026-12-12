@@ -17,6 +17,7 @@ with sync_playwright() as pw:
     b=eng.launch(executable_path=(os.getenv('ANIM_CHROMIUM_EXECUTABLE') if name=='chromium' else os.getenv('ANIM_WEBKIT_EXECUTABLE')),args=(['--no-sandbox'] if name=='chromium' else []))
     for w,h in [(390,844),(1024,768),(1440,900)]:
       p=b.new_page(viewport={'width':w,'height':h},has_touch=w<1100)
+      p.add_init_script('''window.testBlobs=new Map();const create=URL.createObjectURL.bind(URL);URL.createObjectURL=blob=>{const url=create(blob);window.testBlobs.set(url,blob);return url;};''')
       serve(p)
       errors=[];p.on('pageerror',lambda e:errors.append(str(e)))
       p.goto('http://mandarinita.local/prototypes/animatic/letra.html')
@@ -24,7 +25,7 @@ with sync_playwright() as pw:
       expect(a('sample')).to_be_enabled();a('sample').click()
       expect(p.locator('[data-lane=panel] [data-clip]')).to_have_count(3)
       expect(p.locator('[data-lane=panel] [data-panel-thumb]')).to_have_count(3)
-      expect(p.locator('[data-lane=sound] canvas')).to_be_visible()
+      expect(p.locator('[data-lane=sound] > canvas')).to_be_visible()
       assert p.locator('.anim-dialog').evaluate('(el)=>el.scrollWidth<=el.clientWidth+1')
       def edge(clip,k):return p.locator(f'[data-clip="{clip}"] [data-edge={k}]')
       def x(clip):return float(p.locator(f'[data-clip="{clip}"]').evaluate('(el)=>parseFloat(el.style.left)'))
@@ -49,6 +50,21 @@ with sync_playwright() as pw:
       edge('range:take','left').press('Shift+ArrowRight')
       expect(a('export-scope')).to_have_value('clip')
       expect(a('clip-start')).to_have_value('0.5')
+      origLyric=x('lyric:0')
+      expect(p.locator('[data-clip="sound:audio"]')).to_be_visible()
+      edge('sound:audio','right').press('Shift+ArrowLeft')
+      expect(a('play')).to_be_enabled(timeout=10000)
+      edge('sound:audio','move').press('Shift+ArrowRight')
+      p.wait_for_function("parseFloat(document.querySelector('[data-clip=\"sound:audio\"]').style.left)>3")
+      expect(a('play')).to_be_enabled(timeout=10000)
+      wave=a('audio').evaluate('''async audio=>{
+        const b=await window.testBlobs.get(audio.src).arrayBuffer(),v=new DataView(b);
+        const rate=v.getUint32(24,true), channels=v.getUint16(22,true);
+        const power=(start,duration)=>{let max=0;for(let i=start;i<start+duration;i++)max=Math.max(max,Math.abs(v.getInt16(44+i*2*channels,true)));return max;};
+        return [power(0,rate/3),power(rate/2,rate/3)];
+      }''')
+      assert wave[0]==0 and wave[1]>100, wave
+      assert x('lyric:0')==origLyric
       a('board-zoom').click()
       assert a('board').evaluate('(el)=>el.scrollWidth>el.clientWidth')
       if w in (390,1440):
@@ -56,6 +72,12 @@ with sync_playwright() as pw:
         p.screenshot(path=f'/tmp/mand-timeline/board-{w}.png')
       p.reload();expect(p.locator('[data-clip="title:0"]')).to_be_visible()
       expect(a('clip-start')).to_have_value('0.5')
+      for _ in range(40):
+        restored=a('audio').evaluate("el=>el.readyState>=1&&window.testBlobs.get(el.src)?.name==='audio-montaje.wav'")
+        if restored: break
+        p.wait_for_timeout(150)
+      assert restored
+      assert x('sound:audio')>3
       assert not errors,errors
       print('PASS',name,w,h,flush=True)
       p.close()
