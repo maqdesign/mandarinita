@@ -2090,7 +2090,9 @@
 
   function styleBubbleText(item,textarea) {
     const metrics=bubbleTypography(item);
+    textarea.style.removeProperty('font-family');
     textarea.style.font=metrics.font;
+    if(metrics.family==='Lilita One')textarea.style.setProperty('font-family','"Lilita One", sans-serif','important');
     textarea.style.lineHeight=metrics.leading+'px';
     textarea.style.width=metrics.width+'px';
     textarea.style.textAlign=metrics.align;

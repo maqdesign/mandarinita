@@ -1,7 +1,7 @@
-const CACHE_NAME = 'mandarinita-editor-v109';
+const CACHE_NAME = 'mandarinita-editor-v110';
 const APP_SHELL = [
   '/editor.css?v=20261211-rubor-y-luz',
-  '/editor.js?v=20261212-estudio-video',
+  '/editor.js?v=20261212-estudio-video-2',
   '/editor-animation.css?v=6',
   '/editor-animation-video.js?v=6',
   '/editor-animation.js?v=6',
