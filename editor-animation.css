@@ -395,3 +395,12 @@ body:has(.anim-dialog[open]){overscroll-behavior:none}
 @media(max-width:760px){.anim-board-stack.has-cels .anim-board-guide{height:calc(100% + 311px)}}
 .anim-board-clip[data-kind=ink]{background:var(--anim-active)}
 .anim-dialog .anim-board-clip[data-kind=ink] [data-edge=move]{cursor:pointer;padding-inline:6px}
+@media(max-width:370px){
+  .anim-cel-head{gap:7px;padding-inline:8px}
+  .anim-cel-head h2{font-size:17px}
+  .anim-cel-head [data-cel=play]{font-size:12px;padding-inline:6px}
+  .anim-cel-nav [data-cel=dup] span{display:none}
+  .anim-cel-options,.anim-cel-brush{gap:4px}
+  .anim-cel-legend,.anim-cel-speed{font-size:11px;gap:3px}
+  .anim-cel-color input{width:29px;height:30px}
+}
