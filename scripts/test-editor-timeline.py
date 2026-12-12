@@ -37,14 +37,28 @@ with sync_playwright() as pw:
       p.wait_for_timeout(450)
       old=x('panel:b')
       drag(edge('panel:b','left'),18);assert x('panel:b')>old
+      for label,k in [('Deshacer','board-undo'),('Rehacer','board-redo')]:
+        ref=p.get_by_role('button',name=label,exact=True)
+        assert ref.inner_text()==''
+        expect(ref.locator('svg[aria-hidden=true]')).to_have_count(1)
+        size=ref.bounding_box();assert size['width']>=44 and size['height']>=44
+      moved=x('panel:b')
+      a('board-undo').click();p.wait_for_timeout(70);assert abs(x('panel:b')-old)<.01
+      expect(a('board-redo')).to_be_enabled()
+      (a('board-redo').tap if w<1100 else a('board-redo').click)()
+      p.wait_for_timeout(70);assert abs(x('panel:b')-moved)<.01
       a('board-undo').click();p.wait_for_timeout(70);assert abs(x('panel:b')-old)<.01
       seek(1.5);a('board-fade').click()
       expect(p.locator('[data-clip="fade:0"]')).to_be_visible()
-      old=x('fade:0');edge('fade:0','move').press('Shift+ArrowRight');p.wait_for_timeout(70);assert x('fade:0')>old
+      old=x('fade:0');edge('fade:0','move').press('Shift+ArrowRight')
+      for _ in range(20):
+        if x('fade:0')>old: break
+        p.wait_for_timeout(80)
+      assert x('fade:0')>old,(old,x('fade:0'),a('status').text_content(),errors)
       seek(2.55);assert float(a('film-fade').evaluate('el=>el.style.opacity'))>.8
       p.locator('[data-pane=text]').click();a('import').click();seek(2);a('next').click()
       expect(p.locator('[data-clip="lyric:0"]')).to_be_visible()
-      old=x('lyric:0');drag(edge('lyric:0','move'),18);assert x('lyric:0')>old
+      old=x('lyric:0');drag(edge('lyric:0','move'),18);assert x('lyric:0')>old,(old,x('lyric:0'),a('status').text_content(),errors)
       a('board-title').click();a('titles').locator('input[type=text]').fill('PLOP')
       expect(p.locator('[data-clip="title:0"]')).to_be_visible()
       edge('range:take','left').press('Shift+ArrowRight')
@@ -55,7 +69,10 @@ with sync_playwright() as pw:
       edge('sound:audio','right').press('Shift+ArrowLeft')
       expect(a('play')).to_be_enabled(timeout=10000)
       edge('sound:audio','move').press('Shift+ArrowRight')
-      p.wait_for_function("parseFloat(document.querySelector('[data-clip=\"sound:audio\"]').style.left)>3")
+      for _ in range(50):
+        if x('sound:audio')>3: break
+        p.wait_for_timeout(100)
+      assert x('sound:audio')>3
       expect(a('play')).to_be_enabled(timeout=10000)
       wave=a('audio').evaluate('''async audio=>{
         const b=await window.testBlobs.get(audio.src).arrayBuffer(),v=new DataView(b);

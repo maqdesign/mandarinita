@@ -11,8 +11,47 @@
   }
   const short = s => time(s).slice(3,11).replace(/^0(?=\d:)/,'');
   const button = (text, action) => { const el = document.createElement('button'); el.type='button'; el.textContent=text; el.onclick=action; return el; };
+  // Lucide (ISC), same paths and line weight as the Taller's smaller icon registry.
+  const animGlyphs = {
+  "arrowLeft": "<path d=\"m15 18-6-6 6-6M9 12h12\"/>",
+  "undo": "<path d=\"M3 7v6h6M21 17a9 9 0 0 0-15-6.7L3 13\"/>",
+  "redo": "<path d=\"M21 7v6h-6M3 17a9 9 0 0 1 15-6.7l3 2.7\"/>",
+  "zoomIn": "<circle cx=\"11\" cy=\"11\" r=\"8\"/><path d=\"m21 21-4.35-4.35M11 8v6M8 11h6\"/>",
+  "zoomOut": "<circle cx=\"11\" cy=\"11\" r=\"8\"/><path d=\"m21 21-4.35-4.35M8 11h6\"/>",
+  "text": "<path d=\"M4 6V4h16v2M12 4v16M8 20h8\"/>",
+  "layers": "<path d=\"m12 2 9 5-9 5-9-5 9-5zM3 12l9 5 9-5M3 17l9 5 9-5\"/>",
+  "layersPlus": "<path d=\"m12 2 9 5-9 5-9-5 9-5zM3 12l9 5 9-5M3 17l9 5 9-5M19 3v6M16 6h6\"/>",
+  "monitor": "<rect x=\"3\" y=\"4\" width=\"18\" height=\"13\" rx=\"2\"/><path d=\"M8 21h8m-4-4v4\"/>",
+  "eye": "<path d=\"M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/>",
+  "sparkles": "<path d=\"m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Zm7 11 .9 2.1L22 17l-2.1.9L19 20l-.9-2.1L16 17l2.1-.9L19 14ZM5 2l.7 1.8L7.5 4.5l-1.8.7L5 7l-.7-1.8L2.5 4.5l1.8-.7L5 2Z\"/>",
+  "upload": "<path d=\"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4m4-5 5-5 5 5m-5-5v12\"/>",
+  "download": "<path d=\"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4m4-5 5 5 5-5m-5 5V3\"/>",
+  "fileDown": "<path d=\"M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z\"/><path d=\"M14 2v6h6m-8 3v7m0 0 3-3m-3 3-3-3\"/>",
+  "clock": "<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M12 7v5l3 2\"/>",
+  "sliders": "<path d=\"M4 21v-7m0-4V3m8 18v-9m0-4V3m8 18v-5m0-4V3M2 14h4m4-6h4m4 8h4\"/>",
+  "type": "<path d=\"M4 6V4h16v2M12 4v16m-4 0h8\"/>",
+  "sun": "<circle cx=\"12\" cy=\"12\" r=\"4\"/><path d=\"M12 2v2m0 16v2m10-10h-2M4 12H2m17.07 7.07-1.42-1.42M6.35 6.35 4.93 4.93m14.14 0-1.42 1.42M6.35 17.65l-1.42 1.42\"/>",
+  "moon": "<path d=\"M20.985 12.486A9 9 0 1 1 11.514 3.015a7 7 0 0 0 9.471 9.471Z\"/>",
+  "close": "<path d=\"m6 6 12 12M18 6 6 18\"/>",
+  "replace": "<path d=\"M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4m14-1v2a3 3 0 0 1-3 3H3\"/>",
+  "chevronLeft": "<path d=\"m15 18-6-6 6-6\"/>",
+  "chevronRight": "<path d=\"m9 18 6-6-6-6\"/>",
+  "play": "<path d=\"M8 5v14l12-7z\"/>",
+  "stop": "<rect x=\"6\" y=\"6\" width=\"12\" height=\"12\" rx=\"1\"/>"
+};
+  const glyph = name => `<svg class="anim-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${animGlyphs[name]}</svg>`;
+  function decorate(el,name,label=null,only=false){
+    if(!el)return;
+    const shared=name==='undo'||name==='redo'?document.querySelector('#'+name+' svg')?.cloneNode(true):null;
+    for(const icon of el.querySelectorAll(':scope > .anim-icon'))icon.remove();
+    if(only)el.replaceChildren();
+    if(label){el.setAttribute('aria-label',label);el.title=label;}
+    if(shared){shared.setAttribute('class','anim-icon');el.prepend(shared);}
+    else el.insertAdjacentHTML('afterbegin',glyph(name));
+    el.classList.add(only?'anim-icon-only':'anim-icon-label');
+  }
   const intro = `<header class="anim-head">
-    <button type="button" data-a="close" aria-label="Volver al lienzo" title="Volver al lienzo"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M10 5l-7 7 7 7M3 12h18" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <button type="button" data-a="close" aria-label="Volver al lienzo" title="Volver al lienzo"></button>
     <div class="anim-heading"><h2 id="anim-title">Animación</h2><p data-a="title"></p></div>
     <div class="anim-themes anim-segment" role="group" aria-label="Apariencia"><button type="button" data-theme-choice="system" aria-pressed="true">Sistema</button><button type="button" data-theme-choice="dark" aria-pressed="false">Oscuro</button><button type="button" data-theme-choice="light" aria-pressed="false">Claro</button></div>
   </header>
@@ -26,11 +65,11 @@
 </div>
     </section>
     <section class="anim-timeline" aria-label="Línea de tiempo">
-      <div class="anim-track-top"><h3>Línea de tiempo</h3>    <div class="anim-transport"><output data-a="clock">0:00.00</output><button type="button" data-a="rewind" disabled>−2 s</button></div>
+      <div class="anim-track-top"><h3>Línea de tiempo</h3>    <div class="anim-transport"><output data-a="clock">0:00.00</output><div class="anim-cut-shortcuts" role="group" aria-label="Recorrer viñetas"><button type="button" data-a="prev-cut" disabled></button><button type="button" data-a="next-cut" disabled></button></div></div>
 </div>
           <div class="anim-track"><canvas data-a="wave" width="640" height="54" aria-hidden="true"></canvas><div data-a="markers" aria-hidden="true"></div><label>Posición del audio <input data-a="seek" type="range" min="0" max="0" step=".01" value="0" disabled></label></div>
 
-      <div class="anim-board-actions"><button type="button" data-a="board-title">+ Texto</button><button type="button" data-a="board-fade">+ Fundido</button><button type="button" data-a="board-undo" disabled>Deshacer</button><button type="button" data-a="board-zoom" aria-pressed="false">Ampliar pista</button></div>
+      <div class="anim-board-actions"><button type="button" data-a="board-title">Texto</button><button type="button" data-a="board-fade">Fundido</button><div class="anim-board-history" role="group" aria-label="Historial de la línea de tiempo"><button type="button" data-a="board-undo" disabled></button><button type="button" data-a="board-redo" disabled></button></div><button type="button" data-a="board-zoom" aria-pressed="false"></button></div>
       <p class="anim-board-tip">Arrastra un bloque para moverlo o sus bordes para ajustar el tiempo. Toca la regla para ir a ese punto.</p>
       <div class="anim-board" data-a="board" aria-label="Pistas editables"></div>
       <div class="anim-scene-strip" data-a="scene-strip" hidden></div>
@@ -122,6 +161,16 @@
     const trigger=document.activeElement;
     const dlg=document.createElement('dialog');dlg.className='anim-dialog';dlg.setAttribute('aria-labelledby','anim-title');dlg.innerHTML=intro;
     const e=k=>$(dlg,`[data-a="${k}"]`);
+    for(const [control,icon,label] of [
+      ['close','arrowLeft','Volver al lienzo'],['board-undo','undo','Deshacer'],['board-redo','redo','Rehacer'],
+      ['board-zoom','zoomIn','Ampliar línea de tiempo'],['prev-cut','chevronLeft','Viñeta anterior'],['next-cut','chevronRight','Viñeta siguiente']
+    ])decorate(e(control),icon,label,true);
+    for(const [control,icon] of [
+      ['board-title','text'],['board-fade','sparkles'],['open-output','fileDown'],['vtt','download'],
+      ['see-final','eye'],['video','fileDown'],['stop-video','stop'],['add-title','text'],['reset','replace'],['import','text']
+    ])decorate(e(control),icon);
+    decorate(dlg.querySelector('.anim-file-pick'),'upload');
+    // Secondary actions retain their words; only common transport/history controls are icon-only.
     const audio=e('audio'), art=e('art'), frame=art.parentElement;
     const tabs=[...dlg.querySelectorAll('[data-pane]')];
     function pane(name) {
@@ -176,7 +225,7 @@
     const cache=new Map(), boardThumbs=new Map();
     let thumbObserver;
     let lastOverlay='';
-    let timelineUndo=null, timelineAfter=null, zoomBoard=false, boardDrag=false, boardFrame=0, autoFollowBoard=false;
+    let timelineUndo=[], timelineRedo=[], timelineAfter=null, historyBusy=false, zoomBoard=false, boardDrag=false, boardFrame=0, autoFollowBoard=false;
     const boardFocus=(kind,part,edge)=>[...e('board').querySelectorAll('[data-clip]')].find(el=>el.dataset.clip===kind+':'+part)?.querySelector('[data-edge='+edge+']');
     let auditionEnd=null, auditionFrame=0, editingPose=false, poseKey=null, motionRaf=0;
     const roundSec=n=>Math.round(n*1000)/1000;
@@ -276,7 +325,7 @@
     function loadAudio(file,reset=false) {
       stopSilent(true);audio.pause();if(url)URL.revokeObjectURL(url);
       ++soundRevision;decodedAudio=null;sourceDuration=0;restoreTime=null;preparingSound=false;
-      if(reset){model.audioEdit=null;model.fades=[];timelineUndo=null;model.lines=model.lines.map(l=>({text:l.text,t:null,end:null}));model.starts={};model.titles=model.titles.map(item=>({...item,start:null,end:null}));model.exportClip=null;if(ready){e('export-scope').value='full';clearOutput();videoMessage('');}}
+      if(reset){model.audioEdit=null;model.fades=[];resetTimelineHistory();model.lines=model.lines.map(l=>({text:l.text,t:null,end:null}));model.starts={};model.titles=model.titles.map(item=>({...item,start:null,end:null}));model.exportClip=null;if(ready){e('export-scope').value='full';clearOutput();videoMessage('');}}
       currentFile=playbackFile=file;model.audioName=file.name; peaks=null; ++waveSeq;
       url=URL.createObjectURL(file);audio.src=url;audio.load();
       e('filename').textContent=file.name||'Audio local';drawWave();if(reset)void save();
@@ -463,6 +512,9 @@
       const c=cues().find(c=>t>=c.start&&t<c.end);
       e('caption').hidden=!c;e('caption').textContent=c?.text??'';
       const list=frames(), panel=list.findLast(p=>p.t<=t)??list[0];
+      const navBlocked=Boolean(exporting)||preparingSound||Boolean(currentFile&&!total());
+      e('prev-cut').disabled=navBlocked||!list.some(p=>p.t<t-.12);
+      e('next-cut').disabled=navBlocked||!list.some(p=>p.t>t+.02);
       e('shot').textContent=panel?.label??'Este borrador no tiene viñetas.';
       if((panel?.id??null)===visibleId){reframe(t,list);return;}
       visibleId=panel?.id??null;for(const c of e('scene-strip').children)c.setAttribute('aria-current',String(c.dataset.shot===visibleId)); reframe(t,list); const seq=++revision; art.replaceChildren();
@@ -476,7 +528,7 @@
     function audioState() {
       if(Number.isFinite(audio.duration)&&audio.duration>0&&!sourceDuration)sourceDuration=audio.duration;
       if(restoreTime!==null&&audio.readyState>=1){audio.currentTime=Math.min(restoreTime,total());restoreTime=null;}
-      const d=total();e('seek').max=d;e('seek').disabled=!d||preparingSound||audio.readyState<1;e('rewind').disabled=!d||preparingSound||audio.readyState<1;
+      const d=total();e('seek').max=d;e('seek').disabled=!d||preparingSound||audio.readyState<1;
       e('play').disabled=preparingSound||Boolean(exporting)||!((d||currentFile)?d&&audio.readyState>=1:panels.length);
       refreshLines();refreshPlans();refreshTitles();syncRangeFields();renderMarkers();tick();
       if(model.audioEdit&&decodedAudio&&sourceDuration&&playbackFile===currentFile&&!preparingSound)void syncAlignedSound();
@@ -529,7 +581,15 @@
     audio.onpause=audio.onended=()=>{cancelAnimationFrame(motionRaf);stopAudition();playing(silentStart!==null);tick();};
     audio.onerror=()=>{if(playbackFile===currentFile)sourceDuration=0;audioState();announce('No pude reproducir este archivo. Prueba con MP3, M4A o WAV.');};
     e('play').onclick=togglePreview;
-    e('rewind').onclick=()=>{audio.currentTime=Math.max(0,audio.currentTime-2);};
+    function moveCut(which){
+      const d=total(), cuts=frames(), t=d?audio.currentTime:silentAt;
+      const dest=which<0?cuts.findLast(p=>p.t<t-.12):cuts.find(p=>p.t>t+.02);
+      if(!dest||exporting||preparingSound||currentFile&&!d)return;
+      viewFinal(false);editingPose=false;
+      if(d){if(auditionEnd!==null){stopAudition();audio.pause();}audio.currentTime=dest.t;tick();}
+      else {stopSilent();silentAt=dest.t;tick();}
+    }
+    e('prev-cut').onclick=()=>moveCut(-1);e('next-cut').onclick=()=>moveCut(1);
     e('seek').oninput=()=>{viewFinal(false);editingPose=false;if(auditionEnd!==null){stopAudition();audio.pause();}audio.currentTime=Number(e('seek').value);tick();};
     e('format').onchange=()=>{syncFormat();clearOutput();videoMessage('');model.format=e('format').value;frame.dataset.format=model.format;reframe();paintTitle(audio.currentTime||0);void save();};
     async function choose(file){
@@ -670,7 +730,7 @@
         outputUrl=URL.createObjectURL(result.blob);
         final.src=outputUrl;e('see-final').hidden=false;e('switch-final').disabled=false;
         const link=e('download-video');link.href=outputUrl;link.download=`${filename}-${orientation}${range.end===null?'':'-fragmento'}.${result.extension}`;link.hidden=false;
-        link.textContent=`Descargar ${result.extension.toUpperCase()}`;
+        link.textContent=`Descargar ${result.extension.toUpperCase()}`;decorate(link,'download');
         videoMessage(`Video listo · ${result.width} × ${result.height}${range.end===null?'':' · '+short(result.duration)}.${omitted?` No incluí ${omitted===1?'una frase sin marcar':omitted+' frases sin marcar'}.`:''}`);
         e('see-final').focus();
       }catch(error){
@@ -680,22 +740,54 @@
         if(dlg.open){e('stop-video').hidden=true;meter.hidden=true;renderMarkers();}
       }
     };
-    function rememberTimeline(){
-      timelineUndo=structuredClone(model);
-      e('board-undo').disabled=false;
-      queueMicrotask(()=>{timelineAfter=JSON.stringify(model);});
+    function showTimelineHistory(){
+      const blocked=historyBusy||Boolean(exporting)||preparingSound;
+      e('board-undo').disabled=blocked||!timelineUndo.length;
+      e('board-redo').disabled=blocked||!timelineRedo.length;
     }
-    e('board-undo').onclick=()=>{
-      if(!timelineUndo||exporting||preparingSound)return;
-      if(timelineAfter!==JSON.stringify(model)){timelineUndo=null;e('board-undo').disabled=true;announce('El montaje cambió desde esa edición. No se deshizo nada.');return;}
-      const audioChanged=JSON.stringify(model.audioEdit)!==JSON.stringify(timelineUndo.audioEdit);
-      model=timelineUndo;timelineUndo=null;e('board-undo').disabled=true;e('export-scope').value=model.exportClip?'clip':'full';
-      syncRangeFields(); refreshPlans();refreshLines();refreshTitles();renderMarkers();tick();void save();
-      if(audioChanged)void syncAlignedSound();
-      announce('Se deshizo el último cambio de la línea de tiempo.');
-    };
+    function resetTimelineHistory(){
+      timelineUndo=[];timelineRedo=[];timelineAfter=null;showTimelineHistory();
+    }
+    function rememberTimeline(){
+      if(timelineAfter!==null&&timelineAfter!==JSON.stringify(model))resetTimelineHistory();
+      const before=structuredClone(model), oldRedo=timelineRedo;
+      timelineUndo.push(before);if(timelineUndo.length>24)timelineUndo.shift();
+      timelineRedo=[];showTimelineHistory();
+      queueMicrotask(()=>{timelineAfter=JSON.stringify(model);});
+      return ()=>{
+        if(timelineUndo.at(-1)===before)timelineUndo.pop();
+        timelineRedo=oldRedo;timelineAfter=JSON.stringify(model);showTimelineHistory();
+      };
+    }
+    function redrawTimelineModel(){
+      e('export-scope').value=model.exportClip?'clip':'full';
+      syncRangeFields();refreshPlans();refreshLines();refreshTitles();renderMarkers();tick();
+    }
+    async function restoreTimeline(redo){
+      const from=redo?timelineRedo:timelineUndo,to=redo?timelineUndo:timelineRedo;
+      if(!from.length||exporting||preparingSound||historyBusy)return;
+      if(timelineAfter!==JSON.stringify(model)){
+        resetTimelineHistory();announce('Otra edición cambió el montaje. No se reemplazó nada.');return;
+      }
+      const before=model,next=from.pop();
+      const audioChanged=JSON.stringify(before.audioEdit)!==JSON.stringify(next.audioEdit);
+      historyBusy=true;model=next;showTimelineHistory();redrawTimelineModel();
+      if(audioChanged&&!await syncAlignedSound()){
+        model=before;from.push(next);redrawTimelineModel();historyBusy=false;showTimelineHistory();return;
+      }
+      to.push(before);timelineAfter=JSON.stringify(model);historyBusy=false;showTimelineHistory();void save();
+      announce(redo?'Se rehizo el cambio en la línea de tiempo.':'Se deshizo el cambio en la línea de tiempo.');
+    }
+    e('board-undo').onclick=()=>void restoreTimeline(false);
+    e('board-redo').onclick=()=>void restoreTimeline(true);
+    dlg.addEventListener('keydown',ev=>{
+      if(!(ev.metaKey||ev.ctrlKey)||ev.altKey||ev.key.toLowerCase()!=='z'||ev.target.closest('input,textarea,select,[contenteditable]'))return;
+      if(e(ev.shiftKey?'board-redo':'board-undo').disabled)return;
+      ev.preventDefault();ev.stopPropagation();void restoreTimeline(ev.shiftKey);
+    });
     e('board-zoom').onclick=()=>{
       zoomBoard=!zoomBoard;e('board-zoom').setAttribute('aria-pressed',String(zoomBoard));
+      decorate(e('board-zoom'),zoomBoard?'zoomOut':'zoomIn',zoomBoard?'Reducir línea de tiempo':'Ampliar línea de tiempo',true);
       renderBoard();autoFollowBoard=true;updateBoardPosition(audio.currentTime||0);autoFollowBoard=false;
     };
     e('board-title').onclick=()=>{
@@ -734,7 +826,7 @@
       e('board-title').disabled=!d||Boolean(exporting)||model.titles.length>=20;
       e('board-fade').disabled=d<.2||Boolean(exporting)||model.fades.length>=20;
       e('board-zoom').disabled=!d;
-      e('board-undo').disabled=!timelineUndo||Boolean(exporting)||preparingSound;
+      showTimelineHistory();
       if(!d){board.textContent='Elige un audio para empezar el montaje.';return;}
       const scroll=board.scrollLeft, stack=document.createElement('div');stack.className='anim-board-stack';
       stack.classList.toggle('is-zoomed',zoomBoard);
@@ -796,7 +888,7 @@
         const commit=(edge,delta,restoreFocus=false)=>{
           const [a,b]=movement(edge,delta);
           if(Math.abs(a-start)+Math.abs(b-end)<.001){place(start,end);return;}
-          rememberTimeline();const operation=apply(a,b,edge);queueBoard();tick();if(operation?.then){void operation.then(ok=>{if(ok)void save();});}else void save();
+          const rollback=rememberTimeline();const operation=apply(a,b,edge);queueBoard();tick();if(operation?.then){void operation.then(ok=>{if(ok)void save();else rollback();});}else void save();
           announce(label+': '+short(a)+' a '+short(b)+'.');
           if(restoreFocus)requestAnimationFrame(()=>boardFocus(kind,id,edge)?.focus({preventScroll:true}));
         };

@@ -312,3 +312,20 @@ body:has(.anim-dialog[open]){overscroll-behavior:none}
   .anim-dialog .anim-body{grid-template-columns:minmax(232px,39%) minmax(0,1fr);grid-template-rows:minmax(0,55%) minmax(0,1fr);grid-template-areas:"monitor timeline" "monitor inspector"}
   .anim-dialog .anim-editor{min-width:0}
 }
+
+/* Shared Lucide marks and full-sized touch targets, without duplicate labels. */
+.anim-dialog .anim-icon{display:block;width:19px;height:19px;flex:none;pointer-events:none}
+.anim-dialog .anim-icon-label{display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.anim-dialog .anim-icon-only{display:inline-grid;place-items:center;inline-size:44px;block-size:44px;min-height:44px;padding:0;flex:none}
+.anim-dialog .anim-icon-only:active:not(:disabled){background:var(--anim-active);color:var(--anim-accent)}
+.anim-dialog .anim-board-actions button{min-height:44px}
+.anim-dialog .anim-board-actions button.anim-icon-only,.anim-dialog .anim-transport button.anim-icon-only{padding:0}
+.anim-board-history,.anim-cut-shortcuts{display:inline-flex;gap:3px;align-items:center}
+.anim-dialog .anim-board-history{margin-inline-start:auto}
+.anim-dialog .anim-board-history button,.anim-dialog [data-a=board-zoom]{background:var(--surface)}
+.anim-dialog .anim-audio label.anim-file-pick{justify-content:flex-start}
+.anim-dialog .anim-transport output{text-align:right}
+@media(max-width:350px){
+  .anim-dialog .anim-board-actions button:not(.anim-icon-only){padding-inline:6px}
+  .anim-dialog .anim-board-actions .anim-icon-label .anim-icon{width:16px;height:16px}
+}

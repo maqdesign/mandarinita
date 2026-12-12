@@ -56,6 +56,11 @@ with sync_playwright() as pw:
         assert loc('audio').evaluate('el=>el.currentTime')>.35,(w,h,box)
         slider.press('Home');expect(slider).to_have_attribute('aria-valuenow','0')
         slider.press('Shift+ArrowRight');expect(slider).to_have_attribute('aria-valuenow','0.5')
+        nxt=page.get_by_role('button',name='Viñeta siguiente',exact=True)
+        (nxt.tap if w<1100 else nxt.click)()
+        expect(loc('shot')).to_have_text('Viñeta 2')
+        page.get_by_role('button',name='Viñeta anterior',exact=True).click()
+        expect(loc('shot')).to_have_text('Viñeta 1')
         if w in (390,1440):
             page.screenshot(path=f'/tmp/mand-monitor/dock-{w}.png')
         assert not errors,errors
