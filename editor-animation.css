@@ -271,3 +271,44 @@ body:has(.anim-dialog[open]){overscroll-behavior:none}
 .anim-board-lane canvas.anim-source-wave{opacity:.14}
 .anim-board-clip[data-kind=sound] canvas{opacity:.52}
 .anim-dialog .anim-board-clip[data-kind=sound] [data-edge=move]{text-shadow:0 1px var(--surface),0 -1px var(--surface);font-weight:740}
+
+/* Keep the picture and its controls in sight while the workspace scrolls. */
+.anim-dialog{--anim-header-height:64px}
+.anim-dialog .anim-head{z-index:12}
+.anim-dialog .anim-monitor-play{margin-inline-end:auto;display:inline-flex;gap:6px;align-items:center;background:var(--anim-cta);color:var(--anim-on-cta);border-color:var(--anim-cta);font-weight:700;min-height:44px;white-space:nowrap}
+.anim-monitor-play .a-pause,.anim-monitor-play[data-playing=true] .a-play{display:none}
+.anim-monitor-play[data-playing=true] .a-pause{display:initial}
+.anim-dialog .anim-monitor-top,.anim-dialog .anim-monitor-bottom{padding-block:3px}
+.anim-dialog .anim-monitor-bottom p{margin-inline-end:auto}
+.anim-dialog .anim-monitor .anim-stage{display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr)}
+.anim-dialog .anim-monitor .anim-frame[data-format=horizontal]{width:min(100%, 67dvh)}
+.anim-dialog .anim-board-row:has([data-lane=ruler]),.anim-board-lane[data-lane=ruler]{min-height:49px}
+.anim-board-lane[data-lane=ruler]>span{top:auto;bottom:4px}
+.anim-board-head{z-index:8}
+.anim-dialog .anim-seek-handle{position:absolute;left:-23px;top:0;width:46px;height:46px;min-height:46px;padding:0;border:0;border-radius:5px;background:none;pointer-events:auto;touch-action:none;cursor:ew-resize}
+.anim-dialog .anim-seek-handle::before{content:"";position:absolute;top:5px;left:12px;width:22px;height:16px;background:var(--anim-accent);border-radius:4px 4px 3px 3px;box-shadow:0 0 0 1px var(--surface)}
+.anim-dialog .anim-seek-handle::after{content:"";position:absolute;top:8px;left:19px;width:8px;height:8px;border-inline:1px solid var(--surface)}
+.anim-board-guide::before{display:none}
+.anim-board-guide{top:16px;height:calc(100% + 259px)}
+.anim-dialog .anim-board-ruler:focus-visible{opacity:1}
+@media(max-width:760px){
+  .anim-dialog{scroll-padding-top:var(--anim-dock-height,245px)}
+  .anim-dialog .anim-monitor{position:sticky;top:var(--anim-header-height);z-index:9;box-shadow:0 2px 8px #21181220;align-self:start}
+  .anim-dialog .anim-monitor .anim-stage{min-height:88px;height:clamp(88px,19dvh,172px)}
+  .anim-dialog .anim-monitor-top,.anim-dialog .anim-monitor-bottom{padding-inline:8px;gap:5px}
+  .anim-dialog .anim-monitor-bottom button{padding-inline:8px}
+  .anim-dialog .anim-tabs{position:static}
+  .anim-board-guide{height:calc(100% + 267px)}
+}
+@media(min-width:761px){
+  .anim-dialog{height:min(96dvh,1040px);overflow:hidden}
+  .anim-dialog .anim-body{height:calc(100% - var(--anim-header-height));grid-template-rows:minmax(0,1fr) minmax(0,min(43dvh,383px))}
+  .anim-dialog .anim-monitor{align-self:stretch;min-height:0}
+  .anim-dialog .anim-stage{min-height:0;height:auto}
+  .anim-dialog .anim-editor,.anim-dialog .anim-timeline{min-height:0;max-height:none;overflow:auto;overscroll-behavior:contain}
+  .anim-dialog .anim-tabs{top:0}
+}
+@media(min-width:761px) and (max-height:565px){
+  .anim-dialog .anim-body{grid-template-columns:minmax(232px,39%) minmax(0,1fr);grid-template-rows:minmax(0,55%) minmax(0,1fr);grid-template-areas:"monitor timeline" "monitor inspector"}
+  .anim-dialog .anim-editor{min-width:0}
+}

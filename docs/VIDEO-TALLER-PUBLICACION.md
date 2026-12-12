@@ -3,6 +3,7 @@
 **La demo anterior no se promociona a producción.** El editor se abre desde el borrador del Taller y opera sobre una copia de montaje independiente: editar tiempos no modifica las viñetas originales.
 
 ## Montaje
+- En la prueba, el visor de montaje permanece visible al desplazarse y reproduce antes de exportar. El cabezal tiene un objetivo táctil de 46 × 46 px, arrastre y acceso por teclado. La reproducción sin pista muestra las viñetas en silencio.
 - Un visor y una línea de tiempo común para viñetas, audio (forma de onda), letra, texto y efectos. Regla desplazable, zoom, cabezal, cambios visibles y edición por arrastre con alternativa de teclado.
 - La pista de audio y el fragmento de salida son independientes. Al recortar o desplazar audio se conserva el largo del montaje, se rellena con silencio y no se mueven dibujos ni letra. La vista previa y exportación consumen la misma pista preparada; el archivo original se conserva. Probar con canciones largas y Safari físico antes de publicar.
 - Mostrar los encuadres inicial/final como marcas visibles. Falta validar edición directa de esas marcas, pulso de reproducción y cambios cuadro a cuadro/papel cebolla como pista propia.
