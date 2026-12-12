@@ -57,9 +57,9 @@
   </header>
   <div class="anim-body">
     <section class="anim-monitor" aria-label="Visor de animación">
-       <div class="anim-monitor-top"><span data-a="shot"></span><div class="anim-segment" role="group" aria-label="Vista del visor"><button type="button" data-a="see-edit" aria-pressed="true">Montaje</button><button type="button" data-a="switch-final" aria-pressed="false" disabled>Video final</button></div></div>
+       <div class="anim-monitor-top"><span data-a="shot"></span><div class="anim-segment" role="group" aria-label="Vista del visor"><button type="button" data-a="see-edit" aria-pressed="true">Montaje</button><button type="button" data-a="switch-final" aria-pressed="false" disabled><span>Video final</span></button></div></div>
        <div class="anim-stage">    <div class="anim-frame"><div data-a="art"></div><canvas data-a="title-preview" aria-hidden="true" hidden></canvas><p data-a="caption" hidden></p><div class="anim-film-fade" data-a="film-fade" aria-hidden="true"></div></div>
-<video data-a="preview-file" controls playsinline preload="metadata" aria-label="Video final generado" hidden></video></div>
+<video data-a="preview-file" controls playsinline preload="metadata" aria-label="Video final generado" hidden></video><img data-a="preview-gif" class="anim-gif-preview" alt="GIF animado generado" tabindex="-1" hidden></div>
        <div class="anim-monitor-bottom"><button type="button" class="anim-monitor-play" data-a="play" aria-label="Reproducir montaje" disabled><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path class="a-play" d="M8 5v14l12-7z" fill="currentColor"/><path class="a-pause" d="M8 5v14m8-14v14" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg><span>Reproducir</span></button><p data-a="screen-note" hidden>Vista del archivo generado</p><button type="button" data-a="open-output">Salida</button>
          <div class="anim-segment anim-formats" role="group" aria-label="Formato del video"><button type="button" data-format-choice="vertical" aria-pressed="true">9:16</button><button type="button" data-format-choice="horizontal" aria-pressed="false">16:9</button></div>    <label class="anim-fallback" hidden>Formato <select data-a="format"><option value="vertical">Vertical · 9:16</option><option value="horizontal">Horizontal · 16:9</option></select></label>
 </div>
@@ -107,7 +107,14 @@
       <ol data-a="titles"></ol>
     </details>
 </section>
-      <section role="tabpanel" id="anim-pane-output" aria-labelledby="anim-tab-output" hidden>    <section class="anim-video" aria-label="Exportación de video">
+      <section role="tabpanel" id="anim-pane-output" aria-labelledby="anim-tab-output" hidden>    <section class="anim-video" aria-label="Exportación">
+      <div class="anim-export-type"><div class="anim-segment" role="group" aria-label="Tipo de archivo">
+        <button type="button" data-file-choice="video" aria-pressed="true">Video</button>
+        <button type="button" data-file-choice="gif" aria-pressed="false">GIF animado</button>
+      </div><div data-a="gif-options" hidden><span>Repetición</span><div class="anim-segment" role="group" aria-label="Repetición del GIF">
+        <button type="button" data-loop-choice="once" aria-pressed="false">Una vez</button>
+        <button type="button" data-loop-choice="forever" aria-pressed="true">En bucle</button>
+      </div></div></div>
       <div class="anim-segment anim-export-choices" role="group" aria-label="Qué exportar"><button type="button" data-range-choice="full" aria-pressed="true">Video completo</button><button type="button" data-range-choice="clip" aria-pressed="false">Fragmento</button></div><label hidden>Qué exportar <select data-a="export-scope" disabled><option value="full">Video completo</option><option value="clip">Solo un fragmento</option></select></label>
       <div class="anim-export-range" data-a="export-range" hidden>
         <p>Mueve el cabezal, marca el inicio y el final, y escucha el corte antes de exportar.</p>
@@ -120,7 +127,7 @@
         <p data-a="clip-duration" role="status"></p>
         <button type="button" data-a="play-clip">Escuchar fragmento</button>
       </div>
-      <div class="anim-video-actions"><button type="button" data-a="video" disabled>Generar video</button><button type="button" data-a="see-final" hidden>Ver video final</button><button type="button" data-a="stop-video" hidden>Cancelar exportación</button><a data-a="download-video" hidden>Descargar video</a></div>
+      <div class="anim-video-actions"><button type="button" data-a="video" disabled><span>Generar video</span></button><button type="button" data-a="see-final" hidden><span>Ver video final</span></button><button type="button" data-a="stop-video" hidden>Cancelar exportación</button><a data-a="download-video" hidden>Descargar video</a></div>
       <p data-a="video-note">Incluye el audio, los textos en pantalla y la letra marcada. Puedes verlo aquí antes de descargarlo.</p>
       <progress data-a="video-progress" max="100" value="0" aria-label="Progreso de exportación" hidden></progress>
       <p data-a="video-status" role="status"></p>
@@ -205,16 +212,32 @@
     }
     for(const c of formatControls)c.onclick=()=>{e('format').value=c.dataset.formatChoice;e('format').dispatchEvent(new Event('change'));};
     for(const c of rangeControls)c.onclick=()=>{e('export-scope').value=c.dataset.rangeChoice;e('export-scope').dispatchEvent(new Event('change'));};
-    const final=e('preview-file');
+    const final=e('preview-file'), finalGif=e('preview-gif');
+    let exportKind='video', repeatGif=true, outputKind='video';
+    const fileButtons=[...dlg.querySelectorAll('[data-file-choice]')], loopButtons=[...dlg.querySelectorAll('[data-loop-choice]')];
+    for(const b of fileButtons)b.onclick=()=>{
+      if(exporting||exportKind===b.dataset.fileChoice)return;
+      exportKind=b.dataset.fileChoice;clearOutput();videoMessage('');renderRange();
+    };
+    for(const b of loopButtons)b.onclick=()=>{
+      const repeat=b.dataset.loopChoice==='forever';
+      if(exporting||repeat===repeatGif)return;
+      repeatGif=repeat;clearOutput();videoMessage('');renderRange();
+    };
     function viewFinal(show,scroll=false){
       if(show&&!outputUrl)return;
       if(show){stopSilent();stopAudition();audio.pause();}
       else {final.pause();}
-      final.hidden=!show;frame.hidden=show;e('screen-note').hidden=!show;e('play').hidden=show;
+      const gif=outputKind==='gif';
+      final.hidden=!show||gif;finalGif.hidden=!show||!gif;frame.hidden=show;
+      if(gif&&show&&!finalGif.getAttribute('src'))finalGif.src=outputUrl;
+      else if(!show)finalGif.removeAttribute('src');
+      e('screen-note').hidden=!show;e('play').hidden=show;
       e('see-edit').setAttribute('aria-pressed',!show);e('switch-final').setAttribute('aria-pressed',show);
-      if(show&&scroll){dlg.querySelector('.anim-monitor').scrollIntoView({block:'nearest'});final.focus({preventScroll:true});}
+      if(show&&scroll){dlg.querySelector('.anim-monitor').scrollIntoView({block:'nearest'});(gif?finalGif:final).focus({preventScroll:true});}
     }
-    final.onerror=()=>{if(outputUrl){viewFinal(false);videoMessage('El navegador no abrió el reproductor. Puedes descargar el archivo.');}};
+    finalGif.onerror=()=>{if(outputUrl&&outputKind==='gif'&&!finalGif.hidden){viewFinal(false);videoMessage('No pude mostrar el GIF aquí. Puedes descargarlo.');}};
+    final.onerror=()=>{if(outputUrl&&outputKind==='video'){viewFinal(false);videoMessage('El navegador no abrió el reproductor. Puedes descargar el archivo.');}};
     e('open-output').onclick=()=>{pane('output');const control=dlg.querySelector('#anim-tab-output');control.scrollIntoView({block:'nearest'});control.focus({preventScroll:true});};
     e('see-edit').onclick=()=>viewFinal(false);
     e('switch-final').onclick=()=>viewFinal(true,true);
@@ -234,7 +257,7 @@
     const announce=s=>{e('status').textContent=s;};
     const save=()=>{
       if(!ready||!storageOK)return pending;
-      if(outputUrl){clearOutput();videoMessage('Genera el video de nuevo para incluir tus cambios.');}
+      if(outputUrl){clearOutput();videoMessage('Vuelve a generar el archivo para incluir tus cambios.');}
       const snapshot=structuredClone(model); dirty=true;
       const revision=++savingRevision, replacement=unsavedAudio;
       pending=pending.catch(()=>{}).then(()=>io(key,snapshot,replacement&&unsavedAudio===replacement?replacement:null)).then(()=>{
@@ -678,7 +701,7 @@
     const videoMessage=text=>{e('video-status').textContent=text;};
     const clearOutput=()=>{
       if(outputUrl){
-        viewFinal(false);final.removeAttribute('src');final.load();URL.revokeObjectURL(outputUrl);
+        viewFinal(false);finalGif.removeAttribute('src');final.removeAttribute('src');final.load();URL.revokeObjectURL(outputUrl);
       }
       e('see-final').hidden=true;e('switch-final').disabled=true;
       outputUrl='';e('download-video').hidden=true;e('download-video').removeAttribute('href');
@@ -710,11 +733,20 @@
       e('clip-duration').textContent=!d?'Añade una viñeta primero.':range
         ? `${short(range.start)} → ${short(range.end??d)} · ${short(range.length)} de duración`
         : 'El fragmento debe durar al menos 0.25 s y quedar dentro del audio.';
-      e('video').disabled=!range||!panels.length||busy||!window.MandarinitaAnimationVideo?.supported(!playbackFile);
-      e('video-note').textContent=!window.MandarinitaAnimationVideo?.supported(!playbackFile)
-        ?'Este navegador no admite exportación de video. Puedes descargar el .vtt.'
+      const gif=exportKind==='gif', engine=window.MandarinitaAnimationVideo;
+      const gifLimit=engine?.GIF_LIMIT??20, gifLong=gif&&range&&range.length>gifLimit+.0005;
+      e('gif-options').hidden=!gif;
+      for(const b of fileButtons){b.disabled=Boolean(exporting);b.setAttribute('aria-pressed',String(b.dataset.fileChoice===exportKind));}
+      for(const b of loopButtons){b.disabled=Boolean(exporting);b.setAttribute('aria-pressed',String((b.dataset.loopChoice==='forever')===repeatGif));}
+      e('video').querySelector('span').textContent=gif?'Generar GIF':'Generar video';
+      e('see-final').querySelector('span').textContent=gif?'Ver GIF final':'Ver video final';
+      e('switch-final').querySelector('span').textContent=gif?'GIF final':'Video final';
+      e('video').disabled=!range||!panels.length||busy||Boolean(gifLong)||(gif?!engine?.renderGif:!engine?.supported(!playbackFile));
+      e('video-note').textContent=gif
+        ?gifLong?'Para un GIF, elige un fragmento de hasta '+gifLimit+' segundos.':'El GIF no lleva audio. Incluye los cortes, textos y efectos.'
+        :!engine?.supported(!playbackFile)?'Este navegador no admite exportación de video. Puedes probar con GIF.'
         :playbackFile?'Incluye el audio, los textos en pantalla y la letra marcada. Puedes verlo aquí antes de descargarlo.'
-          :'Sin pista de audio. Los textos y efectos quedan integrados en el video.';
+        :'Sin pista de audio. Los textos y efectos quedan integrados en el video.';
       e('remove-audio').hidden=!currentFile;e('remove-audio').disabled=busy;
       e('silent-span').hidden=Boolean(currentFile)||!d;
       e('span-value').textContent=d?short(d):'';
@@ -758,6 +790,8 @@
     e('video').onclick=async()=>{
       const range=rangeValues();
       if(exporting||preparingSound||!range||!panels.length)return;
+      const gif=exportKind==='gif';
+      if(e('video').disabled)return;
       stopAudition();audio.pause();clearOutput();
       const cancel=new AbortController();exporting=cancel;
       const lyricTrack=cues(),orientation=model.format, titles=structuredClone(model.titles), fades=structuredClone(model.fades);
@@ -771,22 +805,23 @@
       const meter=e('video-progress');meter.value=0;meter.hidden=false;
       e('stop-video').hidden=false;renderMarkers();
       const omitted=model.lines.length-lyricTrack.length;
-      videoMessage('Preparando el video. Mantén el Taller abierto mientras termina.');
+      videoMessage(gif?'Preparando el GIF…':'Preparando el video. Mantén el Taller abierto mientras termina.');
       try {
-        const result=await window.MandarinitaAnimationVideo.render({
-          file:playbackFile,silentDuration:total(),orientation,range,plans:planned,subtitles:lyricTrack,fades,titleAt:t=>activeTitle(titles,t),loadPanel:renderVideoPanel,signal:cancel.signal,
+        const engine=window.MandarinitaAnimationVideo;
+        const result=await (gif?engine.renderGif:engine.render)({
+          loop:repeatGif,file:playbackFile,silentDuration:total(),orientation,range,plans:planned,subtitles:lyricTrack,fades,titleAt:t=>activeTitle(titles,t),loadPanel:renderVideoPanel,signal:cancel.signal,
           progress:value=>{meter.value=value;}
         });
         if(!dlg.open||cancel.signal.aborted)return;
         const filename=(title||'mandarinita').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,60)||'mandarinita';
-        outputUrl=URL.createObjectURL(result.blob);
-        final.src=outputUrl;e('see-final').hidden=false;e('switch-final').disabled=false;
+        outputKind=gif?'gif':'video';outputUrl=URL.createObjectURL(result.blob);
+        if(!gif)final.src=outputUrl;e('see-final').hidden=false;e('switch-final').disabled=false;
         const link=e('download-video');link.href=outputUrl;link.download=`${filename}-${orientation}${range.end===null?'':'-fragmento'}.${result.extension}`;link.hidden=false;
         link.textContent=`Descargar ${result.extension.toUpperCase()}`;decorate(link,'download');
-        videoMessage(`Video listo · ${result.width} × ${result.height}${range.end===null?'':' · '+short(result.duration)}.${omitted?` No incluí ${omitted===1?'una frase sin marcar':omitted+' frases sin marcar'}.`:''}`);
+        videoMessage(`${gif?'GIF listo':'Video listo'} · ${result.width} × ${result.height}${range.end===null?'':' · '+short(result.duration)}.${omitted?` No incluí ${omitted===1?'una frase sin marcar':omitted+' frases sin marcar'}.`:''}`);
         e('see-final').focus();
       }catch(error){
-        if(dlg.open)videoMessage(error?.name==='AbortError'?'Exportación cancelada. Puedes volver a intentarlo.':error?.message||'No pude exportar el video.');
+        if(dlg.open)videoMessage(error?.name==='AbortError'?'Exportación cancelada. Puedes volver a intentarlo.':error?.message||(gif?'No pude exportar el GIF.':'No pude exportar el video.'));
       }finally{
         exporting=null;
         if(dlg.open){e('stop-video').hidden=true;meter.hidden=true;renderMarkers();}
