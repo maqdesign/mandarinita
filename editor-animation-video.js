@@ -14,8 +14,17 @@
     ['video/webm','webm'],
     ...(!appleWebKit?[basicMp4]:[])
   ];
-  const supported = () => Boolean(Ctx && window.MediaRecorder && HTMLCanvasElement.prototype.captureStream
-    && formats.some(([mime]) => MediaRecorder.isTypeSupported(mime)));
+  const videoOnlyFormats = [
+    ['video/mp4;codecs=avc1.420028','mp4'],
+    ['video/mp4;codecs=avc1','mp4'],
+    ...(appleWebKit?[basicMp4]:[]),
+    ['video/webm;codecs=vp8','webm'],
+    ['video/webm','webm'],
+    ...(!appleWebKit?[basicMp4]:[])
+  ];
+  const codelist = silent => silent ? videoOnlyFormats : formats;
+  const supported = (silent=false) => Boolean(Ctx && window.MediaRecorder && HTMLCanvasElement.prototype.captureStream
+    && codelist(silent).some(([mime]) => MediaRecorder.isTypeSupported(mime)));
   const abort = () => new DOMException('Exportación cancelada','AbortError');
   function captionLines(ctx, text, width) {
     const rows = [];
@@ -96,27 +105,30 @@
       return Math.max(alpha,1-Math.abs(x*2-1));
     },0);
   }
-  async function render({file,orientation,range,plans,subtitles,fades,titleAt,loadPanel,signal,progress=()=>{}}) {
-    if (!supported()) throw Error('Este navegador no puede grabar la exportación. Prueba en Safari o Chrome actualizado.');
+  async function render({file,silentDuration,orientation,range,plans,subtitles,fades,titleAt,loadPanel,signal,progress=()=>{}}) {
+    const silent=!file;
+    if (!supported(silent)) throw Error('Este navegador no puede grabar la exportación. Prueba en Safari o Chrome actualizado.');
     if(signal?.aborted)throw abort();
     const engine = new Ctx();
     // Resume from the original button gesture, before any awaited operations.
     const unlocked = engine.resume();
     void unlocked.catch(()=>{});
-    let videoStream, destination, source, rec, wake, raf, timeout, detach, frameCanvas;
+    let videoStream, destination, quiet, source, rec, wake, raf, timeout, detach, frameCanvas;
     const cleanup = () => {
       cancelAnimationFrame(raf); clearTimeout(timeout); detach?.();
       if(rec && rec.state!=='inactive') {try{rec.stop();}catch{}}
       if(source) {source.onended=null; try{source.stop();}catch{} source.disconnect();}
+      quiet?.disconnect();
       videoStream?.getTracks().forEach(t=>t.stop());
       destination?.stream.getTracks().forEach(t=>t.stop());
       if(wake)void wake.release().catch(()=>{});
       void engine.close().catch(()=>{});
     };
     try {
-      const buffer=await engine.decodeAudioData(await file.arrayBuffer());
-      if(!Number.isFinite(buffer.duration)||buffer.duration<=0)throw Error('No pude preparar la pista de audio.');
-      const from=range?.start??0, to=Math.min(range?.end??buffer.duration,buffer.duration), duration=to-from;
+      const buffer=file?await engine.decodeAudioData(await file.arrayBuffer()):null;
+      const span=buffer?.duration??silentDuration;
+      if(!Number.isFinite(span)||span<=0)throw Error('El montaje no tiene una duración válida.');
+      const from=range?.start??0, to=Math.min(range?.end??span,span), duration=to-from;
       if(!Number.isFinite(duration)||from<0||duration<=0||(range?.end!=null&&duration<.245))
         throw Error('El fragmento queda fuera de la pista. Ajusta el inicio o el final.');
       const firstPlan=plans.findLastIndex(p=>p.t<=from);
@@ -145,14 +157,21 @@
       };
       currentFrame(from);
       videoStream = frameCanvas.captureStream(30);
-      destination = engine.createMediaStreamDestination();
-      source=engine.createBufferSource();source.buffer=buffer;source.connect(destination);
-      const stream=new MediaStream([...videoStream.getVideoTracks(),...destination.stream.getAudioTracks()]);
-      if(stream.getVideoTracks().length!==1||stream.getAudioTracks().length!==1)throw Error('No se pudo combinar el video con la canción.');
+      let stream=videoStream;
+      if(buffer){
+        destination=engine.createMediaStreamDestination();
+        source=engine.createBufferSource();source.buffer=buffer;source.connect(destination);
+        stream=new MediaStream([...videoStream.getVideoTracks(),...destination.stream.getAudioTracks()]);
+      }else{
+        // Keep the same precise render clock without putting an audio track into the file.
+        source=engine.createOscillator();quiet=engine.createGain();quiet.gain.value=0;
+        source.connect(quiet);quiet.connect(engine.destination);
+      }
+      if(stream.getVideoTracks().length!==1||stream.getAudioTracks().length!==(silent?0:1))throw Error('No pude preparar las pistas del video.');
       let extension;
-      for(const [mime,ext] of formats){
+      for(const [mime,ext] of codelist(silent)){
         if(!MediaRecorder.isTypeSupported(mime))continue;
-        try {rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:5_500_000,audioBitsPerSecond:160_000});extension=ext;break;}catch{/* Try another supported container. */}
+        try {rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:5_500_000,...(silent?{}:{audioBitsPerSecond:160_000})});extension=ext;break;}catch{/* Try another supported container. */}
       }
       if(!rec)throw Error('No pude iniciar el codificador de video.');
       if(navigator.wakeLock?.request)void navigator.wakeLock.request('screen').then(lock=>{
@@ -192,7 +211,8 @@
         try{
           rec.start(800);
           start=engine.currentTime+.12;
-          source.start(start,from,duration);
+          if(silent){source.start(start);source.stop(start+duration);}
+          else source.start(start,from,duration);
           const draw=()=>{
             if(finished||stoppedNormally)return;
             const t=Math.max(0,Math.min(duration,engine.currentTime-start));

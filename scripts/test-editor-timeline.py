@@ -23,6 +23,7 @@ with sync_playwright() as pw:
       p.goto('http://mandarinita.local/prototypes/animatic/letra.html')
       a=lambda k: p.locator('[data-a="'+k+'"]')
       expect(a('sample')).to_be_enabled();a('sample').click()
+      expect(p.locator('[data-clip="sound:audio"]')).to_be_visible(timeout=15000)
       expect(p.locator('[data-lane=panel] [data-clip]')).to_have_count(3)
       expect(p.locator('[data-lane=panel] [data-panel-thumb]')).to_have_count(3)
       expect(p.locator('[data-lane=sound] > canvas')).to_be_visible()

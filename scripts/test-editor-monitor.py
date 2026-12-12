@@ -36,7 +36,7 @@ with sync_playwright() as pw:
         assert dlg.evaluate('el=>el.scrollWidth<=el.clientWidth+1')
         dlg.evaluate("""d=>{d.scrollTop=0;for(const cls of ['anim-editor','anim-timeline'])d.querySelector('.'+cls).scrollTop=0;}""")
         loc('sample').click()
-        expect(page.get_by_role('slider',name='Cabezal de reproducción')).to_be_enabled(timeout=8000)
+        expect(page.locator('[data-clip="sound:audio"]')).to_be_visible(timeout=8000)
         play.click()
         page.wait_for_timeout(400)
         assert loc('audio').evaluate('el=>el.currentTime')>.05

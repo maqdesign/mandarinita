@@ -26,7 +26,7 @@ with sync_playwright() as pw:
     loc=lambda k:p.locator('[data-a="'+k+'"]')
     expect(loc('sample')).to_be_enabled()
     assert p.locator(".anim-dialog").evaluate("(d)=>d.scrollWidth<=d.clientWidth+1")
-    loc('sample').click();expect(p.get_by_role('slider',name='Cabezal de reproducción')).to_be_enabled(timeout=15000)
+    loc('sample').click();expect(p.locator('[data-clip="sound:audio"]')).to_be_visible(timeout=15000)
     tab=lambda k:p.locator(f'[data-pane="{k}"]').click()
     fmt_pick=lambda k:p.locator(f'[data-format-choice="{k}"]').click()
     tab('text');loc('import').click();expect(loc('lines').locator('li')).to_have_count(3)

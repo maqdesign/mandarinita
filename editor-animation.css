@@ -329,3 +329,8 @@ body:has(.anim-dialog[open]){overscroll-behavior:none}
   .anim-dialog .anim-board-actions button:not(.anim-icon-only){padding-inline:6px}
   .anim-dialog .anim-board-actions .anim-icon-label .anim-icon{width:16px;height:16px}
 }
+
+.anim-dialog .anim-silent-span{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 0 8px;border-bottom:1px solid var(--line);font-weight:620}
+.anim-dialog .anim-silent-span>div{display:flex;align-items:center;gap:5px}
+.anim-dialog .anim-silent-span output{text-align:center}
+.anim-no-audio{height:100%;display:flex;align-items:center;padding-inline:9px;color:var(--anim-secondary);font-size:12px}

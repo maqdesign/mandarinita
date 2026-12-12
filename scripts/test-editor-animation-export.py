@@ -23,7 +23,7 @@ with sync_playwright() as pw:
    seek=lambda t: get('seek').evaluate('(e,t)=>{e.value=t;e.dispatchEvent(new Event("input"));}',t)
    expect(get('sample')).to_be_enabled()
    get('sample').click()
-   expect(p.get_by_role('slider',name='Cabezal de reproducción')).to_be_enabled(timeout=15000)
+   expect(p.locator('[data-clip="sound:audio"]')).to_be_visible(timeout=15000)
    print(name,fmt,p.evaluate("""()=>['video/mp4;codecs=avc1.420028,mp4a.40.2','video/mp4','video/webm;codecs=vp8,opus'].map(t=>[t,MediaRecorder.isTypeSupported(t)])"""),flush=True)
    tab=lambda k:p.locator(f'[data-pane="{k}"]').click()
    fmt_pick=lambda k:p.locator(f'[data-format-choice="{k}"]').click()

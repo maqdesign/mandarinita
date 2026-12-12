@@ -77,7 +77,8 @@
     <section class="anim-editor" aria-label="Herramientas de animación">
       <div class="anim-tabs" role="tablist" aria-label="Herramientas"><button type="button" id="anim-tab-edit" data-pane="edit" role="tab" aria-controls="anim-pane-edit" aria-selected="true">Montaje</button><button type="button" id="anim-tab-text" data-pane="text" role="tab" aria-controls="anim-pane-text" aria-selected="false" tabindex="-1">Textos</button><button type="button" id="anim-tab-output" data-pane="output" role="tab" aria-controls="anim-pane-output" aria-selected="false" tabindex="-1">Salida</button></div>
       <section role="tabpanel" id="anim-pane-edit" aria-labelledby="anim-tab-edit">    <div class="anim-audio"><label class="anim-file-pick"><span>Elegir audio</span><input data-a="file" type="file" accept="audio/*,.wav,.mp3,.m4a"></label><span data-a="filename"></span>
-    <audio preload="metadata" data-a="audio"></audio><button type="button" data-a="sample" hidden>Cargar audio de muestra</button></div>
+    <audio preload="metadata" data-a="audio"></audio><button type="button" data-a="sample" hidden>Cargar audio de muestra</button><button type="button" data-a="remove-audio" hidden>Quitar del montaje</button></div>
+    <div class="anim-silent-span" data-a="silent-span" hidden><span>Duración</span><div role="group" aria-label="Duración del montaje sin audio"><button type="button" data-a="less-time" aria-label="Quitar un segundo">−1 s</button><output data-a="span-value"></output><button type="button" data-a="more-time" aria-label="Añadir un segundo">+1 s</button></div></div>
     <details class="anim-plans"><summary>Viñetas de la animación</summary><p>Las viñetas mantienen su orden. Puedes ajustar cuándo empieza cada plano.</p><div data-a="plans"></div></details>
     <details class="anim-reframe"><summary>Encuadre de esta viñeta</summary>
       <div class="anim-motion">
@@ -107,7 +108,7 @@
     </details>
 </section>
       <section role="tabpanel" id="anim-pane-output" aria-labelledby="anim-tab-output" hidden>    <section class="anim-video" aria-label="Exportación de video">
-      <div class="anim-segment anim-export-choices" role="group" aria-label="Qué exportar"><button type="button" data-range-choice="full" aria-pressed="true">Canción completa</button><button type="button" data-range-choice="clip" aria-pressed="false">Fragmento</button></div><label hidden>Qué exportar <select data-a="export-scope" disabled><option value="full">Canción completa</option><option value="clip">Solo un fragmento</option></select></label>
+      <div class="anim-segment anim-export-choices" role="group" aria-label="Qué exportar"><button type="button" data-range-choice="full" aria-pressed="true">Video completo</button><button type="button" data-range-choice="clip" aria-pressed="false">Fragmento</button></div><label hidden>Qué exportar <select data-a="export-scope" disabled><option value="full">Video completo</option><option value="clip">Solo un fragmento</option></select></label>
       <div class="anim-export-range" data-a="export-range" hidden>
         <p>Mueve el cabezal, marca el inicio y el final, y escucha el corte antes de exportar.</p>
         <div class="anim-export-points">
@@ -167,7 +168,7 @@
     ])decorate(e(control),icon,label,true);
     for(const [control,icon] of [
       ['board-title','text'],['board-fade','sparkles'],['open-output','fileDown'],['vtt','download'],
-      ['see-final','eye'],['video','fileDown'],['stop-video','stop'],['add-title','text'],['reset','replace'],['import','text']
+      ['remove-audio','close'],['see-final','eye'],['video','fileDown'],['stop-video','stop'],['add-title','text'],['reset','replace'],['import','text']
     ])decorate(e(control),icon);
     decorate(dlg.querySelector('.anim-file-pick'),'upload');
     // Secondary actions retain their words; only common transport/history controls are icon-only.
@@ -322,11 +323,31 @@
         peaks=Array.from({length:count},(_,i)=>{let p=0;for(let j=i*stride;j<Math.min((i+1)*stride,data.length);j+=Math.max(1,Math.floor(stride/64)))p=Math.max(p,Math.abs(data[j]));return p;});drawWave();
       }catch{/* Playback and time marking still work without a waveform. */}finally{if(ctx)void ctx.close().catch(()=>{});}
     }
-    function loadAudio(file,reset=false) {
+    function silentWave(seconds){
+      const rate=8000, count=Math.ceil(seconds*rate), bytes=new ArrayBuffer(44+count*2), v=new DataView(bytes);
+      for(const [at,tag] of [[0,'RIFF'],[8,'WAVEfmt '],[36,'data']])for(let i=0;i<tag.length;i++)v.setUint8(at+i,tag.charCodeAt(i));
+      v.setUint32(4,bytes.byteLength-8,true);v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);
+      v.setUint32(24,rate,true);v.setUint32(28,rate*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);v.setUint32(40,bytes.byteLength-44,true);
+      return new Blob([bytes],{type:'audio/wav'});
+    }
+    function loadSilentClock(position=0) {
+      if(!panels.length)return;
+      stopSilent(true);stopAudition();audio.pause();
+      const old=url;
+      const seconds=clamp(model.silentSpan||panels.length*3,1,1800);
+      sourceDuration=seconds;restoreTime=clamp(position,0,seconds);
+      ++soundRevision;++waveSeq;decodedAudio=peaks=null;preparingSound=false;
+      currentFile=playbackFile=null;model.silent=true;model.audioName=null;model.audioEdit=null;
+      url=URL.createObjectURL(silentWave(seconds));audio.src=url;audio.load();
+      if(old)URL.revokeObjectURL(old);
+      e('filename').textContent='Sin audio';drawWave();audioState();
+    }
+    function loadAudio(file,reset=false,first=false) {
       stopSilent(true);audio.pause();if(url)URL.revokeObjectURL(url);
       ++soundRevision;decodedAudio=null;sourceDuration=0;restoreTime=null;preparingSound=false;
-      if(reset){model.audioEdit=null;model.fades=[];resetTimelineHistory();model.lines=model.lines.map(l=>({text:l.text,t:null,end:null}));model.starts={};model.titles=model.titles.map(item=>({...item,start:null,end:null}));model.exportClip=null;if(ready){e('export-scope').value='full';clearOutput();videoMessage('');}}
-      currentFile=playbackFile=file;model.audioName=file.name; peaks=null; ++waveSeq;
+      if(reset&&!first){model.audioEdit=null;model.fades=[];resetTimelineHistory();model.lines=model.lines.map(l=>({text:l.text,t:null,end:null}));model.starts={};model.titles=model.titles.map(item=>({...item,start:null,end:null}));model.exportClip=null;if(ready){e('export-scope').value='full';clearOutput();videoMessage('');}}
+      if(reset&&first){resetTimelineHistory();model.audioEdit=null;clearOutput();}
+      currentFile=playbackFile=file;model.silent=false;model.audioName=file.name; peaks=null; ++waveSeq;
       url=URL.createObjectURL(file);audio.src=url;audio.load();
       e('filename').textContent=file.name||'Audio local';drawWave();if(reset)void save();
       void decode(file,waveSeq);
@@ -609,13 +630,36 @@
         if(model.audioName&&(model.lines.some(l=>Number.isFinite(l.t))||model.titles.some(l=>Number.isFinite(l.start)))&&!confirm('Cambiar de audio conservará el texto, pero quitará los tiempos marcados. ¿Continuar?'))return;
         const bytes=await file.arrayBuffer();
         if(!dlg.open)return;
+        const first=!currentFile, oldSpan=total();
+        if(first&&oldSpan&&(Object.keys(model.starts).length||model.titles.length||model.fades.length||model.lines.some(l=>Number.isFinite(l.t)))){
+          for(const p of frames())model.starts[p.id]=p.t;
+        }
         unsavedAudio={bytes,name:file.name,type:file.type};
-        loadAudio(file,true);announce('Audio cargado solo en este dispositivo.');
+        loadAudio(file,true,first);
+        announce(first&&probe.duration<oldSpan?'Audio cargado. Ahora el video termina donde termina el audio.':'Audio cargado solo en este dispositivo.');
       }catch{if(dlg.open)announce('No pude abrir ese audio. No se cambió nada. Prueba con MP3, M4A o WAV.');}
       finally{probe.removeAttribute('src');probe.load();URL.revokeObjectURL(candidate);selecting=false;}
     }
     e('file').onchange=()=>{const file=e('file').files?.[0];if(file)choose(file);e('file').value='';};
     e('sample').hidden=!demo;e('sample').onclick=()=>choose(makeSample());
+    e('remove-audio').onclick=()=>{
+      if(!currentFile||exporting||preparingSound||selecting)return;
+      model.silentSpan=total();resetTimelineHistory();clearOutput();videoMessage('');
+      loadSilentClock(audio.currentTime);void save();announce('Audio quitado. Se conservaron los cortes, textos y efectos.');
+    };
+    function changeSpan(delta){
+      if(currentFile||!total()||exporting||preparingSound)return;
+      const old=total(), next=clamp(Math.round(old+delta),1,1800);
+      const currentCuts=frames();
+      const floor=Math.max(1,...currentCuts.map(p=>p.t+.1),...model.titles.map(x=>x.end??0),...model.fades.map(x=>x.end??0),
+        ...model.lines.map(x=>x.end??((x.t??-.1)+.1)),model.exportClip?.end??0);
+      if(next<floor){announce('Mueve o acorta el último bloque antes de reducir la duración.');return;}
+      if(next===old)return;
+      for(const p of currentCuts)model.starts[p.id]=p.t;
+      resetTimelineHistory();clearOutput();model.silentSpan=next;loadSilentClock(audio.currentTime);void save();
+      announce('Duración del montaje: '+short(next)+'.');
+    }
+    e('less-time').onclick=()=>changeSpan(-1);e('more-time').onclick=()=>changeSpan(1);
     e('import').onclick=()=>{
       const lines=e('lyrics').value.split(/\r?\n/).map(l=>l.trim()).filter(Boolean);
       if(!lines.length){announce('Pega la letra primero.');return;}
@@ -663,10 +707,18 @@
       for(const c of rangeControls){c.disabled=!d||busy;c.setAttribute('aria-pressed',c.dataset.rangeChoice===e('export-scope').value);}
       for(const name of ['clip-start','clip-end','mark-start','mark-end','play-clip'])e(name).disabled=!d||busy;
       e('play-clip').disabled=!range||busy;
-      e('clip-duration').textContent=!d?'Carga un audio primero.':range
+      e('clip-duration').textContent=!d?'Añade una viñeta primero.':range
         ? `${short(range.start)} → ${short(range.end??d)} · ${short(range.length)} de duración`
         : 'El fragmento debe durar al menos 0.25 s y quedar dentro del audio.';
-      e('video').disabled=!range||!panels.length||busy||!window.MandarinitaAnimationVideo?.supported();
+      e('video').disabled=!range||!panels.length||busy||!window.MandarinitaAnimationVideo?.supported(!playbackFile);
+      e('video-note').textContent=!window.MandarinitaAnimationVideo?.supported(!playbackFile)
+        ?'Este navegador no admite exportación de video. Puedes descargar el .vtt.'
+        :playbackFile?'Incluye el audio, los textos en pantalla y la letra marcada. Puedes verlo aquí antes de descargarlo.'
+          :'Sin pista de audio. Los textos y efectos quedan integrados en el video.';
+      e('remove-audio').hidden=!currentFile;e('remove-audio').disabled=busy;
+      e('silent-span').hidden=Boolean(currentFile)||!d;
+      e('span-value').textContent=d?short(d):'';
+      e('less-time').disabled=busy||d<=1;e('more-time').disabled=busy||d>=1800;
       e('play').disabled=Boolean(exporting)||preparingSound||!((d||currentFile)?d&&audio.readyState>=1:panels.length);
     }
     function saveRange(){
@@ -680,7 +732,7 @@
       renderRange();
     }
     function stopAudition(){
-      auditionEnd=null;cancelAnimationFrame(auditionFrame);e('play-clip').textContent='Escuchar fragmento';
+      auditionEnd=null;cancelAnimationFrame(auditionFrame);e('play-clip').textContent=playbackFile?'Escuchar fragmento':'Ver fragmento';
     }
     e('export-scope').onchange=saveRange;
     for(const edge of ['start','end']){
@@ -705,7 +757,7 @@
     e('stop-video').onclick=()=>exporting?.abort();
     e('video').onclick=async()=>{
       const range=rangeValues();
-      if(exporting||preparingSound||!playbackFile||!range)return;
+      if(exporting||preparingSound||!range||!panels.length)return;
       stopAudition();audio.pause();clearOutput();
       const cancel=new AbortController();exporting=cancel;
       const lyricTrack=cues(),orientation=model.format, titles=structuredClone(model.titles), fades=structuredClone(model.fades);
@@ -722,7 +774,7 @@
       videoMessage('Preparando el video. Mantén el Taller abierto mientras termina.');
       try {
         const result=await window.MandarinitaAnimationVideo.render({
-          file:playbackFile,orientation,range,plans:planned,subtitles:lyricTrack,fades,titleAt:t=>activeTitle(titles,t),loadPanel:renderVideoPanel,signal:cancel.signal,
+          file:playbackFile,silentDuration:total(),orientation,range,plans:planned,subtitles:lyricTrack,fades,titleAt:t=>activeTitle(titles,t),loadPanel:renderVideoPanel,signal:cancel.signal,
           progress:value=>{meter.value=value;}
         });
         if(!dlg.open||cancel.signal.aborted)return;
@@ -827,7 +879,7 @@
       e('board-fade').disabled=d<.2||Boolean(exporting)||model.fades.length>=20;
       e('board-zoom').disabled=!d;
       showTimelineHistory();
-      if(!d){board.textContent='Elige un audio para empezar el montaje.';return;}
+      if(!d){board.textContent='Añade una viñeta para empezar el montaje.';return;}
       const scroll=board.scrollLeft, stack=document.createElement('div');stack.className='anim-board-stack';
       stack.classList.toggle('is-zoomed',zoomBoard);
       const lanes = {};
@@ -872,8 +924,10 @@
         if(!['ArrowLeft','ArrowRight','Home','End'].includes(ev.key))return;
         ev.preventDefault();jump(ev.key==='Home'?0:ev.key==='End'?d:audio.currentTime+(ev.key==='ArrowLeft'?-1:1)*(ev.shiftKey?.5:.1));
       };
+      if(!currentFile){const label=document.createElement('span');label.className='anim-no-audio';label.textContent='Sin pista de audio';lanes.sound.append(label);}
       const wave=document.createElement('canvas');wave.width=e('wave').width;wave.height=e('wave').height;wave.setAttribute('aria-hidden','true');wave.getContext('2d').drawImage(e('wave'),0,0);lanes.sound.append(wave);
-      const listen=button('',null);listen.className='anim-board-ruler';listen.setAttribute('aria-label','Escuchar desde este punto del audio');listen.onclick=ev=>{const r=lanes.sound.getBoundingClientRect();if(ev.detail)jump((ev.clientX-r.left)/r.width*d);else jump(audio.currentTime);};lanes.sound.append(listen);
+      wave.hidden=!currentFile;
+      const listen=button('',null);listen.hidden=!currentFile;listen.className='anim-board-ruler';listen.setAttribute('aria-label','Escuchar desde este punto del audio');listen.onclick=ev=>{const r=lanes.sound.getBoundingClientRect();if(ev.detail)jump((ev.clientX-r.left)/r.width*d);else jump(audio.currentTime);};lanes.sound.append(listen);
       const clip=(kind,id,label,start,end,limits,apply,options={})=>{
         const box=document.createElement('div');box.dataset.clip=kind+':'+id;box.className='anim-board-clip';box.dataset.kind=kind;
         function place(a,b){box.style.left=100*a/d+'%';box.style.width=100*(b-a)/d+'%';}
@@ -1014,11 +1068,11 @@
     e('file').disabled=e('sample').disabled=e('import').disabled=e('format').disabled=false;
     e('format').value=model.format;frame.dataset.format=model.format;syncFormat();
     e('export-scope').value=model.exportClip?'clip':'full';
-    if(restoredSound)loadAudio(new File([restoredSound.bytes],restoredSound.name,{type:restoredSound.type}));
+    if(restoredSound&&!model.silent)loadAudio(new File([restoredSound.bytes],restoredSound.name,{type:restoredSound.type}));
+    else loadSilentClock();
     if(demo&&!model.lines.length)e('lyrics').value='La mandarina rueda\nDa una vuelta y se va\nY vuelve por el café';
     if(model.lines.length)e('paste').open=false;
     audioState();drawWave();
-    if(!window.MandarinitaAnimationVideo?.supported())e('video-note').textContent='Este navegador no admite exportación de video. Puedes descargar el .vtt.';
     announce(storageOK?'El montaje y el audio se guardan solo en este navegador. El episodio no cambia.':'El navegador no permitió guardar. Puedes exportar los subtítulos antes de salir.');
   }
   window.MandarinitaAnimation={open};

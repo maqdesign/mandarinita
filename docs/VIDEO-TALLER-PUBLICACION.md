@@ -3,7 +3,7 @@
 **La demo anterior no se promociona a producción.** El editor se abre desde el borrador del Taller y opera sobre una copia de montaje independiente: editar tiempos no modifica las viñetas originales.
 
 ## Montaje
-- En la prueba, el visor de montaje permanece visible al desplazarse y reproduce antes de exportar. El cabezal tiene un objetivo táctil de 46 × 46 px, arrastre y acceso por teclado. La reproducción sin pista muestra las viñetas en silencio.
+- En la prueba, el visor de montaje permanece visible al desplazarse y reproduce antes de exportar. El cabezal tiene un objetivo táctil de 46 × 46 px, arrastre y acceso por teclado. Sin audio, se pueden mover cortes, añadir textos, controlar la duración y exportar; elegir un audio es opcional.
 - Un visor y una línea de tiempo común para viñetas, audio (forma de onda), letra, texto y efectos. Regla desplazable, zoom, cabezal, cambios visibles y edición por arrastre con alternativa de teclado.
 - La pista de audio y el fragmento de salida son independientes. Al recortar o desplazar audio se conserva el largo del montaje, se rellena con silencio y no se mueven dibujos ni letra. La vista previa y exportación consumen la misma pista preparada; el archivo original se conserva. Probar con canciones largas y Safari físico antes de publicar.
 - Mostrar los encuadres inicial/final como marcas visibles. Falta validar edición directa de esas marcas, pulso de reproducción y cambios cuadro a cuadro/papel cebolla como pista propia.
@@ -20,5 +20,5 @@
 
 ## Paso al Taller oficial
 1. Comparar la rama de prueba con el último despliegue oficial. Promover solo los archivos de Animación; no copiar la página de demostración ni cambiar el contexto de acceso del editor.
-2. Probar un borrador de dos viñetas con y sin audio desde el botón Animación del Taller. Verificar arrastre, cortes, control táctil, texto, deshacer/rehacer y reapertura. Comparar la reproducción del archivo final con el montaje, incluyendo el fundido y el desfase intencional de audio. La previsualización silenciosa aún no acredita un montaje ni un archivo sin audio.
+2. Probar un borrador de dos viñetas con y sin audio desde el botón Animación del Taller. Verificar arrastre, cortes, control táctil, texto, deshacer/rehacer y reapertura. Comparar la reproducción del archivo final con el montaje, incluyendo el fundido y el desfase intencional de audio. El montaje sin audio usa el mismo reloj para tiempos, textos y efectos. Al exportar en silencio, el codificador recibe únicamente una pista de video; confirmar las pistas del archivo generado antes de promover.
 3. Validar en Safari físico (iPhone o iPad) y navegador de escritorio. Una vez verificado el alcance y autorizado el paso, promover solo el editor con aviso de actualización. Si hay una regresión, volver al despliegue anterior de Cloudflare Pages sin restaurar ni borrar datos.
