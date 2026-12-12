@@ -105,7 +105,7 @@
       const currentFrame = t => {
         const scene=scenes.findLast(p=>p.t<=t)??scenes[0];
         const text=subtitles.find(c=>t>=c.start&&t<c.end)?.text||'';
-        paint(ctx,width,height,scene.image,scene.framing,text);
+        paint(ctx,width,height,scene.image,scene.framingAt?.(t)??scene.framing,text);
       };
       currentFrame(from);
       videoStream = frameCanvas.captureStream(30);

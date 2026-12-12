@@ -98,3 +98,9 @@ body:has(.anim-dialog[open]){overscroll-behavior:none}
 .anim-export-points label{display:grid;gap:3px}
 .anim-export-points input{min-height:44px;width:100%;min-width:0;font-size:16px}
 .anim-export-range [data-a=clip-duration]{font-variant-numeric:tabular-nums}
+
+.anim-motion{border-bottom:1px solid var(--line,#e1d7ca);margin-bottom:6px;padding-bottom:6px}
+.anim-motion label:has([type=checkbox]){display:flex;justify-content:flex-start;min-height:44px;gap:8px}
+.anim-motion input[type=checkbox]{flex:0 0 auto;width:20px;height:20px}
+.anim-motion p{margin:0 0 5px;color:var(--anim-secondary)}
+.anim-motion select{max-width:100%}

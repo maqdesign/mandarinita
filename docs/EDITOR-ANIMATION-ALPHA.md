@@ -23,3 +23,7 @@ La grabación se genera en el navegador y tarda aproximadamente lo que dura la c
 ### Exportar un fragmento
 
 En Animación → Qué exportar, elige «Solo un fragmento», marca inicio y final desde el cabezal y usa «Escuchar fragmento» si quieres comprobar el corte. También puedes ajustar ambos tiempos con los campos en segundos. El mismo rango sirve en vertical y horizontal; solo cambia el encuadre. La descarga contiene únicamente ese fragmento, con sus viñetas, audio y letra sincronizada, incluso si el corte comienza a mitad de una frase. La opción de canción completa sigue disponible. Descargar el .vtt exporta la letra de la línea de tiempo completa. Esto no modifica el audio original ni el borrador.
+
+### Movimiento de cámara por viñeta
+
+En «Encuadre de esta viñeta», activa «Mover el encuadre durante la viñeta». Ajusta la posición y el zoom en «Encuadre inicial» y «Encuadre final». Al reproducir, el encuadre se mueve entre esos dos puntos con una entrada y salida suaves. El video completo y los fragmentos usan el mismo tiempo de la canción: recortar el video no reinicia el movimiento. Los encuadres se guardan localmente por viñeta y formato; el dibujo del episodio queda intacto.
