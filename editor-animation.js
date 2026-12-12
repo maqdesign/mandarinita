@@ -163,7 +163,7 @@
     return new File([buffer],'Compás de muestra.wav',{type:'audio/wav'});
   }
   let active = false, pending = Promise.resolve();
-  async function open({key,title,panels=[],renderPanel,renderVideoPanel=renderPanel,demo=false}) {
+  async function open({key,title,panels=[],renderPanel,renderVideoPanel=renderPanel,demo=false,initialCelTracks=[]}) {
     if(active)return;
     active=true;
     const trigger=document.activeElement;
@@ -243,7 +243,7 @@
     e('switch-final').onclick=()=>viewFinal(true,true);
     e('see-final').onclick=()=>viewFinal(true,true);
     let savingRevision=0, selecting=false, unsavedAudio=null, currentFile=null, playbackFile=null, exporting=null, outputUrl="";
-    let model={format:'vertical',lines:[],titles:[],starts:{},framing:{},motion:{},fades:[],celTracks:[],audioName:null}, storageOK=true, url='', ready=false, peaks=null, waveSeq=0, visibleId=null, revision=0, dirty=false;
+    let model={format:'vertical',lines:[],titles:[],starts:{},framing:{},motion:{},fades:[],celTracks:structuredClone(initialCelTracks),audioName:null}, storageOK=true, url='', ready=false, peaks=null, waveSeq=0, visibleId=null, revision=0, dirty=false;
     let silentAt=0,silentStart=null,silentRaf=0, monitorObserver=null;
     let decodedAudio=null, sourceDuration=0, restoreTime=null, preparingSound=false, soundRevision=0;
     const cache=new Map(), boardThumbs=new Map();
@@ -272,7 +272,7 @@
       const begin=i===0?0:panel.t, stop=list[i+1]?.t??(total()||panels.length*3);
       if(stop<=begin||begin>=total()){announce('Coloca esta viñeta dentro de la duración del montaje para dibujar.');return;}
       celDialog=celTools.open({
-        track:celOf(panel.id),title:panel.label,orientation:model.format,length:stop-begin,appearance:dlg.dataset.appearance,
+        track:celOf(panel.id),title:panel.label,selectedFrame:Math.max(0,celTools.indexAt(celOf(panel.id),t-begin)),orientation:model.format,length:stop-begin,appearance:dlg.dataset.appearance,
         background:()=>renderPanel(panel),
         onEdit:track=>{
           model.celTracks=[...(model.celTracks||[]).filter(x=>x.id!==panel.id),{...track,id:panel.id}];
@@ -495,7 +495,7 @@
       const plan=list.findIndex(p=>p.id===visibleId), from=plan<=0?0:list[plan].t;
       const stop=list[plan+1]?.t??total();
       const values=editingPose&&audio.paused&&end?(selected==='end'?end:start):cameraAt(start,end,t,from,stop);
-      art.style.transform=`translate(${values.x}%,${values.y}%) scale(${values.zoom})`;
+      art.style.transform=e('cel-preview').style.transform=`translate(${values.x}%,${values.y}%) scale(${values.zoom})`;
       if(!syncControls)return;
       e('motion').checked=Boolean(end);
       e('motion').disabled=!key||!total()||!audio.paused;
@@ -1089,9 +1089,9 @@
           {edges:true,edgesOnly:!i||!shots[i+1],noLeft:!i,noRight:!shots[i+1],motion:Boolean(model.motion[p.id+':'+orientation])});
       });
       if(hasCels)shots.forEach((p,i)=>{
-        const track=celOf(p.id), start=i?p.t:0, end=Math.min(shots[i+1]?.t??d,start+(track?.frames?.length??0)/(track?.fps||12));
+        const track=celOf(p.id), start=i?p.t:0, end=Math.min(shots[i+1]?.t??d,start+(celTools?.exposureCount(track)??0)/(track?.fps||12));
         if(!track?.frames?.length||end<=start)return;
-        const label=track.frames.length===1?'1 cuadro':track.frames.length+' cuadros';
+        const label=track.name||(track.frames.length===1?'1 cuadro':track.frames.length+' cuadros');
         clip('ink',p.id,label,start,end,[start,end],null,{edgesOnly:true,onVisit:openCells});
       });
       if(decodedAudio){

@@ -404,3 +404,7 @@ body:has(.anim-dialog[open]){overscroll-behavior:none}
   .anim-cel-legend,.anim-cel-speed{font-size:11px;gap:3px}
   .anim-cel-color input{width:29px;height:30px}
 }
+
+.anim-cel-hold{display:inline-flex;align-items:center;gap:2px;margin-inline-start:auto}
+.anim-cel-hold output{font-size:12px;min-width:5em}
+@media(max-width:440px){.anim-cel-hold{margin-inline-start:0}}

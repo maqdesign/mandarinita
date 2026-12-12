@@ -94,7 +94,13 @@
       ctx.drawImage(image,(width-drawWidth)/2+(framing?.x??0)*width/100,
         (height-drawHeight)/2+(framing?.y??0)*height/100,drawWidth,drawHeight);
     }
-    drawInk?.(ctx,width,height);
+    if(drawInk){
+      const zoom=framing?.zoom??1;
+      ctx.save();
+      ctx.translate(width*(.5+(framing?.x??0)/100),height*(.5+(framing?.y??0)/100));
+      ctx.scale(zoom,zoom);ctx.translate(-width/2,-height/2);
+      drawInk(ctx,width,height);ctx.restore();
+    }
     if(title)paintTitle(ctx,width,height,title);
     if(caption) paintCaption(ctx,caption,width,height);
   }

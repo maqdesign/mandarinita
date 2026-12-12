@@ -37,3 +37,11 @@ En «Encuadre de esta viñeta», activa «Mover el encuadre durante la viñeta»
 El visor separa «Montaje» del «Video final». La línea de tiempo mantiene a mano la forma de onda, las posiciones de las viñetas, los textos y la letra. En el inspector están Montaje, Textos y Salida. Desde Salida puedes generar el video, verlo con audio en el visor o descargar exactamente el mismo archivo. El tema Sistema, Oscuro o Claro se guarda en el navegador.
 
 Las onomatopeyas nuevas de las viñetas usan Lilita One. Las existentes conservan su tipografía; se pueden cambiar individualmente desde Propiedades, en «Letra del sonido». La letra gruesa también se usa en las exportaciones de viñeta con ese estilo.
+
+### Parpadeo y duración por dibujo (v15, en pruebas)
+
+En [/prototypes/animatic/mando](../prototypes/animatic/mando.html), el cuerpo de Mando permanece fijo y los cinco dibujos de ojos se pueden modificar en Papel cebolla. El dibujo base se adaptó de la ficha pública de Mando; no se usaron borradores ni ilustraciones de terceros.
+
+En Papel cebolla, **− / +** acorta o alarga el dibujo actual sin multiplicar sus trazos. Cambiar de encuadre mueve juntos el dibujo de animación y su fondo en el visor y en la exportación. Los ajustes permanecen en este navegador. La muestra tiene su propio montaje, separado del episodio y de la demo de letra.
+
+Salida → GIF animado permite verlo antes de descargarlo, una vez o en bucle. El montaje también puede salir como video según los formatos que admita el navegador. Pendiente: insertar componentes del catálogo directamente por cuadro y animar varias capas de un personaje de forma independiente.

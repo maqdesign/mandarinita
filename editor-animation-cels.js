@@ -39,7 +39,17 @@
       target.save();target.globalAlpha=options.alpha??1;target.drawImage(layer,0,0);target.restore();
     };
   }
-  const indexAt=(track,elapsed)=>!track?.frames?.length?-1:clamp(Math.floor(Math.max(0,elapsed)*(track.fps||12)+.00001),0,track.frames.length-1);
+  const exposure=cel=>clamp(Math.trunc(Number(cel?.hold)||1),1,96);
+  const exposureCount=track=>(track?.frames||[]).reduce((sum,cel)=>sum+exposure(cel),0);
+  function indexAt(track,elapsed){
+    if(!track?.frames?.length)return -1;
+    let remaining=Math.floor(Math.max(0,elapsed)*(track.fps||12)+.00001);
+    for(let i=0;i<track.frames.length;i++){
+      remaining-=exposure(track.frames[i]);
+      if(remaining<0)return i;
+    }
+    return track.frames.length-1;
+  }
   const frameAt=(track,elapsed)=>track?.frames?.[indexAt(track,elapsed)];
   function fitBackground(ctx,w,h,image){
     ctx.fillStyle='#211b19';ctx.fillRect(0,0,w,h);
@@ -49,7 +59,7 @@
     const fit=Math.min(w/iw,h/ih);
     ctx.drawImage(image,(w-iw*fit)/2,(h-ih*fit)/2,iw*fit,ih*fit);
   }
-  function open({track,title,orientation,length,background,onEdit,onExit,appearance}){
+  function open({track,title,orientation,length,selectedFrame=0,background,onEdit,onExit,appearance}){
     const d=document.createElement('dialog');d.className='anim-cel-dialog';d.dataset.appearance=appearance||'system';
     d.setAttribute('aria-label','Papel cebolla');
     d.innerHTML=`<header class="anim-cel-head">${btn('back','Volver al montaje','back')}<div><h2>Papel cebolla</h2><p data-cel="title"></p></div>${btn('play','Reproducir desde esta viñeta','repeat','Ver en montaje')}</header>
@@ -58,6 +68,11 @@
       <div class="anim-cel-nav" role="group" aria-label="Cuadros">
         ${btn('prev','Cuadro anterior','prev')}<output data-cel="count"></output>${btn('next','Cuadro siguiente','next')}
         ${btn('add','Añadir cuadro vacío','plus','Nuevo')}${btn('dup','Duplicar cuadro','copy','Duplicar')}
+        <div class="anim-cel-hold" role="group" aria-label="Duración del dibujo">
+          <button type="button" data-cel="shorter" aria-label="Acortar duración del dibujo">−</button>
+          <output data-cel="hold"></output>
+          <button type="button" data-cel="longer" aria-label="Alargar duración del dibujo">+</button>
+        </div>
       </div>
       <div class="anim-cel-options">
         <label class="anim-cel-switch"><input type="checkbox" role="switch" data-cel="onion" checked><span>Guías</span></label>
@@ -74,10 +89,10 @@
     const e=k=>d.querySelector('[data-cel="'+k+'"]'), ink=e('ink'), base=e('base');
     const [w,h]=orientation==='horizontal'?[896,504]:[504,896];
     for(const c of [ink,base]){c.width=w;c.height=h;}
-    e('title').textContent=title;
+    e('title').textContent=track?.name?title+' · '+track.name:title;
     const ctx=ink.getContext('2d'), draw=makePainter();
     let scene=track?.frames?.length?structuredClone(track):{fps:12,frames:[blank()]};
-    let selected=0, erasing=false, gesture=null, raf=0, playOnExit=false;
+    let selected=clamp(selectedFrame,0,scene.frames.length-1), erasing=false, gesture=null, raf=0, playOnExit=false;
     const maxFrames=fps=>Math.max(1,Math.min(96,Math.ceil(Math.max(0,length)*fps-0.0001)));
     const count=()=>scene.frames.length, active=()=>scene.frames[selected];
     const msg=s=>e('message').textContent=s;
@@ -93,20 +108,30 @@
     function controls(){
       e('count').textContent=`${selected+1} de ${count()}`;
       e('prev').disabled=selected===0;e('next').disabled=selected===count()-1;
-      e('add').disabled=e('dup').disabled=count()>=maxFrames(scene.fps);
+      const used=exposureCount(scene), limit=maxFrames(scene.fps), hold=exposure(active());
+      e('add').disabled=e('dup').disabled=used>=limit;
+      e('shorter').disabled=hold<=1;e('longer').disabled=used>=limit;
+      e('hold').textContent=hold+' '+(hold===1?'cuadro':'cuadros');
+      e('hold').title='Tiempo que se mantiene este dibujo';
       e('undo').disabled=!active().strokes.length;
       e('pen').setAttribute('aria-pressed',String(!erasing));e('erase').setAttribute('aria-pressed',String(erasing));
       e('fps').value=scene.fps;
-      for(const option of e('fps').options)option.disabled=Number(option.value)!==scene.fps&&maxFrames(Number(option.value))<count();
+      for(const option of e('fps').options)option.disabled=Number(option.value)!==scene.fps&&maxFrames(Number(option.value))<used;
       e('legend').hidden=!e('onion').checked;
       queueInk();
     }
     const changed=()=>{onEdit(structuredClone(scene));controls();};
     function add(copy){
-      if(gesture||count()>=maxFrames(scene.fps))return;
-      scene.frames.splice(selected+1,0,copy?structuredClone(active()):blank());selected++;
+      if(gesture||exposureCount(scene)>=maxFrames(scene.fps))return;
+      scene.frames.splice(selected+1,0,copy?{strokes:structuredClone(active().strokes)}:blank());selected++;
       changed();msg(copy?'Cuadro duplicado.':'Cuadro vacío añadido.');
     }
+    function stretch(delta){
+      if(gesture||(delta>0&&exposureCount(scene)>=maxFrames(scene.fps)))return;
+      const previous=exposure(active()), next=clamp(previous+delta,1,96);
+      if(previous!==next){active().hold=next;changed();msg('Este dibujo se mantiene '+next+' '+(next===1?'cuadro.':'cuadros.'));}
+    }
+    e('shorter').onclick=()=>stretch(-1);e('longer').onclick=()=>stretch(1);
     e('add').onclick=()=>add(false);e('dup').onclick=()=>add(true);
     e('prev').onclick=()=>{if(!gesture&&selected>0){selected--;controls();}};
     e('next').onclick=()=>{if(!gesture&&selected<count()-1){selected++;controls();}};
@@ -116,7 +141,7 @@
     e('undo').onclick=()=>{if(!gesture&&active().strokes.length){active().strokes.pop();changed();msg('Trazo deshecho.');}};
     e('fps').onchange=()=>{
       const fps=Number(e('fps').value);
-      if(gesture||![6,8,12,24].includes(fps)||maxFrames(fps)<count()){controls();return;}
+      if(gesture||![6,8,12,24].includes(fps)||maxFrames(fps)<exposureCount(scene)){controls();return;}
       scene.fps=fps;changed();msg(`${fps} cuadros por segundo.`);
     };
     const color=()=>e('color').value;
@@ -169,5 +194,5 @@
     Promise.resolve().then(background).then(image=>{if(d.open)fitBackground(base.getContext('2d'),w,h,image);}).catch(()=>{if(d.open)msg('No pude mostrar la viñeta de fondo. Aun así puedes dibujar.');});
     return d;
   }
-  window.MandarinitaAnimationCels={open,frameAt,indexAt,makePainter};
+  window.MandarinitaAnimationCels={open,frameAt,indexAt,exposureCount,makePainter};
 })();
