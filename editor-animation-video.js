@@ -89,7 +89,14 @@
     if(caption) paintCaption(ctx,caption,width,height);
   }
 
-  async function render({file,orientation,range,plans,subtitles,titleAt,loadPanel,signal,progress=()=>{}}) {
+  function fadeAt(fades,t){
+    return (fades||[]).reduce((alpha,{start,end})=>{
+      if(!(start<t&&t<end))return alpha;
+      const x=(t-start)/(end-start);
+      return Math.max(alpha,1-Math.abs(x*2-1));
+    },0);
+  }
+  async function render({file,orientation,range,plans,subtitles,fades,titleAt,loadPanel,signal,progress=()=>{}}) {
     if (!supported()) throw Error('Este navegador no puede grabar la exportación. Prueba en Safari o Chrome actualizado.');
     if(signal?.aborted)throw abort();
     const engine = new Ctx();
@@ -132,6 +139,9 @@
         const scene=scenes.findLast(p=>p.t<=t)??scenes[0];
         const text=subtitles.find(c=>t>=c.start&&t<c.end)?.text||'';
         paint(ctx,width,height,scene.image,scene.framingAt?.(t)??scene.framing,text,titleAt?.(t));
+        const alpha=fadeAt(fades,t);
+        if(alpha){ctx.save();ctx.globalAlpha=alpha;ctx.fillStyle='#000';ctx.fillRect(0,0,width,height);ctx.restore();}
+
       };
       currentFrame(from);
       videoStream = frameCanvas.captureStream(30);
@@ -198,5 +208,5 @@
       });
     }finally{cleanup();}
   }
-  window.MandarinitaAnimationVideo={supported,render,paintTitle};
+  window.MandarinitaAnimationVideo={supported,render,paintTitle,fadeAt};
 })();

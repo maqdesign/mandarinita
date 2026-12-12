@@ -1,0 +1,18 @@
+# Video en el Taller: condiciones antes de publicar
+
+**La demo anterior no se promociona a producción.** El editor se abre desde el borrador del Taller y opera sobre una copia de montaje independiente: editar tiempos no modifica las viñetas originales.
+
+## Montaje
+- Un visor y una línea de tiempo común para viñetas, audio (forma de onda), letra, texto y efectos. Regla desplazable, zoom, cabezal, cambios visibles y edición por arrastre con alternativa de teclado.
+- Separar ajuste de la pista de audio de la selección de lo que se exporta. Comprobar que recortar/desplazar audio no mueve viñetas o letra; cualquier acción que sí las vincule debe decirlo.
+- Mostrar los encuadres inicial/final como marcas visibles. Falta validar edición directa de esas marcas, pulso de reproducción y cambios cuadro a cuadro/papel cebolla como pista propia.
+- Primer uso: elegir audio, marcar una frase, insertar un texto en el cabezal, reproducir y ver el archivo final sin descargar. Mantener el tema Sistema/Claro/Oscuro.
+- Verificar un proyecto desde el Taller con toque real o emulado, teclado y tamaños iPhone/iPad/escritorio; comparar visor y archivo final con el mismo tramo, audio, letra, texto y efecto.
+
+## Publicar video, no publicar un episodio por accidente
+- Seleccionar explícitamente Web, Instagram y/o YouTube. Elegir «Publicar ahora» o fecha y hora por destino, mostrando la zona horaria. Antes de confirmar, mostrar archivo, canal, visibilidad, fecha y portada. No programar al exportar ni al conectar cuentas.
+- Reutilizar el patrón de cola del Taller (D1, archivo privado en R2, ejecución en Cloudflare); no reutilizar los endpoints de carrusel para videos. Guardar un archivo/snapshot inmutable para que se procese con el Taller cerrado. Mantener un resultado por destino, ID remoto, cancelación cuando aún sea posible y no reintentar ciegamente una respuesta incierta.
+- Web: usar el catálogo público de Videos, no asignar número de episodio a un Reel. La fecha de salida y la visibilidad se verifican por separado.
+- Instagram: confirmar que la cuenta y sus permisos aceptan Reels y que el formato/duración son válidos antes de programar; verificar que el proveedor completó el procesamiento. La prueba previa de un carrusel **no** acredita publicación de Reel.
+- YouTube: habilitar YouTube Data API v3 en el proyecto comercial Mandarinita (no Nidoki ni la cuenta de la organización); OAuth de aplicación web con autorización del propietario del canal, alcance mínimo y credenciales exclusivamente del servidor. Confirmar nombre/canal antes de habilitar; subir un video privado de prueba sin notificar ni publicar. Para programar probar `status.publishAt` en un video privado que nunca se haya publicado. Para videos largos probar la carga reanudable y verificar procesamiento antes de confirmar.
+- Todavía no hay canal conectado ni publicador de video oficial. No cambiar credenciales, habilitar proveedores ni subir contenido real como parte de esta revisión.
