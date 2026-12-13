@@ -61,3 +61,11 @@ No publicar la muestra de Mando ni la demo de letra como parte del Taller oficia
 La muestra `/prototypes/animatic/giro` usa tres siluetas vectoriales de prueba: frente, tres cuartos y perfil. Mantiene un punto de apoyo común y asigna anclas y trazos de ojos distintos a cada vista. El cambio se produce entre dibujos: no es un modelo 3D. El control de ángulo permite probar cada vista; la reproducción cierra los ojos al pasar de frente a tres cuartos.
 
 «Abrir en Animación» lleva las vistas y los ojos separados al montaje. Los trazos se pueden editar en «Papel cebolla» y salen por el renderizador existente. Este montaje se guarda localmente, con un identificador independiente de los borradores del Taller. Pendiente: utilizar vistas de una hoja de giros del usuario en una sola viñeta, en lugar de las tres vistas de muestra del piloto. No incluir el piloto en el despliegue oficial.
+
+#### Giro de una hoja propia en una sola viñeta
+
+Inserta en la viñeta un personaje que tenga dos o más vistas horizontales dibujadas en el Taller de piezas. En **Animación → Montaje → Giro del personaje**, elige ese personaje y su vista final. Parte de la vista colocada en la viñeta; recorre el camino más corto y usa solo dibujos existentes. Los puntos bajo el plano indican los cambios de vista. Se puede deshacer el giro con el historial del montaje.
+
+Esta primera versión admite un personaje por viñeta. Mantiene su tamaño y posición, la expresión elegida donde esté dibujada y el resto del contenido de la viñeta. Los ojos del papel cebolla de la viñeta no se reubican automáticamente por personaje. No modifica la hoja de giros, el documento original ni su orden de viñetas. El GIF y el video usan la misma secuencia de vistas que el visor.
+
+`scripts/test-editor-animation-turn.py` abre el Taller, dibuja tres vistas en una hoja nueva, la inserta, elige perfil, deshace y rehace el giro, reabre el montaje y comprueba las poses del GIF. «Probar el giro en una sola viñeta» en el piloto público de Mando permite usar los mismos controles con ilustraciones de muestra, sin autenticación ni acceso a datos del Taller.

@@ -129,5 +129,18 @@
       }
     });
   };
+  document.querySelector('#open-single').onclick=()=>{
+    stop();
+    const views=poses.map((p,i)=>({id:p.id,label:p.name,yaw:i*45}));
+    void window.MandarinitaAnimation.open({
+      key:'demo:mando-una-vineta-v1',title:'Mando en una sola viñeta',
+      panels:[{id:'mando',label:'Viñeta 1',turnOptions:[{id:'mando',label:'Mando',from:poses[0].id,views}]}],
+      renderPanel(scene){
+        const out=document.createElement('canvas');out.width=out.height=side;
+        const i=Math.max(0,poses.findIndex(p=>p.id===scene.turnPose?.view)), c=out.getContext('2d');
+        c.drawImage(bodies[i],0,0);painter(c,side,side,cel(poses[i],'open',1));return out;
+      }
+    });
+  };
   paint(0);
 })();

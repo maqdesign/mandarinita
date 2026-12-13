@@ -8771,19 +8771,48 @@
       if (!state || !window.MandarinitaAnimation || state.contentType !== 'episode') return;
       settleInk();
       const project=structuredClone(state);
-      const panels=project.panels.map((panel,index)=>({id:panel.id,index,label:`Viñeta ${index+1}`}));
+      const drawn=new Map();
+      const panels=project.panels.map((panel,index)=>{
+        const turnOptions=panel.items.flatMap(item=>{
+          if(!item.characterTurn||item.locked||item.hidden||item.visible===false)return [];
+          const component=project.customComponents?.find(part=>part.id===item.characterTurn.componentId);
+          const options=characterTurnViews(component,characterTurnExpression(item.characterTurn.expression))
+            .filter(view=>characterTurnOrder.slice(0,8).includes(view.angle));
+          if(options.length<2||!options.some(view=>view.angle===item.characterTurn.angle))return [];
+          drawn.set(JSON.stringify([panel.id,item.id]),new Map(options.map(view=>[view.angle,view])));
+          return [{id:item.id,label:item.name||component.name||'Personaje',from:item.characterTurn.angle,
+            views:options.map(view=>({id:view.angle,label:characterTurnLabel(view.angle),yaw:characterTurnOrder.indexOf(view.angle)*45}))}];
+        });
+        return {id:panel.id,index,label:`Viñeta ${index+1}`,turnOptions};
+      });
+      const poseSources=new Map();
+      async function animationPanel(entry){
+        const panel=project.panels[entry.index], pose=entry.turnPose;
+        if(!pose)return panel;
+        const view=drawn.get(JSON.stringify([panel.id,pose.item]))?.get(pose.view);
+        if(!view)return panel;
+        if(!poseSources.has(view))poseSources.set(view,characterTurnSource(view));
+        const src=await poseSources.get(view);
+        return {...panel,items:panel.items.map(item=>item.id===pose.item?
+          {...item,src,originalSrc:undefined,backgroundSample:undefined,characterTurn:{...item.characterTurn,angle:pose.view}}:item)};
+      }
+      async function paintAnimationPanel(entry,options){
+        const panel=await animationPanel(entry);
+        const snapshot=panel===project.panels[entry.index]?project:{...project,panels:project.panels.map((p,i)=>i===entry.index?panel:p)};
+        return renderPanelPng(panel,entry.index,'image/png',{project:snapshot,...options});
+      }
       void window.MandarinitaAnimation.open({
         key:`episode:${project.projectId}`,title:project.title,panels,
-        renderPanel:entry=>renderPanelPng(project.panels[entry.index],entry.index,'image/png',{project,thumbnail:true}),
-        async renderVideoPanel(entry,width,height) {
-          const panel=project.panels[entry.index], h=project.pageHeight;
+        renderPanel:entry=>paintAnimationPanel(entry,{thumbnail:true}),
+        async renderVideoPanel(entry,width,height,count=panels.length) {
+          const h=project.pageHeight;
           const fit=Math.min(width/LOGICAL_WIDTH,height/h);
-          const budget=Math.sqrt(24000000/(panels.length*LOGICAL_WIDTH*h));
+          const budget=Math.sqrt(24000000/(count*LOGICAL_WIDTH*h));
           const scale=Math.min(fit,budget);
           const artwork={width:Math.max(1,Math.round(LOGICAL_WIDTH*scale)),height:Math.max(1,Math.round(h*scale))};
-          const canvas=await renderPanelPng(panel,entry.index,'image/png',{project,artwork});
+          const canvas=await paintAnimationPanel(entry,{artwork});
           const ctx=canvas.getContext('2d');
-          ctx.save();ctx.globalCompositeOperation='destination-over';ctx.fillStyle=panel.backgroundColor||'#fff';
+          ctx.save();ctx.globalCompositeOperation='destination-over';ctx.fillStyle=project.panels[entry.index].backgroundColor||'#fff';
           ctx.fillRect(0,0,canvas.width,canvas.height);ctx.restore();
           return canvas;
         }

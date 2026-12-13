@@ -80,6 +80,14 @@
     <audio preload="metadata" data-a="audio"></audio><button type="button" data-a="sample" hidden>Cargar audio de muestra</button><button type="button" data-a="remove-audio" hidden>Quitar del montaje</button></div>
     <div class="anim-silent-span" data-a="silent-span" hidden><span>Duración</span><div role="group" aria-label="Duración del montaje sin audio"><button type="button" data-a="less-time" aria-label="Quitar un segundo">−1 s</button><output data-a="span-value"></output><button type="button" data-a="more-time" aria-label="Añadir un segundo">+1 s</button></div></div>
     <details class="anim-plans"><summary>Viñetas de la animación</summary><p>Las viñetas mantienen su orden. Puedes ajustar cuándo empieza cada plano.</p><div data-a="plans"></div></details>
+    <details class="anim-turn" data-a="turn" hidden>
+      <summary>Giro del personaje</summary>
+      <div class="anim-turn-controls">
+        <label>Personaje <select data-a="turn-item"></select></label>
+        <label>Vista final <select data-a="turn-end"></select></label>
+        <p data-a="turn-route"></p>
+      </div>
+    </details>
     <details class="anim-reframe"><summary>Encuadre de esta viñeta</summary>
       <div class="anim-motion">
         <label><input type="checkbox" role="switch" data-a="motion"> Mover el encuadre durante la viñeta</label>
@@ -243,18 +251,76 @@
     e('switch-final').onclick=()=>viewFinal(true,true);
     e('see-final').onclick=()=>viewFinal(true,true);
     let savingRevision=0, selecting=false, unsavedAudio=null, currentFile=null, playbackFile=null, exporting=null, outputUrl="";
-    let model={format:'vertical',lines:[],titles:[],starts:{},framing:{},motion:{},fades:[],celTracks:structuredClone(initialCelTracks),silentSpan:initialSilentSpan,audioName:null}, storageOK=true, url='', ready=false, peaks=null, waveSeq=0, visibleId=null, revision=0, dirty=false;
+    let model={format:'vertical',lines:[],titles:[],starts:{},framing:{},motion:{},fades:[],turns:[],celTracks:structuredClone(initialCelTracks),silentSpan:initialSilentSpan,audioName:null}, storageOK=true, url='', ready=false, peaks=null, waveSeq=0, visibleId=null, revision=0, dirty=false;
     let silentAt=0,silentStart=null,silentRaf=0, monitorObserver=null;
     let decodedAudio=null, sourceDuration=0, restoreTime=null, preparingSound=false, soundRevision=0;
     const cache=new Map(), boardThumbs=new Map();
     let thumbObserver;
-    let lastOverlay='', celPaintKey='', celRevision=0, celDialog=null;
+    let lastOverlay='', celPaintKey='', celRevision=0, celDialog=null, visibleArtId='', turnPanelId=null, turnItemId=null;
+    const findTurn=(panel)=>model.turns?.find(item=>item.panel===panel?.id);
+    function turnRoute(option,end){
+      const from=option?.views.find(view=>view.id===option.from), to=option?.views.find(view=>view.id===end);
+      if(!from||!to||from.id===to.id)return [];
+      const distance=(yaw,start,sign)=>((sign*(yaw-start))%360+360)%360;
+      const direction=distance(to.yaw,from.yaw,1)<=180?1:-1;
+      const span=distance(to.yaw,from.yaw,direction);
+      return option.views.map(view=>({view,at:distance(view.yaw,from.yaw,direction)}))
+        .filter(entry=>entry.at<=span).sort((a,b)=>a.at-b.at).map(entry=>entry.view);
+    }
+    function turnSegments(panel,from,to){
+      const saved=findTurn(panel),option=panel?.turnOptions?.find(item=>item.id===saved?.item);
+      const route=turnRoute(option,saved?.end);
+      if(route.length<2||to-from<.25)return [{...panel,t:from,originT:from}];
+      return route.map((view,index)=>({...panel,t:from+(to-from)*index/route.length,originT:from,
+        turnPose:{item:option.id,view:view.id,label:view.label}}));
+    }
+    function turnPanel(scene,list,time){
+      if(!scene)return null;
+      const index=list.indexOf(scene);
+      return turnSegments(scene,index>0?scene.t:0,list[index+1]?.t??total()).findLast(entry=>entry.t<=time)||scene;
+    }
+    function syncTurn(scene,force=false){
+      const section=e('turn'), options=scene?.turnOptions||[], id=scene?.id??null;
+      section.hidden=!options.length;
+      if(turnPanelId!==id){turnPanelId=id;turnItemId=null;force=true;}
+      if(!force)return;
+      const saved=findTurn(scene), item=e('turn-item'), end=e('turn-end'), route=e('turn-route');
+      const option=options.find(entry=>entry.id===turnItemId)||options.find(entry=>entry.id===saved?.item)||options[0];
+      if(!option){item.replaceChildren();end.replaceChildren();route.textContent='';return;}
+      turnItemId=option.id;
+      item.replaceChildren(...options.map(entry=>new Option(entry.label,entry.id)));
+      item.value=option.id;
+      end.replaceChildren(new Option('No girar',''),...option.views.filter(view=>view.id!==option.from).map(view=>new Option(view.label,view.id)));
+      end.value=saved?.item===option.id&&Array.from(end.options).some(choice=>choice.value===saved.end)?saved.end:'';
+      const sequence=turnRoute(option,end.value);
+      const other=saved&&saved.item!==option.id&&options.find(entry=>entry.id===saved.item);
+      route.textContent=sequence.length?sequence.map(view=>view.label).join(' → '):
+        other?`Ahora gira ${other.label}. Si eliges otra vista final, cambiarás el personaje que gira.`:
+        'Elige dónde termina el giro. Solo se usan vistas dibujadas.';
+    }
+    function currentTurnPanel(){
+      const t=audio.currentTime||0,list=frames();
+      return list.findLast(panel=>panel.t<=t)||list[0];
+    }
+    e('turn-item').onchange=()=>{turnItemId=e('turn-item').value;syncTurn(currentTurnPanel(),true);};
+    e('turn-end').onchange=()=>{
+      const panel=currentTurnPanel();
+      const option=panel?.turnOptions?.find(entry=>entry.id===turnItemId);
+      if(!option||exporting||preparingSound)return;
+      const end=e('turn-end').value;
+      if(!end&&findTurn(panel)?.item!==option.id)return;
+      const route=turnRoute(option,end);
+      rememberTimeline();
+      model.turns=(model.turns||[]).filter(item=>item.panel!==panel.id);
+      if(route.length)model.turns.push({panel:panel.id,item:option.id,end});
+      syncTurn(panel,true);queueBoard();tick();void save();
+    };
     const celTools=window.MandarinitaAnimationCels;
     const celPainter=celTools?.makePainter();
     const celOf=(id,tracks=model.celTracks)=>(tracks||[]).find(x=>x.id===id);
     function paintCells(t,list){
       const panel=list.findLast(p=>p.t<=t)??list[0], track=panel&&celOf(panel.id), ink=e('cel-preview');
-      const i=celTools?.indexAt(track,t-(panel?.t??0))??-1;
+      const i=celTools?.indexAt(track,t-(panel===list[0]?0:panel?.t??0))??-1;
       if(i<0){ink.hidden=true;celPaintKey='';return;}
       const key=`${panel.id}:${i}:${model.format}:${celRevision}`;
       if(key===celPaintKey)return;celPaintKey=key;
@@ -273,7 +339,7 @@
       if(stop<=begin||begin>=total()){announce('Coloca esta viñeta dentro de la duración del montaje para dibujar.');return;}
       celDialog=celTools.open({
         track:celOf(panel.id),title:panel.label,selectedFrame:Math.max(0,celTools.indexAt(celOf(panel.id),t-begin)),orientation:model.format,length:stop-begin,appearance:dlg.dataset.appearance,
-        background:()=>renderPanel(panel),
+        background:()=>renderPanel(turnPanel(panel,list,t)),
         onEdit:track=>{
           model.celTracks=[...(model.celTracks||[]).filter(x=>x.id!==panel.id),{...track,id:panel.id}];
           celRevision++;renderMarkers();tick();void save();
@@ -598,14 +664,24 @@
       e('prev-cut').disabled=navBlocked||!list.some(p=>p.t<t-.12);
       e('next-cut').disabled=navBlocked||!list.some(p=>p.t>t+.02);
       e('shot').textContent=panel?.label??'Este borrador no tiene viñetas.';
-      if((panel?.id??null)===visibleId){reframe(t,list);return;}
-      visibleId=panel?.id??null;for(const c of e('scene-strip').children)c.setAttribute('aria-current',String(c.dataset.shot===visibleId)); reframe(t,list); const seq=++revision; art.replaceChildren();
-      if(!panel)return;
-      if(!cache.has(panel.id)){
+      syncTurn(panel);
+      e('turn-item').disabled=e('turn-end').disabled=navBlocked||!audio.paused;
+      const scene=turnPanel(panel,list,t), pose=scene?.turnPose;
+      const cacheId=scene?JSON.stringify([scene.id,pose?.item,pose?.view]):'';
+      const shotChanged=(panel?.id??null)!==visibleId;
+      visibleId=panel?.id??null;
+      if(shotChanged)for(const c of e('scene-strip').children)c.setAttribute('aria-current',String(c.dataset.shot===visibleId));
+      reframe(t,list);
+      if(cacheId===visibleArtId)return;
+      visibleArtId=cacheId;
+      const seq=++revision;
+      if(shotChanged||!scene)art.replaceChildren();
+      if(!scene)return;
+      if(!cache.has(cacheId)){
         if(cache.size>=8)cache.delete(cache.keys().next().value);
-        cache.set(panel.id,Promise.resolve().then(()=>renderPanel(panel)));
+        cache.set(cacheId,Promise.resolve().then(()=>renderPanel(scene)));
       }
-      cache.get(panel.id).then(node=>{if(seq===revision&&dlg.open&&node)art.replaceChildren(node);}).catch(()=>{if(seq===revision){art.textContent='No pude mostrar esta viñeta.'; cache.delete(panel.id);}});
+      cache.get(cacheId).then(node=>{if(seq===revision&&dlg.open&&node)art.replaceChildren(node);}).catch(()=>{if(seq===revision){art.textContent='No pude mostrar esta viñeta.'; cache.delete(cacheId);}});
     }
     function audioState() {
       if(Number.isFinite(audio.duration)&&audio.duration>0&&!sourceDuration)sourceDuration=audio.duration;
@@ -654,7 +730,7 @@
         const t=audio.currentTime,list=frames();updateBoardPosition(t);paintCells(t,list);
         e('film-fade').style.opacity=String(window.MandarinitaAnimationVideo?.fadeAt(model.fades,t)??0);
         const panel=list.findLast(p=>p.t<=t)??list[0];
-        if((panel?.id??null)!==visibleId)tick();
+        if((panel?.id??null)!==visibleId||findTurn(panel))tick();
         else if(model.motion[framingKey()])reframe(t,list,false);
         motionRaf=requestAnimationFrame(drawMotion);
       };
@@ -838,13 +914,13 @@
       const outputInk=drawingTracks.length?celTools?.makePainter():null;
       const inkAt=outputInk?(ctx,w,h,t,shot)=>{
         const track=celOf(shot.id,drawingTracks);
-        outputInk(ctx,w,h,celTools.frameAt(track,t-shot.t));
+        outputInk(ctx,w,h,celTools.frameAt(track,t-(shot.originT??shot.t)));
       }:null;
-      const planned=shots.map((p,i)=>{
+      const planned=shots.flatMap((p,i)=>{
         const key=`${p.id}:${orientation}`;
         const start={...(model.framing[key]||rest)}, end=model.motion[key]?{...model.motion[key]}:null;
         const from=i===0?0:p.t, stop=shots[i+1]?.t??total();
-        return {...p,framing:start,framingAt:t=>cameraAt(start,end,t,from,stop)};
+        return turnSegments(p,from,stop).map(scene=>({...scene,framing:start,framingAt:t=>cameraAt(start,end,t,from,stop)}));
       });
       const meter=e('video-progress');meter.value=0;meter.hidden=false;
       e('stop-video').hidden=false;renderMarkers();
@@ -853,7 +929,7 @@
       try {
         const engine=window.MandarinitaAnimationVideo;
         const result=await (gif?engine.renderGif:engine.render)({
-          loop:repeatGif,file:playbackFile,silentDuration:total(),orientation,range,plans:planned,subtitles:lyricTrack,fades,inkAt,titleAt:t=>activeTitle(titles,t),loadPanel:renderVideoPanel,signal:cancel.signal,
+          loop:repeatGif,file:playbackFile,silentDuration:total(),orientation,range,plans:planned,subtitles:lyricTrack,fades,inkAt,titleAt:t=>activeTitle(titles,t),loadPanel:(scene,w,h)=>renderVideoPanel(scene,w,h,planned.length),signal:cancel.signal,
           progress:value=>{meter.value=value;}
         });
         if(!dlg.open||cancel.signal.aborted)return;
@@ -892,7 +968,7 @@
     }
     function redrawTimelineModel(){
       e('export-scope').value=model.exportClip?'clip':'full';
-      syncRangeFields();refreshPlans();refreshLines();refreshTitles();renderMarkers();tick();
+      syncRangeFields();refreshPlans();refreshLines();refreshTitles();renderMarkers();syncTurn(currentTurnPanel(),true);tick();
     }
     async function restoreTimeline(redo){
       const from=redo?timelineRedo:timelineUndo,to=redo?timelineUndo:timelineRedo;
@@ -1068,6 +1144,10 @@
         if(kind==='panel'){const thumb=document.createElement('canvas');thumb.width=80;thumb.height=48;thumb.dataset.panelThumb=id;thumb.setAttribute('aria-hidden','true');box.append(thumb);}
         box.append(body);
         if(options.edges){if(!options.noLeft)box.append(control('left','Ajustar inicio de'));if(!options.noRight)box.append(control('right','Ajustar final de'));}
+        for(const stop of options.turnStops||[]){
+          const mark=document.createElement('span');mark.className='anim-turn-mark';mark.style.left=stop.at+'%';
+          mark.title=stop.label;mark.setAttribute('aria-hidden','true');box.append(mark);
+        }
         if(options.motion){const k=document.createElement('span');k.className='anim-board-keys';k.setAttribute('aria-label','Encuadres de inicio y fin');k.title='Encuadres de inicio y fin';box.append(k);}
         if(options.remove){const del=control('remove','Quitar','×');del.onpointerdown=del.onkeydown=null;del.onclick=()=>{rememberTimeline();options.remove();queueBoard();tick();void save();};box.append(del);}
         lanes[kind].append(box);
@@ -1085,8 +1165,9 @@
           if(edge==='right'&&shots[i+1])model.starts[shots[i+1].id]=clamp(b,start+min,shots[i+2]?.t?shots[i+2].t-min:d-min);
           refreshPlans();
         };
+        const turnStops=turnSegments(p,start,end).slice(1).map(scene=>({at:100*(scene.t-start)/(end-start),label:scene.turnPose.label}));
         clip('panel',p.id,p.label,start,end,[i?base+min:0,shots[i+2]?.t?shots[i+2].t-min:(shots[i+1]?d-min:d)],change,
-          {edges:true,edgesOnly:!i||!shots[i+1],noLeft:!i,noRight:!shots[i+1],motion:Boolean(model.motion[p.id+':'+orientation])});
+          {edges:true,edgesOnly:!i||!shots[i+1],noLeft:!i,noRight:!shots[i+1],motion:Boolean(model.motion[p.id+':'+orientation]),turnStops});
       });
       if(hasCels)shots.forEach((p,i)=>{
         const track=celOf(p.id), start=i?p.t:0, end=Math.min(shots[i+1]?.t??d,start+(celTools?.exposureCount(track)??0)/(track?.fps||12));

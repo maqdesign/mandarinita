@@ -408,3 +408,10 @@ body:has(.anim-dialog[open]){overscroll-behavior:none}
 .anim-cel-hold{display:inline-flex;align-items:center;gap:2px;margin-inline-start:auto}
 .anim-cel-hold output{font-size:12px;min-width:5em}
 @media(max-width:440px){.anim-cel-hold{margin-inline-start:0}}
+
+.anim-turn summary{font-weight:700;cursor:pointer}
+.anim-turn-controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(145px,100%),1fr));gap:8px;padding-top:9px}
+.anim-turn-controls label{display:grid;gap:5px;font-size:13px;font-weight:650}
+.anim-turn-controls select{width:100%;min-height:44px}
+.anim-turn-controls p{grid-column:1/-1;margin:0;font-size:12px}
+.anim-turn-mark{position:absolute;bottom:2px;width:5px;height:5px;background:currentColor;border:1px solid currentColor;border-radius:1px;transform:translateX(-50%) rotate(45deg);pointer-events:none;z-index:1}
