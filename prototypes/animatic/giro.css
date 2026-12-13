@@ -1,0 +1,28 @@
+@font-face{font-family:BalooDemo;src:url('/assets/fonts/baloo-2-latin.woff2') format('woff2');font-display:swap;font-weight:400 800}
+.turn-page{margin:0;background:#fff8e9;color:#302116;font:16px/1.45 system-ui,sans-serif}
+.turn-page *{box-sizing:border-box}
+.turn-sheet{width:min(100% - 36px,880px);margin:0 auto;padding:clamp(22px,5vw,54px) 0 34px}
+.turn-heading{display:grid;justify-items:start;gap:4px;margin-bottom:22px}
+.turn-heading img{margin-bottom:11px;height:auto}
+.turn-heading span{font-size:11px;font-weight:800;letter-spacing:.12em;color:#86421a}
+.turn-heading h1{font:800 clamp(37px,7vw,65px)/.98 BalooDemo,system-ui,sans-serif;letter-spacing:-.035em;margin:0}
+.turn-heading p,.turn-note{margin:3px 0 0;color:#604b3c}
+.turn-work{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);align-items:center;border:1px solid #dcc498;background:#fffcf5}
+.turn-stage{display:grid;position:relative;place-items:center;background:#ffdf91;min-width:0;overflow:hidden}
+.turn-stage canvas{display:block;width:100%;max-width:350px;height:auto}
+.turn-stage output{position:absolute;left:13px;bottom:12px;font-size:12px;font-weight:750;color:#442a1a;border:1px solid #b78847;background:#fff5d9;padding:3px 8px;border-radius:2px}
+.turn-control{padding:clamp(14px,3vw,26px);min-width:0}
+.turn-control label{font-weight:750;font-size:14px}
+.turn-control input{display:block;width:100%;height:38px;margin:0;accent-color:#a83d13;cursor:ew-resize}
+.turn-control button{font:700 13px/1.18 system-ui,sans-serif;min-height:44px;cursor:pointer;color:#39251a;background:transparent;border:1px solid #d8c3a6;border-radius:5px;padding:6px 9px}
+.turn-control :focus-visible{outline:2px solid #9e3510;outline-offset:2px}
+.turn-stops,.turn-actions{display:flex;gap:5px}
+.turn-stops button{flex:1;padding-inline:4px}
+.turn-stops button[aria-pressed=true]{background:#ffe7b5;border-color:#b86628}
+.turn-actions{margin:16px 0 8px}
+.turn-control .turn-primary{background:#a23b17;border-color:#a23b17;color:#fff;flex:1;display:inline-flex;align-items:center;justify-content:center;gap:5px}
+.turn-control .turn-edit{display:flex;align-items:center;justify-content:center;gap:7px;width:100%}
+.turn-control button svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.turn-note{font-size:12px}
+@media(max-width:630px){.turn-work{grid-template-columns:1fr}.turn-stage canvas{width:min(100%,36vh,320px)}.turn-heading{margin-bottom:13px}}
+@media(max-width:630px) and (max-height:720px){.turn-sheet{padding-top:12px}.turn-heading img{margin-bottom:4px}}

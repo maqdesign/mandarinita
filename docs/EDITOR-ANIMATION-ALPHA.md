@@ -55,3 +55,9 @@ Salida → GIF animado permite verlo antes de descargarlo, una vez o en bucle. E
 - Pendiente antes de publicar: abrir el Taller de pruebas desde Safari en un iPhone o iPad físico, generar un clip y reproducirlo en el visor y en Archivos. WebKit en Linux no confirma el codificador ni la descarga de iOS/iPadOS.
 
 No publicar la muestra de Mando ni la demo de letra como parte del Taller oficial. La rama de pruebas no cambia la producción.
+
+### Giro de Mando en tres vistas (piloto)
+
+La muestra `/prototypes/animatic/giro` usa tres siluetas vectoriales de prueba: frente, tres cuartos y perfil. Mantiene un punto de apoyo común y asigna anclas y trazos de ojos distintos a cada vista. El cambio se produce entre dibujos: no es un modelo 3D. El control de ángulo permite probar cada vista; la reproducción cierra los ojos al pasar de frente a tres cuartos.
+
+«Abrir en Animación» lleva las vistas y los ojos separados al montaje. Los trazos se pueden editar en «Papel cebolla» y salen por el renderizador existente. Este montaje se guarda localmente, con un identificador independiente de los borradores del Taller. Pendiente: utilizar vistas de una hoja de giros del usuario en una sola viñeta, en lugar de las tres vistas de muestra del piloto. No incluir el piloto en el despliegue oficial.

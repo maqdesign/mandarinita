@@ -163,7 +163,7 @@
     return new File([buffer],'Compás de muestra.wav',{type:'audio/wav'});
   }
   let active = false, pending = Promise.resolve();
-  async function open({key,title,panels=[],renderPanel,renderVideoPanel=renderPanel,demo=false,initialCelTracks=[]}) {
+  async function open({key,title,panels=[],renderPanel,renderVideoPanel=renderPanel,demo=false,initialCelTracks=[],initialSilentSpan=0}) {
     if(active)return;
     active=true;
     const trigger=document.activeElement;
@@ -243,7 +243,7 @@
     e('switch-final').onclick=()=>viewFinal(true,true);
     e('see-final').onclick=()=>viewFinal(true,true);
     let savingRevision=0, selecting=false, unsavedAudio=null, currentFile=null, playbackFile=null, exporting=null, outputUrl="";
-    let model={format:'vertical',lines:[],titles:[],starts:{},framing:{},motion:{},fades:[],celTracks:structuredClone(initialCelTracks),audioName:null}, storageOK=true, url='', ready=false, peaks=null, waveSeq=0, visibleId=null, revision=0, dirty=false;
+    let model={format:'vertical',lines:[],titles:[],starts:{},framing:{},motion:{},fades:[],celTracks:structuredClone(initialCelTracks),silentSpan:initialSilentSpan,audioName:null}, storageOK=true, url='', ready=false, peaks=null, waveSeq=0, visibleId=null, revision=0, dirty=false;
     let silentAt=0,silentStart=null,silentRaf=0, monitorObserver=null;
     let decodedAudio=null, sourceDuration=0, restoreTime=null, preparingSound=false, soundRevision=0;
     const cache=new Map(), boardThumbs=new Map();
