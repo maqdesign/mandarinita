@@ -6147,19 +6147,26 @@
   }
   // Round pressure-dependent joints plus one tapered connector per real sample.
   // Ranges retain the previous point, so live tail and export share exact geometry.
+  function livingInkRadius(points,index,half) {
+    const point=points[index], previous=points[index-1];
+    const pressure=(point.pointerType==="mouse"||!Number.isFinite(point.pressure))
+      ? .5+(previous?.x!=null ? .12-.24*Math.min(1,Math.hypot(point.x-previous.x,point.y-previous.y)/9) : 0)
+      : Math.min(1,Math.max(.15,point.pressure));
+    return half*(.62+.88*pressure);
+  }
   function liveInkRange(stroke,x,y,start,end) {
     const points=stroke.points, half=(Number(stroke.strokeWidth)||5)/2;
-    const radius=p=>half*(.68+.60*Math.min(1,Math.max(.08,p.pressure??.65)));
+    const radius=index=>livingInkRadius(points,index,half);
     const f=n=>n.toFixed(2);
     let profilePath='';
     for(let i=start;i<end;i++){
-      const p=points[i], r=radius(p), px=p.x-x, py=p.y-y;
+      const p=points[i], r=radius(i), px=p.x-x, py=p.y-y;
       const left=f(px-r), right=f(px+r), cy=f(py), rr=f(r);
       profilePath+=`M${left},${cy}A${rr},${rr} 0 1 1 ${right},${cy}A${rr},${rr} 0 1 1 ${left},${cy}Z`;
       const a=points[i-1]; if(!a)continue;
       const dx=p.x-a.x,dy=p.y-a.y,d=Math.hypot(dx,dy);
       if(d<.005)continue;
-      const nx=dy/d,ny=-dx/d,ar=radius(a),ax=a.x-x,ay=a.y-y;
+      const nx=dy/d,ny=-dx/d,ar=radius(i-1),ax=a.x-x,ay=a.y-y;
       profilePath+=`M${f(ax+nx*ar)},${f(ay+ny*ar)}L${f(px+nx*r)},${f(py+ny*r)} ${f(px-nx*r)},${f(py-ny*r)} ${f(ax-nx*ar)},${f(ay-ny*ar)}Z`;
     }
     return {profilePath,grain:''};
@@ -6258,7 +6265,7 @@
   }
   function inkSample(event, fallback) {
     const pressure=inkPressure(event,fallback?.pressure);
-    if(event.pointerType!=='pen')return {pressure};
+    if(event.pointerType!=='pen')return {pressure,...((event.pointerType==='mouse'||fallback?.pointerType==='mouse')?{pointerType:'mouse'}:null)};
     // WebKit's terminal event may report neutral pressure/orientation, even when
     // it adds a final position. Carry the last real nib orientation to that point.
     if(!(event.pressure>0)&&fallback)return {pressure,tilt:fallback.tilt,azimuth:fallback.azimuth};
@@ -6272,7 +6279,7 @@
   function interpolateInk(a,b,t) {
     if(t===0)return a;if(t===1)return b;
     return {x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t,pressure:(a.pressure??.65)+((b.pressure??.65)-(a.pressure??.65))*t,
-      tilt:(a.tilt||0)+((b.tilt||0)-(a.tilt||0))*t,azimuth:b.azimuth??a.azimuth};
+      tilt:(a.tilt||0)+((b.tilt||0)-(a.tilt||0))*t,azimuth:b.azimuth??a.azimuth,...(a.pointerType==='mouse'&&b.pointerType==='mouse'?{pointerType:'mouse'}:null)};
   }
   // Grafo's segment eraser concept: cut exact intersections rather than dropping
   // sampled points. Preserve pressure/tilt on the two replacement endpoints.

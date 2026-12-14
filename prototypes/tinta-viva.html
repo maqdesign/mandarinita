@@ -80,19 +80,26 @@ const INK_PROFILES={pen:{label:'Bolígrafo',width:1,opacity:1},pencil:{label:'Gr
   }
   // Round pressure-dependent joints plus one tapered connector per real sample.
   // Ranges retain the previous point, so live tail and export share exact geometry.
+  function livingInkRadius(points,index,half) {
+    const point=points[index], previous=points[index-1];
+    const pressure=(point.pointerType==="mouse"||!Number.isFinite(point.pressure))
+      ? .5+(previous?.x!=null ? .12-.24*Math.min(1,Math.hypot(point.x-previous.x,point.y-previous.y)/9) : 0)
+      : Math.min(1,Math.max(.15,point.pressure));
+    return half*(.62+.88*pressure);
+  }
   function liveInkRange(stroke,x,y,start,end) {
     const points=stroke.points, half=(Number(stroke.strokeWidth)||5)/2;
-    const radius=p=>half*(.68+.60*Math.min(1,Math.max(.08,p.pressure??.65)));
+    const radius=index=>livingInkRadius(points,index,half);
     const f=n=>n.toFixed(2);
     let profilePath='';
     for(let i=start;i<end;i++){
-      const p=points[i], r=radius(p), px=p.x-x, py=p.y-y;
+      const p=points[i], r=radius(i), px=p.x-x, py=p.y-y;
       const left=f(px-r), right=f(px+r), cy=f(py), rr=f(r);
       profilePath+=`M${left},${cy}A${rr},${rr} 0 1 1 ${right},${cy}A${rr},${rr} 0 1 1 ${left},${cy}Z`;
       const a=points[i-1]; if(!a)continue;
       const dx=p.x-a.x,dy=p.y-a.y,d=Math.hypot(dx,dy);
       if(d<.005)continue;
-      const nx=dy/d,ny=-dx/d,ar=radius(a),ax=a.x-x,ay=a.y-y;
+      const nx=dy/d,ny=-dx/d,ar=radius(i-1),ax=a.x-x,ay=a.y-y;
       profilePath+=`M${f(ax+nx*ar)},${f(ay+ny*ar)}L${f(px+nx*r)},${f(py+ny*r)} ${f(px-nx*r)},${f(py-ny*r)} ${f(ax-nx*ar)},${f(ay-ny*ar)}Z`;
     }
     return {profilePath,grain:''};
@@ -107,7 +114,7 @@ function plot(out,stroke,start=0,end=stroke.points.length){const a=vectorInkRang
 for(const [brush,profile] of Object.entries(INK_PROFILES)){const button=document.createElement('button'),icon=make('svg'),name=document.createElement('span');name.textContent=profile.label;icon.setAttribute('viewBox','0 0 100 24');icon.setAttribute('aria-hidden','true');button.append(icon,name);button.setAttribute('aria-pressed',brush===selected);
 const points=Array.from({length:30},(_,i)=>({x:7+i*3,y:12+4*Math.sin(i/5),pressure:.13+.84*Math.sin(Math.PI*i/29),tilt:.42,azimuth:-.6}));
 plot(layers(icon,brush),{points,brush,strokeWidth:5});button.onclick=()=>{selected=brush;for(let b of endpoints.children)b.setAttribute('aria-pressed',b===button)};endpoints.append(button)}
-const pFrom=(e,last)=>{const raw=Number(e.pressure);return {x:e.clientX-s.rect.left,y:e.clientY-s.rect.top,pressure:e.pointerType==='pen'?(raw>0?raw:last?.pressure??.55):e.pointerType==='touch'?(raw>0&&raw!==.5?raw:.62):.62}};
+const pFrom=(e,last)=>{const raw=Number(e.pressure);return {x:e.clientX-s.rect.left,y:e.clientY-s.rect.top,pointerType:e.pointerType,pressure:e.pointerType==='pen'?(raw>0?raw:last?.pressure??.55):e.pointerType==='touch'?(raw>0&&raw!==.5?raw:.62):.62}};
 function render(){frame=0;if(!s)return;while(s.points.length-s.offset>=INK_PREVIEW_CHUNK){const chunk=layers(active,s.brush);plot(chunk,s,s.offset,s.offset+INK_PREVIEW_CHUNK);active.append(s.out.group);s.offset+=INK_PREVIEW_CHUNK}plot(s.out,s,s.offset)}
 function schedule(){if(!frame)frame=requestAnimationFrame(render)}
 paper.onpointerdown=e=>{if(s||e.button!==0)return;e.preventDefault();s={id:e.pointerId,rect:paper.getBoundingClientRect(),brush:selected,strokeWidth:Number(get('size').value),points:[],offset:0,out:layers(active,selected)};s.points.push(pFrom(e));try{paper.setPointerCapture(e.pointerId)}catch{}schedule()};
