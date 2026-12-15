@@ -427,3 +427,73 @@ body:has(.anim-dialog[open]){overscroll-behavior:none}
 #stage .artboard-heading .panel-cel-play:focus-visible{outline:2px solid #d6520a;outline-offset:2px}
 .panel-cel-playback{position:absolute;inset:0;z-index:100;display:grid;place-items:center;overflow:hidden;pointer-events:none}
 .panel-cel-playback canvas{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);max-width:none;max-height:none;pointer-events:none}
+
+/* Frame strip and local preview in the reusable drawing studio. */
+.component-studio-dialog.cel-studio-mode .component-studio-drawing {
+  grid-template-rows:auto minmax(0,1fr) auto auto;
+}
+.cel-studio-mode.cel-studio-previewing #component-studio-layer-stack,
+.cel-studio-mode.cel-studio-previewing #component-studio-temp{visibility:hidden}
+.cel-studio-mode.cel-studio-previewing #component-studio-canvas{pointer-events:none}
+.cel-timeline {
+  grid-row:4;min-width:0;max-width:100%;border-top:1px solid var(--line);
+  background:var(--paper);color:var(--ink);padding:0 4px 3px;
+}
+.cel-timeline-transport {
+  min-height:44px;display:flex;align-items:center;gap:8px;
+}
+.cel-timeline-transport button {
+  display:inline-flex;align-items:center;justify-content:center;gap:5px;
+  min-width:42px;min-height:42px;padding:4px 9px;cursor:pointer;color:var(--ink);
+  background:var(--surface);border:1px solid var(--line);border-radius:7px;
+  font:650 11px/1.1 'Work Sans',sans-serif;flex:none;
+}
+.cel-timeline-transport button[data-tl=play] {
+  background:var(--surface-soft);border-color:var(--orange);
+}
+.cel-timeline-transport button:disabled {opacity:.45;cursor:default}
+.cel-timeline-transport svg {width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.cel-timeline-transport [data-tl=play] svg path {fill:currentColor}
+.cel-timeline-transport [data-tl=play]:not([data-state=playing]) svg path:nth-child(2),
+.cel-timeline-transport [data-tl=play][data-state=playing] svg path:first-child {display:none}
+.cel-timeline-transport [data-tl=collapse][aria-expanded=false] svg {transform:rotate(180deg)}
+.cel-timeline-seek {flex:1;min-width:0;display:flex;align-items:center}
+.cel-timeline-seek input {
+  min-width:0;width:100%;height:44px;margin:0;cursor:ew-resize;
+  appearance:none;-webkit-appearance:none;accent-color:var(--orange);background:transparent;
+}
+.cel-timeline-seek input::-webkit-slider-runnable-track {height:4px;border-radius:4px;background:var(--line)}
+.cel-timeline-seek input::-moz-range-track {height:4px;border-radius:4px;background:var(--line)}
+.cel-timeline-seek input::-webkit-slider-thumb {
+  appearance:none;-webkit-appearance:none;width:27px;height:29px;margin-top:-12px;border-radius:7px;
+  background:var(--orange);border:1px solid var(--ink);box-shadow:0 1px 2px #0003;
+}
+.cel-timeline-seek input::-moz-range-thumb {
+  width:27px;height:29px;border-radius:7px;background:var(--orange);border:1px solid var(--ink);
+}
+.cel-timeline-seek input:disabled{opacity:.45;cursor:default}
+.cel-timeline-transport output{width:6ch;white-space:nowrap;text-align:center;font-size:12px;font-variant-numeric:tabular-nums}
+.cel-timeline-rail {
+  min-width:0;display:flex;align-items:stretch;gap:5px;overflow-x:auto;overscroll-behavior-inline:contain;
+  scrollbar-width:thin;touch-action:pan-x;padding:2px 2px 5px;
+}
+.cel-timeline-rail[hidden] {display:none}
+.cel-frame-thumb{
+  position:relative;flex:0 0 57px;min-width:0;height:46px;overflow:hidden;display:grid;place-items:center;
+  border:1px solid var(--line);border-radius:6px;background:var(--surface-soft);padding:2px;cursor:pointer;color:var(--ink)
+}
+.cel-frame-thumb[aria-current=true] {border:2px solid var(--orange);background:var(--surface)}
+.cel-frame-thumb[aria-current=true] span {background:var(--orange);color:#23170c}
+.cel-frame-thumb img {width:46px;height:36px;object-fit:contain;background:#fff9ea;border-radius:3px;pointer-events:none}
+.cel-frame-thumb img:not([src]){visibility:hidden}
+.cel-frame-thumb :is(span,small){
+  position:absolute;bottom:2px;padding:1px 4px;border-radius:3px;background:var(--surface);color:var(--ink);font-size:10px;font-weight:700;pointer-events:none
+}
+.cel-frame-thumb span{left:2px}
+.cel-frame-thumb small{right:2px}
+.cel-frame-thumb small:empty{display:none}
+.cel-timeline :is(button,input):focus-visible {outline:2px solid var(--orange);outline-offset:1px}
+@media(max-width:550px){
+  .cel-timeline-transport{gap:3px}
+  .cel-timeline-transport [data-tl=play] span{display:none}
+}

@@ -81,11 +81,110 @@
     move(defaultEdge);
   }
 
+  // Exposure math mirrors export: a drawing can occupy several FPS ticks.
+  function makeFrameClock(frames,fps,exposure) {
+    const ends=[];let span=0;
+    for(const frame of frames){span+=exposure(frame);ends.push(span);}
+    return {
+      duration:span/fps,
+      indexAt(seconds){
+        if(!span)return 0;
+        const tick=Math.floor((Math.max(0,seconds)*fps)%span+1e-7)%span;
+        return Math.max(0,ends.findIndex(end=>tick<end));
+      }
+    };
+  }
+  function frameTimeline({dimensions,frames,exposure,jump,begin,stop,seek}) {
+    const el=document.createElement('section');el.className='cel-timeline';
+    el.setAttribute('aria-label','Línea de tiempo de Papel cebolla');
+    el.innerHTML=`<div class="cel-timeline-transport">
+      <button type="button" data-tl="play" aria-label="Reproducir animación"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 5 11 7-11 7z"/><path d="M9 5v14m6-14v14"/></svg><span>Reproducir</span></button>
+      <label class="cel-timeline-seek"><input data-tl="scrub" type="range" min="1" max="1" value="1" aria-label="Cabezal: ir a un fotograma"></label>
+      <output data-tl="index" aria-hidden="true">1 / 1</output>
+      <button type="button" data-tl="collapse" aria-expanded="true" aria-label="Ocultar miniaturas" title="Ocultar miniaturas"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+    </div><div class="cel-timeline-rail" aria-label="Miniaturas de fotogramas"></div>`;
+    const q=k=>el.querySelector('[data-tl="'+k+'"]'), rail=el.querySelector('.cel-timeline-rail');
+    const drawer=window.MandarinitaAnimationCels?.makePainter();
+    const thumbnailCache=new WeakMap();
+    const [w,h]=dimensions;
+    const makeImage=(frame,height,cache)=>{
+      if(!frame||!drawer)return '';
+      if(cache?.has(frame))return cache.get(frame);
+      const surface=document.createElement('canvas');surface.height=height;surface.width=Math.max(1,Math.round(height*w/h));
+      drawer(surface.getContext('2d'),surface.width,surface.height,frame);
+      const uri=surface.toDataURL();cache?.set(frame,uri);return uri;
+    };
+    let entries=[], count=0, last=-1;
+    const seen=typeof IntersectionObserver==='function'?new IntersectionObserver(changes=>{
+      for(const entry of changes)if(entry.isIntersecting&&entry.target.isConnected){
+        const img=entry.target.querySelector('img'),f=frames()[Number(entry.target.dataset.index)];
+        if(img&&f&&!img.getAttribute('src'))img.src=makeImage(f,112,thumbnailCache);
+      }
+    },{root:rail,rootMargin:'0px 96px'}):null;
+    function create(k){
+      const btn=document.createElement('button'),img=document.createElement('img'),num=document.createElement('span'),held=document.createElement('small');
+      btn.type='button';btn.className='cel-frame-thumb';btn.dataset.index=k;
+      img.alt='';img.decoding='async';num.textContent=k+1;
+      btn.append(img,num,held);btn.onclick=()=>jump(k);
+      btn.addEventListener('keydown',event=>{
+        const target=({ArrowLeft:k-1,ArrowRight:k+1,Home:0,End:frames().length-1})[event.key];
+        if(target==null)return;
+        event.preventDefault();jump(target);
+        entries[Math.max(0,Math.min(entries.length-1,target))]?.btn.focus({preventScroll:true});
+      });
+      return {btn,img,held,frame:null};
+    }
+    function show(index,{scroll=false,playing=false}={}) {
+      const all=frames();
+      if(count!==all.length){
+        count=all.length;seen?.disconnect();
+        entries=all.map((_,k)=>create(k));last=-1;
+        rail.replaceChildren(...entries.map(x=>x.btn));
+        if(seen)for(const {btn} of entries)seen.observe(btn);
+      }
+      for(const [k,e] of entries.entries()){
+        const f=all[k],n=exposure(f),changed=e.frame!==f;
+        if(e.exposure!==n){e.exposure=n;e.btn.setAttribute('aria-label','Fotograma '+(k+1)+(n>1?', sostenido '+n+' cuadros':''));e.held.textContent=n>1?n+' f':'';}
+        if(last<0||k===last||k===index){e.btn.setAttribute('aria-current',k===index?'true':'false');e.btn.tabIndex=k===index?0:-1;}
+        if(changed){e.frame=f;e.img.removeAttribute('src');seen?.unobserve(e.btn);seen?.observe(e.btn);}
+        if(!seen&&changed)e.img.src=makeImage(f,112,thumbnailCache);
+      }
+      last=index;
+      const handle=q('scrub');handle.max=String(Math.max(1,all.length));handle.value=String(index+1);handle.disabled=all.length<2;
+      handle.setAttribute('aria-valuetext','Fotograma '+(index+1)+' de '+all.length);
+      q('index').textContent=(index+1)+' / '+all.length;
+      const play=q('play');play.disabled=all.length<2;
+      play.dataset.state=playing?'playing':'paused';
+      play.setAttribute('aria-label',playing?'Pausar animación':'Reproducir animación');
+      play.querySelector('span').textContent=playing?'Pausar':'Reproducir';
+      if(scroll&&!rail.hidden){
+        const btn=entries[index]?.btn;
+        if(btn){
+          const r=rail.getBoundingClientRect(),b=btn.getBoundingClientRect();
+          if(b.left<r.left||b.right>r.right)rail.scrollLeft+=(b.left-r.left)-(r.width-b.width)/2;
+        }
+      }
+    }
+    q('scrub').oninput=e=>seek(Number(e.target.value)-1,false);
+    q('scrub').onchange=e=>seek(Number(e.target.value)-1,true);
+    q('play').onclick=()=>q('play').dataset.state==='playing'?stop():begin();
+    q('collapse').onclick=()=>{
+      const hide=!rail.hidden;rail.hidden=hide;
+      q('collapse').setAttribute('aria-expanded',String(!hide));
+      const label=hide?'Mostrar miniaturas':'Ocultar miniaturas';
+      q('collapse').setAttribute('aria-label',label);q('collapse').title=label;
+      if(!hide)show(Number(q('scrub').value)-1,{scroll:true,playing:q('play').dataset.state==='playing'});
+    };
+    return {el,show,makeImage,dispose(){seen?.disconnect();el.remove();}};
+  }
+
   function openCel(bridge,{track,title,orientation,length,selectedFrame=0,background,onEdit,onExit,appearance}){
     const clone=structuredClone, clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
     const dimensions=orientation==='horizontal'?[711,400]:[400,711];
     const scene=track?.frames?.length?clone(track):{fps:12,frames:[{strokes:[]}]};
     let selected=clamp(selectedFrame,0,scene.frames.length-1), updating=false, studio=null, playing=false, ended=false, lastInk='';
+    let replaying=false, animation=0, pendingSeek=0, visible=selected, timeline=null, preview=null;
+    const previewCache=new WeakMap();
     const fps=[6,8,12,24].includes(scene.fps)?scene.fps:12;
     scene.fps=fps;
     const ui=document.createElement('div');ui.className='cel-studio-framebar';
@@ -100,7 +199,7 @@
     const active=()=>scene.frames[selected], exposure=f=>clamp(Math.trunc(Number(f?.hold)||1),1,96);
     const used=()=>scene.frames.reduce((sum,f)=>sum+exposure(f),0);
     const limit=(fps=scene.fps)=>Math.max(1,Math.min(96,Math.ceil(length*fps-0.0001)));
-    const persist=()=>onEdit(clone(scene));
+    const persist=()=>{onEdit(clone(scene));timeline?.show(selected);};
     const update=()=>{
       get('count').textContent=(selected+1)+' / '+scene.frames.length;
       get('previous').disabled=selected===0;get('next').disabled=selected===scene.frames.length-1;
@@ -113,11 +212,18 @@
     function load(){
       updating=true;
       lastInk=studio.load(active());
-      updating=false;update();redrawGuides();
+      updating=false;update();redrawGuides();timeline?.show(selected,{scroll:true});
     }
     const settle=()=>studio?.settle();
-    const step=delta=>{settle();selected=clamp(selected+delta,0,scene.frames.length-1);load();};
+    const jump=i=>{
+      const index=clamp(i,0,scene.frames.length-1);
+      stopPreview();settle();
+      if(index!==selected){selected=index;load();}
+      else {redrawGuides();timeline?.show(selected,{scroll:true});}
+    };
+    const step=delta=>jump((replaying?visible:selected)+delta);
     const insert=dup=>{
+      if(replaying)jump(visible);
       settle();if(used()>=limit())return;
       const f=dup?clone(active()):{strokes:[]};delete f.hold;
       scene.frames.splice(++selected,0,f);load();persist();
@@ -125,22 +231,69 @@
     get('previous').onclick=()=>step(-1);get('next').onclick=()=>step(1);
     get('add').onclick=()=>insert(false);get('duplicate').onclick=()=>insert(true);
     const stretch=delta=>{
+      if(replaying)jump(visible);
       const n=exposure(active());if(delta>0&&used()>=limit()||n+delta<1||n+delta>96)return;
       active().hold=n+delta;update();persist();
     };
     get('shorter').onclick=()=>stretch(-1);get('longer').onclick=()=>stretch(1);
-    get('fps').onchange=()=>{const n=Number(get('fps').value);if(![6,8,12,24].includes(n)||used()>limit(n)){update();return;}scene.fps=n;update();persist();};
-    get('guides').onchange=redrawGuides;
+    get('fps').onchange=()=>{const n=Number(get('fps').value);if(replaying)jump(visible);if(![6,8,12,24].includes(n)||used()>limit(n)){update();return;}scene.fps=n;update();persist();};
+    get('guides').onchange=()=>{if(replaying)jump(visible);else redrawGuides();};
+    function stopPreview(){
+      replaying=false;if(animation)cancelAnimationFrame(animation);if(pendingSeek)cancelAnimationFrame(pendingSeek);animation=pendingSeek=0;
+      if(preview){preview.remove();preview=null;}
+      studio?.dialog.classList?.remove('cel-studio-previewing');
+    }
+    function showPreview(index){
+      const view=studio.dialog.querySelector('#component-studio-view');
+      const art=studio.dialog.querySelector('#component-studio-layer-stack');
+      if(!view||!art)return;
+      if(!preview){
+        const [w,h]=dimensions;
+        preview=document.createElementNS('http://www.w3.org/2000/svg','image');
+        for(const [k,v] of Object.entries({width:w,height:h,'aria-hidden':'true','pointer-events':'none'}))preview.setAttribute(k,v);
+        studio.guides(null,null);art.before(preview);studio.dialog.classList.add('cel-studio-previewing');
+      }
+      visible=index;
+      const uri=timeline.makeImage(scene.frames[index],Math.max(480,dimensions[1]),previewCache);
+      if(uri&&preview.getAttribute('href')!==uri)preview.setAttribute('href',uri);
+      timeline.show(index,{scroll:true,playing:replaying});
+    }
+    function begin(){
+      if(scene.frames.length<2||ended||!studio.dialog.open)return;
+      stopPreview();settle();replaying=true;
+      const clock=makeFrameClock(scene.frames,scene.fps,exposure);
+      const start=performance.now();
+      const tick=now=>{
+        if(!replaying||!studio.dialog.open){stopPreview();return;}
+        const index=clock.indexAt((now-start)/1000);
+        if(index!==visible)showPreview(index);
+        animation=requestAnimationFrame(tick);
+      };
+      showPreview(0);animation=requestAnimationFrame(tick);
+    }
+    function seek(i,commit){
+      if(commit){jump(i);return;}
+      if(replaying){replaying=false;cancelAnimationFrame(animation);animation=0;}
+      cancelAnimationFrame(pendingSeek);
+      pendingSeek=requestAnimationFrame(()=>{pendingSeek=0;showPreview(i);});
+    }
     get('play').onclick=()=>{playing=true;studio.close();};
     studio=bridge.open({dimensions,title,toolbar:ui,appearance,background,
       onInk(layers,key){
         if(!studio||updating||ended||key===lastInk)return;
-        lastInk=key;active().ink={size:dimensions,layers};active().strokes=[];persist();
+        lastInk=key;const old=active();scene.frames[selected]={...old,ink:{size:dimensions,layers},strokes:[]};persist();
       },
-      onClose(){if(ended)return;ended=true;onExit(playing);}
+      onClose(){if(ended)return;ended=true;stopPreview();timeline?.dispose();onExit(playing);}
     });
     if(!studio)return null;
+    if(typeof studio.dialog.querySelector==='function'){
+      const shelf=studio.dialog.querySelector('.component-studio-drawing');
+      if(shelf){
+        timeline=frameTimeline({dimensions,frames:()=>scene.frames,exposure,jump,begin,stop:()=>jump(visible),seek});
+        shelf.append(timeline.el);
+      }
+    }
     load();return studio.dialog;
   }
-  window.MandarinitaDrawingWorkspace={dock,openCel};
+  window.MandarinitaDrawingWorkspace={dock,openCel,makeFrameClock};
 })();

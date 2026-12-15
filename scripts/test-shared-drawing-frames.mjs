@@ -59,3 +59,14 @@ test('adding frames and stretching exposure stop at the available time',()=>{
   f.controls.get('add').onclick();
   assert.equal(f.output.at(-1).frames.length,2);
 });
+test('local playback honors held exposures, wraps, and reaches frame 50',()=>{
+  const globals={document:{},window:{},structuredClone};
+  runInNewContext(source,globals);
+  const {makeFrameClock}=globals.window.MandarinitaDrawingWorkspace;
+  const clock=makeFrameClock(Array.from({length:50},(_,i)=>({hold:i===0?4:1})),12,f=>f.hold);
+  assert.equal(clock.indexAt(0),0);
+  assert.equal(clock.indexAt(3/12),0);
+  assert.equal(clock.indexAt(4/12),1);
+  assert.equal(clock.indexAt(52/12),49);
+  assert.equal(clock.indexAt(53/12),0);
+});
