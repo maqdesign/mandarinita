@@ -19,3 +19,31 @@
 @media (prefers-reduced-motion: reduce) {
   .home-greeting-replay { display: none !important; }
 }
+.home-greeting-controls {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center;
+  gap: 0 10px; margin: 9px auto 0;
+}
+.home-greeting-controls .home-greeting-replay { margin: 0; }
+.home-greeting-switch {
+  position: relative; display: inline-flex; align-items: center; gap: 8px;
+  padding: 5px 8px; min-height: 44px; color: #f4ede8; font-size: .77rem; cursor: pointer;
+}
+.home-greeting-switch input {
+  position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer;
+}
+.home-greeting-switch:focus-within { outline: 2px solid var(--yellow, #ffdb71); outline-offset: 1px; }
+.home-greeting-switch-track {
+  display: inline-flex; align-items: center; width: 30px; height: 17px; padding: 2px;
+  border-radius: 20px; border: 1px solid currentColor; box-sizing: border-box;
+}
+.home-greeting-switch-track::before {
+  content: ""; width: 11px; height: 11px; border-radius: 50%; background: currentColor;
+}
+.home-greeting-switch input:checked + .home-greeting-switch-track {
+  justify-content: flex-end; color: #312118; background: #ffdb71; border-color: #ffdb71;
+}
+.home-greeting-system-note { flex-basis: 100%; color: #f4ede8; font-size: .75rem; text-align: center; }
+.home-greeting-system-note[hidden] { display: none; }
+@media (forced-colors: active) {
+  .home-greeting-switch input:checked + .home-greeting-switch-track { color: HighlightText; background: Highlight; border-color: Highlight; forced-color-adjust: none; }
+}
