@@ -19,3 +19,14 @@ test("the live tail and export use the same geometry, including at chunk boundar
  for(const start of [1,40,400,899])assert.ok(full.endsWith(render(points,start)));
  assert.ok(!full.includes("NaN"));
 });
+test("paper grain is visible at constant pressure and keeps legacy ink unchanged",()=>{
+ const points=Array.from({length:160},(_,i)=>({x:i*1.4,y:20,pressure:.6}));
+ const smooth=render(points);
+ const paper={points,strokeWidth:5,liveInkPaper:1};
+ const textured=path(paper,0,0,0,points.length).profilePath;
+ assert.ok(!smooth.includes("Q")&&textured.includes("Q"));
+ assert.ok(Math.max(...radii(textured))-Math.min(...radii(textured))>.8);
+ assert.ok(textured.endsWith(path(paper,0,0,40,points.length).profilePath));
+ assert.equal(path(paper,0,0,0,points.length).profilePath,textured);
+ assert.ok(!textured.includes("NaN"));
+});

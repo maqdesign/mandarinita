@@ -6156,7 +6156,14 @@
   }
   function liveInkRange(stroke,x,y,start,end) {
     const points=stroke.points, half=(Number(stroke.strokeWidth)||5)/2;
-    const radius=index=>livingInkRadius(points,index,half);
+    // Modulate the nib edge, never the input point. World-space phase keeps the
+    // paper grain deterministic across preview chunks, eraser splits and export.
+    const paper=stroke.liveInkPaper===1;
+    const rough=(px,py)=>.66*Math.sin(px*1.21+py*.74)+.34*Math.sin(px*.47-py*1.63+1.1);
+    const radius=index=>{
+      const r=livingInkRadius(points,index,half),p=points[index];
+      return paper ? r+Math.min(r*.24,1.9)*rough(p.x,p.y) : r;
+    };
     const f=n=>n.toFixed(2);
     let profilePath='';
     for(let i=start;i<end;i++){
@@ -6167,7 +6174,18 @@
       const dx=p.x-a.x,dy=p.y-a.y,d=Math.hypot(dx,dy);
       if(d<.005)continue;
       const nx=dy/d,ny=-dx/d,ar=radius(i-1),ax=a.x-x,ay=a.y-y;
-      profilePath+=`M${f(ax+nx*ar)},${f(ay+ny*ar)}L${f(px+nx*r)},${f(py+ny*r)} ${f(px-nx*r)},${f(py-ny*r)} ${f(ax-nx*ar)},${f(ay-ny*ar)}Z`;
+      const startSide=`M${f(ax+nx*ar)},${f(ay+ny*ar)}`;
+      const finishSide=`${f(ax-nx*ar)},${f(ay-ny*ar)}Z`;
+      if(!paper){
+        profilePath+=`${startSide}L${f(px+nx*r)},${f(py+ny*r)} ${f(px-nx*r)},${f(py-ny*r)} ${finishSide}`;
+        continue;
+      }
+      const mx=(ax+px)/2,my=(ay+py)/2,mr=(ar+r)/2;
+      const flex=Math.min(mr*.43,1.9,d*.58);
+      const cx=(a.x+p.x)/2,cyWorld=(a.y+p.y)/2;
+      const l=mr+flex*rough(cx+.82,cyWorld-.52);
+      const w=mr+flex*rough(cx-1.39,cyWorld+1.83);
+      profilePath+=`${startSide}Q${f(mx+nx*l)},${f(my+ny*l)} ${f(px+nx*r)},${f(py+ny*r)}L${f(px-nx*r)},${f(py-ny*r)}Q${f(mx-nx*w)},${f(my-ny*w)} ${finishSide}`;
     }
     return {profilePath,grain:''};
   }
@@ -6261,7 +6279,7 @@
     ctx.restore();
   }
   function freshInk(brush,color,width,points,closed=false,strength,effectClip) {
-    return {inkVersion:2,brush,color,strokeWidth:width,points,closed,...(isEffectInk(brush)?{strength,effectClip}:null)};
+    return {inkVersion:2,brush,color,strokeWidth:width,points,closed,...(brush==='liveink'?{liveInkPaper:1}:null),...(isEffectInk(brush)?{strength,effectClip}:null)};
   }
   function inkSample(event, fallback) {
     const pressure=inkPressure(event,fallback?.pressure);
