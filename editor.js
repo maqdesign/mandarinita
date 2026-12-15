@@ -190,7 +190,7 @@
   let brushMode = 'calligraphy';
   let lastInkBrush = 'calligraphy';
   let eraserMode = 'segment';
-  const tipSizes = {pen:5,pencil:5,felt:8,marker:9,calligraphy:6,eraser:12,airbrush:70,glaze:44};
+  const tipSizes = {pen:5,pencil:5,felt:8,marker:9,calligraphy:6,liveink:5,eraser:12,airbrush:70,glaze:44};
   const effectStrength={airbrush:60,glaze:60};
   let effectInside=false;
   let drawing = null;
@@ -275,6 +275,7 @@
     felt: '<path d="m14 5 5 5M3 21l2-7 11-11 5 5-11 11-7 2zm2-7 5 5M3 21l4-4"/>',
     nib: '<path d="m14 4 6 6-5 5-8 2 2-8 5-5zm-7 13-4 4m4-4 5-5"/><circle cx="12" cy="12" r=".5"/>',
     bucket: '<path d="M3 9V4m2 8 7-7 8 8-7 7a2 2 0 0 1-3 0l-5-5a2 2 0 0 1 0-3zm2-2 12 4m2 2c.9 1.1 1.5 1.9 1.5 2.7a1.5 1.5 0 1 1-3 0c0-.8.6-1.6 1.5-2.7z"/>',
+    liveink: '<path d="M3 17c4-9 5-11 8-8s3 8 6 4l4-6"/>',
     pencil: '<path d="m15 5 4 4M4 20l4.5-1 11-11a2.1 2.1 0 0 0-3-3l-11 11L4 20z"/>',
     layersPlus: '<path d="m12 2 9 5-9 5-9-5 9-5zM3 12l9 5 9-5M3 17l9 5 9-5M19 3v6M16 6h6"/>',
     text: '<path d="M4 6V4h16v2M12 4v16M8 20h8"/>',
@@ -5082,7 +5083,7 @@
     stroke.eraserPoint=point;
   }
   function componentContour(stroke){
-    return componentInkStyle()==='auto'&&['pen','felt','calligraphy'].includes(stroke.brush)&&Boolean(contourRegion(stroke));
+    return componentInkStyle()==='auto'&&['pen','felt','calligraphy','liveink'].includes(stroke.brush)&&Boolean(contourRegion(stroke));
   }
   function renderComponentInkPreview(){
     componentInkFrame=0;
@@ -6015,6 +6016,7 @@
     felt: { label:'Felpa', icon:'felt', width:1.3, opacity:.9 },
     marker: { label:'Marcador', icon:'marker', width:2.2, opacity:.5 },
     calligraphy: { label:'Pluma', icon:'nib', width:1.15, opacity:.94 },
+    liveink: { label:'Tinta viva', icon:'liveink', width:1, opacity:1 },
     airbrush: { label:'Aerógrafo', icon:'airbrush' },
     glaze: { label:'Veladura', icon:'glaze' },
     eraser: { label:'Borrador', icon:'eraser' },
@@ -6110,6 +6112,7 @@
   // A range retains the preceding sample and absolute grain phase. Appending ranges
   // yields the exact same nib geometry as rendering the saved stroke in one pass.
   function vectorInkRange(stroke,x,y,start,end) {
+    if(stroke.brush==='liveink')return liveInkRange(stroke,x,y,start,end);
     if(stroke.brush==='pencil')return graphiteInkRange(stroke,x,y,start,end);
     const profile=INK_PROFILES[stroke.brush] || INK_PROFILES.pen;
     const size=Number(stroke.strokeWidth)||5, points=stroke.points;
@@ -6139,6 +6142,32 @@
       const dx=(p.x-prev.x)/length,dy=(p.y-prev.y)/length;
       const a=width(prev,angle)/2,b=half, cap=stroke.brush==='marker'?1:0;
       profilePath+=polygon([prev.x-dx*a*cap+dy*a,prev.y-dy*a*cap-dx*a],[p.x+dx*b*cap+dy*b,p.y+dy*b*cap-dx*b],[p.x+dx*b*cap-dy*b,p.y+dy*b*cap+dx*b],[prev.x-dx*a*cap-dy*a,prev.y-dy*a*cap+dx*a]);
+    }
+    return {profilePath,grain:''};
+  }
+  // Round pressure-dependent joints plus one tapered connector per real sample.
+  // Ranges retain the previous point, so live tail and export share exact geometry.
+  function livingInkRadius(points,index,half) {
+    const point=points[index], previous=points[index-1];
+    const pressure=(point.pointerType==="mouse"||!Number.isFinite(point.pressure))
+      ? .5+(previous?.x!=null ? .12-.24*Math.min(1,Math.hypot(point.x-previous.x,point.y-previous.y)/9) : 0)
+      : Math.min(1,Math.max(.15,point.pressure));
+    return half*(.62+.88*pressure);
+  }
+  function liveInkRange(stroke,x,y,start,end) {
+    const points=stroke.points, half=(Number(stroke.strokeWidth)||5)/2;
+    const radius=index=>livingInkRadius(points,index,half);
+    const f=n=>n.toFixed(2);
+    let profilePath='';
+    for(let i=start;i<end;i++){
+      const p=points[i], r=radius(i), px=p.x-x, py=p.y-y;
+      const left=f(px-r), right=f(px+r), cy=f(py), rr=f(r);
+      profilePath+=`M${left},${cy}A${rr},${rr} 0 1 1 ${right},${cy}A${rr},${rr} 0 1 1 ${left},${cy}Z`;
+      const a=points[i-1]; if(!a)continue;
+      const dx=p.x-a.x,dy=p.y-a.y,d=Math.hypot(dx,dy);
+      if(d<.005)continue;
+      const nx=dy/d,ny=-dx/d,ar=radius(i-1),ax=a.x-x,ay=a.y-y;
+      profilePath+=`M${f(ax+nx*ar)},${f(ay+ny*ar)}L${f(px+nx*r)},${f(py+ny*r)} ${f(px-nx*r)},${f(py-ny*r)} ${f(ax-nx*ar)},${f(ay-ny*ar)}Z`;
     }
     return {profilePath,grain:''};
   }
@@ -6236,7 +6265,7 @@
   }
   function inkSample(event, fallback) {
     const pressure=inkPressure(event,fallback?.pressure);
-    if(event.pointerType!=='pen')return {pressure};
+    if(event.pointerType!=='pen')return {pressure,...((event.pointerType==='mouse'||fallback?.pointerType==='mouse')?{pointerType:'mouse'}:null)};
     // WebKit's terminal event may report neutral pressure/orientation, even when
     // it adds a final position. Carry the last real nib orientation to that point.
     if(!(event.pressure>0)&&fallback)return {pressure,tilt:fallback.tilt,azimuth:fallback.azimuth};
@@ -6250,7 +6279,7 @@
   function interpolateInk(a,b,t) {
     if(t===0)return a;if(t===1)return b;
     return {x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t,pressure:(a.pressure??.65)+((b.pressure??.65)-(a.pressure??.65))*t,
-      tilt:(a.tilt||0)+((b.tilt||0)-(a.tilt||0))*t,azimuth:b.azimuth??a.azimuth};
+      tilt:(a.tilt||0)+((b.tilt||0)-(a.tilt||0))*t,azimuth:b.azimuth??a.azimuth,...(a.pointerType==='mouse'&&b.pointerType==='mouse'?{pointerType:'mouse'}:null)};
   }
   // Grafo's segment eraser concept: cut exact intersections rather than dropping
   // sampled points. Preserve pressure/tilt on the two replacement endpoints.
@@ -6717,16 +6746,20 @@
     const from=drawing.lastClient;
     const to={x:event.clientX,y:event.clientY,...inkSample(event,from)};
     const inBoard=(board,point)=>({...point,...episodeCanvasPoint({clientX:point.x,clientY:point.y},board.canvas,board.pose)});
+    if(drawing.isolated){
+      // A focused panel does not need segment clipping or transforms for neighboring panels.
+      const board=boards.find(({index})=>index===drawing.panelIndex);
+      if(board)appendDrawingPoint(board.index,board.canvas,inBoard(board,to));
+      drawing.lastClient=to;
+      return;
+    }
     const positions=boards.map(board=>({board,from:inBoard(board,from),to:inBoard(board,to)}));
     const nearest=()=>positions.reduce((best,entry)=>{
       const distance=entry=>Math.max(-entry.to.x,entry.to.x-LOGICAL_WIDTH,0);
       return !best||distance(entry)<distance(best)?entry:best;
     },null);
     const inside=entry=>entry.to.x>=0&&entry.to.x<=LOGICAL_WIDTH;
-    if(drawing.isolated){
-      const entry=positions.find(({board})=>board.index===drawing.panelIndex);
-      if(entry)appendDrawingPoint(entry.board.index,entry.board.canvas,entry.to);
-    }else if(drawing.continuous){
+    if(drawing.continuous){
       const entry=positions.find(inside)||nearest();
       if(entry){
         const x=(entry.board.index-drawing.panelIndex)*LOGICAL_WIDTH+Math.max(0,Math.min(LOGICAL_WIDTH,entry.to.x));

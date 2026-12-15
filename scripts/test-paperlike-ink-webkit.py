@@ -42,6 +42,8 @@ BOOTSTRAP = """(selector) => {
   }
 }"""
 
+BRUSH = os.environ.get('INK_TEST_BRUSH', 'calligraphy')
+
 def run(browser, name, options):
     context = browser.new_context(**options, service_workers='block')
     writes, errors = [], []
@@ -84,7 +86,11 @@ def run(browser, name, options):
         expect(layer.locator('g path')).to_have_count(3)
         assert first.evaluate("node => node===window.frozenInk && node.getAttribute('d')===window.frozenD")
         opacity = layer.locator('g').first.get_attribute('opacity')
-        assert opacity == '0.94', opacity
+        assert opacity == ('1' if BRUSH == 'liveink' else '0.94'), opacity
+        if BRUSH == 'liveink':
+            import re
+            radii = [float(x) for x in re.findall(r'A([0-9.]+),', first.get_attribute('d'))]
+            assert max(radii) - min(radii) > .3, radii
         page.evaluate("""() => paperInk.pointer('pointerup',.575,.35,{outside:true,pressure:0,tiltX:0,tiltY:0})""")
         expect(layer.locator('g path')).to_have_count(0)
 
@@ -98,14 +104,14 @@ def run(browser, name, options):
     page.locator('[data-template="carousel"]').click()
     page.locator('#episode-template-form button[type="submit"]').click()
     page.locator('#toggle-draw').evaluate('(el)=>el.click()')
-    page.locator('#brush-calligraphy').evaluate('(el)=>el.click()')
+    page.locator(f'[data-ink-tip={BRUSH}]').first.evaluate('(el)=>el.click()')
     check_live(ARTBOARD,ARTBOARD+' .temporary-stroke')
     project = page.evaluate("""() => {
       const key=Object.keys(localStorage).find(x=>x.startsWith('mandarinita-editor-project-v1:'));
       return JSON.parse(localStorage.getItem(key))
     }""")
     stroke=project['panels'][0]['items'][-1]['strokes'][0]
-    assert stroke['brush']=='calligraphy' and len(stroke['points'])>=80
+    assert stroke['brush']==BRUSH and len(stroke['points'])>=80
     assert stroke['points'][-1]['tilt']==stroke['points'][-2]['tilt']>0
     assert stroke['points'][-1]['azimuth']==stroke['points'][-2]['azimuth']
     assert stroke['points'][-1]['pressure']==stroke['points'][-2]['pressure']
@@ -134,7 +140,7 @@ def run(browser, name, options):
       return JSON.parse(localStorage.getItem(key)).customComponents.at(-1)
     }""")
     stroke = saved['layers'][0]['strokes'][-1]
-    assert stroke['brush']=='calligraphy' and len(stroke['points'])>=80
+    assert stroke['brush']==BRUSH and len(stroke['points'])>=80
     assert stroke['points'][-1]['tilt']==stroke['points'][-2]['tilt']>0
     assert stroke['points'][-1]['pressure']==stroke['points'][-2]['pressure']
     assert not writes,writes
