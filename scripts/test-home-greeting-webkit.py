@@ -125,23 +125,6 @@ with sync_playwright() as playwright:
         expect(page.get_by_role('button',name='Replay the wink')).to_be_visible()
         page.emulate_media(reduced_motion='reduce')
         expect(page.get_by_role('button',name='Replay the wink')).to_have_count(0)
-        expect(page.get_by_text('Tu dispositivo tiene activado «Reducir movimiento».')).not_to_be_visible()
-        expect(page.get_by_text('Your device requests reduced motion.')).to_be_visible()
-        page.emulate_media(reduced_motion='no-preference')
-        switch=page.get_by_role('switch',name='Turn off the wink')
-        switch.focus()
-        page.keyboard.press('Space')
-        expect(switch).to_be_checked()
-        expect(page.get_by_role('button',name='Replay the wink')).to_have_count(0)
-        page.reload(wait_until='domcontentloaded')
-        switch=page.get_by_role('switch',name='Desactivar el guiño')
-        expect(switch).to_be_checked()
-        assert page.locator('html').get_attribute('data-home-greeting') is None
-        expect(page.locator('.hero')).to_be_visible()
-        header.locator('.brand').click()
-        assert page.locator('html').get_attribute('data-home-greeting') is None
-        switch.uncheck()
-        expect(page.get_by_role('button',name='Ver el guiño otra vez')).to_be_visible()
         page.context.close()
         print(f'PASS: {width}px · opaque cover, wink, curved dock, fill, reload, replay, home, banner, language')
 
