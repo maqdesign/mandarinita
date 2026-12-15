@@ -2098,3 +2098,8 @@ dialog.export-preview-dialog[open]{display:flex;flex-direction:column}
 .ink-workbar [data-effect-controls] input[type=checkbox]{width:16px;height:16px;flex:none;accent-color:var(--orange)}
 .ink-workbar [data-effect-controls] input[type=range]{width:72px}
 .ink-workbar [data-effect-controls] small{font-size:11px;line-height:1.35}
+
+/* Sound lettering is a display face, not a dialogue balloon with a tint. */
+.placed.bubble-sfx textarea,.preview-bubble.bubble-sfx{font-family:'Lilita One',Impact,sans-serif!important;font-weight:400!important;letter-spacing:.015em}
+.placed.bubble-sfx textarea[data-kind="sfx"]{color:#f87209!important;-webkit-text-stroke:.075em #302522;paint-order:stroke fill;text-shadow:.065em .08em 0 #302522}
+.placed.bubble-sfx textarea[data-style=impact]{-webkit-text-stroke:.105em #302522;text-shadow:.095em .11em 0 #302522}
