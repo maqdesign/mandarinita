@@ -88,7 +88,16 @@
       heroBannerStickers.append(image);
     }
   }
+  const backupHeroImage=heroImage?.getAttribute('src');
+  const backupHeroAlt=heroImage?.alt;
   heroImage?.addEventListener('load', updateEpisodeFrame);
+  heroImage?.addEventListener('error',()=>{
+    if(previewMode||!backupHeroImage)return;
+    const fallback=new URL(backupHeroImage,location.href).href;
+    if(heroImage.src===fallback)return;
+    heroImage.src=fallback;
+    heroImage.alt=language()==='en'?'Mando, Mandy and Morita':backupHeroAlt||'Mando, Mandy y Morita';
+  });
   if (previewMode) {
     for (const target of textTargets) {
       const key = target.dataset.liveContent;
