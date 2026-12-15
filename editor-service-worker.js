@@ -1,7 +1,12 @@
-const CACHE_NAME = 'mandarinita-editor-v104-tinta-viva-papel';
+const CACHE_NAME = 'mandarinita-editor-v122-dibujo-compartido';
 const APP_SHELL = [
-  '/editor.css?v=20261211-expresiones',
-  '/editor.js?v=20261214-tinta-viva-papel',
+  '/editor.css?v=20261215-taller-compartido',
+  '/editor.js?v=20261215-taller-compartido',
+  '/editor-animation.css?v=18',
+  '/editor-animation-video.js?v=15',
+  '/editor-drawing-workspace.js?v=1',
+  '/editor-animation-cels.js?v=19',
+  '/editor-animation.js?v=19',
   '/editor-character-gyro.css?v=2',
   '/editor-character-gyro.js?v=3',
   '/editor-scene-turn.css?v=1',
@@ -105,7 +110,7 @@ self.addEventListener('fetch', event => {
 
   if (request.mode === 'navigate') return;
 
-  const isEditorFile = /^\/(editor(?:-instagram-(?:publisher|schedule|import|matching)|-episode-recovery|-character-gyro|-scene-turn)?\.(?:css|js|webmanifest)|workspace-install\.(?:css|js)|editor-art-catalog\.json|assets\/|docs\/art-review\/cutouts\/.*\.png$)/.test(url.pathname);
+  const isEditorFile = /^\/(editor(?:-instagram-(?:publisher|schedule|import|matching)|-episode-recovery|-character-gyro|-scene-turn|-drawing-workspace|-animation(?:-video|-cels)?)?\.(?:css|js|webmanifest)|workspace-install\.(?:css|js)|editor-art-catalog\.json|assets\/|docs\/art-review\/cutouts\/.*\.png$)/.test(url.pathname);
   if (!isEditorFile) return;
   // respondWith must be called synchronously during fetch dispatch. Check the
   // client inside that promise so this root-scoped worker leaves the public
