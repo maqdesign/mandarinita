@@ -2506,7 +2506,56 @@
     stage.style.setProperty('--episode-frame-height', state.pageHeight * scale + 'px');
     $('#zoom-label').textContent = `${Math.round(scale * 100)}%`;
   }
+  let episodeAnimationLoad=null, playingPanelCel=null;
+  const celPlayIcon='<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>';
+  const celStopIcon='<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>';
+
+  function stopPanelCel(){
+    const current=playingPanelCel;
+    if(!current)return;
+    playingPanelCel=null;current.stop();
+    current.button.innerHTML=celPlayIcon;
+    current.button.setAttribute('aria-label',current.label);
+    current.button.title=current.label;
+    current.button.setAttribute('aria-pressed','false');
+  }
+  function appendPanelCelControl(heading,board,panel,index){
+    const engine=window.MandarinitaAnimation;
+    if(!engine?.panelTracks||state.contentType!=='episode'||isClosingPanel(panel))return;
+    const key='episode:'+state.projectId;
+    if(episodeAnimationLoad?.key!==key){
+      episodeAnimationLoad={key,tracks:engine.panelTracks(key).catch(()=>new Map())};
+    }
+    const load=episodeAnimationLoad;
+    void load.tracks.then(tracks=>{
+      if(episodeAnimationLoad!==load||'episode:'+state?.projectId!==key||!heading.isConnected)return;
+      const entry=tracks.get(panel.id);if(!entry)return;
+      const button=document.createElement('button');
+      const label='Reproducir animación de la viñeta '+(index+1);
+      button.type='button';button.className='panel-cel-play';
+      button.innerHTML=celPlayIcon;button.title=label;
+      button.setAttribute('aria-label',label);button.setAttribute('aria-pressed','false');
+      button.onclick=()=>{
+        if(playingPanelCel?.button===button){stopPanelCel();return;}
+        stopPanelCel();
+        const stop=engine.playPanelCels(board,entry,LOGICAL_WIDTH,state.pageHeight,stopPanelCel);
+        if(!stop)return;
+        playingPanelCel={button,label,stop};
+        button.innerHTML=celStopIcon;button.title='Detener animación de la viñeta '+(index+1);
+        button.setAttribute('aria-label',button.title);button.setAttribute('aria-pressed','true');
+      };
+      const badge=heading.querySelector('.viewport-badge');heading.insertBefore(button,badge);
+    });
+  }
+  window.addEventListener('mandarinita:animation-closed',event=>{
+    if(event.detail?.key!=='episode:'+state?.projectId||$('#editor-view').hidden)return;
+    episodeAnimationLoad=null;render();
+  });
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)stopPanelCel();});
+
   function render() {
+    stopPanelCel();
+    $('#open-animation').hidden=state?.contentType!=='episode'||!window.MandarinitaAnimation;
     characterGyroscope?.schedule();
     refreshEpisodeHistory();
     if(drawingObjectId && drawingObjectId!=='__new_drawing_object__' && !currentPanel()?.items.some(layer=>layer.id===drawingObjectId && !layer.locked && !layer.hidden)){
@@ -2579,6 +2628,7 @@
       boardCanvas.style.width = `${LOGICAL_WIDTH}px`; boardCanvas.style.height = `${state.pageHeight}px`; boardCanvas.style.transform = 'scale(var(--artboard-scale))';
       boardCanvas.classList.toggle('grid-off', !state.grid); boardCanvas.classList.toggle('draw-active', $('#toggle-draw').getAttribute('aria-pressed') === 'true');
       boardCanvas.classList.toggle('eraser-active', brushMode === 'eraser' && drawingMode);
+      if(!drawingMode)appendPanelCelControl(heading,boardCanvas,panel,panelIndex);
       boardCanvas.title=panelFocusActive()?'Límite de publicación. Puedes dibujar fuera sin afectar otras viñetas.':'Límite de publicación';
       boardCanvas.addEventListener('pointerdown', beginDrawing);
       boardCanvas.addEventListener('lostpointercapture', cancelDrawing);
@@ -8809,6 +8859,58 @@
     $('#download-source').onclick = exportSource;
     $('#export-project').onclick = exportReview;
     $('#preview-export').onclick = openExportPreview;
+    $('#open-animation').onclick = () => {
+      if (!state || !window.MandarinitaAnimation || state.contentType !== 'episode') return;
+      stopPanelCel();
+      settleInk();
+      const project=structuredClone(state);
+      const drawn=new Map();
+      const panels=project.panels.map((panel,index)=>{
+        const turnOptions=panel.items.flatMap(item=>{
+          if(!item.characterTurn||item.locked||item.hidden||item.visible===false)return [];
+          const component=project.customComponents?.find(part=>part.id===item.characterTurn.componentId);
+          const options=characterTurnViews(component,characterTurnExpression(item.characterTurn.expression))
+            .filter(view=>characterTurnOrder.slice(0,8).includes(view.angle));
+          if(options.length<2||!options.some(view=>view.angle===item.characterTurn.angle))return [];
+          drawn.set(JSON.stringify([panel.id,item.id]),new Map(options.map(view=>[view.angle,view])));
+          return [{id:item.id,label:item.name||component.name||'Personaje',from:item.characterTurn.angle,
+            views:options.map(view=>({id:view.angle,label:characterTurnLabel(view.angle),yaw:characterTurnOrder.indexOf(view.angle)*45}))}];
+        });
+        return {id:panel.id,index,label:`Viñeta ${index+1}`,turnOptions};
+      });
+      const poseSources=new Map();
+      async function animationPanel(entry){
+        const panel=project.panels[entry.index], pose=entry.turnPose;
+        if(!pose)return panel;
+        const view=drawn.get(JSON.stringify([panel.id,pose.item]))?.get(pose.view);
+        if(!view)return panel;
+        if(!poseSources.has(view))poseSources.set(view,characterTurnSource(view));
+        const src=await poseSources.get(view);
+        return {...panel,items:panel.items.map(item=>item.id===pose.item?
+          {...item,src,originalSrc:undefined,backgroundSample:undefined,characterTurn:{...item.characterTurn,angle:pose.view}}:item)};
+      }
+      async function paintAnimationPanel(entry,options){
+        const panel=await animationPanel(entry);
+        const snapshot=panel===project.panels[entry.index]?project:{...project,panels:project.panels.map((p,i)=>i===entry.index?panel:p)};
+        return renderPanelPng(panel,entry.index,'image/png',{project:snapshot,...options});
+      }
+      void window.MandarinitaAnimation.open({
+        key:`episode:${project.projectId}`,title:project.title,panels,
+        renderPanel:entry=>paintAnimationPanel(entry,{thumbnail:true}),
+        async renderVideoPanel(entry,width,height,count=panels.length) {
+          const h=project.pageHeight;
+          const fit=Math.min(width/LOGICAL_WIDTH,height/h);
+          const budget=Math.sqrt(24000000/(count*LOGICAL_WIDTH*h));
+          const scale=Math.min(fit,budget);
+          const artwork={width:Math.max(1,Math.round(LOGICAL_WIDTH*scale)),height:Math.max(1,Math.round(h*scale))};
+          const canvas=await paintAnimationPanel(entry,{artwork});
+          const ctx=canvas.getContext('2d');
+          ctx.save();ctx.globalCompositeOperation='destination-over';ctx.fillStyle=project.panels[entry.index].backgroundColor||'#fff';
+          ctx.fillRect(0,0,canvas.width,canvas.height);ctx.restore();
+          return canvas;
+        }
+      });
+    };
     $('#export-preview-destination').onchange = event=>openExportPreview(event.target.value);
     $('#closing-form').onsubmit=saveClosingPanel;
     $('#closing-cancel').onclick=()=>$('#closing-dialog').close();
