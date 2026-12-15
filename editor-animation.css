@@ -497,3 +497,26 @@ body:has(.anim-dialog[open]){overscroll-behavior:none}
   .cel-timeline-transport{gap:3px}
   .cel-timeline-transport [data-tl=play] span{display:none}
 }
+
+.cel-frame-card{position:relative;flex:0 0 64px;height:46px;min-width:0}
+.cel-frame-card .cel-frame-thumb{width:100%;height:100%;flex:none}
+.cel-frame-grip{
+  position:absolute;top:1px;right:1px;display:grid;place-items:center;
+  height:28px;width:25px;min-width:0;min-height:0;border:0;border-radius:4px;
+  background:var(--surface);color:var(--ink);cursor:grab;touch-action:none;padding:0;
+}
+.cel-frame-grip:active{cursor:grabbing}
+.cel-frame-card.cel-frame-drag{opacity:.5}
+.cel-frame-card.cel-frame-drop{outline:2px dashed var(--orange);outline-offset:0;border-radius:6px}
+.cel-frame-actions{position:relative;z-index:45}
+.cel-frame-actions summary{
+  display:flex;align-items:center;min-height:40px;padding:2px 7px;cursor:pointer;
+  border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink);
+}
+.cel-frame-actions>div{
+  position:absolute;inset:calc(100% + 4px) auto auto 0;display:grid;gap:3px;min-width:160px;padding:5px;
+  background:var(--surface);border:1px solid var(--line);border-radius:7px;box-shadow:0 5px 18px #19100b40
+}
+.cel-frame-actions:not([open])>div{display:none}
+.cel-frame-actions>div button{text-align:left}
+.cel-edit-feedback{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}

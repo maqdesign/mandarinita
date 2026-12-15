@@ -94,7 +94,7 @@
       }
     };
   }
-  function frameTimeline({dimensions,frames,exposure,jump,begin,stop,seek}) {
+  function frameTimeline({dimensions,frames,exposure,jump,begin,stop,seek,reorder}) {
     const el=document.createElement('section');el.className='cel-timeline';
     el.setAttribute('aria-label','Línea de tiempo de Papel cebolla');
     el.innerHTML=`<div class="cel-timeline-transport">
@@ -114,7 +114,29 @@
       drawer(surface.getContext('2d'),surface.width,surface.height,frame);
       const uri=surface.toDataURL();cache?.set(frame,uri);return uri;
     };
-    let entries=[], count=0, last=-1;
+    let entries=[], count=0, last=-1, drag=null, dragTick=0;
+    function dragDestination(x) {
+      const railRect=rail.getBoundingClientRect();
+      if(x<railRect.left+43)rail.scrollLeft-=12;
+      if(x>railRect.right-43)rail.scrollLeft+=12;
+      let i=0,best=Infinity;
+      entries.forEach(({card},k)=>{const r=card.getBoundingClientRect();const d=Math.abs(r.x+r.width/2-x);if(d<best){best=d;i=k;}});
+      entries[drag.to]?.card.classList.remove('cel-frame-drop');
+      drag.to=i;
+      entries[i]?.card.classList.add('cel-frame-drop');
+    }
+    function followDrag() {
+      if(!drag?.moved)return;
+      dragDestination(drag.x);dragTick=requestAnimationFrame(followDrag);
+    }
+    function abortDrag(commit=false) {
+      if(dragTick)cancelAnimationFrame(dragTick);dragTick=0;
+      if(!drag)return;
+      const {from,to,moved}=drag;drag=null;
+      entries[from]?.card.classList.remove('cel-frame-drag');
+      entries[to]?.card.classList.remove('cel-frame-drop');
+      if(commit&&moved&&from!==to)reorder(from,to);
+    }
     const seen=typeof IntersectionObserver==='function'?new IntersectionObserver(changes=>{
       for(const entry of changes)if(entry.isIntersecting&&entry.target.isConnected){
         const img=entry.target.querySelector('img'),f=frames()[Number(entry.target.dataset.index)];
@@ -122,7 +144,7 @@
       }
     },{root:rail,rootMargin:'0px 96px'}):null;
     function create(k){
-      const btn=document.createElement('button'),img=document.createElement('img'),num=document.createElement('span'),held=document.createElement('small');
+      const card=document.createElement('div'),grip=document.createElement('button'),btn=document.createElement('button'),img=document.createElement('img'),num=document.createElement('span'),held=document.createElement('small');
       btn.type='button';btn.className='cel-frame-thumb';btn.dataset.index=k;
       img.alt='';img.decoding='async';num.textContent=k+1;
       btn.append(img,num,held);btn.onclick=()=>jump(k);
@@ -132,20 +154,38 @@
         event.preventDefault();jump(target);
         entries[Math.max(0,Math.min(entries.length-1,target))]?.btn.focus({preventScroll:true});
       });
-      return {btn,img,held,frame:null};
+      card.className='cel-frame-card';
+      card.append(btn,grip);
+      grip.type='button';grip.className='cel-frame-grip';grip.tabIndex=-1;
+      grip.setAttribute('aria-label','Arrastrar fotograma '+(k+1));
+      grip.innerHTML='<svg viewBox="0 0 12 12" width="12" height="12" fill="currentColor" aria-hidden="true"><circle cx="4" cy="3" r="1"/><circle cx="8" cy="3" r="1"/><circle cx="4" cy="6" r="1"/><circle cx="8" cy="6" r="1"/><circle cx="4" cy="9" r="1"/><circle cx="8" cy="9" r="1"/></svg>';
+      grip.onpointerdown=e=>{
+        if(e.button!==0||!e.isPrimary||drag||frames().length<2)return;
+        e.preventDefault();drag={id:e.pointerId,from:k,to:k,x:e.clientX,start:e.clientX,moved:false};
+        grip.setPointerCapture?.(e.pointerId);
+      };
+      grip.onpointermove=e=>{
+        if(drag?.id!==e.pointerId)return;
+        drag.x=e.clientX;
+        if(!drag.moved&&Math.abs(e.clientX-drag.start)>=6){drag.moved=true;card.classList.add('cel-frame-drag');followDrag();}
+      };
+      grip.onpointerup=e=>{if(drag?.id===e.pointerId){if(drag.moved)dragDestination(e.clientX);abortDrag(true);}};
+      grip.onpointercancel=grip.onlostpointercapture=e=>{if(drag?.id===e.pointerId)abortDrag();};
+      grip.onclick=()=>{};
+      return {card,btn,img,held,frame:null};
     }
     function show(index,{scroll=false,playing=false}={}) {
       const all=frames();
       if(count!==all.length){
         count=all.length;seen?.disconnect();
         entries=all.map((_,k)=>create(k));last=-1;
-        rail.replaceChildren(...entries.map(x=>x.btn));
+        rail.replaceChildren(...entries.map(x=>x.card));
         if(seen)for(const {btn} of entries)seen.observe(btn);
       }
       for(const [k,e] of entries.entries()){
         const f=all[k],n=exposure(f),changed=e.frame!==f;
         if(e.exposure!==n){e.exposure=n;e.btn.setAttribute('aria-label','Fotograma '+(k+1)+(n>1?', sostenido '+n+' cuadros':''));e.held.textContent=n>1?n+' f':'';}
-        if(last<0||k===last||k===index){e.btn.setAttribute('aria-current',k===index?'true':'false');e.btn.tabIndex=k===index?0:-1;}
+        if(last<0||k===last||k===index){e.btn.setAttribute('aria-current',k===index?'true':'false');e.btn.tabIndex=k===index?0:-1;e.card.classList.toggle('is-current',k===index);}
         if(changed){e.frame=f;e.img.removeAttribute('src');seen?.unobserve(e.btn);seen?.observe(e.btn);}
         if(!seen&&changed)e.img.src=makeImage(f,112,thumbnailCache);
       }
@@ -175,7 +215,7 @@
       q('collapse').setAttribute('aria-label',label);q('collapse').title=label;
       if(!hide)show(Number(q('scrub').value)-1,{scroll:true,playing:q('play').dataset.state==='playing'});
     };
-    return {el,show,makeImage,dispose(){seen?.disconnect();el.remove();}};
+    return {el,show,makeImage,dispose(){abortDrag();seen?.disconnect();el.remove();}};
   }
 
   function openCel(bridge,{track,title,orientation,length,selectedFrame=0,background,onEdit,onExit,appearance}){
@@ -184,13 +224,19 @@
     const scene=track?.frames?.length?clone(track):{fps:12,frames:[{strokes:[]}]};
     let selected=clamp(selectedFrame,0,scene.frames.length-1), updating=false, studio=null, playing=false, ended=false, lastInk='';
     let replaying=false, animation=0, pendingSeek=0, visible=selected, timeline=null, preview=null;
-    const previewCache=new WeakMap();
+    const previewCache=new WeakMap(),structural=[];
     const fps=[6,8,12,24].includes(scene.fps)?scene.fps:12;
     scene.fps=fps;
     const ui=document.createElement('div');ui.className='cel-studio-framebar';
     ui.innerHTML=`<div class="cel-studio-navigation" role="group" aria-label="Fotogramas">
       <button type="button" data-frame="previous" aria-label="Fotograma anterior">‹</button><output data-frame="count" aria-live="polite"></output>
       <button type="button" data-frame="next" aria-label="Fotograma siguiente">›</button><button type="button" data-frame="add"><b aria-hidden="true">＋</b> Nuevo</button><button type="button" data-frame="duplicate"><b aria-hidden="true">⧉</b> Duplicar</button>
+      <details class="cel-frame-actions"><summary>Acciones</summary>
+        <div><button type="button" data-frame="left">Mover antes</button>
+        <button type="button" data-frame="right">Mover después</button>
+        <button type="button" data-frame="delete">Borrar fotograma</button>
+        <button type="button" data-frame="undo-edit">Deshacer cambio de fotograma</button></div>
+      </details><span class="cel-edit-feedback" data-frame="edit-status" role="status"></span>
     </div><div class="cel-studio-exposure" role="group" aria-label="Tiempo del fotograma">
       <button type="button" data-frame="shorter" aria-label="Acortar fotograma">−</button><output data-frame="hold"></output><button type="button" data-frame="longer" aria-label="Alargar fotograma">+</button>
       <label><select data-frame="fps" aria-label="Fotogramas por segundo"><option>6</option><option>8</option><option>12</option><option>24</option></select> fps</label>
@@ -204,7 +250,11 @@
       get('count').textContent=(selected+1)+' / '+scene.frames.length;
       get('previous').disabled=selected===0;get('next').disabled=selected===scene.frames.length-1;
       get('add').disabled=get('duplicate').disabled=get('longer').disabled=used()>=limit();
-      get('shorter').disabled=exposure(active())<=1;get('hold').textContent=exposure(active())+' f';
+      get('shorter').disabled=exposure(active())<=1;
+      get('delete').disabled=scene.frames.length<=1;
+      get('left').disabled=selected===0;
+      get('right').disabled=selected===scene.frames.length-1;
+      get('undo-edit').disabled=!structural.length;get('hold').textContent=exposure(active())+' f';
       get('fps').value=scene.fps;
       for(const option of get('fps').options)option.disabled=Number(option.value)!==scene.fps&&used()>limit(Number(option.value));
     };
@@ -226,8 +276,41 @@
       if(replaying)jump(visible);
       settle();if(used()>=limit())return;
       const f=dup?clone(active()):{strokes:[]};delete f.hold;
-      scene.frames.splice(++selected,0,f);load();persist();
+      const before=selected,at=++selected;
+      scene.frames.splice(at,0,f);
+      remember(()=>{scene.frames.splice(at,1);selected=before;});
+      finishEdit(dup?'Fotograma duplicado':'Fotograma añadido');
     };
+    function remember(inverse){
+      structural.push(inverse);if(structural.length>24)structural.shift();
+    }
+    function finishEdit(message){load();persist();get('edit-status').textContent=message;}
+    function reorder(from,to){
+      const count=scene.frames.length;
+      if(from===to||from<0||to<0||from>=count||to>=count)return;
+      stopPreview();settle();
+      const before=selected;
+      const swap=(a,b)=>scene.frames.splice(b,0,scene.frames.splice(a,1)[0]);
+      swap(from,to);selected=to;
+      remember(()=>{swap(to,from);selected=before;});
+      finishEdit('Fotograma movido');
+    }
+    function eraseFrame(){
+      if(replaying)jump(visible);
+      if(scene.frames.length<2)return;
+      settle();const before=selected,[f]=scene.frames.splice(before,1);
+      selected=Math.min(before,scene.frames.length-1);
+      remember(()=>{scene.frames.splice(before,0,f);selected=before;});
+      finishEdit('Fotograma borrado. Puedes deshacerlo en Acciones.');
+    }
+    function undoStructure(){
+      if(!structural.length)return;
+      stopPreview();settle();structural.pop()();
+      finishEdit('Cambio de fotograma deshecho');
+    }
+    get('left').onclick=()=>reorder(selected,selected-1);
+    get('right').onclick=()=>reorder(selected,selected+1);
+    get('delete').onclick=eraseFrame;get('undo-edit').onclick=undoStructure;
     get('previous').onclick=()=>step(-1);get('next').onclick=()=>step(1);
     get('add').onclick=()=>insert(false);get('duplicate').onclick=()=>insert(true);
     const stretch=delta=>{
@@ -289,7 +372,7 @@
     if(typeof studio.dialog.querySelector==='function'){
       const shelf=studio.dialog.querySelector('.component-studio-drawing');
       if(shelf){
-        timeline=frameTimeline({dimensions,frames:()=>scene.frames,exposure,jump,begin,stop:()=>jump(visible),seek});
+        timeline=frameTimeline({dimensions,frames:()=>scene.frames,exposure,jump,begin,stop:()=>jump(visible),seek,reorder});
         shelf.append(timeline.el);
       }
     }

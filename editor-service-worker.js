@@ -1,10 +1,10 @@
-const CACHE_NAME = 'mandarinita-editor-v123-linea-fotogramas';
+const CACHE_NAME = 'mandarinita-editor-v124-edicion-fotogramas';
 const APP_SHELL = [
   '/editor.css?v=20261215-taller-compartido',
   '/editor.js?v=20261215-taller-compartido',
-  '/editor-animation.css?v=20',
+  '/editor-animation.css?v=21',
   '/editor-animation-video.js?v=15',
-  '/editor-drawing-workspace.js?v=2',
+  '/editor-drawing-workspace.js?v=3',
   '/editor-animation-cels.js?v=19',
   '/editor-animation.js?v=19',
   '/editor-character-gyro.css?v=2',
