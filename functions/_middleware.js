@@ -5,6 +5,7 @@ import { isAllowedEmail, isAuthConfigured, missingAuthSettings, readSession } fr
 
 const PRIVATE_EDITOR_PATHS = new Set([
   '/editor', '/editor/', '/editor.html', '/editor.css', '/editor.js', '/editor-instagram-publisher.js', '/editor-instagram-schedule.js', '/editor-instagram-import.js', '/editor-instagram-matching.js',
+  '/editor-animation.css', '/editor-animation.js', '/editor-animation-cels.js', '/editor-animation-video.js', '/editor-drawing-workspace.js',
   '/editor-character-gyro.css', '/editor-character-gyro.js', '/editor-scene-turn.css', '/editor-scene-turn.js',
   '/editor.webmanifest', '/workspace-install.js', '/workspace-install.css', '/editor-service-worker.js', '/editor-art-catalog.json',
   '/admin', '/admin/', '/admin.html', '/admin.css', '/admin.js', '/admin-summary.js', '/admin-banner-art.css',
