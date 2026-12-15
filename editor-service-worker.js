@@ -1,7 +1,7 @@
-const CACHE_NAME = 'mandarinita-editor-v104-tinta-viva-papel';
+const CACHE_NAME = 'mandarinita-editor-v105-marco-y-relleno';
 const APP_SHELL = [
-  '/editor.css?v=20261211-expresiones',
-  '/editor.js?v=20261214-tinta-viva-papel',
+  '/editor.css?v=20261215-onomatopeyas',
+  '/editor.js?v=20261215-marco-y-relleno',
   '/editor-character-gyro.css?v=2',
   '/editor-character-gyro.js?v=3',
   '/editor-scene-turn.css?v=1',

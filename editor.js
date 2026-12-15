@@ -1488,7 +1488,7 @@
       y: Math.round(Math.min(Math.max(0, point.y - size.h / 2), state.pageHeight - size.h))
     } : placeWithoutOverlap(size.w, size.h);
     snapshot();
-    const item = { id: id(), type: 'bubble', kind, name: kind === 'sfx' ? 'Efecto de sonido' : `Globo · ${SPEECH_COMPONENTS[kind][0]}`, text: kind === 'sfx' ? 'POW!' : '', ...pos, ...size, fontSize: kind === 'sfx' ? 42 : kind === 'shout' ? 24 : 17, align: 'center', shape:'auto', bubbleGeometry:'contour', tail: ['dialogue', 'shout', 'thought'].includes(kind), tailAngle: 90, tailLength: 34, actionStyle: 'raised', bubbleHeightFloor: size.h, locked: false };
+    const item = { id: id(), type: 'bubble', kind, name: kind === 'sfx' ? 'Efecto de sonido' : `Globo · ${SPEECH_COMPONENTS[kind][0]}`, text: kind === 'sfx' ? 'POW!' : '', ...pos, ...size, fontSize: kind === 'sfx' ? 58 : kind === 'shout' ? 24 : 17, align: 'center', shape:'auto', bubbleGeometry:'contour', tail: ['dialogue', 'shout', 'thought'].includes(kind), tailAngle: 90, tailLength: 34, actionStyle: 'raised', bubbleHeightFloor: size.h, locked: false };
     currentPanel().items.push(item); selectItem(item.id); commit();
   }
   const TEXT_STYLES={comic:{fontFamily:'Comic Neue',fontSize:34,fontWeight:700,color:'#302d2a'},baloo:{fontFamily:'Baloo 2',fontSize:38,fontWeight:700,color:'#282522'},lilita:{fontFamily:'Lilita One',fontSize:42,fontWeight:400,color:'#607D3B'},fredoka:{fontFamily:'Fredoka',fontSize:32,fontWeight:600,color:'#282522'},arc:{fontFamily:'Comic Neue',fontSize:38,fontWeight:700,color:'#F87209',textCurve:34}};
@@ -1804,9 +1804,9 @@
   const bubbleMeasure = document.createElement('canvas').getContext('2d');
   const bubbleSegmenter = typeof Intl.Segmenter==='function' ? new Intl.Segmenter('es',{granularity:'grapheme'}) : null;
   function bubbleTypography(item) {
-    const loud=item.kind==='sfx'||item.kind==='shout';
-    const size=Math.max(item.kind==='shout'?24:item.kind==='sfx'?30:10,Number(item.fontSize)||(item.kind==='sfx'?42:17));
-    return {size,width:Math.max(24,item.w*.78),align:item.align||'center',loud,leading:size*1.2,font:(loud?'700 ':'400 ')+size+'px "Comic Neue", sans-serif'};
+    const sfx=item.kind==='sfx',loud=sfx||item.kind==='shout',family=sfx?'Lilita One':'Comic Neue';
+    const weight=loud&&!sfx?700:400,size=Math.max(item.kind==='shout'?24:sfx?30:10,Number(item.fontSize)||(sfx?58:17));
+    return {size,width:Math.max(24,item.w*(sfx?.9:.78)),align:item.align||'center',loud,leading:size*(sfx?1.04:1.2),font:weight+' '+size+'px "'+family+'", sans-serif',family,weight};
   }
   function bubbleLines(item,metrics=bubbleTypography(item)) {
     bubbleMeasure.font=metrics.font;
@@ -2701,7 +2701,7 @@
     }else{
       const frame=inkGeometry(item);
       m.translate(-item.w/2,-item.h/2);
-      if(item.continuousInk)m.scale(item.w/frame.w,item.h/frame.h);
+      if(frame!==item)m.scale(item.w/frame.w,item.h/frame.h);
       for(const stroke of drawingStrokes(item))for(const part of paintInk({...stroke,color:stroke.color||item.color},frame.x,frame.y,item.fillEnabled?(item.fillColor||stroke.fillColor||'#F87209'):'none')){
         drawInkPart(m,part);
       }
@@ -2949,7 +2949,7 @@
   function drawLayerInk(ctx,item) {
     const frame=inkGeometry(item);
     ctx.save();ctx.translate(-item.w/2,-item.h/2);
-    if(item.continuousInk)ctx.scale(item.w/frame.w,item.h/frame.h);
+    if(frame!==item)ctx.scale(item.w/frame.w,item.h/frame.h);
     for(const stroke of drawingStrokes(item))for(const part of paintInk({...stroke,color:stroke.color||item.color},frame.x,frame.y,item.fillEnabled?(item.fillColor||stroke.fillColor||'#F87209'):'none')){
       drawInkPart(ctx,part);
     }
@@ -3157,6 +3157,10 @@
           const threshold=event.pointerType==='touch'?8:2;
           if(Math.hypot(moveEvent.clientX-event.clientX,moveEvent.clientY-event.clientY)<=threshold)return;
           previousUndo=[...undoStack];previousRedo=[...redoStack];snapshot();
+          if(item.type==='drawing'&&!item.inkFrame&&item.strokes?.length){
+            const f=inkGeometry(item);
+            item.inkFrame={x:f.x,y:f.y,w:f.w,h:f.h};
+          }
           start.moved=true;
         }
         item.x=start.ix+dx;item.y=start.iy+dy;
@@ -3251,6 +3255,10 @@
       if(item.type==='image'||item.type==='drawing'){
         const growth=axis==='width'?dx:axis==='height'?dy*start.ratio:(Math.abs(dx)>Math.abs(dy)?dx:dy*start.ratio);
         const width=Math.max(40,start.w+growth);
+        if(item.type==='drawing'&&!item.inkFrame&&item.strokes?.length){
+          const f=inkGeometry(item);item.inkFrame={x:f.x,y:f.y,w:f.w,h:f.h};
+          const svg=element.querySelector(':scope > svg');if(svg)renderDrawingContents(svg,item);
+        }
         item.w=item.continuousInk?Math.min(LOGICAL_WIDTH*state.panels.length,width):Math.min(LOGICAL_WIDTH-item.x,width);
         item.h=item.w/start.ratio;
       }else{
@@ -5173,7 +5181,7 @@
       if(!layer.strokes?.length)continue;
       inserted++;
       const move=point=>{const {x,y}=componentLayerPoint(layer,point);return {...point,x:origin.x+(x-minX)*scale,y:origin.y+(y-minY)*scale};};
-      const strokes=layer.strokes.map(stroke=>({...stroke,points:stroke.points.map(move),effectClip:stroke.effectClip?.map(move),strokeWidth:(Number(stroke.strokeWidth)||5)*scale}));
+      const strokes=layer.strokes.map(stroke=>({...stroke,points:stroke.points.map(move),effectClip:stroke.effectClip?.map(move),regionRings:stroke.regionRings?.map(ring=>ring.map(move)),strokeWidth:(Number(stroke.strokeWidth)||5)*scale}));
       const item={id:id(),type:'drawing',name:`${component.name} · ${layer.name}`,resourceId:component.id,category:component.category,templateLayer:layer.name,templateVariant:layer.variantName,guideAngle,componentPartKey:layer.partType,characterTarget:component.characterTarget||null,x:origin.x,y:origin.y,w:width,h:height,path:'',strokes,color:strokes[0].color,strokeWidth:strokes[0].strokeWidth,fillEnabled:strokes.some(stroke=>stroke.closed),fillColor:strokes.find(stroke=>stroke.closed)?.fillColor||'#F87209',locked:false,rotation:0};updateDrawingBounds(item);currentPanel().items.push(item);
     }
     state.selected=currentPanel().items.at(-1)?.id||null;commit();toast(`“${component.name}” se insertó en ${inserted} capas editables.`);
@@ -6050,6 +6058,7 @@
   }
   function paintInk(stroke, x=0, y=0, fill='none', context='episode') {
     const color=safeComponentColor(stroke.color);
+    if(stroke.regionRings?.length)return [{d:bucketRegionPath(stroke.regionRings,x,y),fill:color,stroke:'none',opacity:1,detail:true}];
     const profile=INK_PROFILES[stroke.brush] || INK_PROFILES.pen;
     const size=Number(stroke.strokeWidth)||5, points=stroke.points;
     if(isEffectInk(stroke.brush)&&points?.length)return effectInkPaths(stroke,x,y);
@@ -6305,6 +6314,11 @@
     let changed=false;const result=[];
     for(const stroke of strokes){
       const points=stroke.points;
+      if(stroke.regionRings){
+        if(stroke.regionRings.some(ring=>ring.some(p=>Math.hypot(p.x-center.x,p.y-center.y)<=radius)))changed=true;
+        else result.push(stroke);
+        continue;
+      }
       if(!points?.length){result.push(stroke);continue;}
       const profile=INK_PROFILES[stroke.brush]||INK_PROFILES.pen;
       const reach=radius+(stroke.strokeWidth||5)*profile.width/2;
@@ -6374,7 +6388,7 @@
     // The inspector can increase the width after a rotated layer has been placed.
     svg.style.overflow='visible';
     const frame=inkGeometry(item);
-    if(item.continuousInk){
+    if(frame!==item){
       svg.setAttribute('viewBox',`0 0 ${frame.w} ${frame.h}`);
       svg.setAttribute('preserveAspectRatio','none');
     }
@@ -6396,16 +6410,33 @@
   function drawingStrokes(item) { return item.strokes?.length ? item.strokes : item.path ? [{ points:null, path:item.path, color:item.color, strokeWidth:item.strokeWidth, opacity:item.opacity, brush:'pen', closed:false }] : []; }
   function inkGeometry(item) {
     const frame=item.inkFrame;
-    return frame && [frame.x,frame.y,frame.w,frame.h].every(Number.isFinite) && frame.w>0 && frame.h>0
-      ? frame : item;
+    if(frame && [frame.x,frame.y,frame.w,frame.h].every(Number.isFinite) && frame.w>0 && frame.h>0)return frame;
+    // Old strokes kept absolute points but saved a local path. Its first move
+    // records the drawing origin, even when the selection was moved or resized.
+    const start=item.strokes?.[0]?.points?.[0],m=/^M(-?[\d.]+),(-?[\d.]+)/.exec(item.path||'');
+    if(!start||!m)return item;
+    const x=start.x-Number(m[1]),y=start.y-Number(m[2]);
+    if(!Number.isFinite(x+y))return item;
+    const pad=drawingBoundsPadding(item.strokes);
+    let right=x+1,bottom=y+1;
+    for(const stroke of item.strokes)for(const point of stroke.effectClip||stroke.points||[]){
+      right=Math.max(right,point.x+pad);bottom=Math.max(bottom,point.y+pad);
+    }
+    const w=Math.max(1,Math.min(LOGICAL_WIDTH,right)-x),h=Math.max(1,Math.min(state?.pageHeight??bottom,bottom)-y);
+    if([x-item.x,y-item.y,w-item.w,h-item.h].every(v=>Math.abs(v)<.03))return item;
+    return {x,y,w,h};
+  }
+  function drawingBoundsPadding(strokes){
+    return Math.max(0,...strokes.map(stroke=>stroke.effectClip||stroke.regionRings?0:(stroke.strokeWidth||4)*(stroke.inkVersion===2?1.9:.8)));
   }
   function updateDrawingBounds(item) {
     const points = item.strokes.flatMap(stroke => stroke.effectClip || stroke.points || []); if (!points.length) return;
-    const pad = Math.max(...item.strokes.map(stroke => stroke.effectClip ? 0 : (stroke.strokeWidth || 4) * (stroke.inkVersion===2?1.9:.8)));
+    const pad = drawingBoundsPadding(item.strokes);
     const minX = Math.min(...points.map(p => p.x)) - pad; const minY = Math.min(...points.map(p => p.y)) - pad;
     const maxX = Math.max(...points.map(p => p.x)) + pad; const maxY = Math.max(...points.map(p => p.y)) + pad;
-    if(item.continuousInk){
-      const frame=inkGeometry(item),sx=item.w/Math.max(1,frame.w),sy=item.h/Math.max(1,frame.h);
+    const previousFrame=inkGeometry(item);
+    if(item.continuousInk||previousFrame!==item){
+      const frame=previousFrame,sx=item.w/Math.max(1,frame.w),sy=item.h/Math.max(1,frame.h);
       const w=Math.max(1,maxX-minX),h=Math.max(1,maxY-minY);
       // Refit the box without moving the drawing, even if it has since been turned or flipped.
       const dx=(minX+w/2-frame.x-frame.w/2)*sx*(item.flipX?-1:1);
@@ -6416,10 +6447,11 @@
       item.inkFrame={x:minX,y:minY,w,h};
     }else{
       item.x = Math.max(0,minX); item.y = Math.max(0,minY); item.w = Math.max(1,Math.min(LOGICAL_WIDTH,maxX)-item.x); item.h = Math.max(1,Math.min(state.pageHeight,maxY)-item.y);
+      item.inkFrame={x:item.x,y:item.y,w:item.w,h:item.h};
     }
     const frame=inkGeometry(item);
     item.path = item.strokes.map(stroke => inkPath(stroke, frame.x, frame.y)).filter(Boolean).join(' ');
-    const first = item.strokes[0]; item.color = first.color; item.strokeWidth = first.strokeWidth;
+    const first = item.strokes.find(stroke=>!stroke.regionRings)||item.strokes[0]; item.color = first.color; item.strokeWidth = first.strokeWidth;
   }
   function projectPointToInk(item,point) {
     const frame=inkGeometry(item),dx=point.x-item.x-item.w/2,dy=point.y-item.y-item.h/2;
@@ -6456,7 +6488,7 @@
   let fillGap=14;
   try{const saved=localStorage.getItem(FILL_GAP_KEY);if(saved!==null)fillGap=clampFillGap(saved);}catch{}
   function contourRegion(stroke,point=null,{range,visibleGap=false}={}){
-    if(isEffectInk(stroke.brush))return null;
+    if(stroke.regionRings||isEffectInk(stroke.brush))return null;
     const points=range?stroke.points.slice(...range):stroke.points;
     if(!points||points.length<5||points.length>1800||!points.every(p=>Number.isFinite(p?.x)&&Number.isFinite(p?.y)))return null;
     let polygon=points;
@@ -6496,7 +6528,7 @@
   function studioBucketRegion(stroke,point){
     const region=contourRegion(stroke,point,{visibleGap:true});
     const points=stroke.points;
-    if(region||!points||points.length<6||points.length>1800)return region;
+    if(region||stroke.regionRings||!points||points.length<6||points.length>1800)return region;
     // A hand-drawn loop often crosses its own starting line by a few pixels.
     // Inspect only short endpoint tails, never interiors of open scribbles.
     const tails=(direction)=>{
@@ -6531,6 +6563,98 @@
     });
     return match;
   }
+  function bucketRegionPath(rings,x=0,y=0){
+    return rings.map(points=>inkPath({points,closed:true},x,y)).join(' ');
+  }
+  function bucketRegionContains(rings,point){
+    let inside=false;
+    for(const ring of rings)for(let i=0;i<ring.length;i++){
+      const a=ring[i],b=ring[(i+1)%ring.length];
+      if((a.y>point.y)!==(b.y>point.y)&&point.x<(b.x-a.x)*(point.y-a.y)/(b.y-a.y)+a.x)inside=!inside;
+    }
+    return inside;
+  }
+  // Extract the boundaries of the connected pocket, including untouched islands.
+  // Directed edges keep hole winding opposite to the outside for Canvas and SVG.
+  function bucketPocket(mask,w,h,sx,sy){
+    if(sx<1||sy<1||sx>=w-1||sy>=h-1||mask[sy*w+sx])return null;
+    const queue=new Int32Array(w*h), seen=new Uint8Array(w*h);
+    let size=1;queue[0]=sy*w+sx;seen[queue[0]]=1;
+    for(let i=0;i<size;i++){
+      const p=queue[i],x=p%w,y=(p/w)|0;
+      if(x===0||y===0||x===w-1||y===h-1)return null;
+      for(const n of [p-1,p+1,p-w,p+w])if(!mask[n]&&!seen[n]){seen[n]=1;queue[size++]=n;}
+    }
+    if(size<8)return null;
+    const stride=w+1, edges=new Map(),add=(a,b)=>{
+      if(!edges.has(a))edges.set(a,[]);
+      edges.get(a).push(b);
+    };
+    for(let i=0;i<size;i++){
+      const p=queue[i],x=p%w,y=(p/w)|0,v=y*stride+x;
+      if(!seen[p-w])add(v,v+1);
+      if(!seen[p+1])add(v+1,v+stride+1);
+      if(!seen[p+w])add(v+stride+1,v+stride);
+      if(!seen[p-1])add(v+stride,v);
+    }
+    const rings=[];
+    while(edges.size){
+      const first=edges.keys().next().value, ring=[];
+      let v=first, previous=null;
+      do{
+        const options=edges.get(v);
+        if(!options?.length)return null;
+        const delta=v-previous;
+        const right=delta===1?stride:delta===stride?-1:delta===-1?-stride:1;
+        const index=options.length>1&&options.includes(v+right)?options.indexOf(v+right):0;
+        const [next]=options.splice(index,1);if(!options.length)edges.delete(v);
+        if(previous===null||delta!==next-v)ring.push({x:v%stride,y:(v/stride)|0});
+        previous=v;v=next;
+      }while(v!==first);
+      const area=Math.abs(ring.reduce((sum,p,i)=>{const q=ring[(i+1)%ring.length];return sum+p.x*q.y-q.x*p.y;},0))/2;
+      if(ring.length>=4&&area>=2)rings.push({ring,area});
+    }
+    rings.sort((a,b)=>b.area-a.area);
+    return rings.length?{area:size,rings:rings.map(entry=>entry.ring)}:null;
+  }
+  function studioInkPocket(strokes,point){
+    const ink=strokes.filter(s=>!s.regionRings&&!isEffectInk(s.brush)&&s.points?.length);
+    if(!ink.length)return null;
+    let left=Infinity,top=Infinity,right=-Infinity,bottom=-Infinity;
+    for(const stroke of ink)for(const p of stroke.points){
+      if(!Number.isFinite(p.x)||!Number.isFinite(p.y))continue;
+      left=Math.min(left,p.x);top=Math.min(top,p.y);right=Math.max(right,p.x);bottom=Math.max(bottom,p.y);
+    }
+    if(point.x<left||point.x>right||point.y<top||point.y>bottom)return null;
+    const pad=4+fillGap+Math.min(120,Math.max(...ink.map(s=>Number(s.strokeWidth)||5)));
+    left-=pad;top-=pad;right+=pad;bottom+=pad;
+    const scale=Math.min(1.4,760/Math.max(right-left,bottom-top));
+    if(scale<.25)return null;
+    const canvas=document.createElement('canvas');
+    const w=canvas.width=Math.ceil((right-left)*scale),h=canvas.height=Math.ceil((bottom-top)*scale);
+    const ctx=canvas.getContext('2d',{willReadFrequently:true});if(!ctx)return null;
+    const sx=Math.floor((point.x-left)*scale),sy=Math.floor((point.y-top)*scale);
+    ctx.lineJoin=ctx.lineCap='round';ctx.strokeStyle=ctx.fillStyle='#000';
+    for(const gap of [...new Set([0,Math.min(5,fillGap),fillGap])]){
+      ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,w,h);
+      ctx.setTransform(scale,0,0,scale,-left*scale,-top*scale);
+      for(const stroke of ink){
+        const profile=INK_PROFILES[stroke.brush]||INK_PROFILES.pen;
+        // Use the middle of the outline, leaving some overlap beneath the ink.
+        const width=Math.max(.8,(Number(stroke.strokeWidth)||5)*profile.width*.66)+gap;
+        const points=stroke.points,p=points[0];
+        ctx.lineWidth=width;ctx.beginPath();ctx.moveTo(p.x,p.y);
+        for(let i=1;i<points.length;i++)ctx.lineTo(points[i].x,points[i].y);
+        if(points.length===1)ctx.lineTo(p.x+.01,p.y);
+        ctx.stroke();
+      }
+      const raw=ctx.getImageData(0,0,w,h).data, mask=new Uint8Array(w*h);
+      for(let i=0;i<mask.length;i++)mask[i]=raw[i*4+3]>100?1:0;
+      const pocket=bucketPocket(mask,w,h,sx,sy);
+      if(pocket)return {area:pocket.area/(scale*scale),rings:pocket.rings.map(ring=>ring.map(p=>({x:left+p.x/scale,y:top+p.y/scale})))};
+    }
+    return null;
+  }
   const studioBucketEnabled=()=>typeof componentCanFill!=='function'||componentCanFill();
   function paintBucketTap(canvas,event,dropColor=selectedColor){
     const color=safeComponentColor(dropColor);
@@ -6543,13 +6667,17 @@
       const point=sheet?componentSheetPoint(sheet.model,event,layer):componentInkTransform(canvas,layer)(event);
       if(!point)return false;
       const match=findBucketContour(layer.strokes,point,true);
-      if(!match){componentShowFeedback('No hay un contorno cerrado en esta capa. Revisa la capa o ajusta la abertura.');return false;}
-      if(layer.strokes[match.index].bucketFill!==color){
-        recordComponentHistory();
-        if(sheet)commitComponentSheetContact(sheet);
-        layer.strokes[match.index]={...layer.strokes[match.index],bucketFill:color,bucketRange:match.range};
-        renderComponentStudio();
-      }
+      const saved=layer.strokes.findIndex(stroke=>stroke.regionRings&&bucketRegionContains(stroke.regionRings,point));
+      const pocket=saved<0?studioInkPocket(layer.strokes,point):null;
+      const graphic=pocket&&(!match||pocket.area<match.area*.75);
+      if(saved<0&&!graphic&&!match){componentShowFeedback('El color se escaparía por una abertura. Prueba más adentro o aumenta la tolerancia.');return false;}
+      if(saved>=0 ? layer.strokes[saved].color===color : !graphic&&layer.strokes[match.index].bucketFill===color)return true;
+      recordComponentHistory();
+      if(sheet)commitComponentSheetContact(sheet);
+      if(saved>=0)layer.strokes[saved]={...layer.strokes[saved],color};
+      else if(graphic)layer.strokes.unshift({brush:'bucket',color,strokeWidth:0,points:pocket.rings[0],regionRings:pocket.rings});
+      else layer.strokes[match.index]={...layer.strokes[match.index],bucketFill:color,bucketRange:match.range};
+      renderComponentStudio();
       return true;
     }
     const panelIndex=Number(canvas.dataset.panelIndex);
@@ -6671,7 +6799,7 @@
         const local={...cursor,x:cursor.x+(panelIndex-anchorIndex)*LOGICAL_WIDTH};
         const dx=local.x-center.x,dy=local.y-center.y;
         let inverse,adjustedRadius=radius;
-        if(item.continuousInk){
+        if(item.continuousInk||inkGeometry(item)!==item){
           if(Math.hypot(dx,dy)>Math.hypot(item.w,item.h)/2+radius)continue;
           const frame=inkGeometry(item);
           inverse=projectPointToInk(item,local);
@@ -6688,7 +6816,7 @@
           item.strokes=next;
           // Continuous drawings rebox in scene coordinates without moving the existing ink.
           // Legacy turned/flipped layers keep their established pivot.
-          if(item.continuousInk||(!item.rotation&&!item.flipX&&!item.flipY))updateDrawingBounds(item);
+          if(item.continuousInk||item.inkFrame||(!item.rotation&&!item.flipX&&!item.flipY))updateDrawingBounds(item);
           else item.path=next.map(stroke=>inkPath(stroke,item.x,item.y)).join(' ');
         }
         erasing.dirty.set(item,{anchorIndex,removed:!next.length});
@@ -6877,11 +7005,8 @@
         item.continuousInk=true;
       }
       if(item){
-        if(current.continuous && !item.continuousInk){
-          item.continuousInk=true;
-          item.inkFrame={x:item.x,y:item.y,w:item.w,h:item.h};
-        }
-        if(item.continuousInk){
+        if(current.continuous && !item.continuousInk)item.continuousInk=true;
+        if(item.continuousInk||inkGeometry(item)!==item){
           const frame=inkGeometry(item);
           stroke.points=stroke.points.map(point=>projectPointToInk(item,point));
           stroke.strokeWidth*=Math.min(frame.w/Math.max(1,item.w),frame.h/Math.max(1,item.h));
@@ -7027,7 +7152,7 @@
         ctx.fillStyle=item.color||'#292725';ctx.font=`${item.fontWeight||600} ${item.fontSize||28}px "${item.fontFamily||'Fredoka'}", sans-serif`;ctx.textAlign=item.align||'center';ctx.textBaseline='middle';if(item.textEffect==='shadow'){ctx.shadowColor='#0003';ctx.shadowBlur=2;ctx.shadowOffsetX=2;ctx.shadowOffsetY=3;}if(item.textEffect==='outline'){ctx.lineJoin='round';ctx.lineWidth=3;ctx.strokeStyle='#fff';const lines=String(item.text||'').split('\n');for(let i=0;i<lines.length;i++)ctx.strokeText(lines[i],0,(i-(lines.length-1)/2)*(item.fontSize||28)*1.25,item.w*.92);}if(item.textCurve)drawCurvedCanvasText(ctx,item);else wrapText(ctx,item.text,ctx.textAlign==='left'?-item.w*.46:ctx.textAlign==='right'?item.w*.46:0,0,item.w*.92,(item.fontSize||28)*1.25);
       } else {
         if (item.kind === 'sfx') {
-          ctx.fillStyle='#F87209';ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.shadowColor='#292725';ctx.shadowBlur=0;ctx.shadowOffsetX=3;ctx.shadowOffsetY=4;
+          ctx.fillStyle='#F87209';ctx.strokeStyle='#302522';ctx.lineJoin='round';ctx.shadowColor='#302522';ctx.shadowBlur=0;
         } else {
           ctx.fillStyle=item.kind==='narration'?'#fff5df':'#fff';ctx.strokeStyle='#302d2a';ctx.lineWidth=3;
           const silhouette=new Path2D(organicBubblePath(item.w,item.h,item));ctx.save();ctx.translate(-item.w/2,-item.h/2);ctx.fill(silhouette);ctx.stroke(silhouette);ctx.restore();
@@ -7036,7 +7161,16 @@
         const metrics=bubbleTypography(item),lines=bubbleLines(item,metrics);
         ctx.fillStyle=item.kind==='sfx'?'#F87209':'#302d2a';ctx.font=metrics.font;ctx.textAlign=metrics.align;ctx.textBaseline='middle';
         const x=metrics.align==='left'?-metrics.width/2:metrics.align==='right'?metrics.width/2:0;
-        if(!paintBubbleRichText(ctx,item,metrics))lines.forEach((line,index)=>ctx.fillText(line,x,(index-(lines.length-1)/2)*metrics.leading,metrics.width));
+        if(!paintBubbleRichText(ctx,item,metrics))lines.forEach((line,index)=>{
+          const y=(index-(lines.length-1)/2)*metrics.leading;
+          if(item.kind==='sfx'){
+            const impact=item.actionStyle==='impact';
+            ctx.lineWidth=metrics.size*(impact?.105:.075);
+            ctx.shadowOffsetX=metrics.size*(impact?.095:.065);ctx.shadowOffsetY=metrics.size*(impact?.11:.08);
+            ctx.strokeText(line,x,y,metrics.width);
+          }
+          ctx.fillText(line,x,y,metrics.width);
+        });
       }
       ctx.restore();
       if(alpha<1){
@@ -7184,7 +7318,7 @@
     await document.fonts?.ready;
     const hasMockup=(state.contentType||'')==='mockup';
     const fontFiles={'Fredoka':'/assets/fonts/fredoka-latin.woff2','Baloo 2':'/assets/fonts/baloo-2-latin.woff2','Bangers':'/assets/fonts/bangers-latin.woff2','Comic Neue':'/assets/fonts/comic-neue-regular.ttf','Lilita One':'/assets/fonts/lilita-one-latin.woff2'};
-    const usedFonts=[...new Set(panel.items.filter(item=>(item.type==='text'&&!item.mockupOnly)||item.type==='bubble').map(item=>item.type==='bubble'?'Comic Neue':item.fontFamily).filter(font=>fontFiles[font]))];
+    const usedFonts=[...new Set(panel.items.filter(item=>(item.type==='text'&&!item.mockupOnly)||item.type==='bubble').map(item=>item.type==='bubble'?bubbleTypography(item).family:item.fontFamily).filter(font=>fontFiles[font]))];
     const fontFaces=await Promise.all(usedFonts.flatMap(font=>(font==='Comic Neue'?[['400','/assets/fonts/comic-neue-regular.ttf'],['700','/assets/fonts/comic-neue-bold.ttf']]:[['100 900',fontFiles[font]]]).map(async ([weight,path])=>`@font-face{font-family:'${font}';src:url('${await base64Asset(path)}') format('${font==='Comic Neue'?'truetype':'woff2'}');font-weight:${weight};font-style:normal}`)));
     const content=[];
     if(!hasMockup&&panel.backgroundColor)content.push(`<rect width="${LOGICAL_WIDTH}" height="${state.pageHeight}" fill="${svgEscape(panel.backgroundColor)}"/>`);
@@ -7206,7 +7340,7 @@
         const strokes=item.strokes?.length?item.strokes:[{path:item.path,color:item.color,strokeWidth:item.strokeWidth}];
         const frame=inkGeometry(item);
         const paths=inkPathMarkup(strokes.flatMap(stroke=>paintInk({...stroke,color:stroke.color||item.color},frame.x,frame.y,item.fillEnabled?(item.fillColor||stroke.fillColor||'#F87209'):'none')));
-        const scale=item.continuousInk?` scale(${item.w/frame.w} ${item.h/frame.h})`:'';
+        const scale=frame!==item?` scale(${item.w/frame.w} ${item.h/frame.h})`:'';
         const shadow=objectShadowMode(item)!=='none'?await objectShadowSvg(item):'';
         const surface=renderLayerBlurSurface(item,null,2);
         const drawingMarkup=shadow+(surface?blurredLayerSvg(surface,transform):`<g transform="${transform}${scale}">${paths}</g>`);
@@ -7223,8 +7357,8 @@
           shape=`<path d="${organicBubblePath(item.w,item.h,item)}" fill="${item.kind==='narration'?'#fff5df':'#fff'}" stroke="#302d2a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`;
           if(item.kind==='thought'&&item.tail)shape+=thoughtDots(item).map(({x,y,radius})=>`<circle cx="${item.w/2+x}" cy="${item.h/2+y}" r="${radius}" fill="#fff" stroke="#302d2a" stroke-width="2"/>`).join('');
         }
-        const family=isBubble?'Comic Neue':font,weight=item.fontWeight||(isBubble&&['shout','sfx'].includes(item.kind)?700:isBubble?400:700),color=item.color||(item.kind==='sfx'?'#F87209':'#302d2a');
-        const effect=item.textEffect==='outline'?'stroke="#fff" stroke-width="2" paint-order="stroke fill"':item.textEffect==='shadow'?'filter="url(#text-shadow)"':'';
+        const family=metrics?.family||font,weight=metrics?.weight||item.fontWeight||700,color=item.kind==='sfx'?'#F87209':item.color||'#302d2a';
+        const effect=item.kind==='sfx'?`stroke="#302522" stroke-width="${size*(item.actionStyle==='impact'?.105:.075)}" stroke-linejoin="round" paint-order="stroke fill" filter="url(#sfx-shadow)"`:item.textEffect==='outline'?'stroke="#fff" stroke-width="2" paint-order="stroke fill"':item.textEffect==='shadow'?'filter="url(#text-shadow)"':'';
         const textLines=lines.map((line,index)=>`<tspan x="${x}" y="${startY+index*leading}"${isBubble?' dominant-baseline="central"':''}>${svgEscape(line)}</tspan>`).join('');
         const curveId=`curve-export-${String(item.id).replace(/[^a-zA-Z0-9_-]/g,'')}`,curveBase=item.h*.58,curvePath=`M 4 ${curveBase} Q ${item.w/2} ${curveBase-(item.textCurve||0)*1.8} ${item.w-4} ${curveBase}`;
         const curved=!isBubble&&item.textCurve?`<defs><path id="${curveId}" d="${curvePath}"/></defs><textPath href="#${curveId}" startOffset="50%" text-anchor="middle">${svgEscape(item.text)}</textPath>`:textLines;
@@ -7233,7 +7367,7 @@
       }
       if(opacity<100)content.push(`<g opacity="${opacity/100}">${content.splice(start).join('')}</g>`);
     }
-    const svg=`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${printSize?`${printSize.widthMm}mm`:LOGICAL_WIDTH*2}" height="${printSize?`${printSize.heightMm}mm`:state.pageHeight*2}" viewBox="0 0 ${LOGICAL_WIDTH} ${state.pageHeight}"><defs><clipPath id="isolated-ink-clip"><rect width="${LOGICAL_WIDTH}" height="${state.pageHeight}"/></clipPath><filter id="text-shadow" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="2" dy="3" stdDeviation="1" flood-opacity=".25"/></filter></defs><style>${fontFaces.join('')}</style>${printSize?`<clipPath id="print-artboard-clip"><rect width="${LOGICAL_WIDTH}" height="${state.pageHeight}"/></clipPath><g clip-path="url(#print-artboard-clip)">${content.join('')}</g>`:content.join('')}</svg>`;
+    const svg=`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${printSize?`${printSize.widthMm}mm`:LOGICAL_WIDTH*2}" height="${printSize?`${printSize.heightMm}mm`:state.pageHeight*2}" viewBox="0 0 ${LOGICAL_WIDTH} ${state.pageHeight}"><defs><clipPath id="isolated-ink-clip"><rect width="${LOGICAL_WIDTH}" height="${state.pageHeight}"/></clipPath><filter id="sfx-shadow" x="-35%" y="-35%" width="175%" height="175%"><feDropShadow dx="3" dy="4" stdDeviation="0" flood-color="#302522"/></filter><filter id="text-shadow" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="2" dy="3" stdDeviation="1" flood-opacity=".25"/></filter></defs><style>${fontFaces.join('')}</style>${printSize?`<clipPath id="print-artboard-clip"><rect width="${LOGICAL_WIDTH}" height="${state.pageHeight}"/></clipPath><g clip-path="url(#print-artboard-clip)">${content.join('')}</g>`:content.join('')}</svg>`;
     return svg;
   }
   async function exportPanelSvg() {
