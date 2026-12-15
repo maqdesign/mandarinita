@@ -30,10 +30,11 @@
   function makePainter(){
     const layer=document.createElement('canvas'), l=layer.getContext('2d');
     return (target,w,h,cel,options={})=>{
-      if(!cel?.strokes?.length&&!options.live)return;
+      if(!cel?.strokes?.length&&!cel?.ink&&!options.live)return;
       if(layer.width!==w||layer.height!==h){layer.width=w;layer.height=h;}
       l.clearRect(0,0,w,h);
       for(const s of cel?.strokes??[])stroke(l,w,h,s);
+      if(cel?.ink)window.MandarinitaStudioInk?.paint(l,w,h,cel.ink);
       if(options.live)stroke(l,w,h,options.live);
       if(options.tint){l.globalCompositeOperation='source-in';l.fillStyle=options.tint;l.fillRect(0,0,w,h);l.globalCompositeOperation='source-over';}
       target.save();target.globalAlpha=options.alpha??1;target.drawImage(layer,0,0);target.restore();
@@ -59,7 +60,11 @@
     const fit=Math.min(w/iw,h/ih);
     ctx.drawImage(image,(w-iw*fit)/2,(h-ih*fit)/2,iw*fit,ih*fit);
   }
-  function open({track,title,orientation,length,selectedFrame=0,background,onEdit,onExit,appearance}){
+  function open(options){
+    if(window.MandarinitaDrawingWorkspace&&window.MandarinitaStudioInk) {
+      return window.MandarinitaDrawingWorkspace.openCel(window.MandarinitaStudioInk,options);
+    }
+    const {track,title,orientation,length,selectedFrame=0,background,onEdit,onExit,appearance}=options;
     const d=document.createElement('dialog');d.className='anim-cel-dialog';d.dataset.appearance=appearance||'system';
     d.setAttribute('aria-label','Papel cebolla');
     d.innerHTML=`<header class="anim-cel-head">${btn('back','Volver al montaje','back')}<div><h2>Papel cebolla</h2><p data-cel="title"></p></div>${btn('play','Reproducir desde esta viñeta','repeat','Ver en montaje')}</header>

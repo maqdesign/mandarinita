@@ -4961,6 +4961,7 @@
     $('#component-studio-custom-part-field').hidden=$('#component-studio-part-type').value!=='custom';
     applyComponentView();
     refreshInkControls();
+    celStudio?.render();
   }
   function renderComponentLayerInk(art,strokes) {
     art.replaceChildren();
@@ -5037,14 +5038,18 @@
     $('#component-studio-view-angle').value=`${Math.round(angle)}°`;
     $('#component-studio-reset-rotation').disabled=Math.abs(angle)<.05;
   }
-  function setComponentZoom(scale,center={x:200,y:180}) {
+  function componentCanvasCenter(){
+    const box=$('#component-studio-canvas').viewBox.baseVal;
+    return {x:box.width/2,y:box.height/2};
+  }
+  function setComponentZoom(scale,center=componentCanvasCenter()) {
     stopComponentRotation();
     transformComponentView(componentViewAnchor(center),center,Math.max(.5,Math.min(4,scale)),componentView.angle);
   }
   function rotateComponentView(delta){
     stopComponentRotation();
     settleComponentInk();
-    const center={x:200,y:180};
+    const center=componentCanvasCenter();
     transformComponentView(componentViewAnchor(center),center,componentView.scale,wrapAngle(componentView.angle+delta));
   }
   function componentShowFeedback(message){const feedback=$('#component-studio-gesture-feedback');feedback.textContent=message;feedback.classList.remove('show');void feedback.offsetWidth;feedback.classList.add('show');clearTimeout(componentFeedbackTimer);componentFeedbackTimer=setTimeout(()=>feedback.classList.remove('show'),1200);}
@@ -5276,6 +5281,122 @@
     }catch(error){status.textContent=`No se pudo guardar: ${error?.message||'ocurrió un error inesperado'}`;status.classList.add('is-error');componentShowFeedback('Error al guardar');return false;}
     finally{componentSaving=false;buttons.forEach(button=>{button.disabled=false;button.removeAttribute('aria-busy');});}
   }
+  let celStudio = null;
+  // Use the exact same SVG editor, pointer handlers, brushes, layers, and undo
+  // stack as the Piece Studio. The only adapter is where a completed frame saves.
+  function paintStudioCel(ctx,w,h,ink){
+    if(!Array.isArray(ink?.size)||!Array.isArray(ink.layers))return;
+    const [iw,ih]=ink.size;
+    if(!(iw>0&&ih>0&&iw<=1000&&ih<=1000))return;
+    const scale=Math.min(w,h)/Math.min(iw,ih);
+    ctx.save();
+    ctx.translate((w-iw*scale)/2,(h-ih*scale)/2);ctx.scale(scale,scale);
+    for(const l of ink.layers){
+      if(l.visible===false||!Array.isArray(l.strokes))continue;
+      ctx.save();ctx.translate(Number(l.offsetX)||0,Number(l.offsetY)||0);
+      const {x,y}=componentLayerPivot(l);ctx.translate(x,y);ctx.rotate(componentLayerRotation(l)*Math.PI/180);ctx.translate(-x,-y);
+      for(const stroke of l.strokes)for(const part of paintInk(stroke,0,0,stroke.fillColor||stroke.color,'component'))drawInkPart(ctx,part);
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+  function openStudioCel(opts){
+    const dialog=$('#component-studio-dialog'), svg=$('#component-studio-canvas'), view=$('#component-studio-view');
+    if(dialog.open||!state||celStudio)return null;
+    loadComponentStudio('','new');
+    const [w,h]=opts.dimensions, short=Math.min(w,h);
+    const title=$('#component-studio-title'),focus=$('#component-studio-focus'),close=$('#component-studio-close');
+    const svgState=[svg.getAttribute('viewBox'),svg.getAttribute('aria-label')];
+    const focusText=focus.textContent,closeLabel=close.getAttribute('aria-label');
+    const art=componentSheetNode('g',{'aria-hidden':'true','pointer-events':'none'});
+    const background=componentSheetNode('image',{width:w,height:h,preserveAspectRatio:'xMidYMid meet'});
+    const ghosts=componentSheetNode('image',{width:w,height:h});
+    art.append(componentSheetNode('rect',{width:w,height:h,fill:'#fffdf8'}),background,ghosts);
+    const grid=view.firstElementChild;grid.after(art);grid.style.display='none';
+    dialog.classList.add('cel-studio-mode');dialog.dataset.celAppearance=opts.appearance||'system';
+    dialog.querySelector('.component-studio-header').after(opts.toolbar);
+    svg.setAttribute('viewBox',`0 0 ${w} ${h}`);svg.setAttribute('aria-label','Lienzo del fotograma');
+    title.textContent='Papel cebolla';focus.textContent='Capas';close.setAttribute('aria-label','Volver al montaje');
+    componentDraft.category='object';componentDraft.inkStyle='manual';
+    $('#component-studio-ink-style').value='manual';
+    const initial=()=>({id:id(),name:'Dibujo',partType:'custom',partLabel:'Dibujo',side:'center',slotKey:'cel:'+id(),variantName:'Principal',visible:true,offsetX:0,offsetY:0,strokes:[]});
+    function legacy(frame){
+      let strokes=[];
+      for(const s of frame?.strokes||[]){
+        if(!Array.isArray(s.points))continue;
+        const points=s.points.map(([x,y,pressure])=>({x:w/2+x*short,y:h/2+y*short,pressure}));
+        const radius=Math.max(1,(s.size||.01)*short/2);
+        if(s.erase){for(let i=0;i<points.length;i++)inkSweep(points[i-1],points[i],radius,p=>{strokes=eraseInk(strokes,p,radius,'segment');});}
+        else if(points.length)strokes.push(freshInk('pen',s.color,radius*2,points));
+      }
+      return [{...initial(),strokes}];
+    }
+    const cleanLayers=()=>componentClone(componentDraft.layers.map(({id,name,partType,partLabel,side,slotKey,variantName,visible,offsetX,offsetY,pivotX,pivotY,rotation,strokes})=>({
+      id,name,partType,partLabel,side,slotKey,variantName,visible,offsetX,offsetY,pivotX,pivotY,rotation,strokes
+    })));
+    const signature=l=>JSON.stringify(l);
+    let suppress=false, stamp=null;
+    const painter=window.MandarinitaAnimationCels?.makePainter(), ghostCanvas=document.createElement('canvas');
+    ghostCanvas.width=w;ghostCanvas.height=h;
+    celStudio={
+      render(){
+        $('#component-studio-character-context').textContent=opts.title+' · ';
+        if(suppress)return;
+        const layers=cleanLayers(), key=signature(layers);
+        if(key===stamp)return;
+        opts.onInk(layers,key);stamp=key;componentSavedFingerprint=componentFingerprint();
+      },
+      close(){
+        settleComponentInk();
+        dialog.close();
+      },
+      restore(){
+        art.remove();grid.style.display='';opts.toolbar.remove();
+        dialog.classList.remove('cel-studio-mode','cel-studio-layers');
+        delete dialog.dataset.celAppearance;
+        svg.setAttribute('viewBox',svgState[0]);svg.setAttribute('aria-label',svgState[1]);
+        title.textContent='Taller de piezas';focus.textContent=focusText;
+        focus.setAttribute('aria-pressed','false');close.setAttribute('aria-label',closeLabel);
+        $('#studio-ink-toolbar').dispatchEvent(new Event('taller-ink-reset'));
+        opts.onClose();
+      }
+    };
+    const session=celStudio;
+    Promise.resolve().then(opts.background).then(image=>{
+      if(celStudio!==session||!image)return;
+      const url=typeof image==='string'?image:image.toDataURL?.('image/png');
+      if(url)background.setAttribute('href',url);
+    }).catch(()=>componentShowFeedback('No se pudo cargar el fondo; puedes seguir dibujando.'));
+    return {
+      dialog,
+      load(frame){
+        suppress=true;
+        const native=frame?.ink, layers=Array.isArray(native?.layers)&&native.layers.length?componentClone(native.layers):legacy(frame);
+        if(Array.isArray(native?.size)){
+          const dx=(w-native.size[0])/2,dy=(h-native.size[1])/2;
+          for(const layer of layers){layer.offsetX=(Number(layer.offsetX)||0)+dx;layer.offsetY=(Number(layer.offsetY)||0)+dy;}
+        }
+        componentDraft.layers=layers;
+        componentLayerId=layers.find(l=>l.visible!==false)?.id||layers[0].id;
+        componentUndo=[];componentRedo=[];componentStroke=null;clearComponentInkPreview();
+        renderComponentStudio();
+        stamp=signature(cleanLayers());componentSavedFingerprint=componentFingerprint();suppress=false;
+        return stamp;
+      },
+      guides(previous,next){
+        if(!painter)return;
+        if(!previous&&!next){ghosts.removeAttribute('href');return;}
+        const ctx=ghostCanvas.getContext('2d');ctx.clearRect(0,0,w,h);
+        painter(ctx,w,h,previous,{tint:'#df3b59',alpha:.38});
+        painter(ctx,w,h,next,{tint:'#1598bd',alpha:.38});
+        ghosts.setAttribute('href',ghostCanvas.toDataURL());
+      },
+      settle:()=>settleComponentInk(),
+      close:()=>session.close()
+    };
+  }
+  window.MandarinitaStudioInk={open:openStudioCel,paint:paintStudioCel};
+
   let componentSavedFingerprint='', componentExitIntent=null, componentSaving=false;
   function componentFingerprint(){
     return componentDraft?JSON.stringify([
@@ -5340,9 +5461,18 @@
   function setupComponentStudio() {
     setupComponentExitGuard();
     $('#open-component-studio').onclick=()=>openComponentStudio();
-    $('#component-studio-close').onclick=()=>requestComponentExit(()=>$('#component-studio-dialog').close());
-    $('#component-studio-dialog').addEventListener('close',()=>{if($('#component-studio-dialog').open)return;stopComponentRotation();componentDraft=null;componentStroke=null;componentPointers.clear();componentGesture=null;clearComponentInkPreview();});
+    $('#component-studio-close').onclick=()=>celStudio?celStudio.close():requestComponentExit(()=>$('#component-studio-dialog').close());
+    $('#component-studio-dialog').addEventListener('close',()=>{
+      if($('#component-studio-dialog').open)return;
+      const frame=celStudio;celStudio=null;frame?.restore();
+      stopComponentRotation();componentDraft=null;componentStroke=null;componentPointers.clear();componentGesture=null;clearComponentInkPreview();
+    });
     $('#component-studio-focus').onclick=()=>{
+      if(celStudio){
+        const expanded=$('#component-studio-dialog').classList.toggle('cel-studio-layers');
+        $('#component-studio-focus').setAttribute('aria-pressed',String(expanded));
+        return;
+      }
       componentFocusMode=!componentFocusMode;
       $('#component-studio-dialog').classList.toggle('focus-drawing',componentFocusMode);
       $('#component-studio-focus').setAttribute('aria-pressed',String(componentFocusMode));
@@ -5384,6 +5514,7 @@
     $('#component-studio-dialog').addEventListener('cancel',event=>{
       const guide=$('#component-drawing-guide');
       event.preventDefault();
+      if(celStudio){celStudio.close();return;}
       if(guide.open){guide.open=false;guide.querySelector('summary').focus();return;}
       requestComponentExit(()=>$('#component-studio-dialog').close());
     });
@@ -9454,6 +9585,8 @@
     };
     $('#toggle-draw').onclick = event => { const enabled = event.currentTarget.getAttribute('aria-pressed') !== 'true'; setDrawMode(enabled); };
     installInkControls();
+    window.MandarinitaDrawingWorkspace?.dock($('#draw-toolbar'),$('#stage-wrap'));
+    window.MandarinitaDrawingWorkspace?.dock($('#studio-ink-toolbar'),$('.component-studio-canvas-wrap'));
     refreshSeamControl();
     $('#draw-seam-mode').onclick = () => {
       settleInk();

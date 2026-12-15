@@ -1254,7 +1254,7 @@
         req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);
       });
     } finally {d.close();}
-    return new Map((record?.celTracks||[]).filter(track=>track.frames?.some(cel=>cel.strokes?.length))
+    return new Map((record?.celTracks||[]).filter(track=>track.frames?.some(cel=>cel.strokes?.length||cel.ink?.layers?.some(layer=>layer.visible!==false&&layer.strokes?.length)))
       .map(track=>[track.id,{track,orientation:record.format}]));
   }
   function playPanelCels(board,entry,width,height,onEnd){
