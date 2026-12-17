@@ -59,3 +59,32 @@ test('adding frames and stretching exposure stop at the available time',()=>{
   f.controls.get('add').onclick();
   assert.equal(f.output.at(-1).frames.length,2);
 });
+test('local playback honors held exposures, wraps, and reaches frame 50',()=>{
+  const globals={document:{},window:{},structuredClone};
+  runInNewContext(source,globals);
+  const {makeFrameClock}=globals.window.MandarinitaDrawingWorkspace;
+  const clock=makeFrameClock(Array.from({length:50},(_,i)=>({hold:i===0?4:1})),12,f=>f.hold);
+  assert.equal(clock.indexAt(0),0);
+  assert.equal(clock.indexAt(3/12),0);
+  assert.equal(clock.indexAt(4/12),1);
+  assert.equal(clock.indexAt(52/12),49);
+  assert.equal(clock.indexAt(53/12),0);
+});
+test('move and remove can be undone without rolling back other ink edits',()=>{
+  const f=fixture({fps:12,frames:[
+    {strokes:[],example:'A'},{strokes:[],example:'B'},{strokes:[],example:'C'}
+  ]});
+  const order=()=>f.output.at(-1).frames.map(x=>x.example).join('');
+  f.controls.get('right').onclick();assert.equal(order(),'BAC');
+  f.controls.get('delete').onclick();assert.equal(order(),'BC');
+  const ink=[{id:'only',strokes:[{brush:'pen'}]}];
+  f.paint(ink);
+  f.controls.get('undo-edit').onclick();assert.equal(order(),'BAC');
+  f.controls.get('undo-edit').onclick();assert.equal(order(),'ABC');
+  assert.deepEqual(f.output.at(-1).frames[2].ink.layers,ink);
+});
+test('cannot delete the only frame',()=>{
+  const f=fixture({fps:12,frames:[{strokes:[stroke]}]});
+  assert.equal(f.controls.get('delete').disabled,true);
+  f.controls.get('delete').onclick();assert.equal(f.output.length,0);
+});
