@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#fffaf3">
   <title>Taller Mandarinita · Editor de episodios</title>
   <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
-  <link rel="stylesheet" href="editor.css?v=20261217-linea-opcional">
+  <link rel="stylesheet" href="editor.css?v=20261217-guias-alineacion">
   <script defer src="editor-instagram-schedule.js?v=1"></script>
   <script defer src="editor-instagram-import.js?v=2"></script>
   <script defer src="editor-instagram-publisher.js?v=production-4"></script>
@@ -19,7 +19,8 @@
   <script defer src="editor-drawing-workspace.js?v=1"></script>
   <script defer src="editor-animation-cels.js?v=19"></script>
   <script defer src="editor-animation.js?v=19"></script>
-  <script defer src="editor.js?v=20261217-linea-opcional"></script>
+  <script defer src="editor-alignment-guides.js?v=1"></script>
+  <script defer src="editor.js?v=20261217-guias-alineacion"></script>
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -123,6 +124,7 @@
           <div class="breadcrumbs"><span>EPISODIO</span><span class="breadcrumb-separator" aria-hidden="true"></span><span id="current-panel-label">VIÑETA 1</span></div>
           <div class="workspace-actions">
             <button id="toggle-draw" type="button" aria-pressed="false">Dibujar</button>
+            <button id="episode-alignment-toggle" type="button" aria-label="Guías magnéticas de alineación" aria-pressed="true" title="Desactivar guías magnéticas"></button>
             <details id="view-settings" class="view-settings">
               <summary><span>Formato</span></summary>
               <div class="view-settings-panel">

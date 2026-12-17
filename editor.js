@@ -242,6 +242,7 @@
 
   // Small inline subset of the open-source Lucide icon set (ISC) keeps controls crisp offline.
   const ICON = {
+    magnet: '<path d="M6 4v7a6 6 0 0 0 12 0V4h-4v7a2 2 0 0 1-4 0V4ZM6 7h4m4 0h4"/>',
     more: '<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
     clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
     image: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/>',
@@ -3117,6 +3118,41 @@
       if(focus)$('#p-opacity')?.focus({preventScroll:true});
     });
   }
+  const EPISODE_ALIGNMENT_KEY='mandarinita-editor-smart-alignment';
+  let episodeAlignment=true;
+  try { episodeAlignment=localStorage.getItem(EPISODE_ALIGNMENT_KEY)!=='off'; } catch {}
+  function makeEpisodeAlignmentOverlay(board) {
+    const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+    svg.classList.add('episode-alignment-guides');
+    svg.setAttribute('viewBox',`0 0 ${LOGICAL_WIDTH} ${state.pageHeight}`);
+    svg.setAttribute('aria-hidden','true');
+    const lines=Array.from({length:2},()=>['halo','ink'].map(tone=>{
+      const line=document.createElementNS(svg.namespaceURI,'line');
+      line.classList.add('guide-'+tone);
+      line.setAttribute('vector-effect','non-scaling-stroke');
+      svg.append(line);
+      return line;
+    }));
+    return {
+      show(guides) {
+        if (!guides.length) { svg.remove();return; }
+        for (let index=0;index<lines.length;index++) {
+          const guide=guides[index];
+          for(const line of lines[index]) {
+            line.style.display=guide?'':'none';
+            if(!guide)continue;
+            const {axis,position,start,end}=guide;
+            const limit=axis==='x'?state.pageHeight:LOGICAL_WIDTH;
+            const lo=Math.max(0,start),hi=Math.min(limit,end);
+            const coords = axis==='x'?[position,lo,position,hi]:[lo,position,hi,position];
+            ['x1','y1','x2','y2'].forEach((name,n)=>line.setAttribute(name,coords[n]));
+          }
+        }
+        if(!svg.isConnected)board.append(svg);
+      },
+      clear(){svg.remove();}
+    };
+  }
   function renderItem(item, index, panelIndex, boardCanvas, syncContinuationCopies) {
     const element = document.createElement('div');
     element.syncContinuations=(refreshContent=true)=>{
@@ -3186,11 +3222,14 @@
       if(fingerHandle)event.stopPropagation();
       event.preventDefault();
       const start={point:episodeCanvasPoint(event,boardCanvas),ix:item.x,iy:item.y,moved:false};
+      const alignment=globalThis.MandarinitaAlignment;
+      let references, alignmentLocks=[], guideOverlay;
       const controller=new AbortController(),options={capture:true,signal:controller.signal};
       let previousUndo,previousRedo;
       try{element.setPointerCapture(event.pointerId);}catch{}
       function finish(cancelled=false){
         controller.abort();
+        guideOverlay?.clear();
         if(episodeLayerGesture?.pointerId===event.pointerId)episodeLayerGesture=null;
         try{if(element.hasPointerCapture(event.pointerId))element.releasePointerCapture(event.pointerId);}catch{}
         $$('.transfer-target').forEach(target=>target.classList.remove('transfer-target'));
@@ -3212,7 +3251,18 @@
           previousUndo=[...undoStack];previousRedo=[...redoStack];snapshot();
           start.moved=true;
         }
-        item.x=start.ix+dx;item.y=start.iy+dy;
+        const raw={x:start.ix+dx,y:start.iy+dy,w:item.w,h:item.h,rotation:item.rotation};
+        // Disable snapping once leaving this viñeta so neighboring-panel drags
+        // retain their existing transfer behavior.
+        if(alignment&&episodeAlignment&&point.x>=0&&point.x<=LOGICAL_WIDTH&&point.y>=0&&point.y<=state.pageHeight){
+          references??=alignment.targets(state.panels[panelIndex].items,item,LOGICAL_WIDTH,state.pageHeight,state.mockupPreview!==false);
+          const snapped=alignment.align(raw,references,canvasScale(boardCanvas),alignmentLocks);
+          alignmentLocks=snapped.locks;item.x=snapped.x;item.y=snapped.y;
+          if(snapped.guides.length)guideOverlay??=makeEpisodeAlignmentOverlay(boardCanvas);
+          guideOverlay?.show(snapped.guides);
+        }else{
+          item.x=raw.x;item.y=raw.y;alignmentLocks=[];guideOverlay?.clear();
+        }
         characterGyroscope?.schedule();
         element.style.left=`${item.x}px`;element.style.top=`${item.y}px`;
         syncContinuationCopies?.(item,panelIndex,element);
@@ -3224,7 +3274,9 @@
         });
         if(candidate&&Number(candidate.dataset.panelIndex)!==panelIndex)candidate.classList.add('transfer-target');
       },options);
-      window.addEventListener('pointercancel',next=>{if(next.pointerId===event.pointerId)finish(true);},options);
+      const cancelMove=next=>{if(next.pointerId===event.pointerId)finish(true);};
+      element.addEventListener('lostpointercapture',cancelMove,{signal:controller.signal});
+      window.addEventListener('pointercancel',cancelMove,options);
       window.addEventListener('pointerup',upEvent=>{
         if(upEvent.pointerId!==event.pointerId)return;
         if(state.active!==panelIndex||state.selected!==item.id){finish(true);return;}
@@ -9633,6 +9685,20 @@
       addResource(resource); event.target.value = '';
     };
     $('#toggle-draw').onclick = event => { const enabled = event.currentTarget.getAttribute('aria-pressed') !== 'true'; setDrawMode(enabled); };
+    const alignmentToggle=$('#episode-alignment-toggle');
+    if(alignmentToggle){
+      const updateAlignmentToggle=()=>{
+        alignmentToggle.setAttribute('aria-pressed',String(episodeAlignment));
+        alignmentToggle.title=episodeAlignment?'Desactivar guías magnéticas':'Activar guías magnéticas';
+      };
+      alignmentToggle.innerHTML=svgIcon('magnet');
+      updateAlignmentToggle();
+      alignmentToggle.onclick=()=>{
+        episodeAlignment=!episodeAlignment;
+        try{localStorage.setItem(EPISODE_ALIGNMENT_KEY,episodeAlignment?'on':'off');}catch{}
+        updateAlignmentToggle();
+      };
+    }
     installInkControls();
     window.MandarinitaDrawingWorkspace?.dock($('#draw-toolbar'),$('#stage-wrap'));
     window.MandarinitaDrawingWorkspace?.dock($('#studio-ink-toolbar'),$('.component-studio-canvas-wrap'));
