@@ -2187,3 +2187,7 @@ dialog.export-preview-dialog[open]{display:flex;flex-direction:column}
 }
 .component-studio-dialog.cel-studio-mode[data-cel-appearance=dark] .component-studio-header { background:var(--paper) }
 .cel-studio-framebar [data-frame=play] { display:inline-flex;align-items:center;gap:4px }
+
+/* Shared pen setting; not another tool slot. */
+.ink-workbar .ink-settings-panel .ink-straightening{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:7px;min-height:38px;padding-block:3px;font-size:12px}
+.ink-straightening>input{flex:none;width:16px;height:16px;accent-color:var(--orange)}

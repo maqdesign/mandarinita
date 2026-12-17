@@ -185,6 +185,9 @@
   let referenceLoadFailed = false;
   let selectedColor = ISOTYPE_INK;
   const DRAW_TOUCH_KEY = 'mandarinita-editor-touch-draw';
+  const SNAP_RELEASED_LINE_KEY = 'mandarinita-editor-snap-released-line';
+  let snapReleasedLine = false;
+  try { snapReleasedLine = localStorage.getItem(SNAP_RELEASED_LINE_KEY) === '1'; } catch {}
   let drawWithFinger = false;
   try { drawWithFinger = localStorage.getItem(DRAW_TOUCH_KEY) === '1'; } catch { /* Keep Pencil as the default. */ }
   let brushMode = 'calligraphy';
@@ -5169,9 +5172,9 @@
   }
   function componentFinishStroke(event){
     if(!belongsToInk(componentStroke,event))return;
-    settleComponentInk();
+    settleComponentInk(true,event.type==='pointerup');
   }
-  function settleComponentInk(release=true){
+  function settleComponentInk(release=true,completedByPointer=false){
     if(!componentStroke||!componentDraft)return;
     const stroke=componentStroke;componentStroke=null;
     if(release)captureInkPointer(stroke,true);
@@ -5182,7 +5185,10 @@
         if(layer.strokes===stroke.originalInk)next=stroke.workingInk;
       } else {
         const closed=componentContour(stroke);
-        next=[...next,{...freshInk(stroke.brush,stroke.color,stroke.width,stroke.points,closed,stroke.strength,stroke.effectClip),fillColor:stroke.color}];
+        const points=completedByPointer&&snapReleasedLine&&!closed&&!isEffectInk(stroke.brush)
+          ?snapReleasedInk(stroke.points,componentInkScreenProjection(stroke,layer))
+          :stroke.points;
+        next=[...next,{...freshInk(stroke.brush,stroke.color,stroke.width,points,closed,stroke.strength,stroke.effectClip),fillColor:stroke.color}];
       }
       if(next!==layer.strokes){
         recordComponentHistory();
@@ -6459,6 +6465,46 @@
     if(part.stroke!=='none'){ctx.strokeStyle=part.stroke;ctx.lineWidth=part.width;ctx.lineCap=ctx.lineJoin='round';ctx.setLineDash(part.dash||[]);ctx.stroke(path);}
     ctx.restore();
   }
+  // Adapt Grafo's intentional straight-line-on-release heuristic. Check distance
+  // in screen pixels, then project the original samples rather than discarding
+  // pressure, texture, tilt and easing data from the artist's chosen tip.
+  function snapReleasedInk(points,toScreen) {
+    if(points.length<3||!toScreen)return points;
+    const first=points[0],last=points.at(-1);
+    const a=toScreen(first),b=toScreen(last),dx=b.x-a.x,dy=b.y-a.y;
+    const length=Math.hypot(dx,dy);
+    if(!Number.isFinite(length)||length<52)return points;
+    const allowance=Math.min(7,Math.max(3.5,length*.028)),slack=allowance/length;
+    let previous=a,previousProjection=0,travel=0,backtracking=0;
+    const projected=[];
+    for(const point of points){
+      const p=toScreen(point),x=p.x-a.x,y=p.y-a.y;
+      const projection=(dx*x+dy*y)/(length*length);
+      if(!Number.isFinite(projection)||Math.abs(dx*y-dy*x)/length>allowance||projection<-slack||projection>1+slack)return points;
+      travel+=Math.hypot(p.x-previous.x,p.y-previous.y);
+      backtracking+=Math.max(0,previousProjection-projection);
+      const t=Math.max(projected.at(-1)?.t??0,Math.min(1,projection));
+      projected.push({t,point});
+      previous=p;previousProjection=projection;
+    }
+    if(travel/length>1.13||backtracking>.075)return points;
+    const x=last.x-first.x,y=last.y-first.y;
+    return projected.map(({point,t},index)=>index===0||index===points.length-1?point:{...point,x:first.x+x*t,y:first.y+y*t});
+  }
+  function componentInkScreenProjection(stroke,layer){
+    const frame=stroke.sheet?.model||$('#component-studio-view');
+    const matrix=frame?.getScreenCTM();
+    if(!matrix)return null;
+    return point=>{
+      const local=componentLayerPoint(layer,point);
+      return {x:matrix.a*local.x+matrix.c*local.y,y:matrix.b*local.x+matrix.d*local.y};
+    };
+  }
+  function episodeInkScreenProjection(canvas){
+    if(!canvas)return null;
+    const pose=episodeCanvasPose(canvas);
+    return pose.visible?point=>episodeClientPoint(point,pose):null;
+  }
   function freshInk(brush,color,width,points,closed=false,strength,effectClip) {
     return {inkVersion:2,brush,color,strokeWidth:width,points,closed,...(brush==='liveink'?{liveInkPaper:1}:null),...(isEffectInk(brush)?{strength,effectClip}:null)};
   }
@@ -7015,12 +7061,12 @@
     const session = erasing || drawing;
     if (!belongsToInk(session, event)) return;
     continueDrawing(event);
-    settleInk();
+    settleInk(true);
   }
   function cancelDrawing(event) {
     if (belongsToInk(erasing || drawing, event)) settleInk();
   }
-  function settleInk() {
+  function settleInk(completedByPointer=false) {
     if (erasing) {
       const current = erasing; erasing=null; if(current.frame)cancelAnimationFrame(current.frame); current.cursor?.remove(); captureInkPointer(current,true);
       if(current.changed)commit(); return;
@@ -7044,7 +7090,10 @@
       if(!segment.points.length || !state.panels[panelIndex])continue;
       const first=segment.points[0],last=segment.points.at(-1);
       const closed=!isEffectInk(current.brush)&&segment.points.length>4&&Math.hypot(first.x-last.x,first.y-last.y)<=Math.max(14,current.size*2);
-      strokes.push({panelIndex,stroke:freshInk(current.brush,current.color,current.size,segment.points,closed,current.strength)});
+      const points=completedByPointer&&snapReleasedLine&&!closed&&!isEffectInk(current.brush)&&current.segments.size===1
+        ?snapReleasedInk(segment.points,episodeInkScreenProjection(segment.canvas))
+        :segment.points;
+      strokes.push({panelIndex,stroke:freshInk(current.brush,current.color,current.size,points,closed,current.strength)});
     }
     if(!strokes.length)return;
     snapshot(); let selectedItem=null;
@@ -9600,6 +9649,15 @@
     $('#group-drawing').innerHTML = svgIcon('layers')+'<span class="ink-layer-label" aria-hidden="true">Capa</span>'; $('#end-drawing-object').innerHTML = svgIcon('fit');
     $('#draw-touch-draw').onclick = $('#component-studio-touch-draw').onclick = toggleFingerDrawing;
     refreshFingerControls();
+    const lineSnapControls=$('[data-ink-snap-line]');
+    lineSnapControls.forEach(control=>{
+      control.checked=snapReleasedLine;
+      control.addEventListener('change',()=>{
+        snapReleasedLine=control.checked;
+        for(const other of lineSnapControls)other.checked=snapReleasedLine;
+        try {localStorage.setItem(SNAP_RELEASED_LINE_KEY,snapReleasedLine?'1':'0');} catch {}
+      });
+    });
     $('#group-drawing').onclick = () => { if(drawingObjectId){finishDrawingObject();return;} drawingObjectId = currentItem()?.type === 'drawing' ? currentItem().id : '__new_drawing_object__'; syncDrawingLayerControls(); toast(currentItem()?.type === 'drawing' ? 'Los trazos se añadirán a la capa seleccionada.' : 'Los próximos trazos formarán una capa de dibujo.'); };
     $('#end-drawing-object').onclick = finishDrawingObject;
     $('#project-list').addEventListener('click', event => {
