@@ -99,3 +99,4 @@ const harness=new Function('alignment','assert', `
 `);
 harness(context.MandarinitaAlignment,assert);
 console.log('PASS: actual drag handler; touch intent, magnet toggle, transfer, commit, rollback and overlay removal');
+assert.match(read('functions/_middleware.js'),/PRIVATE_EDITOR_PATHS = new Set\(\[[\s\S]*?'\/editor-alignment-guides\.js'/);
