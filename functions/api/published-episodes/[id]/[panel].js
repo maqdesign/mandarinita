@@ -1,3 +1,4 @@
+import { archiveEditorial, artRelease, legacyOriginal, readArtwork } from '../../../_lib/archive-art.js';
 import { publicEpisodeAvailable } from '../../../_lib/episode-schedule.js';
 const PREFIX = 'published/episodes/';
 const PUBLIC_ID = /^ep-[a-zA-Z0-9_-]{1,96}$/;
@@ -14,6 +15,25 @@ export async function onRequestGet({ params, env, request }) {
   const revision = query.get('v') || '';
   if (!/^[a-f0-9-]{36}$/i.test(revision)) return new Response('No encontrado.', { status: 404 });
   const manifestObject = await env.MANDARINITA_PROJECTS.get(`${PREFIX}${id}/manifest.json`);
+  if (!manifestObject && !share) {
+    try {
+      const bucket = env.MANDARINITA_PROJECTS;
+      const pointer = await readArtwork(bucket,id);
+      if (pointer.revision !== revision || !pointer.orders.includes(order))
+        return new Response('No encontrado.', { status: 404 });
+      const [original, editorial] = await Promise.all([legacyOriginal(request,id), archiveEditorial(bucket,id)]);
+      if (!original || !editorial.visible || original.panels.length !== pointer.count) return new Response('No encontrado.', { status: 404 });
+      const image = await bucket.get(artRelease(id,pointer.assets[order],order));
+      if (!image) return new Response('No encontrado.', { status: 404 });
+      const download = query.get('download') === '1';
+      const number = editorial.number ?? original.episodeNumber;
+      return new Response(image.body,{headers:{
+        'Content-Type':'image/png','X-Content-Type-Options':'nosniff','Cache-Control':'no-store',
+        'Content-Disposition':download && Number.isInteger(number)
+          ? 'attachment; filename="mandarinita-episodio-'  + number + '-vineta-' + order + '.png"' : 'inline'
+      }});
+    } catch { return new Response('No encontrado.', {status:404}); }
+  }
   if (!manifestObject) return new Response('No encontrado.', { status: 404 });
   let manifest;
   try { manifest = await manifestObject.json(); } catch { return new Response('No encontrado.', { status: 404 }); }

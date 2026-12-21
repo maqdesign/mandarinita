@@ -43,6 +43,18 @@ window.mandarinitaEpisodesCatalogPromise ||= fetch('episodes.json', { cache: 'no
           : override.unpublishAt && override.unpublishAt <= today ? 'unpublished' : override.status;
         return { ...entry, ...override.metadata, title: override.title || entry.title, episodeNumber: override.episodeNumber ?? entry.episodeNumber, publishedAt: override.publishedAt || entry.publishedAt, status };
       });
+      const artwork = new Map((Array.isArray(result.artwork) ? result.artwork : []).map(item => [item.id,item]));
+      catalog.episodes = catalog.episodes.map(entry => {
+        const art = artwork.get(entry.id);
+        if (entry.status !== 'published' || entry.type !== 'comic' || entry.complete !== true
+            || !/^ep-[A-Za-z0-9_-]{1,96}$/.test(entry.id) || !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(art?.revision || '')
+            || !Array.isArray(entry.panels) || art.count !== entry.panels.length || !Array.isArray(art.orders)) return entry;
+        return {...entry, archiveArt:true, panels:entry.panels.map(panel => {
+          if (!art.orders.includes(panel.order)) return panel;
+          const src = '/api/published-episodes/' + entry.id + '/' + panel.order + '.png?v=' + art.revision;
+          return {...panel, src, sourceSrc:src, watermarkedSrc:src + '&download=1'};
+        })};
+      });
       const currentIds = new Set(catalog.episodes.map(entry => entry.id));
       catalog.episodes.push(...(Array.isArray(result.episodes) ? result.episodes.filter(entry => !currentIds.has(entry.id)) : []));
     }
@@ -330,6 +342,7 @@ async function loadApprovedEpisodes() {
         title:entry.title.es,
         titleEn:catalogTitle(entry,'en'),
         episodeId:entry.id,
+        archiveArt:entry.archiveArt === true,
         episodeNumber:entry.episodeNumber,
         publishedAt:entry.publishedAt || null,
         instagramLinks:[entry.source?.instagramPermalink,...(Array.isArray(entry.externalLinks)?entry.externalLinks:Array.isArray(entry.source?.externalLinks)?entry.source.externalLinks:[]).map(link=>link?.url)].filter(Boolean),
@@ -723,7 +736,7 @@ window.shareMandarinitaEpisode = async episodeId => {
   const key=catalogWorkKeys.get(episodeId),work=key&&works[key];
   if(!work)return false;
   const english=language==='en';
-  const dynamic = work.images[0]?.src?.startsWith('/api/published-episodes/');
+  const dynamic = !work.archiveArt && work.images[0]?.src?.startsWith('/api/published-episodes/');
   const url = new URL(dynamic?'/episodios':english?`share/en/${episodeId}.html`:`share/${episodeId}.html`,location.origin);
   if(dynamic){url.searchParams.set('episode',episodeId);if(english)url.searchParams.set('lang','en');}
   const episodeTitle=english?work.titleEn:work.title;

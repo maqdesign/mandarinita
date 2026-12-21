@@ -1,7 +1,7 @@
-const CACHE_NAME = 'mandarinita-editor-v126-controles-mobile';
+const CACHE_NAME = 'mandarinita-editor-v127-archive-art';
 const APP_SHELL = [
   '/editor.css?v=20261221-controles-mobile',
-  '/editor.js?v=20261221-controles-mobile',
+  '/editor.js?v=20261221-archive-art',
   '/editor-alignment-guides.js?v=1',
   '/editor-animation.css?v=18',
   '/editor-animation-video.js?v=15',

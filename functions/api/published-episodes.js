@@ -1,5 +1,6 @@
+import { listArtwork } from '../_lib/archive-art.js';
 import { publicEpisodeCharacters } from '../_lib/episode-character-backfill.js';
-import { episodeMoment, publicEpisodeAvailable, santoDomingoMinute, validEpisodeTime } from '../_lib/episode-schedule.js';
+import { episodeMoment, episodeWindowStatus, publicEpisodeAvailable, santoDomingoMinute, validEpisodeTime } from '../_lib/episode-schedule.js';
 import { authorizeProjectRequest, isValidProjectId } from '../_lib/projects.js';
 import { json } from '../_lib/session.js';
 import { isRecoveryPlaceholder } from '../../editor-episode-recovery.js';
@@ -86,11 +87,13 @@ export async function onRequestGet({ env }) {
   if (!env.MANDARINITA_PROJECTS) return json({ episodes: [] });
   try {
     const now = santoDomingoMinute();
-    const [records, overrides] = await Promise.all([listManifests(env.MANDARINITA_PROJECTS), listOverrides(env.MANDARINITA_PROJECTS)]);
+    const [records, overrides, revisions] = await Promise.all([listManifests(env.MANDARINITA_PROJECTS), listOverrides(env.MANDARINITA_PROJECTS), listArtwork(env.MANDARINITA_PROJECTS).catch(() => [])]);
+    const overrideIndex = new Map(overrides.map(item=>[item.id,item]));
+    const artwork = revisions.filter(item=>!overrideIndex.has(item.id) || episodeWindowStatus(overrideIndex.get(item.id),now)==='published');
     const episodes = records.filter(record => publicEpisodeAvailable(record, now) && Number.isInteger(record.episodeNumber) && Array.isArray(record.panels))
       .map(publicEpisode)
       .sort((a, b) => (b.publishedAt || '').localeCompare(a.publishedAt || '') || b.episodeNumber - a.episodeNumber);
-    return json({ schemaVersion: 1, episodes, overrides }, 200, { 'Cache-Control': records.some(record => record.status === 'scheduled' || record.unpublishAt) ? 'no-store' : 'public, max-age=30, s-maxage=60' });
+    return json({ schemaVersion: 1, episodes, overrides, artwork }, 200, { 'Cache-Control': artwork.length || records.some(record => record.status === 'scheduled' || record.unpublishAt) ? 'no-store' : 'public, max-age=30, s-maxage=60' });
   } catch (error) {
     console.error('Published episodes could not be read', { name: error?.name || 'Error' });
     return json({ episodes: [] }, 200, { 'Cache-Control': 'no-store' });
@@ -111,6 +114,7 @@ export async function onRequestPost(context) {
 
   const id = input?.id;
   const projectId = input?.projectId;
+  if (typeof projectId === 'string' && projectId.startsWith('archive-')) return json({error:'Este borrador enlazado solo puede actualizar el arte del episodio original.'},409);
   const episodeNumber = Number(input?.episodeNumber);
   const title = { es: String(input?.title?.es || '').trim(), en: String(input?.title?.en || '').trim() };
   const publishedAt = input?.publishedAt;

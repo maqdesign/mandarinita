@@ -1258,7 +1258,7 @@
         // No published ID: this copy must never overwrite an archived comic.
         panels: sources.map(({src,ratio},index) => {
           const w = Math.min(LOGICAL_WIDTH, pageHeight * ratio), h = Math.min(pageHeight, LOGICAL_WIDTH / ratio);
-          return { id:id(), items:[{ id:id(), type:'image', name:'Viñeta original ' + (index + 1), src,
+          return { id:id(), archiveOrder:index+1, archiveSource:src, items:[{ id:id(), type:'image', name:'Viñeta original ' + (index + 1), src,
             x:(LOGICAL_WIDTH-w)/2, y:(pageHeight-h)/2, w, h, rotation:0, locked:true }] };
         })
       };
@@ -7247,9 +7247,11 @@
       ctx.fillStyle=style==='classic'?'#FFFFFF':'#FFFEFB';roundedRect(ctx,bounds.x,bounds.y,bounds.w,bounds.h,output.width*.045);ctx.fill();ctx.restore();
       if(style!=='footer'){ctx.strokeStyle=style==='classic'?'#FFF8E9':'#E9DCC8';ctx.lineWidth=Math.max(2,output.width*.002);roundedRect(ctx,bounds.x,bounds.y,bounds.w,bounds.h,output.width*.045);ctx.stroke();}
     }
-    const scale = Math.min(bounds.w / LOGICAL_WIDTH, bounds.h / logicalHeight);
-    const offsetX = bounds.x + (bounds.w - LOGICAL_WIDTH * scale) / 2; const offsetY = bounds.y + (bounds.h - logicalHeight * scale) / 2;
-    ctx.save(); if(style==='bleed'){ctx.beginPath();ctx.rect(artwork?offsetX:0,artwork?offsetY:0,artwork?LOGICAL_WIDTH*scale:output.width,artwork?logicalHeight*scale:output.height);ctx.clip();}else{roundedRect(ctx,bounds.x,bounds.y,bounds.w,bounds.h,output.width*.045);ctx.clip();}
+    const viewport = artwork?.viewport;
+    const scale = viewport ? output.width / viewport.w : Math.min(bounds.w / LOGICAL_WIDTH, bounds.h / logicalHeight);
+    const offsetX = viewport ? -viewport.x * scale : bounds.x + (bounds.w - LOGICAL_WIDTH * scale) / 2;
+    const offsetY = viewport ? -viewport.y * scale : bounds.y + (bounds.h - logicalHeight * scale) / 2;
+    ctx.save(); if(style==='bleed'){ctx.beginPath();ctx.rect(artwork&&!viewport?offsetX:0,artwork&&!viewport?offsetY:0,artwork&&!viewport?LOGICAL_WIDTH*scale:output.width,artwork&&!viewport?logicalHeight*scale:output.height);ctx.clip();}else{roundedRect(ctx,bounds.x,bounds.y,bounds.w,bounds.h,output.width*.045);ctx.clip();}
     if(!artwork){ctx.fillStyle=panel.backgroundColor||'#FFFFFF';ctx.fillRect(bounds.x,bounds.y,bounds.w,bounds.h);}
     const exportItems=[];
     project.panels.forEach((sourcePanel,sourcePanelIndex)=>(sourcePanel.items || []).forEach((item,layerIndex)=>{
@@ -7755,6 +7757,7 @@
     copy.disabled=copy.hidden;
   }
   async function openPublishEpisodeDialog(options = {}) {
+    if (archiveArtId()) { toast('Este borrador solo puede actualizar el arte de su episodio original.'); return; }
     webPublishOptions = options;
     const previewOnly = options.previewOnly === true;
     if (state.contentType !== 'episode') {
@@ -8091,6 +8094,12 @@
         edit.setAttribute('aria-label','Abrir en el Taller el episodio ' + entry.episodeNumber);
         edit.onclick = () => openProject(entry.projectId,entry);
         actions.append(edit);
+      } else if (entry.sourceType === 'catalog' && entry.type === 'comic' && entry.status === 'published') {
+        const edit = document.createElement('button'); edit.type = 'button'; edit.className = 'button';
+        edit.textContent = 'Abrir para retocar';
+        edit.setAttribute('aria-label','Abrir para retocar el episodio ' + entry.episodeNumber);
+        edit.onclick = () => openEpisodeFromReader(entry.id);
+        actions.append(edit);
       }
       if (!entry.archiveListHidden) actions.append(button);
       if (entry.canArchive) {
@@ -8189,6 +8198,83 @@
     }
   }
 
+  const archiveArtId = () => /^archive-[A-Za-z0-9_-]{1,96}$/.test(state?.projectId || '') ? 'ep-' + state.projectId.slice(8) : null;
+  let previewArchiveArtwork = null;
+  async function archiveArtSources(idValue) {
+    const payload = await cloudFetch('/episodes.json');
+    const entry = payload.episodes?.find(item => item.id === idValue && item.type === 'comic' && item.complete === true);
+    if (!entry || !Array.isArray(entry.panels) || !entry.panels.length || entry.panels.length > 20)
+      throw new Error('Este episodio no admite la revisión de sus viñetas originales.');
+    return Promise.all([...entry.panels].sort((a,b)=>a.order-b.order).map(async (panel, i) => {
+      const path = String(panel.sourceSrc || panel.src || '').replace(/^\//,'');
+      if (panel.order !== i+1 || !/^assets\/(?:episodes\/[a-zA-Z0-9/_.-]+\.(?:png|jpe?g|webp)|comic-(?:focus|rage)-2019\.webp)$/i.test(path) || path.split('/').includes('..'))
+        throw new Error('No pude identificar una viñeta original.');
+      const image = await loadImage('/' + path);
+      const width=image.naturalWidth,height=image.naturalHeight;
+      if (width<1 || height<1 || width>4096 || height>4096)
+        throw new Error('Una viñeta original supera el límite de 4096 píxeles. No se renormalizó ni se publicó nada.');
+      return {image,width,height,ratio:width/height,src:'/' + path};
+    }));
+  }
+  async function archiveArtPanel(panel,index,source,project) {
+    const { width,height,ratio,image } = source;
+    const w=Math.min(LOGICAL_WIDTH,project.pageHeight*ratio),h=w/ratio;
+    const viewport={x:(LOGICAL_WIDTH-w)/2,y:(project.pageHeight-h)/2,w,h};
+    const canvas=await renderPanelPng(panel,index,'image/png',{project,artwork:{width,height,viewport}});
+    const reference=document.createElement('canvas'); reference.width=width; reference.height=height;
+    const ctx=reference.getContext('2d',{willReadFrequently:true});
+    ctx.drawImage(image,0,0,width,height);
+    const rendered=canvas.getContext('2d');
+    let changed=false;
+    for(let y=0;y<height&&!changed;y+=64) {
+      const rows=Math.min(64,height-y), a=ctx.getImageData(0,y,width,rows).data, b=rendered.getImageData(0,y,width,rows).data;
+      changed=a.some((byte,i)=>byte!==b[i]);
+    }
+    const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
+    if (!blob) throw new Error('No pude representar la viñeta en su tamaño original.');
+    return {blob,changed};
+  }
+  async function submitArchiveArtwork(action) {
+    const preview = previewArchiveArtwork;
+    if (!preview || preview.id !== archiveArtId() || !cloudUser || location.origin !== 'https://mandarinita.art' || preview.busy) return;
+    const restoring = action === 'restore';
+    if (restoring ? !preview.revision : !preview.files.length) return;
+    const name = 'episodio ' + preview.number + ' · ' + (preview.title?.es || '');
+    const message = restoring ? '¿Restaurar el arte anterior de ' + name + '?'
+      : '¿Actualizar el arte público de ' + name + ' con las viñetas de esta vista previa?';
+    if (!window.confirm(message + ' El enlace, número y fecha se mantienen. No se publicará en Instagram.')) return;
+    const button = $('#publish-episode'), restore = $('#restore-archive-art'), status = $('#archive-art-status');
+    preview.busy = true; button.disabled = true; restore.disabled = true; status.textContent = 'Guardando…';
+    try {
+      const form = new FormData();
+      form.set('confirmedId',preview.id); form.set('expected',preview.etag || ''); form.set('action',action);
+      form.set('baseAssets',JSON.stringify(preview.baseAssets || {}));
+      if (!restoring) for (const {order,blob} of preview.files) form.set('panel-' + order,blob,'viñeta-' + order + '.png');
+      const response = await fetch('/api/editor/archive-art?id=' + encodeURIComponent(preview.id),{method:'POST',credentials:'same-origin',body:form});
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || 'No pude actualizar el episodio.');
+      const assetsBefore = preview.assets || {};
+      Object.assign(preview,result);
+      if (state?.projectId === 'archive-' + preview.id.slice(3)) {
+        const base = {...(state.archiveArtBase || {})};
+        const affected = restoring
+          ? Object.keys(assetsBefore).filter(order=>base[order] === assetsBefore[order])
+          : preview.files.map(({order})=>order);
+        let updated = false;
+        for (const order of affected) {
+          const next = result.assets?.[order];
+          if (next === base[order]) continue;
+          if (next) base[order] = next;
+          else delete base[order];
+          updated = true;
+        }
+        if (updated) { state.archiveArtBase = base; preview.baseAssets = base; autosave(); }
+      }
+      restore.hidden = !result.revision;
+      status.textContent = restoring ? 'Arte anterior restaurado. Tu borrador sigue intacto.' : 'Arte actualizado en el mismo episodio. El original sigue disponible.';
+    } catch (error) { status.textContent = error.message; }
+    finally { preview.busy = false; button.disabled = !preview.files.length; restore.disabled = false; }
+  }
   let instagramPreviewFiles = [];
   let outputPreviewGeneration=0;
   let instagramPreviewSlug = '';
@@ -8230,6 +8316,15 @@
     button.disabled=true;target.disabled=true;
     const generation=++outputPreviewGeneration;
     instagramPreviewFiles = [];
+    const archiveId = archiveArtId();
+    previewArchiveArtwork = null;
+    $('#archive-art-status').hidden = !archiveId;
+    $('#archive-art-status').textContent = '';
+    $('#restore-archive-art').hidden = true;
+    const publish = $('#publish-episode');
+    const label = archiveId ? 'Actualizar publicación' : 'Publicar en la web';
+    publish.textContent = label; publish.setAttribute('aria-label',label);
+    publish.disabled = Boolean(archiveId);
     const carouselDownload = $('#export-preview-instagram');
     carouselDownload.hidden = true;
     const metaButton = $('#export-preview-meta');
@@ -8239,15 +8334,15 @@
     metaStatus.textContent = '';
     exportPreviewUrls.forEach(url=>URL.revokeObjectURL(url));exportPreviewUrls=[];
     const pages=$('#export-preview-pages');pages.replaceChildren();pages.classList.toggle('export-preview-continuous',$('#export-style').value==='bleed');
-    state.format=$('#export-preset').value;state.exportStyle=$('#export-style').value||DEFAULT_EXPORT_STYLE;
-    state.pageHeight=FORMAT[state.format].logicalHeight;autosave();render();
+    if(!archiveId){state.format=$('#export-preset').value;state.exportStyle=$('#export-style').value||DEFAULT_EXPORT_STYLE;
+    state.pageHeight=FORMAT[state.format].logicalHeight;autosave();render();}
     const formatLabel=$('#export-preset').selectedOptions[0]?.textContent.trim()||FORMAT[state.format].label;
     const styleLabel=$('#export-style').selectedOptions[0]?.textContent.trim()||state.exportStyle;
-    const instagram = state.format === 'portrait' && (state.contentType || 'episode') === 'episode';
+    const instagram = !archiveId && state.format === 'portrait' && (state.contentType || 'episode') === 'episode';
     const instagramPanels=panelsForDestination('instagram');
-    const previewDestination=typeof destination==='string'?destination:(instagram?'instagram':'web');
+    const previewDestination=archiveId?'web':typeof destination==='string'?destination:(instagram?'instagram':'web');
     const displayPanels=panelsForDestination(previewDestination);
-    $('#export-preview-destination-field').hidden=!getClosingPanel();
+    $('#export-preview-destination-field').hidden=Boolean(archiveId)||!getClosingPanel();
     target.value=previewDestination;
     const canDownloadCarousel = instagram && instagramPanels.some(({panel})=>!isClosingPanel(panel)) && instagramPanels.length >= INSTAGRAM_CAROUSEL_MIN && instagramPanels.length <= INSTAGRAM_CAROUSEL_MAX;
     const formatNote = instagram ? (canDownloadCarousel ? ' · JPG 1080 × 1350 · No se publica' : ' · El carrusel admite de 2 a 20 viñetas') : '';
@@ -8255,12 +8350,22 @@
     const graphic=state.contentType==='design';
     $('#export-preview-template').textContent=graphic?`Formato: ${formatLabel} · Diseño sin marco ni firma añadida`
       : `Formato: ${formatLabel} · Plantilla: ${styleLabel} · ${displayPanels.length} imágenes${formatNote}`;
-    const carouselFiles = [];
+    const carouselFiles = [], changedArtwork = [];
     try {
+      const sources=archiveId?await archiveArtSources(archiveId):null;
+      if (sources && (sources.length !== displayPanels.length || !displayPanels.every(({panel,index},i) => {
+        const src=sources[i].src;
+        return index===i && (panel.archiveOrder !== undefined || panel.archiveSource !== undefined
+          ? panel.archiveOrder===i+1 && panel.archiveSource===src
+          : panel.items.some(item=>item.type==='image' && item.locked===true && '/' + String(item.src || '').replace(/^\//,'')===src));
+      }))) throw new Error('Mantén las viñetas originales en su misma posición para retocar este episodio. No se publicó nada.');
+      const draft = sources ? {...state,panels:state.panels,pageHeight:Number(state.pageHeight)||FORMAT[state.format].logicalHeight} : null;
       const blobs=new Map(), encoding=instagram?'image/jpeg':'image/png';
       const getBlob=async ({panel,index})=>{
         if(!blobs.has(index)){
-          const blob=await renderPanelPng(panel,index,encoding);
+          const input = sources ? await archiveArtPanel(panel,index,sources[index],draft) : null;
+          const blob = input?.blob || await renderPanelPng(panel,index,encoding);
+          if(input?.changed) changedArtwork.push({order:index+1,blob});
           if(!blob||blob.type!==encoding)throw new Error('No pude generar la vista previa.');
           blobs.set(index,blob);
         }
@@ -8289,12 +8394,39 @@
         metaStatus.hidden = false;
       }
     }
-    $('#publish-episode').hidden = !metaButton.hidden;
+    publish.hidden = !metaButton.hidden;
     if(!$('#export-preview-dialog').open)$('#export-preview-dialog').showModal();
+    if (archiveId) {
+      const note = $('#archive-art-status');
+      if (location.origin !== 'https://mandarinita.art' || !cloudUser) {
+        note.textContent = 'Modo de revisión: esta vista no actualiza el episodio público.';
+      } else {
+        try {
+          const record = await cloudFetch('/api/editor/archive-art?id=' + encodeURIComponent(archiveId));
+          if (generation !== outputPreviewGeneration || record.id !== archiveId) return;
+          const files = changedArtwork.sort((a,b)=>a.order-b.order);
+          if (generation !== outputPreviewGeneration) return;
+          const baseAssets = draft.archiveArtBase || {};
+          previewArchiveArtwork = {...record,files,baseAssets};
+          const stale = files.filter(({order})=>(baseAssets[order] || null) !== (record.assets?.[order] || null));
+          const exceeded = files.some(({blob})=>blob.size > 16*1024*1024) || files.reduce((sum,{blob})=>sum+blob.size,0) > 80*1024*1024;
+          publish.disabled = !files.length || exceeded || stale.length > 0 || record.count !== displayPanels.length;
+          if (publish.disabled) previewArchiveArtwork.files=[];
+          $('#restore-archive-art').hidden = !record.revision;
+          note.textContent = exceeded ? 'El retoque supera 16 MB por viñeta o 80 MB en total. No se publicó nada.'
+            : stale.length ? 'La publicación tiene una versión más reciente de las viñetas ' + stale.map(v=>v.order).join(', ') + '. Se conservó tu borrador.'
+            : !files.length ? 'Sin retoques para publicar. Las viñetas originales siguen intactas.'
+            : record.count !== displayPanels.length ? 'Conserva la cantidad de viñetas del episodio original.'
+            : 'Actualizar solo cambia las viñetas retocadas. El episodio conserva su enlace, fecha y datos.';
+        } catch (error) {
+          if (generation === outputPreviewGeneration) note.textContent = error.message;
+        }
+      }
+    }
     } catch(error) {toast(error instanceof Error?error.message:'No se pudo preparar la vista previa.');}
     finally {button.disabled=false;target.disabled=false;}
   }
-  function closeExportPreview() { outputPreviewGeneration++; instagramPreviewFiles = []; exportPreviewUrls.forEach(url=>URL.revokeObjectURL(url));exportPreviewUrls=[];$('#export-preview-pages').replaceChildren(); }
+  function closeExportPreview() { previewArchiveArtwork=null; outputPreviewGeneration++; instagramPreviewFiles = []; exportPreviewUrls.forEach(url=>URL.revokeObjectURL(url));exportPreviewUrls=[];$('#export-preview-pages').replaceChildren(); }
   function slugify(value) { return String(value).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); }
   function download(blob, filename) { const url = URL.createObjectURL(blob); const anchor = document.createElement('a'); anchor.href = url; anchor.download = filename; anchor.click(); setTimeout(() => URL.revokeObjectURL(url), 2000); }
   function loadImage(src) { return new Promise((resolve, reject) => { const image = new Image(); image.onload = () => resolve(image); image.onerror = reject; image.src = src; }); }
@@ -9157,7 +9289,8 @@
       button.onclick = () => selectPublishChannel(button.dataset.publishChannel);
     });
     $('#export-preview-download').onclick = () => { $('#export-preview-dialog').close(); exportReview($('#export-preview-destination').value); };
-    $('#publish-episode').onclick = () => openPublishEpisodeDialog({ previewOnly: location.origin !== 'https://mandarinita.art' });
+    $('#publish-episode').onclick = () => archiveArtId() ? submitArchiveArtwork('replace') : openPublishEpisodeDialog({ previewOnly: location.origin !== 'https://mandarinita.art' });
+    $('#restore-archive-art').onclick = () => submitArchiveArtwork('restore');
     $('#publish-episode-close').onclick = closePublishEpisodeDialog;
     $('#publish-episode-cancel').onclick = closePublishEpisodeDialog;
     const publishForm=$('#publish-episode-form');

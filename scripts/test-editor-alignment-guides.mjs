@@ -36,7 +36,7 @@ assert.equal(align({x:17,y:19,w:20,h:20},refs,Infinity).x,17);
 assert.match(src,/alignment\.targets\(state\.panels\[panelIndex\]\.items/);
 assert.match(src,/guideOverlay\?\.clear\(\);[\s\S]{0,280}episodeLayerGesture/);
 assert.match(src,/stageIgnoreClickUntil=performance\.now\(\)\+240/);
-assert.match(read('editor.html'),/editor-alignment-guides\.js\?v=1.*\n\s*<script defer src="editor\.js\?v=20261221-controles-mobile"/);
+assert.match(read('editor.html'),/editor-alignment-guides\.js\?v=1.*\n\s*<script defer src="editor\.js\?v=20261221-archive-art"/);
 assert.match(read('editor-service-worker.js'),/editor-alignment-guides\.js\?v=1/);
 assert.match(read('editor.css'),/@media print\{\.episode-alignment-guides\{display:none!important\}\}/);
 console.log('PASS: exact centers/edges, zoom-scaled snap, rotation, drag latch, hidden items and app wiring');
