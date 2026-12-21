@@ -2282,15 +2282,35 @@
     focusCanvasContextTarget({id:copy.id,panelIndex});
     toast('Elemento pegado');return true;
   }
-  function placeCanvasContextMenu(menu,x,y) {
-    menu.hidden=false;
+  let canvasMenuAnchor=null;
+  function fitCanvasContextMenu(menu) {
+    if(menu.hidden||!canvasMenuAnchor)return;
     const viewport=window.visualViewport;
-    const offsetX=viewport?.offsetLeft||0,offsetY=viewport?.offsetTop||0;
+    const ox=viewport?.offsetLeft||0,oy=viewport?.offsetTop||0;
     const viewWidth=viewport?.width||window.innerWidth,viewHeight=viewport?.height||window.innerHeight;
-    menu.style.maxBlockSize=Math.max(0,Math.min(420,viewHeight-16))+'px';
-    menu.style.left=Math.max(offsetX+8,Math.min(x,offsetX+viewWidth-menu.offsetWidth-8))+'px';
-    menu.style.top=Math.max(offsetY+8,Math.min(y,offsetY+viewHeight-menu.offsetHeight-8))+'px';
-    menu.scrollTop=0;
+    const gap=8, availableWidth=Math.max(1,viewWidth-gap*2),availableHeight=viewHeight-gap*2;
+    const onlyOne=menu.querySelectorAll('button,select').length===1;
+    const maxColumns=Math.min(5,Math.max(2,Math.floor(availableWidth/96)));
+    function fit(columns,width,compact=false) {
+      menu.style.setProperty('--context-columns',columns);
+      menu.style.setProperty('--context-width',Math.min(availableWidth,width)+'px');
+      menu.classList.toggle('context-compact',compact);
+      return menu.offsetHeight<=availableHeight;
+    }
+    if(onlyOne)fit(1,222);
+    else {
+      let fits=fit(2,392);
+      for(let count=3;count<=maxColumns&&!fits;count++) fits=fit(count,count*129+12);
+      if(!fits)fit(maxColumns,availableWidth,true);
+    }
+    const {x,y}=canvasMenuAnchor;
+    menu.style.left=Math.max(ox+gap,Math.min(x,ox+viewWidth-menu.offsetWidth-gap))+'px';
+    menu.style.top=Math.max(oy+gap,Math.min(y,oy+viewHeight-menu.offsetHeight-gap))+'px';
+  }
+  function placeCanvasContextMenu(menu,x,y) {
+    canvasMenuAnchor={x,y};
+    menu.hidden=false;
+    fitCanvasContextMenu(menu);
     menu.querySelector('button:not(:disabled)')?.focus({preventScroll:true});
   }
   function openBlankCanvasPasteMenu(event,panelIndex,boardCanvas) {
@@ -2323,7 +2343,7 @@
   function closeCanvasContextMenu(restoreFocus=false) {
     const menu=$('#canvas-context-menu');
     if(!menu||menu.hidden)return;
-    const target=canvasMenuTarget;canvasMenuTarget=null;menu.hidden=true;
+    const target=canvasMenuTarget;canvasMenuTarget=null;canvasMenuAnchor=null;menu.hidden=true;
     if(restoreFocus)focusCanvasContextTarget(target);
   }
   function clearCanvasMenuPress() {
@@ -2358,16 +2378,33 @@
       if(event.key==='Escape'){event.preventDefault();event.stopPropagation();closeCanvasContextMenu(true);}
       if(event.key==='Tab')closeCanvasContextMenu(false);
     },true);
+    const refit=()=>fitCanvasContextMenu(menu);
+    window.addEventListener('resize',refit,{passive:true});
+    window.visualViewport?.addEventListener('resize',refit,{passive:true});
+    window.visualViewport?.addEventListener('scroll',refit,{passive:true});
     menu.addEventListener('keydown',event=>{
-      const keys=['ArrowUp','ArrowDown','Home','End'];
-      if(!keys.includes(event.key))return;
-      const choices=[...menu.querySelectorAll('button:not(:disabled)')];
+      const keys=['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End'];
+      if(!keys.includes(event.key)||event.target.tagName==='SELECT')return;
+      const choices=[...menu.querySelectorAll('button:not(:disabled),select')];
       if(!choices.length)return;
-      const index=choices.indexOf(document.activeElement);
-      const next=event.key==='Home'?0:event.key==='End'?choices.length-1:(index+(event.key==='ArrowDown'?1:-1)+choices.length)%choices.length;
-      event.preventDefault();choices[next].focus();
+      const current=choices.indexOf(document.activeElement);
+      const point=e=>{const r=e.getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2};};
+      let choice=event.key==='End'?choices.at(-1):choices[0];
+      if(current>=0&&event.key.startsWith('Arrow')){
+        const row=event.key==='ArrowLeft'||event.key==='ArrowRight',sign=event.key==='ArrowLeft'||event.key==='ArrowUp'?-1:1;
+        const here=point(choices[current]);
+        const matches=choices.flatMap(element=>{
+          const next=point(element), primary=(row?next.x-here.x:next.y-here.y)*sign;
+          const side=Math.abs(row?next.y-here.y:next.x-here.x);
+          return primary>3&&(!row||side<8)?[{element,score:primary+2*side}]:[];
+        });
+        matches.sort((a,b)=>a.score-b.score);
+        choice=matches[0]?.element||choices[current];
+      }
+      event.preventDefault();choice.focus({preventScroll:true});
     });
   }
+
   function clearBackgroundPicker() {
     backgroundPickerItemId = null;
     $$('.placed.sampling-background').forEach(element => element.classList.remove('sampling-background'));
@@ -2428,13 +2465,29 @@
     const choose=overlapIds.map(id=>panel.items.find(candidate=>candidate.id===id)).filter(candidate=>candidate&&!candidate.locked);
     if(choose.length){
       const group=makeGroup('Elementos superpuestos');
-      for(const candidate of choose)add(group,'choose:'+candidate.id,'Seleccionar '+(candidate.name||'elemento'),'layers',()=>{
+      const pick=candidate=>{
         const next=currentPanel().items.find(entry=>entry.id===candidate.id);
         if(!next||next.locked)return;
         canvasMenuChoice={id:next.id,panelIndex};
         selectItem(next.id);
         focusCanvasContextTarget(canvasMenuChoice);
-      });
+      };
+      if(choose.length<=3){
+        for(const candidate of choose)add(group,'choose:'+candidate.id,'Seleccionar '+(candidate.name||'elemento'),'layers',()=>pick(candidate));
+      }else{
+        // A large stack gets its own native picker, not an arbitrarily tall action menu.
+        const select=document.createElement('select');
+        select.className='canvas-context-stack';
+        select.setAttribute('aria-label','Elegir una de las '+choose.length+' capas superpuestas');
+        select.append(new Option('Capas debajo · '+choose.length,'',true,true));
+        select.options[0].disabled=true;
+        choose.forEach(candidate=>select.append(new Option(candidate.name||'Elemento',candidate.id)));
+        select.onchange=()=>{
+          const candidate=choose.find(entry=>entry.id===select.value);
+          if(candidate){closeCanvasContextMenu();pick(candidate);}
+        };
+        group.append(select);
+      }
     }
     const order=makeGroup('Orden de capas');
     const orders=[

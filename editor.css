@@ -488,7 +488,6 @@ dialog.publish-episode-dialog::backdrop{background:#171411a8;backdrop-filter:blu
 .curved-text-input{color:transparent!important;caret-color:transparent!important;user-select:none!important}
 .editing-curved-text .curved-text-preview{visibility:hidden}
 .editing-curved-text .curved-text-input{color:var(--ink)!important;caret-color:var(--orange)!important;user-select:text!important}
-.canvas-context-menu{max-height:min(65dvh,420px);overflow:auto}
 @media(min-width:1101px){
  .app-shell.library-collapsed{grid-template-columns:0 minmax(0,1fr) minmax(280px,320px)!important}
  .app-shell.inspector-collapsed{grid-template-columns:minmax(248px,280px) minmax(0,1fr) 0!important}
@@ -1811,7 +1810,7 @@ dialog.export-preview-dialog #export-preview-close{color:#8a3b08}
 .component-studio-dialog[data-draw-sheet=true].focus-drawing[open]{grid-template-rows:auto minmax(0,1fr) auto}
 
 
-/* Order and edit actions stay in one left-aligned column in each section. */
+/* Keep labels and icons left-aligned inside each action. */
 .canvas-context-menu{min-inline-size:min(205px,calc(100vw - 16px));overscroll-behavior:contain}
 .canvas-context-group:not(:first-child){border-block-start:1px solid var(--line);margin-block-start:3px;padding-block-start:3px}
 .canvas-context-menu .canvas-context-group>button.has-icon{
@@ -2284,3 +2283,26 @@ dialog.export-preview-dialog[open]{display:flex;flex-direction:column}
 .shape-picker-options{display:grid;gap:6px}
 .shape-picker-options button{min-height:44px;text-align:left;padding:6px 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface-soft);color:var(--ink)}
 .shape-picker-options button:hover,.shape-picker-options button:focus-visible{border-color:var(--orange)}
+
+/* Context actions remain in view; the grid adapts to low landscape viewports. */
+.canvas-context-menu {
+  width:var(--context-width,392px);min-width:0;min-inline-size:0;
+  max-width:none;max-height:none;overflow:visible;padding:6px;gap:0;
+}
+.canvas-context-menu .canvas-context-group {
+  display:grid;grid-template-columns:repeat(var(--context-columns,2),minmax(0,1fr));gap:2px 3px;
+}
+.canvas-context-menu .canvas-context-group>button.has-icon {
+  min-width:0;padding:5px 6px;gap:5px;font-size:12px;line-height:1.2;
+}
+.canvas-context-menu .canvas-context-group>button[data-context-action^="choose:"]>span {
+  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden
+}
+.canvas-context-menu select.canvas-context-stack {
+  grid-column:1/-1;width:100%;min-width:0;min-height:44px;padding:4px 8px;
+  font:inherit;color:var(--ink);background:var(--surface-soft);border:1px solid var(--line);border-radius:6px
+}
+.canvas-context-menu.context-compact{padding:3px}
+.canvas-context-menu.context-compact .canvas-context-group{gap:1px}
+.canvas-context-menu.context-compact .canvas-context-group>button.has-icon{min-height:34px;font-size:11px;padding:2px 3px}
+.canvas-context-menu.context-compact select.canvas-context-stack{min-height:34px}

@@ -85,15 +85,33 @@ def exercise(browser,width,height):
  expect(menu).to_be_visible()
  expect(menu.locator('[data-context-action=layer-front]')).to_be_disabled()
  expect(menu.locator('[data-context-action=layer-back]')).to_be_enabled()
- assert menu.locator('button').evaluate_all("""buttons=>{
-   const left=buttons.map(b=>b.querySelector('span').getBoundingClientRect().left);
-   return Math.max(...left)-Math.min(...left)<1&&buttons.every(b=>getComputedStyle(b).textAlign==='start');
- }""")
+ def assert_fits():
+  metrics=menu.evaluate("""el=>{
+   const r=el.getBoundingClientRect(), v=window.visualViewport;
+   const width=v?.width||innerWidth,height=v?.height||innerHeight,x=v?.offsetLeft||0,y=v?.offsetTop||0;
+   const actions=[...el.querySelectorAll('button,select')].map(b=>{const q=b.getBoundingClientRect();return {
+     action:b.dataset.contextAction||b.getAttribute('aria-label'),h:q.height,
+     inView:q.left>=x&&q.right<=x+width&&q.top>=y&&q.bottom<=y+height
+   };});
+   return {menuHeight:r.height,viewHeight:height,scroll:el.scrollHeight-el.clientHeight,
+     menuInside:r.left>=x&&r.right<=x+width&&r.top>=y&&r.bottom<=y+height,
+     cols:getComputedStyle(el).getPropertyValue('--context-columns'),actions};
+  }""")
+  assert metrics['menuInside'] and metrics['scroll']<=1,metrics
+  assert all(row['inView'] and row['h']>=44 for row in metrics['actions']),metrics
+  assert int(metrics['cols'])>=2,metrics
+  for action in ('copy','cut','paste','duplicate','delete','layer-back','layer-front','layer-forward','layer-backward'):
+   expect(menu.locator('[data-context-action="'+action+'"]')).to_be_visible()
+ assert_fits()
  expect(menu.locator('[data-context-action=layer-backward]')).to_have_text('Atrasar una capa')
- if width==390:page.screenshot(path='/tmp/mand-context-menu-mobile.png')
+ if width==390 and os.getenv('CONTEXT_SCREENSHOT'):page.screenshot(path=os.environ['CONTEXT_SCREENSHOT'])
  order('backward')
  assert stack()==[rear,center,front,mid],stack()
  open_keyboard(front)
+ assert_fits()
+ menu.locator('[data-context-action=layer-front]').focus()
+ page.keyboard.press('ArrowRight')
+ expect(menu.locator('[data-context-action=layer-forward]')).to_be_focused()
  expect(menu.locator('[data-context-action=layer-forward]')).to_have_text('Adelantar una capa')
  order('forward')
  assert stack()==ids,stack()
@@ -109,10 +127,11 @@ def exercise(browser,width,height):
  expect(placement(rear)).to_be_focused()
  # Overlap selection survives another hold on the foreground artwork.
  another_xy=xy_at(mid)
- begin_touch(mid,12,another_xy)
- expect(menu).to_have_attribute('aria-label',__import__('re').compile(r'Acciones de Atrás'))
- release(mid,12,another_xy)
- page.keyboard.press('Escape')
+ if height>=500:
+  begin_touch(mid,12,another_xy)
+  expect(menu).to_have_attribute('aria-label',__import__('re').compile(r'Acciones de Atrás'))
+  release(mid,12,another_xy)
+  page.keyboard.press('Escape')
  open_keyboard(rear)
  order('front')
  assert stack()==[front,center,mid,rear],stack()
@@ -123,11 +142,27 @@ def exercise(browser,width,height):
  page.keyboard.press('Escape')
  expect(menu).to_be_hidden()
  expect(placement(rear)).to_be_focused()
+ # Long stacks use a native picker for every covered layer, while all edit actions remain visible.
+ if width==390:
+  for i in range(4):
+   page.locator('#asset-file').set_input_files({'name':f'Capa {i}.svg','mimeType':'image/svg+xml','buffer':ART})
+   expect(children).to_have_count(5+i)
+   for field,value in [('x',140),('y',110),('w',210),('h',210)]:
+    page.locator('#p-'+field).evaluate('(el,value)=>{el.value=String(value);el.dispatchEvent(new Event("change"));}',value)
+  top=stack()[-1]
+  open_keyboard(top)
+  assert_fits()
+  layers=menu.locator('select.canvas-context-stack')
+  expect(layers).to_be_visible()
+  assert layers.locator('option').count()==8
+  layers.select_option(rear)
+  expect(menu).to_be_hidden()
+  expect(placement(rear)).to_be_focused()
  assert not errors and not writes,(errors,writes)
  ctx.close()
  print(f'{width}×{height}: long-press and release, multitouch cancel, four real order actions, choosing rear, keyboard, alignment: OK',flush=True)
 
 with sync_playwright() as pw:
- browser=pw.webkit.launch(executable_path=os.environ.get('MAND_WEBKIT'))
- for size in [(390,844),(820,1180),(1440,900)]:exercise(browser,*size)
+ browser=getattr(pw,os.environ.get('TALLER_ENGINE','webkit')).launch(executable_path=os.environ.get('TALLER_BROWSER') or os.environ.get('MAND_WEBKIT'))
+ for size in [(320,568),(390,844),(667,320),(820,1180),(1440,900)]:exercise(browser,*size)
  browser.close()
