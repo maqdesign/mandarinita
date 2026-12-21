@@ -2453,7 +2453,7 @@
     const {x,y,angle}=episodeView;
     stage.style.transform=x||y||angle?`translate(${x}px,${y}px) rotate(${angle}deg)`:'';
     $('#episode-view-angle').value=`${Math.round(angle)}°`;
-    $('#episode-reset-rotation').disabled=Math.abs(angle)<.05;
+    ['#episode-reset-rotation','#episode-reset-rotation-phone'].forEach(selector=>{$(selector).disabled=Math.abs(angle)<.05;});
     inkLayoutRevision++;
   }
   function chooseEpisodeAnchor(stage,x,y){
@@ -2500,7 +2500,10 @@
     const availableWidth = Math.max(280, viewport?.clientWidth || stage.parentElement.clientWidth || window.innerWidth - 32);
     const availableHeight = Math.max(220, viewport?.clientHeight || window.innerHeight - 250);
     const singlePanelView = panelFocusActive();
-    const targetWidth = availableWidth * (availableWidth < 640 && drawingMode ? singlePanelView ? .78 : .62 : singlePanelView ? .94 : .72);
+    const narrow = window.matchMedia('(max-width: 520px)').matches;
+    const targetWidth = narrow&&!drawingMode&&!singlePanelView
+      ? Math.min(availableWidth*.9,availableWidth-48)
+      : availableWidth * (availableWidth < 640 && drawingMode ? singlePanelView ? .78 : .62 : singlePanelView ? .94 : .72);
     return Math.min(1, Math.max(.2, targetWidth / LOGICAL_WIDTH), Math.max(.2, (availableHeight - 86) / state.pageHeight));
   }
   function showEpisodeScale(stage, fitScale, zoom) {
@@ -9220,7 +9223,7 @@
     $('#fit').onclick=resetEpisodeView;
     $('#episode-view-left').onclick=()=>rotateEpisodeView(-15);
     $('#episode-view-right').onclick=()=>rotateEpisodeView(15);
-    $('#episode-reset-rotation').onclick=enderezarEpisodeView;
+    ['#episode-reset-rotation','#episode-reset-rotation-phone'].forEach(selector=>{$(selector).onclick=enderezarEpisodeView;});
     const viewport = $('#stage-wrap');
     window.addEventListener('pointerdown',()=>{stopEpisodeRotation();stopComponentRotation();},true);
     window.addEventListener('blur',()=>{stopEpisodeRotation();stopComponentRotation();});

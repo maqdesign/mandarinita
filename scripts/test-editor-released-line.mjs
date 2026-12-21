@@ -46,6 +46,6 @@ test('shared opt-in is available in viñetas and parts/onion; only pointer-up ap
  assert.match(source,/continueDrawing\(event\);\s*settleInk\(true\)/);
  assert.match(source,/if \(belongsToInk\(erasing \|\| drawing, event\)\) settleInk\(\)/);
  assert.equal((source.match(/completedByPointer&&snapReleasedLine&&!closed&&!isEffectInk/g)||[]).length,2);
- assert.match(html,/editor\.js\?v=20261221-arranque-taller/);
- assert.match(sw,/editor\.js\?v=20261221-arranque-taller/);
+ assert.match(html,/editor\.js\?v=20261221-controles-mobile/);
+ assert.match(sw,/editor\.js\?v=20261221-controles-mobile/);
 });

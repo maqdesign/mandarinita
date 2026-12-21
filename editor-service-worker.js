@@ -1,11 +1,11 @@
-const CACHE_NAME = 'mandarinita-editor-v125-arranque-taller';
+const CACHE_NAME = 'mandarinita-editor-v126-controles-mobile';
 const APP_SHELL = [
-  '/editor.css?v=20261217-guias-alineacion',
-  '/editor.js?v=20261221-arranque-taller',
+  '/editor.css?v=20261221-controles-mobile',
+  '/editor.js?v=20261221-controles-mobile',
   '/editor-alignment-guides.js?v=1',
   '/editor-animation.css?v=18',
   '/editor-animation-video.js?v=15',
-  '/editor-drawing-workspace.js?v=1',
+  '/editor-drawing-workspace.js?v=2',
   '/editor-animation-cels.js?v=19',
   '/editor-animation.js?v=19',
   '/editor-character-gyro.css?v=2',

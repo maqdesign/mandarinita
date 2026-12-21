@@ -91,7 +91,7 @@
     const ui=document.createElement('div');ui.className='cel-studio-framebar';
     ui.innerHTML=`<div class="cel-studio-navigation" role="group" aria-label="Fotogramas">
       <button type="button" data-frame="previous" aria-label="Fotograma anterior">‹</button><output data-frame="count" aria-live="polite"></output>
-      <button type="button" data-frame="next" aria-label="Fotograma siguiente">›</button><button type="button" data-frame="add"><b aria-hidden="true">＋</b> Nuevo</button><button type="button" data-frame="duplicate"><b aria-hidden="true">⧉</b> Duplicar</button>
+      <button type="button" data-frame="next" aria-label="Fotograma siguiente">›</button><button type="button" data-frame="add" aria-label="Nuevo fotograma" title="Nuevo fotograma"><b aria-hidden="true">＋</b> <span>Nuevo</span></button><button type="button" data-frame="duplicate" aria-label="Duplicar fotograma" title="Duplicar fotograma"><b aria-hidden="true">⧉</b> <span>Duplicar</span></button>
     </div><div class="cel-studio-exposure" role="group" aria-label="Tiempo del fotograma">
       <button type="button" data-frame="shorter" aria-label="Acortar fotograma">−</button><output data-frame="hold"></output><button type="button" data-frame="longer" aria-label="Alargar fotograma">+</button>
       <label><select data-frame="fps" aria-label="Fotogramas por segundo"><option>6</option><option>8</option><option>12</option><option>24</option></select> fps</label>

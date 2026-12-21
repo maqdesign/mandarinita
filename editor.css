@@ -2201,3 +2201,72 @@ dialog.export-preview-dialog[open]{display:flex;flex-direction:column}
 #episode-alignment-toggle[aria-pressed="true"]{color:#005982;background:#e6f3fa;border-color:#8fbfd3}
 .theme-dark #episode-alignment-toggle[aria-pressed="true"]{color:#b9ebff;background:#193746;border-color:#3f748b}
 @media print{.episode-alignment-guides{display:none!important}}
+
+/* Pocket workbench: keep creation actions in view, put rotation beside its angle. */
+.view-settings-panel .view-angle-controls{flex-wrap:wrap}
+.view-settings-panel #episode-reset-rotation-phone{display:none}
+@media(max-width:720px){
+  .workspace-actions > #episode-reset-rotation{display:none}
+  .view-settings-panel #episode-reset-rotation-phone:not(:disabled){display:inline-flex;margin-inline-start:auto}
+}
+.editor-view .topbar .top-actions #open-animation {
+  border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);
+  font:inherit;font-size:12px;font-weight:650;gap:6px
+}
+.editor-view .topbar .top-actions #open-animation:hover {background:var(--surface-soft)}
+.top-actions #open-animation .ui-icon{width:17px;height:17px;flex:none}
+@media(max-width:720px){
+  .editor-view .topbar .top-actions{gap:3px;min-width:0;padding-block:1px}
+  .editor-view .topbar .top-actions>button {
+    min-width:44px;min-height:44px;height:44px;box-sizing:border-box;padding:0 6px;align-items:center;justify-content:center
+  }
+  .editor-view .topbar .top-actions #open-animation{font-size:11px;padding-inline:7px}
+  .app-shell .workspace-bar .workspace-actions {gap:4px}
+  .workspace-actions #toggle-draw,.view-settings summary,.workspace-actions #preview-export{min-height:44px;min-width:44px;padding-inline:7px}
+  .workspace-actions #preview-export{flex:none}
+  .workspace-actions #preview-export .button-label{font-size:0}
+  .workspace-actions #preview-export .button-label::after{content:"Vista previa";font-size:11px}
+  .workbench-rail{padding:0 4px;gap:0}
+  .workbench-rail button{width:44px;height:44px}
+  .workbench-rail .rail-rule{display:none}
+  .app-shell .workspace .draw-toolbar{top:calc(var(--workbench-top,50px) + 45px)!important}
+}
+@media(max-width:340px){
+  .editor-view .topbar .top-actions #open-animation span{display:none}
+  .workspace-actions #preview-export .ui-icon{display:block}
+  .workspace-actions #preview-export .button-label{display:none}
+}
+
+/* The frame tools share the Piece Studio, but not its extra phone rows. */
+@media(max-width:550px){
+  .component-studio-dialog.cel-studio-mode .component-studio-header{display:flex;align-items:center;justify-content:space-between}
+  .component-studio-dialog.cel-studio-mode .component-studio-header>div:first-child{min-width:0}
+  .component-studio-dialog.cel-studio-mode .component-studio-header p{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .component-studio-dialog.cel-studio-mode .component-studio-header-actions{display:flex;width:auto;gap:4px}
+  .component-studio-dialog.cel-studio-mode #component-studio-reset-rotation:disabled{display:none}
+  .component-studio-dialog.cel-studio-mode :is(#component-studio-focus,#component-studio-close){min-width:44px;min-height:44px}
+  .cel-studio-framebar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px;padding:1px 0 4px}
+  .cel-studio-framebar>div{gap:1px;flex-wrap:nowrap}
+  .cel-studio-framebar button{min-width:44px;min-height:44px;padding:0 4px}
+  .cel-studio-framebar output{min-width:34px}
+  .cel-studio-framebar .cel-studio-exposure{grid-row:2;grid-column:1}
+  .cel-studio-framebar .cel-studio-guides{grid-column:2;grid-row:1 / 3;align-self:center}
+  .cel-studio-framebar .cel-studio-guides label{min-height:44px;padding-inline:3px}
+  .cel-studio-framebar .cel-studio-guides input{margin:0;width:17px;height:17px;accent-color:var(--orange)}
+  .cel-studio-framebar .cel-studio-exposure select{min-width:44px;min-height:44px;font-size:16px}
+  .cel-studio-framebar :is([data-frame=add],[data-frame=duplicate]) b{font-size:17px;line-height:1}
+  .cel-studio-framebar :is([data-frame=add],[data-frame=duplicate]) span{display:none}
+  .component-studio-dialog.cel-studio-mode #studio-ink-toolbar:not([data-ink-dock],.ink-dock-dragging) {
+    display:flex;gap:2px;justify-content:flex-start;align-content:flex-start;padding:2px 0
+  }
+  .component-studio-dialog.cel-studio-mode #studio-ink-toolbar:not([data-ink-dock],.ink-dock-dragging)>:is(.ink-history,.ink-tip-controls,.ink-finish-controls) {
+    flex:none;display:contents
+  }
+  .component-studio-dialog.cel-studio-mode #studio-ink-toolbar:not([data-ink-dock],.ink-dock-dragging) :is(button.ink-history-action,button.ink-dock-grip,[data-ink-tip],.ink-options>summary,.ink-finger-control,.ink-new-layer) {
+    min-width:44px;min-height:44px
+  }
+}
+
+@media(max-width:520px){
+  .app-shell:not(.single-panel-mode) .stage-wrap:not(.drawing-active) .stage{padding-inline:24px!important}
+}

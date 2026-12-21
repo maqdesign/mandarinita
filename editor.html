@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#fffaf3">
   <title>Taller Mandarinita · Editor de episodios</title>
   <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
-  <link rel="stylesheet" href="editor.css?v=20261217-guias-alineacion">
+  <link rel="stylesheet" href="editor.css?v=20261221-controles-mobile">
   <script defer src="editor-instagram-schedule.js?v=1"></script>
   <script defer src="editor-instagram-import.js?v=2"></script>
   <script defer src="editor-instagram-publisher.js?v=production-4"></script>
@@ -16,11 +16,11 @@
   <script defer src="editor-scene-turn.js?v=1"></script>
   <link rel="stylesheet" href="editor-animation.css?v=18">
   <script defer src="editor-animation-video.js?v=15"></script>
-  <script defer src="editor-drawing-workspace.js?v=1"></script>
+  <script defer src="editor-drawing-workspace.js?v=2"></script>
   <script defer src="editor-animation-cels.js?v=19"></script>
   <script defer src="editor-animation.js?v=19"></script>
   <script defer src="editor-alignment-guides.js?v=1"></script>
-  <script defer src="editor.js?v=20261221-arranque-taller"></script>
+  <script defer src="editor.js?v=20261221-controles-mobile"></script>
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -77,7 +77,7 @@
       <div class="project"><span class="eyebrow">TALLER MANDARINITA</span><strong id="project-title" contenteditable="true" aria-label="Título del episodio">Un episodio nuevo</strong><small id="save-state" role="status" aria-live="polite">Borrador local</small><small id="editor-cloud-status" role="status" aria-live="polite"></small><button id="editor-retry-cloud" class="button cloud-retry" type="button" hidden>Reintentar sincronización</button></div>
       <div class="top-actions">
         <button id="undo" title="Deshacer · Toca el lienzo con dos dedos" aria-label="Deshacer"></button><button id="redo" title="Rehacer · Toca el lienzo con tres dedos" aria-label="Rehacer"></button>
-        <button id="open-animation" class="button" type="button" hidden><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 5v14m10-14v14m-7-10 4 3-4 3z"/></svg><span>Animación</span></button>
+        <button id="open-animation" type="button" aria-label="Animación" title="Animación" hidden><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 5v14m10-14v14m-7-10 4 3-4 3z"/></svg><span>Animación</span></button>
         <button id="download-source" class="quiet">Archivo editable</button>
         <button id="export-project" class="primary">Exportar revisión</button>
         <button id="theme-toggle" title="Tema según el sistema" aria-label="Tema según el sistema"><span class="ui-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z"/></svg></span></button>
@@ -131,7 +131,7 @@
                 <label>Formato del lienzo<select id="export-preset"><option value="web">Web · 3:2</option><option value="square">Instagram · 1:1</option><option value="portrait">Instagram · 4:5</option><option value="story">Historia / Estado · 9:16</option><option value="landscape">YouTube · 16:9</option></select></label>
                 <label id="episode-export-style">Plantilla de exportación<select id="export-style"><option value="classic">Firma · marco clásico</option><option value="cream">Firma · marco crema</option><option value="footer">Firma · pie limpio</option><option value="bleed" selected>Continuidad · firma en cada viñeta</option></select></label>
                 <div class="view-settings-controls"><button id="toggle-grid" type="button" aria-pressed="true">Guías</button><button id="zoom-out" type="button" aria-label="Alejar"></button><span id="zoom-label">100%</span><button id="zoom-in" type="button" aria-label="Acercar"></button><button id="fit" type="button" title="Restablecer zoom, posición y giro de la vista">Ajustar</button></div>
-                <div class="view-settings-controls view-angle-controls" role="group" aria-label="Giro de la vista"><span>Giro de vista</span><button id="episode-view-left" type="button" aria-label="Girar vista 15 grados a la izquierda"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 9a5 5 0 1 1 1.6 3.65M3 4.5v4.5h4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button><output id="episode-view-angle">0°</output><button id="episode-view-right" type="button" aria-label="Girar vista 15 grados a la derecha"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13 9a5 5 0 1 0-1.6 3.65M13 4.5v4.5H8.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+                <div class="view-settings-controls view-angle-controls" role="group" aria-label="Giro de la vista"><span>Giro de vista</span><button id="episode-view-left" type="button" aria-label="Girar vista 15 grados a la izquierda"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 9a5 5 0 1 1 1.6 3.65M3 4.5v4.5h4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button><output id="episode-view-angle">0°</output><button id="episode-view-right" type="button" aria-label="Girar vista 15 grados a la derecha"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13 9a5 5 0 1 0-1.6 3.65M13 4.5v4.5H8.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button id="episode-reset-rotation-phone" class="view-reset-rotation" type="button" aria-label="Enderezar el lienzo" title="Restablecer solo el giro" disabled><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9a6 6 0 1 1 1.8 5M4 5v4h4M9 10h4"/></svg><span>Enderezar</span></button></div>
               </div>
             </details>
             <button id="episode-reset-rotation" class="view-reset-rotation" type="button" aria-label="Enderezar el lienzo" title="Restablecer solo el giro" disabled><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9a6 6 0 1 1 1.8 5M4 5v4h4M9 10h4"/></svg><span>Enderezar</span></button>
