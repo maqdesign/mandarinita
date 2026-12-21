@@ -2,13 +2,14 @@
   const textTargets = [...document.querySelectorAll('[data-live-content]')];
   const heroImage = document.querySelector('.hero-family-image');
   const defaultHeroSrc = '/assets/hero-mandy-mando-morita.webp';
-  const defaultHeroAlt = heroImage?.getAttribute('alt') || '';
+  const defaultHeroAlt = 'Mandy, Mando y Morita';
   function restoreHeroArt() {
     if (!heroImage || heroImage.getAttribute('src') === defaultHeroSrc) return;
     heroImage.alt = defaultHeroAlt;
     heroImage.src = defaultHeroSrc;
   }
   heroImage?.addEventListener('error', restoreHeroArt);
+  if (heroImage?.complete && !heroImage.naturalWidth && heroImage.hasAttribute('data-server-hero-src')) restoreHeroArt();
   const orbit = document.querySelector('.hero-episode-orbit');
   const controls = document.querySelector('#hero-carousel-controls');
   const status = document.querySelector('#hero-carousel-status');
@@ -242,7 +243,8 @@
     const fields = banner.fields || {};
     const shouldAnimate = changing && animate && !reduceMotion.matches && !previewMode;
     if (shouldAnimate) {
-      await preloadImage(safeImage(fields['hero.image']?.es));
+      const incomingImage = safeImage(fields['hero.image']?.es);
+      if (incomingImage && heroImage?.src !== new URL(incomingImage, location.origin).href) await preloadImage(incomingImage);
       if (sequence !== transitionSequence) return;
       hero?.classList.add('is-banner-transitioning');
       await new Promise(resolve => setTimeout(resolve, 150));
@@ -264,7 +266,7 @@
     if (heroImage && image) {
       const alt = fields['hero.image.alt']?.[lang];
       heroImage.alt = typeof alt === 'string' ? alt : defaultHeroAlt;
-      heroImage.src = image;
+      if (heroImage.src !== new URL(image, location.origin).href) heroImage.src = image;
     } else if (fields['hero.image']) restoreHeroArt();
     const featuredEpisode = fields['hero.mediaType']?.es === 'episode';
     const isNewEpisode = featuredEpisode && fields['hero.isNew']?.es === 'true';
@@ -380,7 +382,7 @@
       Date.parse(banner.fields?.['hero.endAt']?.es || '')
     ]).filter(time => Number.isFinite(time) && time > now);
     if (boundaries.length) {
-      scheduledBannerTimer = window.setTimeout(applyScheduledBanners, Math.max(50, Math.min(...boundaries) - now + 80));
+      scheduledBannerTimer = window.setTimeout(refreshScheduledBanners, Math.max(50, Math.min(2147483647, Math.min(...boundaries) - now + 80)));
     }
   }
 
@@ -449,13 +451,29 @@
     }, true);
   }
 
-  fetch('/api/site-content', { cache: 'no-store' })
-    .then(response => response.ok ? response.json() : null)
-    .then(result => {
-      if (Array.isArray(result?.banners) && result.banners.length) {
-        scheduledBanners = result.banners.filter(banner => banner?.fields);
+  let refreshing = false;
+  function refreshScheduledBanners() {
+    if (refreshing || previewMode) return;
+    refreshing = true;
+    fetch('/api/site-content', { cache: 'no-store' })
+      .then(response => response.ok ? response.json() : null)
+      .then(result => {
+        if (Array.isArray(result?.banners)) scheduledBanners = result.banners.filter(banner => banner?.fields);
+        applyScheduledBanners();
+      })
+      .catch(() => { applyScheduledBanners(); })
+      .finally(() => { refreshing = false; });
+  }
+  let seeded = false;
+  if (!previewMode) {
+    try {
+      const initial = JSON.parse(document.getElementById('public-hero-banners')?.textContent || 'null');
+      if (Array.isArray(initial)) {
+        scheduledBanners = initial.filter(item => item?.fields);
+        seeded = true;
         applyScheduledBanners();
       }
-    })
-    .catch(() => { /* Static homepage content remains as the fallback. */ });
+    } catch { /* Fetch once if the SSR seed is unavailable. */ }
+  }
+  if (!seeded) refreshScheduledBanners();
 })();
