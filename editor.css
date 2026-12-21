@@ -998,8 +998,6 @@ dialog.publish-channels{width:min(460px,94vw);max-width:none;padding:0;border:1p
 .workspace-actions #toggle-draw{border-color:var(--line)}
 .workspace-actions #toggle-draw[aria-pressed=true]{border-color:#c96219;background:#fff0e2;color:#703207}
 .theme-dark .workspace-actions #toggle-draw[aria-pressed=true]{background:#563819;color:#ffe0c6}
-.workspace-actions #preview-export{margin-inline-start:auto;background:#f6aa6d;color:#38200e;border-color:#dc8c4d}
-.workspace-actions #preview-export:hover{background:#f9b982}
 .view-settings{position:relative}
 .view-settings summary{list-style:none}
 .view-settings summary::-webkit-details-marker{display:none}
@@ -1585,7 +1583,6 @@ dialog .round{color:#8a3b08;background:#fff1e4}
 @media (max-width:359px){
  .workspace-actions{gap:2px}
  .workspace-actions button,.view-settings summary{padding-inline:6px;font-size:11px}
- .workspace-actions #preview-export .ui-icon{display:none}
 }
 @media (min-width:641px) and (max-width:720px){
  .editor-view .app-shell{display:grid;grid-template-rows:minmax(0,1fr)}
@@ -2221,10 +2218,6 @@ dialog.export-preview-dialog[open]{display:flex;flex-direction:column}
   }
   .editor-view .topbar .top-actions #open-animation{font-size:11px;padding-inline:7px}
   .app-shell .workspace-bar .workspace-actions {gap:4px}
-  .workspace-actions #toggle-draw,.view-settings summary,.workspace-actions #preview-export{min-height:44px;min-width:44px;padding-inline:7px}
-  .workspace-actions #preview-export{flex:none}
-  .workspace-actions #preview-export .button-label{font-size:0}
-  .workspace-actions #preview-export .button-label::after{content:"Vista previa";font-size:11px}
   .workbench-rail{padding:0 4px;gap:0}
   .workbench-rail button{width:44px;height:44px}
   .workbench-rail .rail-rule{display:none}
@@ -2232,8 +2225,6 @@ dialog.export-preview-dialog[open]{display:flex;flex-direction:column}
 }
 @media(max-width:340px){
   .editor-view .topbar .top-actions #open-animation span{display:none}
-  .workspace-actions #preview-export .ui-icon{display:block}
-  .workspace-actions #preview-export .button-label{display:none}
 }
 
 /* The frame tools share the Piece Studio, but not its extra phone rows. */
@@ -2280,8 +2271,9 @@ dialog.export-preview-dialog[open]{display:flex;flex-direction:column}
 .shape-picker::backdrop{background:#0006}
 .shape-picker-heading{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px}
 .shape-picker-heading h2{margin:0;font-size:1rem}
-.shape-picker-options{display:grid;gap:6px}
-.shape-picker-options button{min-height:44px;text-align:left;padding:6px 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface-soft);color:var(--ink)}
+.shape-picker-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.shape-picker-options button{min-height:76px;display:grid;grid-template-rows:25px auto;align-content:start;justify-items:center;gap:6px;text-align:center;font-size:.875rem;line-height:1.2;padding:11px 5px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface-soft);color:var(--ink)}
+.shape-picker-options svg{width:25px;height:25px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
 .shape-picker-options button:hover,.shape-picker-options button:focus-visible{border-color:var(--orange)}
 
 /* Context actions remain in view; the grid adapts to low landscape viewports. */
@@ -2306,3 +2298,31 @@ dialog.export-preview-dialog[open]{display:flex;flex-direction:column}
 .canvas-context-menu.context-compact .canvas-context-group{gap:1px}
 .canvas-context-menu.context-compact .canvas-context-group>button.has-icon{min-height:34px;font-size:11px;padding:2px 3px}
 .canvas-context-menu.context-compact select.canvas-context-stack{min-height:34px}
+
+/* The web publishing path is primary. Downloads and appearance remain secondary. */
+.topbar .top-actions #preview-export .button-label{display:inline}
+.topbar .top-actions #taller-downloads-trigger{color:var(--ink)}
+.taller-downloads {
+  position:fixed;margin:0;inset:var(--downloads-top,100px) var(--downloads-right,8px) auto auto;
+  width:min(232px,calc(100vw - 16px));padding:5px;border:1px solid var(--line);border-radius:10px;
+  background:var(--surface);color:var(--ink);box-shadow:0 6px 20px #20170e29;
+}
+.taller-downloads:popover-open{display:grid;gap:2px}
+.editor-view .topbar .taller-downloads button {
+  display:flex;align-items:center;justify-content:flex-start;gap:8px;min-height:44px;
+  padding:6px 9px;border:0;background:transparent;color:var(--ink);font-size:13px;font-weight:600;
+}
+.editor-view .topbar .taller-downloads button:hover{background:var(--surface-soft)}
+.topbar .taller-downloads .button-label{display:inline}
+.taller-shell-menu #theme-toggle{width:100%;gap:8px}
+.taller-shell-menu #theme-toggle .ui-icon{width:17px;height:17px}
+.editor-view:has(#draw-toolbar:not([hidden])) .top-actions :is(#undo,#redo){display:none}
+@media(max-width:720px){
+  .topbar .top-actions #preview-export{font-size:11px;padding-inline:8px}
+  .topbar .top-actions #preview-export .button-label{font-size:0}
+  .topbar .top-actions #preview-export .button-label::after{content:"Vista previa";font-size:11px}
+  .topbar .top-actions #taller-downloads-trigger .button-label{display:none}
+  .topbar .top-actions #taller-downloads-trigger{width:44px}
+}
+@media(max-width:365px){.topbar .top-actions #open-animation span{display:none}}
+@media(max-width:720px){.workspace-actions #toggle-draw,.view-settings summary{min-height:44px;min-width:44px}}

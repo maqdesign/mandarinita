@@ -6,8 +6,8 @@ const editor=await readFile(new URL('../editor.js',import.meta.url),'utf8');
 const context={};
 const shapes=editor.slice(editor.indexOf('  function shapeColor('),editor.indexOf('  function addShape('));
 const validate=editor.slice(editor.indexOf('  function validateEditableProject('),editor.indexOf('  function readZipProject('));
-vm.runInNewContext(shapes+validate+'\nthis.exports={shapeAppearance,shapeMarkup,paintShape,validateEditableProject};',context);
-const {shapeAppearance,shapeMarkup,paintShape,validateEditableProject}=context.exports;
+vm.runInNewContext(shapes+validate+'\nthis.exports={shapeAppearance,shapeMarkup,shapePolygonPoints,paintShape,validateEditableProject};',context);
+const {shapeAppearance,shapeMarkup,shapePolygonPoints,paintShape,validateEditableProject}=context.exports;
 const rect={type:'shape',shapeKind:'rect',x:0,y:0,w:400.75,h:80,cornerRadius:90,strokeWidth:2.25,strokeColor:'#112233',fillColor:'#FFAA00'};
 const line={...rect,shapeKind:'line',strokeWidth:5.75};
 test('rounded rectangle clamps radius at drawing time and never the stored editable preference',()=>{
@@ -39,4 +39,30 @@ test('editable drafts accept finite positive custom dimensions without a size ce
   assert.doesNotThrow(()=>validateEditableProject(project({...rect,w:50000.5})));
   for(const draft of [{...rect,w:0},{...rect,cornerRadius:-1},{...rect,strokeColor:'#fff" onload="'},{...rect,shapeKind:'triangle'},{...line,strokeWidth:0}])
     assert.throws(()=>validateEditableProject(project(draft)),/forma con medidas/);
+});
+
+test('polygon variants use the same bounds and ordered vertices in browser, SVG and canvas',()=>{
+  const polygon={...rect,shapeKind:'polygon',shapeSides:6,w:220,h:150};
+  const calls=[];
+  const ctx=Object.fromEntries(['fill','stroke','beginPath','closePath','moveTo','lineTo'].map(name=>[name,(...args)=>calls.push([name,...args])]));
+  for(const sides of [3,5,6,8,12]){
+    polygon.shapeSides=sides;
+    const points=shapePolygonPoints(sides,220,150);
+    assert.equal(points.length,sides);
+    assert.equal(Math.min(...points.map(([x])=>x)),0);
+    assert.equal(Math.min(...points.map(([,y])=>y)),0);
+    assert.equal(Math.max(...points.map(([x])=>x)),220);
+    assert.equal(Math.max(...points.map(([,y])=>y)),150);
+    assert.match(shapeMarkup(polygon),/<polygon.*stroke-linejoin="round"/);
+    assert.equal(shapeMarkup(polygon,true),shapeMarkup(polygon));
+    calls.length=0;paintShape(ctx,polygon);
+    const vertices=calls.filter(([name])=>['moveTo','lineTo'].includes(name));
+    assert.equal(vertices.length,sides);
+    vertices.forEach(([,x,y],i)=>assert.deepEqual([x,y],[points[i][0]-110,points[i][1]-75]));
+    assert.equal(ctx.lineJoin,'round');
+  }
+  const project=item=>({schemaVersion:1,panels:[{items:[item]}]});
+  assert.doesNotThrow(()=>validateEditableProject(project(polygon)));
+  for(const shapeSides of [undefined,0,2,6.5,13,'5'])
+    assert.throws(()=>validateEditableProject(project({...polygon,shapeSides})),/forma con medidas/);
 });

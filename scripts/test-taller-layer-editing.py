@@ -64,6 +64,8 @@ def run(browser, command):
     expect(menu.get_by_role("menuitem",name="Copiar elemento")).to_be_visible()
     menu.get_by_role("menuitem",name="Copiar elemento").click()
     panel(1).click(position={"x":45,"y":50},button="right")
+    paste_icon=menu.get_by_role("menuitem",name="Pegar elemento").locator("svg").inner_html()
+    assert '<rect x="9" y="3"' in paste_icon
     menu.get_by_role("menuitem",name="Pegar elemento").click()
     expect(panel(1).locator(".placed")).to_have_count(2)
     p.keyboard.press(f"{command}+x")

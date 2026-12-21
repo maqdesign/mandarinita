@@ -66,10 +66,22 @@ def exercise(browser, width, height, theme):
         }""")
     expect(p.locator("#open-animation")).to_be_visible()
     if width <= 720:
-        boxes = [p.locator(s).bounding_box() for s in ["#undo", "#redo", "#open-animation", "#download-source", "#export-project", "#theme-toggle"]]
+        boxes = [p.locator(s).bounding_box() for s in ["#undo", "#redo", "#open-animation", "#preview-export", "#taller-downloads-trigger"]]
         assert {round(b["height"]) for b in boxes} == {44}, boxes
         assert not visible_controls(".top-actions"), visible_controls(".top-actions")
     assert not visible_controls(".workspace-actions"), visible_controls(".workspace-actions")
+    expect(p.locator(".top-actions #preview-export")).to_have_class("primary has-icon")
+    expect(p.locator("#export-project")).to_be_hidden()
+    expect(p.locator("#theme-toggle")).to_be_hidden()
+    p.locator("#taller-downloads-trigger").click()
+    expect(p.locator("#taller-downloads:popover-open")).to_be_visible()
+    expect(p.locator("#download-source")).to_be_visible()
+    expect(p.locator("#export-project")).to_be_visible()
+    p.keyboard.press("Escape")
+    expect(p.locator("#export-project")).to_be_hidden()
+    p.locator(".taller-shell-trigger").click()
+    expect(p.locator("#theme-toggle")).to_be_visible()
+    p.keyboard.press("Escape")
     if width <= 520:
         canvas_rect = p.locator("#stage .artboard-canvas").first.bounding_box()
         assert canvas_rect["x"] >= 23 and canvas_rect["x"] + canvas_rect["width"] <= width-22, canvas_rect

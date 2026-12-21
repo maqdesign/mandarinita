@@ -10,6 +10,7 @@ from PIL import Image
 from playwright.sync_api import expect, sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
+ASSETS = Path(os.environ.get('MAND_ASSET_ROOT', ROOT))
 ORIGIN = 'https://mandarinita.test'
 errors = []
 posts = []
@@ -28,6 +29,8 @@ def serve(route):
         return route.fulfill(json={})
     relative = 'editor.html' if url.path == '/editor' else url.path.lstrip('/')
     target = ROOT / relative
+    if not target.is_file():
+        target=ASSETS/relative
     if not target.is_file():
         return route.fulfill(status=404)
     return route.fulfill(path=target,content_type=mimetypes.guess_type(target)[0] or 'application/octet-stream')
@@ -75,6 +78,31 @@ with sync_playwright() as pw:
         expect(line).to_have_attribute('stroke-width','8.5')
         if width==390:
             page.locator('#close-inspector').click()
+        page.locator('#add-shape').click()
+        picker=page.locator('#shape-picker')
+        assert picker.locator('button[data-shape-kind] svg').count()==6
+        if os.environ.get('MAND_SHAPE_SCREENSHOTS'):
+            picker.screenshot(path=str(Path(os.environ['MAND_SHAPE_SCREENSHOTS'])/f'formas-{width}.png'))
+        assert picker.locator('button[data-shape-kind] svg').first.get_attribute('aria-hidden')=='true'
+        expect(picker.get_by_role('button',name='Pentágono',exact=True)).to_be_visible()
+        triangle=picker.get_by_role('button',name='Triángulo',exact=True)
+        triangle.tap() if width==390 else triangle.click()
+        polygon=page.locator('.placed .shape-layer-art polygon')
+        expect(polygon).to_be_visible()
+        count_points=lambda:len(polygon.get_attribute('points').split())
+        assert count_points()==3
+        expect(page.locator('#p-corner-radius')).to_have_count(0)
+        sides=page.locator('#p-polygon-sides')
+        sides.fill('6');sides.press('Tab')
+        assert count_points()==6
+        before=polygon.get_attribute('points')
+        # Use the same resize handler that pointer/touch goes through.
+        page.locator('.placed.selected .resize-handle').first.press('Shift+ArrowRight')
+        assert polygon.get_attribute('points')!=before
+        page.locator('#p-shape-fill-color').fill('#146A1C')
+        expect(polygon).to_have_attribute('fill','#146a1c')
+        if width==390:
+            page.locator('#close-inspector').click()
         page.locator('#preview-export').evaluate('button=>button.click()')
         image=page.locator('#export-preview-pages img').first
         expect(image).to_be_visible(timeout=12000)
@@ -82,6 +110,7 @@ with sync_playwright() as pw:
         raster=Image.open(io.BytesIO(bytes(raw))).convert('RGB')
         assert raster.size==(1200,800),raster.size
         assert (0x12,0x34,0x56) in raster.getdata(), 'rectangle fill missing from export'
+        assert (0x14,0x6A,0x1C) in raster.getdata(), 'polygon fill missing from export'
         assert (0x30,0x2D,0x2A) in raster.getdata(), 'vector outlines missing from export'
         page.locator('#export-preview-close').click()
         page.locator('#back-home').evaluate('button=>button.click()')
@@ -89,6 +118,7 @@ with sync_playwright() as pw:
         page.locator('#project-list button').filter(has_text='Episodio nuevo').first.click()
         expect(page.locator('.placed .shape-layer-art rect')).to_have_attribute('rx','27.5')
         expect(page.locator('.placed .shape-layer-art line')).to_have_attribute('stroke-width','8.5')
+        assert count_points()==6
         if width==1280:
             page.locator('#back-home').evaluate('button=>button.click()')
             page.locator('#new-project').click()
@@ -98,14 +128,17 @@ with sync_playwright() as pw:
             page.locator('#shape-picker [data-shape-kind="rect"][data-shape-radius="20"]').click()
             page.locator('#add-shape').click()
             page.locator('#shape-picker [data-shape-kind="line"]').click()
+            page.locator('#add-shape').click()
+            picker.get_by_role('button',name='Pentágono',exact=True).click()
             with page.expect_download() as event:
                 page.locator('#export-vector').evaluate('button=>button.click()')
             svg=ET.parse(event.value.path())
             ns={'svg':'http://www.w3.org/2000/svg'}
             assert any(r.attrib.get('rx')=='20' for r in svg.findall('.//svg:rect',ns))
             assert any(r.attrib.get('stroke-linecap')=='round' for r in svg.findall('.//svg:line',ns))
+            assert any(len(r.attrib['points'].split())==5 and r.attrib.get('stroke-linejoin')=='round' for r in svg.findall('.//svg:polygon',ns))
         ctx.close()
     browser.close()
 assert not errors,errors
 assert not posts,posts
-print('PASS: rectangle, corners, fill, line, decimal stroke, undo/redo, PNG, saved draft, and SVG; desktop and mobile widths.')
+print('PASS: six icon choices, editable polygons, live resize, rectangle, corners, line, undo/redo, PNG, saved draft, and SVG; desktop and mobile widths.')

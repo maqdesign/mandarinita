@@ -288,6 +288,7 @@
     board: '<rect x="3" y="4" width="8" height="16" rx="1"/><rect x="13" y="4" width="8" height="16" rx="1"/>',
     fit: '<path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M3 16v3a2 2 0 0 0 2 2h3"/><path d="M9 9h6v6H9z"/>',
     trash: '<path d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6m4 4v6m6-6v6"/>',
+    clipboard: '<path d="M9 5H6a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-3"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M8 12h8m-8 4h6"/>',
     scissors: '<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="m8.1 8.1 12 12M14 14l6-6M8.1 15.9 20 4"/>',
     copy: '<rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/>',
     grip: '<circle cx="9" cy="5" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="9" cy="19" r="1"/><circle cx="15" cy="5" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="15" cy="19" r="1"/>',
@@ -311,7 +312,7 @@
     edit: '<path d="m18 2 4 4L8 20l-5 1 1-5L18 2zM15 5l4 4"/>',
     maximize: '<path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/>',
     minimize: '<path d="M8 3v5H3m18 0h-5V3m0 18v-5h5M3 16h5v5"/>',
-    shape: '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M7 15l10-6"/>',
+    shape: '<path d="M3 17h7v5H3zM16.5 2l5 8h-10z"/><circle cx="16.5" cy="17.5" r="3.5"/>',
     panelPlus: '<rect x="3" y="4" width="13" height="16" rx="1"/><path d="M19 8v8m-4-4h8"/>',
     send: '<path d="m22 2-7 20-4-9-9-4 20-7ZM22 2 11 13"/>',
     logIn: '<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4m-5-4 5-5-5-5m5 5H3"/>',
@@ -1538,6 +1539,33 @@
   function shapeValue(value,fallback,min=0) {
     return Number.isFinite(value) && value>=min ? value : fallback;
   }
+  function polygonSides(value) {
+    return Number.isInteger(value)&&value>=3&&value<=12 ? value : 0;
+  }
+  function polygonShapeName(sides) {
+    return ({3:'Triángulo',5:'Pentágono',6:'Hexágono'}[sides]||'Polígono de '+sides+' lados');
+  }
+  function shapePolygonPoints(sides,w,h) {
+    const angle = sides===6 ? 0 : -Math.PI/2;
+    const unit=Array.from({length:sides},(_,index)=>{
+      const a=angle+2*Math.PI*index/sides;return [Math.cos(a),Math.sin(a)];
+    });
+    const xs=unit.map(([x])=>x),ys=unit.map(([,y])=>y);
+    const left=Math.min(...xs),top=Math.min(...ys),dx=Math.max(...xs)-left,dy=Math.max(...ys)-top;
+    return unit.map(([x,y])=>[(x-left)/dx*w,(y-top)/dy*h]);
+  }
+  function shapePolygonMarkupPoints(item,w,h) {
+    return shapePolygonPoints(polygonSides(item.shapeSides)||3,w,h)
+      .map(([x,y])=>x+','+y).join(' ');
+  }
+  function updateShapePolygon(element,item) {
+    if(item.shapeKind!=='polygon')return;
+    const node=element.querySelector('.shape-layer-art > polygon');
+    if(!node)return;
+    const {w,h}=shapeAppearance(item);
+    const points=shapePolygonMarkupPoints(item,w,h);
+    if(node.getAttribute('points')!==points)node.setAttribute('points',points);
+  }
   function shapeAppearance(item) {
     const w=shapeValue(item.w,1,Number.EPSILON),h=shapeValue(item.h,1,Number.EPSILON);
     const line=item.shapeKind==='line';
@@ -1549,6 +1577,7 @@
     const {w,h,line,fill,stroke,width,radius}=shapeAppearance(item);
     const outline=`stroke="${stroke}" stroke-width="${width}"`;
     if (line) return `<line x1="0" y1="${relative?'50%':h/2}" x2="${relative?'100%':w}" y2="${relative?'50%':h/2}" ${outline} stroke-linecap="round"/>`;
+    if(item.shapeKind==='polygon')return `<polygon points="${shapePolygonMarkupPoints(item,w,h)}" ${outline} stroke-linejoin="round" fill="${fill}"/>`;
     // SVG automatically limits rx to half the current display box while the user drags.
     const round=relative?shapeValue(item.cornerRadius,0):radius;
     return `<rect x="0" y="0" width="${relative?'100%':w}" height="${relative?'100%':h}" rx="${round}" ${outline} fill="${fill}"/>`;
@@ -1559,18 +1588,28 @@
     if(line){
       ctx.beginPath();ctx.moveTo(-w/2,0);ctx.lineTo(w/2,0);ctx.lineCap='round';ctx.lineWidth=width;ctx.stroke();
     }else{
-      roundedRect(ctx,-w/2,-h/2,w,h,radius);
+      if(item.shapeKind==='polygon'){
+        const points=shapePolygonPoints(polygonSides(item.shapeSides)||3,w,h);
+        ctx.beginPath();
+        points.forEach(([x,y],i)=>i===0?ctx.moveTo(x-w/2,y-h/2):ctx.lineTo(x-w/2,y-h/2));
+        ctx.closePath();ctx.lineJoin='round';
+      }else{
+        roundedRect(ctx,-w/2,-h/2,w,h,radius);
+      }
       if(fill!=='none'){ctx.fillStyle=fill;ctx.fill();}
       if(width>0){ctx.lineWidth=width;ctx.stroke();}
     }
   }
-  function addShape(kind,radius=0) {
-    if(kind!=='line'&&kind!=='rect')return;
-    const line=kind==='line',w=line?210:180,h=line?28:110,pos=placeWithoutOverlap(w,h);
+  function addShape(kind,radius=0,sides=0) {
+    const polygon=kind==='polygon',line=kind==='line';
+    if(!line&&kind!=='rect'&&(!polygon||!polygonSides(sides)))return;
+    const [w,h]=line?[210,28]:polygon?(sides===5?[152,145]:[165,143]):[180,110];
+    const pos=placeWithoutOverlap(w,h);
+    const name=line?'Línea':polygon?polygonShapeName(sides):(radius?'Rectángulo redondeado':'Rectángulo');
     snapshot();
-    const item={id:id(),type:'shape',shapeKind:kind,name:line?'Línea':'Rectángulo',...pos,w,h,
-      cornerRadius:radius, shapeFillEnabled:!line,fillColor:'#FFC928',strokeColor:'#302D2A',strokeWidth:line?5:2,
-      rotation:0,locked:false};
+    const item={id:id(),type:'shape',shapeKind:kind,name,...pos,w,h,
+      ...(polygon?{shapeSides:sides}:{cornerRadius:radius}),shapeFillEnabled:!line,
+      fillColor:'#FFC928',strokeColor:'#302D2A',strokeWidth:line?5:2,rotation:0,locked:false};
     currentPanel().items.push(item);selectItem(item.id);commit();
   }
   function updateCurvedTextElement(item,element){
@@ -2320,7 +2359,7 @@
     const menu=$('#canvas-context-menu');
     const button=document.createElement('button');button.type='button';
     button.setAttribute('role','menuitem');button.dataset.contextAction='paste';
-    button.className='has-icon';button.innerHTML=svgIcon('copy');
+    button.className='has-icon';button.innerHTML=svgIcon('clipboard');
     const label=document.createElement('span');label.textContent='Pegar elemento';button.append(label);
     const box=boardCanvas.getBoundingClientRect();
     const x=event.clientX||event.clientY?event.clientX:box.left+box.width/2;
@@ -2516,7 +2555,7 @@
     if(layerDestination(panel)){
       add(actions,'copy','Copiar elemento','copy',live=>{if(copyLayer(live))focusCanvasContextTarget({id:live.id,panelIndex});});
       add(actions,'cut','Cortar elemento','scissors',live=>cutLayer(live));
-      add(actions,'paste','Pegar elemento','copy',()=>pasteLayer(panelIndex),!canPasteLayer(panel));
+      add(actions,'paste','Pegar elemento','clipboard',()=>pasteLayer(panelIndex),!canPasteLayer(panel));
     }
     add(actions,'duplicate','Duplicar elemento','copy',live=>{
       snapshot();const copy=duplicateLayer(live);
@@ -2834,6 +2873,7 @@
           copyLayerBlurPreview(original,copy);
           const effectCanvas=copy.querySelector(':scope > canvas.placed-layer-blur');if(effectCanvas)effectCanvas.dataset.painted='true';
         }
+        updateShapePolygon(copy,item);
         copy.style.left=`${item.x+shift}px`;copy.style.top=`${item.y}px`;copy.style.width=`${item.w}px`;copy.style.height=`${item.h}px`;copy.style.transform=`rotate(${item.rotation||0}deg) scale(${item.flipX?-1:1},${item.flipY?-1:1})`;copy.style.zIndex=original.style.zIndex;copy.style.setProperty('--layer-alpha',original.style.getPropertyValue('--layer-alpha'));
       });
     };
@@ -3604,6 +3644,7 @@
       element.classList.toggle('offstage',isFullyOffstage(item));
       element.classList.toggle('manual-text-box',Boolean(item.manualTextBox));
       updateSizedTextBox(item,element);
+      updateShapePolygon(element,item);
       syncContinuationCopies?.();
     };
     const size=()=>({x:item.x,y:item.y,w:positiveDimension(item.w,1),h:positiveDimension(item.h,1)});
@@ -3692,7 +3733,7 @@
     const bubbleLetteringControl=item.type==='bubble'&&item.kind!=='sfx'?'<div class="field bubble-lettering-field"><button type="button" id="p-bubble-lettering" class="button">Editar texto con formato</button></div>':'';
     const bubbleControls = item.type === 'bubble' ? `<div class="field"><label>Tipo</label><select id="p-kind"><option value="dialogue">Diálogo</option><option value="thought">Pensamiento</option><option value="narration">Narración</option><option value="shout">Voz fuerte</option><option value="sfx">Efecto de sonido</option></select></div>${['dialogue','thought'].includes(item.kind) ? `<div class="field"><label>Forma</label><select id="p-shape"><option value="auto">Adaptar al texto</option><option value="oval">Óvalo</option><option value="rounded">Rectángulo redondeado</option></select></div>` : ''}${item.kind === 'sfx' ? `<div class="field"><label>Estilo de efecto</label><select id="p-action-style"><option value="raised">Naranja con sombra</option><option value="outline">Contorno blanco</option><option value="impact">Sombra dramática</option></select></div>` : ''}<div class="field"><label>Tamaño de letra</label><input id="p-font" type="range" min="10" max="56" value="${item.fontSize || 17}"></div><div class="field"><label>Alineación</label><select id="p-align"><option value="center">Centrada</option><option value="left">Izquierda</option><option value="right">Derecha</option></select></div>${bubbleTailControls(item)}<label class="check-field"><input id="p-autogrow" type="checkbox" ${item.manualTextBox ? '' : 'checked'}> Ajustar altura al texto</label>` : '';
     const drawingControls = item.type === 'drawing' ? `<div class="field"><label>Relleno del contorno cerrado</label><label class="check-field"><input id="p-fill" type="checkbox" ${item.fillEnabled ? 'checked' : ''}> Aplicar relleno</label><input id="p-fill-color" type="color" value="${item.fillColor || '#F87209'}"></div><div class="field"><label>Color del trazo</label><input id="p-color" type="color" value="${item.color || '#282522'}"></div><div class="field"><label>Grosor</label><input id="p-stroke-width" type="range" min="1" max="40" value="${item.strokeWidth || 5}"></div>` : '';
-    const shapeControls = item.type==='shape' ? `${item.shapeKind==='line'?'':`<div class="field"><label for="p-corner-radius">Radio de esquina</label><input id="p-corner-radius" type="number" inputmode="decimal" step="any" min="0" value="${shapeValue(item.cornerRadius,0)}"></div><label class="check-field"><input id="p-shape-fill" type="checkbox" ${item.shapeFillEnabled===false?'':'checked'}> Mostrar relleno</label><div class="field"><label for="p-shape-fill-color">Color de relleno</label><input id="p-shape-fill-color" type="color" value="${shapeColor(item.fillColor,'#FFC928')}" ${item.shapeFillEnabled===false?'disabled':''}></div>`}<div class="field"><label for="p-shape-stroke-color">Color del trazo</label><input id="p-shape-stroke-color" type="color" value="${shapeAppearance(item).stroke}"></div><div class="field"><label for="p-shape-stroke-width">Grosor del trazo</label><input id="p-shape-stroke-width" type="number" inputmode="decimal" step="any" min="${item.shapeKind==='line' ? .1 : 0}" value="${shapeAppearance(item).width}"></div>` : '';
+    const shapeControls = item.type==='shape' ? `${item.shapeKind==='line'?'':`${item.shapeKind==='polygon'? `<div class="field"><label for="p-polygon-sides">Lados del polígono</label><input id="p-polygon-sides" type="number" inputmode="numeric" min="3" max="12" step="1" value="${polygonSides(item.shapeSides)||3}"></div>` : `<div class="field"><label for="p-corner-radius">Radio de esquina</label><input id="p-corner-radius" type="number" inputmode="decimal" step="any" min="0" value="${shapeValue(item.cornerRadius,0)}"></div>`}<label class="check-field"><input id="p-shape-fill" type="checkbox" ${item.shapeFillEnabled===false?'':'checked'}> Mostrar relleno</label><div class="field"><label for="p-shape-fill-color">Color de relleno</label><input id="p-shape-fill-color" type="color" value="${shapeColor(item.fillColor,'#FFC928')}" ${item.shapeFillEnabled===false?'disabled':''}></div>`}<div class="field"><label for="p-shape-stroke-color">Color del trazo</label><input id="p-shape-stroke-color" type="color" value="${shapeAppearance(item).stroke}"></div><div class="field"><label for="p-shape-stroke-width">Grosor del trazo</label><input id="p-shape-stroke-width" type="number" inputmode="decimal" step="any" min="${item.shapeKind==='line' ? .1 : 0}" value="${shapeAppearance(item).width}"></div>` : '';
     const recoverControl = isOffstage(item) ? '<button id="bring-in" class="button recovery">Recuperar dentro del lienzo</button>' : '';
     const flipControls = ['image','drawing'].includes(item.type) ? `<div class="field"><label>Voltear</label><div class="inspector-buttons flip-buttons"><button id="flip-x" aria-pressed="${!!item.flipX}">Horizontal</button><button id="flip-y" aria-pressed="${!!item.flipY}">Vertical</button></div></div>` : '';
     const opacity=layerOpacity(item);
@@ -3717,6 +3758,13 @@
           snapshot();item[property]=value;commit();$('#'+selector)?.focus({preventScroll:true});
         });
       }
+      $('#p-polygon-sides')?.addEventListener('change',event=>{
+        const sides=polygonSides(event.target.valueAsNumber);
+        if(!sides||item.shapeSides===sides){event.target.value=item.shapeSides;return;}
+        snapshot();
+        if(item.name===polygonShapeName(item.shapeSides))item.name=polygonShapeName(sides);
+        item.shapeSides=sides;commit();$('#p-polygon-sides')?.focus({preventScroll:true});
+      });
       setProp('shape-fill-color','fillColor',false);setProp('shape-stroke-color','strokeColor',false);
       $('#p-shape-fill')?.addEventListener('change',event=>{snapshot();item.shapeFillEnabled=event.target.checked;commit();});
     }
@@ -9433,7 +9481,8 @@
     const bubbleKinds = new Set(['dialogue', 'thought', 'narration', 'shout', 'sfx']);
     for (const panel of project.panels) for (const item of panel.items) {
       if (!item || typeof item !== 'object' || !itemTypes.has(item.type)) throw new Error('El proyecto contiene una capa con un tipo no compatible.');
-      if (item.type === 'shape' && (!['rect','line'].includes(item.shapeKind)
+      if (item.type === 'shape' && (!['rect','line','polygon'].includes(item.shapeKind)
+          || (item.shapeKind==='polygon'&&!polygonSides(item.shapeSides))
           || ![item.x,item.y,item.w,item.h].every(Number.isFinite) || item.w<=0 || item.h<=0
           || (item.rotation!==undefined&&!Number.isFinite(item.rotation))
           || (item.cornerRadius!==undefined&&shapeValue(item.cornerRadius,-1)<0)
@@ -9476,7 +9525,7 @@
       const icon=group[0].slice(1);
       group.forEach(selector=>$(selector).innerHTML=svgIcon(icon));
     }
-    labeledIcon('#back-home','arrowLeft','Mis borradores'); labeledIcon('#download-source','fileDown','Archivo editable'); labeledIcon('#export-project','download','Exportar revisión');
+    labeledIcon('#back-home','arrowLeft','Mis borradores'); labeledIcon('#download-source','fileDown','Archivo editable'); labeledIcon('#export-project','download','Exportar revisión'); labeledIcon('#taller-downloads-trigger','download','Descargas');
     labeledIcon('#new-project','plus','Nuevo contenido'); labeledIcon('#import-project','download','Importar archivo .mandarinita');
     labeledIcon('#confirm-delete','trash','Borrar episodio'); labeledIcon('#delete-project-dialog [value="cancel"]','close','Cancelar');
     labeledIcon('#conflict-download-local','fileDown','Descargar mi copia editable'); labeledIcon('#conflict-use-cloud','cloudDownload','Usar la nube y reemplazar mi copia local'); labeledIcon('#conflict-overwrite-cloud','cloudUpload','Reemplazar la nube con mi copia local'); labeledIcon('#conflict-later','close','Resolver más tarde');
@@ -9552,8 +9601,15 @@
     $('#import-project').onclick = () => $('#project-file').click();
     $('#project-file').onchange = event => importProjectFile(event.target.files[0]);
     $('#back-home').onclick = showHome;
-    $('#download-source').onclick = exportSource;
-    $('#export-project').onclick = exportReview;
+    const downloadMenu=$('#taller-downloads');
+    downloadMenu.addEventListener('beforetoggle',event=>{
+      if(event.newState!=='open')return;
+      const trigger=$('#taller-downloads-trigger').getBoundingClientRect();
+      downloadMenu.style.setProperty('--downloads-top',trigger.bottom+5+'px');
+      downloadMenu.style.setProperty('--downloads-right',Math.max(8,document.documentElement.clientWidth-trigger.right)+'px');
+    });
+    $('#download-source').onclick = () => { downloadMenu.hidePopover(); exportSource(); };
+    $('#export-project').onclick = () => { downloadMenu.hidePopover(); exportReview(); };
     $('#preview-export').onclick = openExportPreview;
     $('#open-animation').onclick = () => {
       if (!state || !window.MandarinitaAnimation || state.contentType !== 'episode') return;
@@ -9654,7 +9710,7 @@
     for(const button of $$('#shape-picker [data-shape-kind]')){
       button.onclick=()=>{
         $('#shape-picker').close();
-        addShape(button.dataset.shapeKind,Number(button.dataset.shapeRadius)||0);
+        addShape(button.dataset.shapeKind,Number(button.dataset.shapeRadius)||0,Number(button.dataset.shapeSides)||0);
         setInspectorOpen(true);
       };
     }
@@ -10500,7 +10556,7 @@
     document.documentElement.dataset.themeChoice = choice;
     const label = choice === 'system' ? 'Sistema' : choice === 'dark' ? 'Oscuro' : 'Claro';
     const themeButton = $('#theme-toggle');
-    themeButton.innerHTML = svgIcon(choice === 'system' ? 'monitor' : choice === 'dark' ? 'moon' : 'sun');
+    themeButton.innerHTML = '<span>Apariencia · '+label+'</span>'+svgIcon(choice === 'system' ? 'monitor' : choice === 'dark' ? 'moon' : 'sun');
     themeButton.title = `Tema: ${label} · cambiar`;
     themeButton.setAttribute('aria-label', `Tema ${label}. Cambiar tema`);
   }

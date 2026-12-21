@@ -1,7 +1,7 @@
-const CACHE_NAME = 'mandarinita-editor-v130-menu-cuadricula';
+const CACHE_NAME = 'mandarinita-editor-v131-vista-formas';
 const APP_SHELL = [
-  '/editor.css?v=20261221-menu-cuadricula',
-  '/editor.js?v=20261221-menu-cuadricula',
+  '/editor.css?v=20261221-vista-formas',
+  '/editor.js?v=20261221-vista-formas',
   '/editor-alignment-guides.js?v=1',
   '/editor-animation.css?v=18',
   '/editor-animation-video.js?v=15',
