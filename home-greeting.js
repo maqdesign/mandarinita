@@ -14,6 +14,13 @@
     return;
   }
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const preferenceKey = 'mandarinita:home-wink-off';
+  const readPreference = () => {
+    try { return localStorage.getItem(preferenceKey) === '1'; }
+    catch { return false; }
+  };
+  let winkOff = readPreference();
+  const skipWink = () => winkOff || reduced.matches;
   const duration = { fill:390, wink:790, retract:415, dock:515, impact:225, reveal:295 };
   let animations = [];
   let run = 0;
@@ -30,7 +37,7 @@
     mark.removeAttribute('style');
   }
   async function play(replay=false) {
-    if (reduced.matches || document.hidden || !target.getClientRects().length
+    if (skipWink() || document.hidden || !target.getClientRects().length
       || document.body.classList.contains('hero-only-preview')
       || (!replay && (location.hash || window.scrollY>8))) return clean();
     clean();
@@ -154,7 +161,7 @@
   window.addEventListener('pageshow',event=>{if(event.persisted)play(location.hash==='#inicio');});
   for(const link of document.querySelectorAll('a.brand[href$="#inicio"], a.footer-logo[href$="#inicio"]')){
     link.addEventListener('click',event=>{
-      if(reduced.matches || event.defaultPrevented || event.button!==0 ||
+      if(skipWink() || event.defaultPrevented || event.button!==0 ||
         event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)return;
       if(location.hash && location.hash!=='#inicio')history.pushState(null,'',location.pathname+location.search);
       event.preventDefault();
@@ -164,19 +171,51 @@
 
   const style=document.createElement('link');
   style.rel='stylesheet';
-  style.href=new URL('home-greeting.css?v=2',script.src);
+  style.href=new URL('home-greeting.css?v=20261215-wink-switch',script.src);
   style.onload=()=>{
     const replay=document.createElement('button');
     replay.type='button';
     replay.className='home-greeting-replay';
     replay.innerHTML='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10a9 9 0 1 1 2 8m-2-8V4m0 6h6"/></svg><span></span>';
     replay.onclick=()=>play(true);
+    const controls=document.createElement('div');
+    controls.className='home-greeting-controls';
+    const label=document.createElement('label');
+    label.className='home-greeting-switch';
+    const toggle=document.createElement('input');
+    toggle.type='checkbox';
+    toggle.setAttribute('role','switch');
+    const track=document.createElement('span');
+    track.className='home-greeting-switch-track';
+    track.setAttribute('aria-hidden','true');
+    const caption=document.createElement('span');
+    label.append(toggle,track,caption);
+    const systemNote=document.createElement('span');
+    systemNote.className='home-greeting-system-note';
+    systemNote.id='home-greeting-system-note';
+    toggle.setAttribute('aria-describedby',systemNote.id);
     const update=()=>{
-      replay.hidden=reduced.matches;
-      replay.querySelector('span').textContent=root.lang.startsWith('en')?'Replay the wink':'Ver el guiño otra vez';
-      if(reduced.matches)clean();
+      const en=root.lang.startsWith('en');
+      replay.hidden=skipWink();
+      replay.querySelector('span').textContent=en?'Replay the wink':'Ver el guiño otra vez';
+      toggle.checked=winkOff;
+      caption.textContent=en?'Turn off the wink':'Desactivar el guiño';
+      systemNote.hidden=!reduced.matches;
+      systemNote.textContent=en?'Your device requests reduced motion.':'Tu dispositivo tiene activado «Reducir movimiento».';
+      if(skipWink())clean();
     };
-    footer.append(replay);
+    toggle.addEventListener('change',()=>{
+      winkOff=toggle.checked;
+      try { localStorage.setItem(preferenceKey,winkOff?'1':'0'); } catch {}
+      update();
+    });
+    window.addEventListener('storage',event=>{
+      if(event.key!==preferenceKey&&event.key!==null)return;
+      winkOff=readPreference();
+      update();
+    });
+    controls.append(replay,label,systemNote);
+    footer.append(controls);
     update();
     reduced.addEventListener('change',update);
     new MutationObserver(update).observe(root,{attributes:true,attributeFilter:['lang']});
