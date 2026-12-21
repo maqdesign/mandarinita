@@ -9715,7 +9715,7 @@
     $('#group-drawing').innerHTML = svgIcon('layers')+'<span class="ink-layer-label" aria-hidden="true">Capa</span>'; $('#end-drawing-object').innerHTML = svgIcon('fit');
     $('#draw-touch-draw').onclick = $('#component-studio-touch-draw').onclick = toggleFingerDrawing;
     refreshFingerControls();
-    const lineSnapControls=$('[data-ink-snap-line]');
+    const lineSnapControls=$$('[data-ink-snap-line]');
     lineSnapControls.forEach(control=>{
       control.checked=snapReleasedLine;
       control.addEventListener('change',()=>{

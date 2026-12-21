@@ -1,6 +1,14 @@
 (() => {
   const textTargets = [...document.querySelectorAll('[data-live-content]')];
   const heroImage = document.querySelector('.hero-family-image');
+  const defaultHeroSrc = '/assets/hero-mandy-mando-morita.webp';
+  const defaultHeroAlt = heroImage?.getAttribute('alt') || '';
+  function restoreHeroArt() {
+    if (!heroImage || heroImage.getAttribute('src') === defaultHeroSrc) return;
+    heroImage.alt = defaultHeroAlt;
+    heroImage.src = defaultHeroSrc;
+  }
+  heroImage?.addEventListener('error', restoreHeroArt);
   const orbit = document.querySelector('.hero-episode-orbit');
   const controls = document.querySelector('#hero-carousel-controls');
   const status = document.querySelector('#hero-carousel-status');
@@ -253,9 +261,11 @@
       target.dataset.en = value.en;
     }
     const image = safeImage(fields['hero.image']?.es);
-    if (heroImage && image) heroImage.src = image;
-    const alt = fields['hero.image.alt']?.[lang];
-    if (heroImage && typeof alt === 'string') heroImage.alt = alt;
+    if (heroImage && image) {
+      const alt = fields['hero.image.alt']?.[lang];
+      heroImage.alt = typeof alt === 'string' ? alt : defaultHeroAlt;
+      heroImage.src = image;
+    } else if (fields['hero.image']) restoreHeroArt();
     const featuredEpisode = fields['hero.mediaType']?.es === 'episode';
     const isNewEpisode = featuredEpisode && fields['hero.isNew']?.es === 'true';
     const angle = fields['hero.mediaStyle']?.es;
