@@ -27,6 +27,8 @@ export async function onRequestPost(context) {
     customMetadata: { versionId: backupId, projectId: id, title: String(current.customMetadata?.title || 'Versión anterior').slice(0, 180), updatedAt: String(Number(current.customMetadata?.updatedAt) || 0), snapshotAt: String(now), sourceEtag: current.httpEtag }
   });
   project.updatedAt = now;
+  // A restored editable version merits review, even if that backup was clean.
+  delete project.archiveWorkspace;
   const saved = await env.MANDARINITA_PROJECTS.put(currentKey, JSON.stringify(project), {
     onlyIf: { etagMatches: expectedEtag },
     httpMetadata: { contentType: 'application/vnd.mandarinita+json; charset=utf-8' },

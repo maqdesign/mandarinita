@@ -1,7 +1,7 @@
-const CACHE_NAME = 'mandarinita-editor-v128-edicion-vinetas';
+const CACHE_NAME = 'mandarinita-editor-v129-archive-pending';
 const APP_SHELL = [
   '/editor.css?v=20261221-edicion-vinetas',
-  '/editor.js?v=20261221-edicion-vinetas',
+  '/editor.js?v=20261222-archive-pending',
   '/editor-alignment-guides.js?v=1',
   '/editor-animation.css?v=18',
   '/editor-animation-video.js?v=15',

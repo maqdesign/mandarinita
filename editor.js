@@ -175,6 +175,25 @@
   const $ = selector => document.querySelector(selector);
   const $$ = selector => [...document.querySelectorAll(selector)];
   let state = null;
+  const isArchiveProject = idValue => /^archive-[A-Za-z0-9_-]{1,96}$/.test(idValue || '');
+  const isSettledArchive = value => value === 'baseline' || value === 'published';
+  // Exclude only navigation/sync bookkeeping. Hidden layers, editable components,
+  // names, formats and other non-rendered edits still count as work.
+  function archiveEditableContent(project) {
+    const { active, selected, updatedAt, archiveArtBase, archiveWorkspace, ...editable } = project;
+    return JSON.stringify(editable);
+  }
+  let archiveCleanSnapshot = null;
+  function setArchiveCleanSnapshot() {
+    archiveCleanSnapshot = isArchiveProject(state?.projectId) && isSettledArchive(state.archiveWorkspace)
+      ? {id:state.projectId,content:archiveEditableContent(state),kind:state.archiveWorkspace} : null;
+  }
+  function updateArchiveWorkspace() {
+    if (!isArchiveProject(state?.projectId)) return;
+    const baseline = archiveCleanSnapshot;
+    state.archiveWorkspace = baseline?.id === state.projectId && baseline.content === archiveEditableContent(state)
+      ? baseline.kind : 'pending';
+  }
   let characterGyroscope=null;
   let sceneTurnController = null;
   let undoStack = [];
@@ -370,7 +389,7 @@
     const projectKey = PROJECT_KEY(project.projectId);
     const previousIndex = localStorage.getItem(PROJECTS_KEY);
     const index = listProjects().filter(p => p.id !== project.projectId);
-    index.push({ id: project.projectId, title: project.title || 'Contenido sin título', contentType: project.contentType || 'episode', status: project.status || 'draft', createdAt: project.createdAt || Date.now(), updatedAt: project.updatedAt });
+    index.push({ id: project.projectId, title: project.title || 'Contenido sin título', contentType: project.contentType || 'episode', status: project.status || 'draft', archiveWorkspace: project.archiveWorkspace, createdAt: project.createdAt || Date.now(), updatedAt: project.updatedAt });
     index.sort((a, b) => b.updatedAt - a.updatedAt);
     localStorage.setItem(PROJECTS_KEY, JSON.stringify(index));
     try { localStorage.setItem(projectKey, JSON.stringify(project)); }
@@ -515,6 +534,7 @@
       if(!validProjectId(candidate.projectId)){candidate=repairCloudProjectId(candidate);repaired=true;}
       const base=cloudBases.get(candidate.projectId);
       const headers=base?.etag?{'If-Match':base.etag}:{'If-None-Match':'*'};
+      if (isArchiveProject(candidate.projectId)) headers['X-Mandarinita-Archive-Workspace']='1';
       try {
         const result=await cloudFetch(`/api/projects/${encodeURIComponent(candidate.projectId)}`,{method:'PUT',body:JSON.stringify(candidate),headers});
         saveCloudBase(candidate.projectId,result.etag||'',candidate.updatedAt);
@@ -582,7 +602,7 @@
   }
   function storeRemoteProject(project,etag,{persistLocal=false}={}) {
     validateEditableProject(project);
-    const record = { id: project.projectId, title: draftProjectTitle(project), etag, contentType: project.contentType || 'episode', status: project.status || 'draft', createdAt: project.createdAt || Date.now(), updatedAt: Number(project.updatedAt) || Date.now(), panels: project.panels.length };
+    const record = { id: project.projectId, title: draftProjectTitle(project), etag, contentType: project.contentType || 'episode', status: project.status || 'draft', archiveWorkspace: project.archiveWorkspace, createdAt: project.createdAt || Date.now(), updatedAt: Number(project.updatedAt) || Date.now(), panels: project.panels.length };
     const index = listProjects().filter(entry => entry.id !== project.projectId);
     const hasLocal=localStorage.getItem(PROJECT_KEY(project.projectId))!==null;
     index.push({...record,cloudOnly:!persistLocal&&!hasLocal}); index.sort((a, b) => b.updatedAt - a.updatedAt);
@@ -609,9 +629,9 @@
           let local=localProject(remote.id);
           const priorRecord=localProjects.find(record=>record.id===remote.id);
           const remoteTitle=remote.title&&remote.title!=='Episodio sin título'?remote.title:(local?.title||priorRecord?.title||'Episodio sin título');
-          const metadata={id:remote.id,title:remoteTitle,etag:remote.etag,contentType:remote.contentType||'episode',status:remote.status||'draft',createdAt:Number(remote.createdAt)||Number(remote.updatedAt)||Date.now(),updatedAt:Number(remote.updatedAt)||Date.now(),panels:Number(remote.panels)||0,cloudOnly:!local};
+          const metadata={id:remote.id,title:remoteTitle,etag:remote.etag,contentType:remote.contentType||'episode',status:remote.status||'draft',archiveWorkspace:remote.archiveWorkspace,createdAt:Number(remote.createdAt)||Number(remote.updatedAt)||Date.now(),updatedAt:Number(remote.updatedAt)||Date.now(),panels:Number(remote.panels)||0,cloudOnly:!local};
           const indexPos=nextIndex.findIndex(record=>record.id===remote.id);
-          if(indexPos>=0)nextIndex[indexPos]={...nextIndex[indexPos],...metadata,cloudOnly:!local};else nextIndex.push(metadata);
+          if(indexPos>=0)nextIndex[indexPos]=metadata;else nextIndex.push(metadata);
           if(!remote.etag){syncStep=`actualizar el índice de «${String(remote.title||remote.id||'borrador').slice(0,80)}»`;continue;}
           if(!local){saveCloudBase(remote.id,remote.etag,0);continue;}
           const base=cloudBases.get(remote.id);
@@ -645,6 +665,12 @@
           const local=localProject(record.id);
           if(local)try{await pushCloudProject(local);}catch(error){if(error.status===412)markCloudConflict(record.id);else throw error;}
         }
+      }
+      for (const entry of nextIndex) {
+        // The manifest index was read before pending local PUTs and conflict handling.
+        // Prefer the still-present local copy, not the earlier remote metadata.
+        const local = !entry.cloudOnly && isArchiveProject(entry.id) && localProject(entry.id);
+        if (local) entry.archiveWorkspace = local.archiveWorkspace;
       }
       cloudReady = true;
       nextIndex.sort((a,b)=>Number(b.updatedAt||0)-Number(a.updatedAt||0));
@@ -775,6 +801,7 @@
     try {
       state.format = $('#export-preset').value;
       state.exportStyle = $('#export-style')?.value || state.exportStyle || DEFAULT_EXPORT_STYLE;
+      updateArchiveWorkspace();
       state.updatedAt = Math.max(Date.now(),(Number(state.updatedAt)||0)+1);
       saveProject();
       $('#save-state').textContent = `Guardado local · ${new Date(state.updatedAt).toLocaleTimeString('es-DO', { hour: '2-digit', minute: '2-digit' })}`;
@@ -946,6 +973,7 @@
     $('#editor-view').hidden = true; $('#project-home').hidden = false; renderProjectList(); showHomeSection(lastHomeSection);
   }
   function showEditor() {
+    setArchiveCleanSnapshot();
     $('#project-home').hidden = true; $('#editor-view').hidden = false;
     $('#export-preset').value = state.format;
     $('#export-style').value = state.exportStyle || DEFAULT_EXPORT_STYLE;
@@ -957,7 +985,10 @@
   let webPublicationByProject = new Map();
   let draftCatalogRequest = null;
   const isReleased = status => status === 'published' || status === 'scheduled';
-  const draftProjects = () => listProjects().filter(record => !isReleased(webPublicationByProject.get(record.id)?.status || record.status));
+  const draftProjects = () => listProjects().filter(record => isArchiveProject(record.id)
+    ? cloudConflicts.has(record.id) || !isSettledArchive(state?.projectId === record.id && !$('#editor-view').hidden
+      ? state.archiveWorkspace : record.archiveWorkspace)
+    : !isReleased(webPublicationByProject.get(record.id)?.status || record.status));
   function refreshDraftPublicationIndex(records) {
     const before = draftProjects().map(record => record.id).join('|');
     webPublicationByProject = new Map(records.filter(entry => entry?.sourceType === 'editor' && validProjectId(entry.projectId))
@@ -1256,7 +1287,7 @@
       })[0][0];
       const pageHeight = FORMAT[format].logicalHeight;
       const draft = {
-        ...makeProject('Borrador · ' + (entry.title?.es || episodeId)), projectId, format, pageHeight, grid:false,
+        ...makeProject('Borrador · ' + (entry.title?.es || episodeId)), projectId, format, pageHeight, grid:false, archiveWorkspace:'baseline',
         // No published ID: this copy must never overwrite an archived comic.
         panels: sources.map(({src,ratio},index) => {
           const w = Math.min(LOGICAL_WIDTH, pageHeight * ratio), h = Math.min(pageHeight, LOGICAL_WIDTH / ratio);
@@ -1267,7 +1298,7 @@
       validateEditableProject(draft);
       try {
         const result = await cloudFetch('/api/projects/' + encodeURIComponent(projectId), {
-          method:'PUT', body:JSON.stringify(draft), headers:{'If-None-Match':'*'}
+          method:'PUT', body:JSON.stringify(draft), headers:{'If-None-Match':'*','X-Mandarinita-Archive-Workspace':'1'}
         });
         try { storeRemoteProject(draft,result.etag,{persistLocal:true}); }
         catch { storeRemoteProject(draft,result.etag); }
@@ -8367,7 +8398,7 @@
     }
   }
 
-  const archiveArtId = () => /^archive-[A-Za-z0-9_-]{1,96}$/.test(state?.projectId || '') ? 'ep-' + state.projectId.slice(8) : null;
+  const archiveArtId = () => isArchiveProject(state?.projectId) ? 'ep-' + state.projectId.slice(8) : null;
   let previewArchiveArtwork = null;
   async function archiveArtSources(idValue) {
     const payload = await cloudFetch('/episodes.json');
@@ -8437,12 +8468,75 @@
           else delete base[order];
           updated = true;
         }
-        if (updated) { state.archiveArtBase = base; preview.baseAssets = base; autosave(); }
+        if (updated) { state.archiveArtBase = base; preview.baseAssets = base; }
+        if (restoring && state.archiveWorkspace !== 'baseline') {
+          // Keep the former visual work pending after rollback; no layer is replaced.
+          archiveCleanSnapshot = null;
+        } else if (!restoring && !cloudConflicts.has(state.projectId) && archiveEditableContent(state) === preview.editable) {
+          state.archiveWorkspace = 'published';
+          setArchiveCleanSnapshot();
+        }
+        if (!restoring || updated || state.archiveWorkspace !== 'baseline') autosave();
       }
+      $('#archive-mark-reviewed').hidden = true;
+      preview.matchesPublicArtwork = false;
       restore.hidden = !result.revision;
       status.textContent = restoring ? 'Arte anterior restaurado. Tu borrador sigue intacto.' : 'Arte actualizado en el mismo episodio. El original sigue disponible.';
     } catch (error) { status.textContent = error.message; }
     finally { preview.busy = false; button.disabled = !preview.files.length; restore.disabled = false; }
+  }
+  async function sameArchivePixels(blob, image) {
+    const rendered = await createImageBitmap(blob);
+    try {
+      if (rendered.width !== image.naturalWidth || rendered.height !== image.naturalHeight) return false;
+      const a=document.createElement('canvas'), b=document.createElement('canvas');
+      a.width=b.width=rendered.width; a.height=b.height=rendered.height;
+      const left=a.getContext('2d',{willReadFrequently:true}), right=b.getContext('2d',{willReadFrequently:true});
+      left.drawImage(rendered,0,0); right.drawImage(image,0,0);
+      for (let y=0;y<a.height;y+=64) {
+        const rows=Math.min(64,a.height-y), local=left.getImageData(0,y,a.width,rows).data, published=right.getImageData(0,y,a.width,rows).data;
+        if (local.some((byte,i)=>byte!==published[i])) return false;
+      }
+      return true;
+    } finally { rendered.close(); }
+  }
+  async function offerArchiveReview(preview, blobs, changed) {
+    // For versions saved before a publication receipt existed, asset IDs alone
+    // cannot tell whether a layer was changed after publishing. Compare actual pixels.
+    try {
+      const changedOrders = new Set(changed.map(({order})=>order));
+      const {revision,etag} = preview;
+      const samePreview = () => preview === previewArchiveArtwork && preview.revision === revision && preview.etag === etag && !preview.busy;
+      for (let order=1;order<=preview.count;order++) {
+        if (!samePreview()) return;
+        if (!preview.assets?.[order]) { if (changedOrders.has(order)) return; continue; }
+        if (!changedOrders.has(order)) return;
+        const path = '/api/published-episodes/' + encodeURIComponent(preview.id) + '/' + order + '.png?v=' + encodeURIComponent(revision);
+        if (!await sameArchivePixels(blobs.get(order-1), await loadImage(path))) return;
+      }
+      if (!samePreview() || archiveEditableContent(state) !== preview.editable) return;
+      preview.matchesPublicArtwork = true;
+      $('#archive-mark-reviewed').hidden = false;
+      $('#archive-art-status').textContent = 'El arte coincide con lo publicado. Si no hay más cambios por publicar, puedes conservar la copia editable fuera de Mis borradores.';
+    } catch { /* Comparison is optional and fails closed; keep the draft visible. */ }
+  }
+  async function markArchiveReviewed() {
+    const preview=previewArchiveArtwork, button=$('#archive-mark-reviewed');
+    if (!preview?.matchesPublicArtwork || preview.busy || cloudConflicts.has(state?.projectId) ||
+        archiveArtId() !== preview.id || archiveEditableContent(state) !== preview.editable) return;
+    if (!window.confirm('¿Quitar esta copia de Mis borradores? Se conservarán las capas y versiones en Episodios publicados, en “Abrir para retocar”.')) return;
+    preview.busy=true; button.disabled=true;
+    try {
+      const latest=await cloudFetch('/api/editor/archive-art?id='+encodeURIComponent(preview.id));
+      if (!latest.etag || latest.etag!==preview.etag || preview!==previewArchiveArtwork || archiveEditableContent(state)!==preview.editable)
+        throw new Error('La revisión cambió. Vuelve a abrir la vista previa; el borrador no se ocultó.');
+      state.archiveWorkspace='published';
+      setArchiveCleanSnapshot();
+      autosave();
+      button.hidden=true;
+      $('#archive-art-status').textContent='Copia editable conservada en Episodios publicados.';
+    } catch(error) { $('#archive-art-status').textContent=error.message; }
+    finally { preview.busy=false; button.disabled=false; }
   }
   let instagramPreviewFiles = [];
   let outputPreviewGeneration=0;
@@ -8490,6 +8584,7 @@
     $('#archive-art-status').hidden = !archiveId;
     $('#archive-art-status').textContent = '';
     $('#restore-archive-art').hidden = true;
+    $('#archive-mark-reviewed').hidden = true;
     const publish = $('#publish-episode');
     const label = archiveId ? 'Actualizar publicación' : 'Publicar en la web';
     publish.textContent = label; publish.setAttribute('aria-label',label);
@@ -8521,6 +8616,9 @@
       : `Formato: ${formatLabel} · Plantilla: ${styleLabel} · ${displayPanels.length} imágenes${formatNote}`;
     const carouselFiles = [], changedArtwork = [];
     try {
+      const draft = archiveId ? captureState() : null;
+      if (draft) draft.pageHeight = Number(draft.pageHeight) || FORMAT[draft.format].logicalHeight;
+      const archiveEditable = draft && archiveEditableContent(draft);
       const sources=archiveId?await archiveArtSources(archiveId):null;
       if (sources && (sources.length !== displayPanels.length || !displayPanels.every(({panel,index},i) => {
         const src=sources[i].src;
@@ -8528,11 +8626,10 @@
           ? panel.archiveOrder===i+1 && panel.archiveSource===src
           : panel.items.some(item=>item.type==='image' && item.locked===true && '/' + String(item.src || '').replace(/^\//,'')===src));
       }))) throw new Error('Mantén las viñetas originales en su misma posición para retocar este episodio. No se publicó nada.');
-      const draft = sources ? {...state,panels:state.panels,pageHeight:Number(state.pageHeight)||FORMAT[state.format].logicalHeight} : null;
       const blobs=new Map(), encoding=instagram?'image/jpeg':'image/png';
       const getBlob=async ({panel,index})=>{
         if(!blobs.has(index)){
-          const input = sources ? await archiveArtPanel(panel,index,sources[index],draft) : null;
+          const input = sources ? await archiveArtPanel(draft.panels[index],index,sources[index],draft) : null;
           const blob = input?.blob || await renderPanelPng(panel,index,encoding);
           if(input?.changed) changedArtwork.push({order:index+1,blob});
           if(!blob||blob.type!==encoding)throw new Error('No pude generar la vista previa.');
@@ -8576,7 +8673,10 @@
           const files = changedArtwork.sort((a,b)=>a.order-b.order);
           if (generation !== outputPreviewGeneration) return;
           const baseAssets = draft.archiveArtBase || {};
-          previewArchiveArtwork = {...record,files,baseAssets};
+          previewArchiveArtwork = {...record,files,baseAssets,editable:archiveEditable};
+          if (record.revision && !isSettledArchive(state.archiveWorkspace) && record.count === displayPanels.length) {
+            void offerArchiveReview(previewArchiveArtwork, blobs, files.slice());
+          }
           const stale = files.filter(({order})=>(baseAssets[order] || null) !== (record.assets?.[order] || null));
           const exceeded = files.some(({blob})=>blob.size > 16*1024*1024) || files.reduce((sum,{blob})=>sum+blob.size,0) > 80*1024*1024;
           publish.disabled = !files.length || exceeded || stale.length > 0 || record.count !== displayPanels.length;
@@ -9467,6 +9567,7 @@
     $('#export-preview-download').onclick = () => { $('#export-preview-dialog').close(); exportReview($('#export-preview-destination').value); };
     $('#publish-episode').onclick = () => archiveArtId() ? submitArchiveArtwork('replace') : openPublishEpisodeDialog({ previewOnly: location.origin !== 'https://mandarinita.art' });
     $('#restore-archive-art').onclick = () => submitArchiveArtwork('restore');
+    $('#archive-mark-reviewed').onclick = markArchiveReviewed;
     $('#publish-episode-close').onclick = closePublishEpisodeDialog;
     $('#publish-episode-cancel').onclick = closePublishEpisodeDialog;
     const publishForm=$('#publish-episode-form');

@@ -49,7 +49,7 @@ with sync_playwright() as pw:
             if path=='/api/editor/archive-art':
                 assert owner
                 assert parse_qs(u.query).get('id') == [ARCHIVE]
-                revision = 'fictional' if art_updates and art_updates[-1] == 'replace' else None
+                revision = revision_id if art_updates and art_updates[-1] == 'replace' else None
                 if req.method == 'POST':
                     contents = req.post_data_buffer
                     assert b'confirmedId' in contents and ARCHIVE.encode() in contents
@@ -66,14 +66,14 @@ with sync_playwright() as pw:
                             assert dimensions == existing.size
                     art_updates.append(action)
                     revision='fictional' if action == 'replace' else None
-                return route.fulfill(json=dict(id=ARCHIVE,number=1,title=original['title'],count=len(original['panels']),revision=revision,assets={'1': 'fictional'} if revision else {},etag='fixture' if revision else None))
+                return route.fulfill(json=dict(id=ARCHIVE,number=1,title=original['title'],count=len(original['panels']),revision=revision,assets={'1': revision_id} if revision else {},etag='fixture' if revision else None))
             if path=='/api/editor/episodes':
                 item=parse_qs(u.query).get('id',[None])[0]
                 options=[modern,dict(original,sourceType='catalog')]
                 return route.fulfill(status=200 if owner else 401,json={'episodes':[x for x in options if not item or x['id']==item]})
             if path=='/api/projects':
                 return route.fulfill(json={'projects':[dict(id=key,title=value['title'],etag='"test-draft"',updatedAt=value['updatedAt'],
-                    contentType='episode',panels=len(value['panels'])) for key,value in projects.items()]})
+                    contentType='episode',panels=len(value['panels']),archiveWorkspace=value.get('archiveWorkspace')) for key,value in projects.items()]})
             if path.startswith('/api/projects/'):
                 key=path.rsplit('/',1)[-1]
                 if req.method=='PUT':
@@ -116,6 +116,12 @@ with sync_playwright() as pw:
         expect(page.locator('#stage .placed img').first).to_be_visible()
         if width == 390:
             assert 'archiveArtBase' not in projects[DRAFT]
+            assert projects[DRAFT]['archiveWorkspace']=='baseline'
+            page.locator('#back-home').evaluate('button=>button.click()')
+            expect(page.locator('#project-list')).not_to_contain_text(original['title']['es'])
+            page.locator('#show-published-episodes').click()
+            page.get_by_role('button',name='Abrir para retocar el episodio '+str(original['episodeNumber']),exact=True).click()
+            expect(page.locator('#project-title')).to_contain_text(original['title']['es'])
             page.reload()
             expect(page.locator('#project-title')).to_contain_text(original['title']['es'])
             page.locator('#preview-export').evaluate('button=>button.click()')
@@ -123,6 +129,11 @@ with sync_playwright() as pw:
             expect(page.locator('#publish-episode')).to_be_disabled()
             page.locator('#export-preview-close').click()
             page.locator('#add-text').evaluate('button=>button.click()')
+            page.locator('#back-home').evaluate('button=>button.click()')
+            page.locator('#show-drafts').click()
+            expect(page.locator('#project-list')).to_contain_text(original['title']['es'])
+            page.get_by_role('button',name='Abrir Borrador · '+original['title']['es'],exact=True).click()
+            expect(page.locator('#editor-view')).to_be_visible()
             page.locator('#preview-export').evaluate('button=>button.click()')
             expect(page.locator('#archive-art-status')).to_contain_text('conserva su enlace',timeout=15000)
             expect(page.locator('#publish-episode')).to_be_enabled()
@@ -136,6 +147,42 @@ with sync_playwright() as pw:
             page.locator('#publish-episode').click()
             expect(page.locator('#archive-art-status')).to_contain_text('Arte actualizado en el mismo episodio')
             assert art_updates == ['replace']
+            page.wait_for_function("(id)=>JSON.parse(localStorage.getItem('mandarinita-editor-project-v1:'+id)).archiveWorkspace==='published'",arg=DRAFT)
+            page.wait_for_timeout(1200)
+            assert projects[DRAFT]['archiveWorkspace']=='published'
+            mirror=browser.new_context(viewport={'width':390,'height':900},service_workers='block')
+            mirror.route('**/*',serve)
+            mirror_page=mirror.new_page()
+            mirror_page.goto(ORIGIN+'/editor')
+            expect(mirror_page.locator('#project-storage-label')).to_contain_text('NUBE SINCRONIZADA')
+            expect(mirror_page.locator('#project-list')).not_to_contain_text(original['title']['es'])
+            mirror.close()
+            # Simulate an archive copy published by the older editor. It stays pending
+            # until its art is checked and the owner confirms, without changing layers.
+            projects[DRAFT].pop('archiveWorkspace')
+            legacy=browser.new_context(viewport={'width':390,'height':900},service_workers='block')
+            legacy.route('**/*',serve)
+            legacy_page=legacy.new_page()
+            legacy_page.goto(ORIGIN+'/editor')
+            expect(legacy_page.locator('#project-list')).to_contain_text(original['title']['es'])
+            legacy_page.get_by_role('button',name='Abrir Borrador · '+original['title']['es'],exact=True).click()
+            reviewed=legacy_page.locator('#archive-mark-reviewed')
+            legacy_page.locator('#add-text').evaluate('button=>button.click()')
+            legacy_page.locator('#preview-export').evaluate('button=>button.click()')
+            expect(legacy_page.locator('#archive-art-status')).to_contain_text('conserva su enlace')
+            legacy_page.wait_for_timeout(350)
+            expect(reviewed).to_be_hidden()
+            legacy_page.locator('#export-preview-close').click()
+            legacy_page.locator('#undo').evaluate('button=>button.click()')
+            legacy_page.locator('#preview-export').evaluate('button=>button.click()')
+            expect(reviewed).to_be_visible(timeout=15000)
+            legacy_page.once('dialog',lambda dialog:dialog.accept())
+            reviewed.click()
+            expect(legacy_page.locator('#archive-art-status')).to_contain_text('Copia editable conservada')
+            legacy_page.wait_for_timeout(1200)
+            assert projects[DRAFT]['archiveWorkspace']=='published'
+            assert art_updates==['replace']
+            legacy.close()
             public_page=ctx.new_page()
             public_page.goto(ORIGIN+'/episodios.html?episode='+ARCHIVE)
             panel_image=public_page.locator('#reader img[src*="' + revision_id + '"]')
@@ -148,6 +195,7 @@ with sync_playwright() as pw:
             expect(page.locator('#archive-art-status')).to_contain_text('Arte anterior restaurado')
             assert page.evaluate('(id)=>JSON.parse(localStorage.getItem("mandarinita-editor-project-v1:"+id)).archiveArtBase',DRAFT)=={}
             assert art_updates == ['replace','restore']
+            page.wait_for_function("(id)=>JSON.parse(localStorage.getItem('mandarinita-editor-project-v1:'+id)).archiveWorkspace==='pending'",arg=DRAFT)
             assert projects[DRAFT]['panels'] == before_restore_content
             public_page.reload()
             expect(public_page.locator('#reader')).to_be_visible()
@@ -169,4 +217,4 @@ with sync_playwright() as pw:
         expect(page.locator('#project-title')).to_have_text('Proyecto editable')
         ctx.close()
     assert writes==[DRAFT],writes
-    print('PASS: historical draft reused at 390, 820 and 1440px; anonymous reader lacks pencil; cancelled confirmation did not publish; untouched preview sent nothing; a one-panel retouch sent only that panel in native dimensions, then restored art without changing the draft.')
+    print('PASS: historical import/reuse, archived clean and edited drafts, second-device cloud index, safe legacy review, same-ID sparse native retouch, public reader and non-destructive rollback.')
