@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { readFileSync } from 'node:fs';
-import { ART, PRODUCTS, INITIAL, geometry, designError, quoteMessage, searchArt, designFromQuery } from '../merch-model.js';
+import { ART, PRODUCTS, INITIAL, geometry, designError, quoteMessage, searchArt, designFromQuery, compositionFor, textPolicy } from '../merch-model.js';
 import {onRequestGet,onRequestPost,sendOwnerNotice} from '../functions/api/merch-quote.js';
 import {onRequestGet as adminInbox} from '../functions/api/admin/inquiries.js';
 import {makeSessionCookie} from '../functions/_lib/session.js';
@@ -28,7 +28,13 @@ for(const product of Object.keys(PRODUCTS)){
    assert.ok(a>=left-1e-7&&b>=top-1e-7&&a+w<=left+width+1e-7&&b+h<=top+height+1e-7);
  }
 }
-const body={design:d,name:'Visitante de prueba',email:'customer@example.invalid',city:'Ciudad ficticia',notes:'Sin contacto real',website:'',consent:true,startedAt:Date.now()-5000};
+const composed={...d,background:'mandarina',layers:[{kind:'art',artId:d.artId,scale:d.scale,x:d.x,y:d.y},{kind:'text',text:'Exprime el día',ink:'hoja',font:'redondo',scale:45,x:0,y:100}]};
+assert.equal(designError(composed),''); assert.ok(textPolicy('Vota por'));assert.equal(textPolicy('Palabras bonitas'),'');
+assert.ok(designError({...composed,layers:[...composed.layers,{kind:'text',text:'<script>',ink:'bad',font:'redondo',scale:50,x:0,y:0}]}));
+config.set('art',d.artId);
+assert.deepEqual(designFromQuery(config.toString(),'#composicion='+encodeURIComponent(JSON.stringify(compositionFor(composed)))),composed);
+assert.match(quoteMessage(composed,{}),/Exprime el día/);
+const body={design:composed,name:'Visitante de prueba',email:'customer@example.invalid',city:'Ciudad ficticia',notes:'Sin contacto real',website:'',consent:true,startedAt:Date.now()-5000};
 const req=(origin='https://mandarinita.art',b=body)=>new Request(origin+'/api/merch-quote',{method:'POST',headers:{'Origin':origin,'Content-Type':'application/json','CF-Connecting-IP':'192.0.2.3'},body:JSON.stringify(b)});
 assert.equal((await onRequestGet({request:new Request('https://preview.pages.dev/api/merch-quote'),env})).status,200);
 assert.equal((await (await onRequestGet({request:new Request('https://preview.pages.dev/api/merch-quote'),env})).json()).accepting,false);
@@ -41,7 +47,7 @@ const response=await onRequestPost({request:req(),env,waitUntil:p=>pending.push(
 assert.equal(response.status,201); const {id}=await response.json();await Promise.all(pending);
 const row=database.prepare('SELECT id,project,message,status FROM inquiries').get();
 assert.equal(row.id,id);assert.equal(row.status,'new');assert.match(row.project,/Mercancía/);assert.match(row.message,/correo no activado/);
-const detail=database.prepare('SELECT * FROM inquiry_merch_details').get();assert.equal(detail.quantity,3);assert.equal(detail.episode_id,'ep-001-la-mosca');assert.equal(detail.product,'mug');
+const detail=database.prepare('SELECT * FROM inquiry_merch_details').get();assert.equal(detail.quantity,3);assert.equal(detail.episode_id,'ep-001-la-mosca');assert.equal(detail.product,'mug');assert.deepEqual(JSON.parse(detail.composition_json),compositionFor(composed));
 const cookie=(await makeSessionCookie({email:'owner@example.invalid'},env.SESSION_SECRET)).split(';')[0];
 const admin=await adminInbox({env,request:new Request('https://mandarinita.art/api/admin/inquiries',{headers:{Cookie:cookie}})});
 assert.equal(admin.status,200);assert.equal((await admin.json()).inquiries[0].merch.quantity,3);

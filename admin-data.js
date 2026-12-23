@@ -90,7 +90,8 @@
       const m=item.merch,params=new URLSearchParams({product:m.product,art:m.art_id,color:m.color,size:m.size,
         quantity:String(m.quantity),scale:String(m.scale_pct),x:String(m.offset_x),y:String(m.offset_y)});
       const preview=document.createElement('a');preview.className='inquiry-reply';
-      preview.href='/mercancia?'+params.toString();preview.target='_blank';preview.rel='noopener noreferrer';preview.textContent='Ver simulación del diseño';
+      let fragment='';try{const c=JSON.parse(m.composition_json||'{}');if(Array.isArray(c.layers))fragment='#composicion='+encodeURIComponent(JSON.stringify(c));}catch{}
+      preview.href='/mercancia?'+params.toString()+fragment;preview.target='_blank';preview.rel='noopener noreferrer';preview.textContent='Ver simulación del diseño';
       card.append(preview);
     }
     const body = document.createElement('p');

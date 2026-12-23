@@ -1,6 +1,6 @@
 import { onRequestPost as receiveInquiry } from './inquiries.js';
 import { json, isAuthConfigured } from '../_lib/session.js';
-import { PRODUCTS, artFor, designError, quoteMessage } from '../../merch-model.js';
+import { PRODUCTS, artFor, designError, quoteMessage, compositionFor } from '../../merch-model.js';
 
 const PRODUCTION = new Set(['mandarinita.art','www.mandarinita.art']);
 const CAN_ACCEPT = (url, env) => PRODUCTION.has(url.hostname) && env.MERCH_QUOTE_ENABLED==='true' &&
@@ -63,7 +63,7 @@ export async function onRequestPost(context){
     message,website:body.website,consent:body.consent===true,startedAt:body.startedAt};
   const headers=new Headers(request.headers);headers.delete('Content-Length');
   const rewritten=new Request(request.url,{method:'POST',headers,body:JSON.stringify(normalized)});
-  const art=artFor(body.design.artId), merchDesign={...body.design,category:art.category,episodeId:art.episodeId||null};
+  const art=artFor(body.design.artId), merchDesign={...body.design,category:art.category,episodeId:art.episodeId||null,composition:compositionFor(body.design)};
   let response;try{response=await receiveInquiry({...context,request:rewritten,merchDesign})}
   catch{console.error('Could not store merchandise request');return json({error:'No pudimos confirmar la recepción. Intenta de nuevo más tarde.'},503)}
   if(response.status===201){

@@ -55,10 +55,10 @@ export async function onRequestPost({ request, env, merchDesign }) {
   `).bind(id, name, email, project, message, now, now, source);
   if (merchDesign) {
     // Only merchandise's server-side adapter passes this context property, never request JSON.
-    const { product, artId, category, episodeId, quantity, color, size, scale, x, y } = merchDesign;
+    const { product, artId, category, episodeId, quantity, color, size, scale, x, y, composition } = merchDesign;
     const details = env.MANDARINITA_INBOX.prepare(`INSERT INTO inquiry_merch_details
-      (inquiry_id, product, art_id, art_category, episode_id, quantity, color, size, scale_pct, offset_x, offset_y)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?)`).bind(id, product, artId, category, episodeId || null, quantity, color, size, scale, x, y);
+      (inquiry_id, product, art_id, art_category, episode_id, quantity, color, size, scale_pct, offset_x, offset_y, composition_json)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`).bind(id, product, artId, category, episodeId || null, quantity, color, size, scale, x, y, JSON.stringify(composition||{}));
     // Atomic batch: no orphan inquiry or design if the migration is missing.
     await env.MANDARINITA_INBOX.batch([inquiry, details]);
   } else await inquiry.run();

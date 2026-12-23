@@ -4,8 +4,8 @@
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#F87209"><meta name="robots" content="noindex,nofollow">
   <title>Taller de mercancía — Mandarinita</title>
-  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg"><link rel="stylesheet" href="/styles.css?v=20261208-explora"><link rel="stylesheet" href="/merch-workshop.css?v=3">
-  <script type="module" src="/merch-workshop.js?v=3"></script>
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg"><link rel="stylesheet" href="/styles.css?v=20261208-explora"><link rel="stylesheet" href="/merch-workshop.css?v=4">
+  <script type="module" src="/merch-workshop.js?v=4"></script>
 </head>
 <body class="merch-page">
   <a href="#main" class="skip-link">Saltar al contenido</a>
@@ -15,25 +15,40 @@
   </header>
   <main id="main" class="merch-main">
     <div class="merch-heading">
-      <div><p class="merch-kicker">El taller de Mandarinita</p><h1>Mandarinita, a tu manera.</h1></div>
-      <p>Prueba una viñeta, un personaje o el logo en una taza, hoodie o totebag. Si te gusta, solicita una cotización.</p>
+      <div><h1>Exprime tu creatividad.</h1></div>
+      <p>Mezcla los personajes de Mandarinita con tus títulos favoritos, objetos y una frase propia. Hazlo tuyo y llévalo contigo.</p>
     </div>
     <p class="merch-mode" id="merch-mode" role="status">Simulación · sin precios ni cargos. Disponibilidad por confirmar.</p>
     <div class="merch-workspace">
       <section class="merch-preview" aria-labelledby="preview-title">
-        <div class="preview-top"><h2 id="preview-title">Vista previa</h2><div class="preview-top-actions"><span id="product-view-label">Taza · crema</span><button type="button" id="expand-preview" class="merch-expand">Ampliar</button></div></div>
+        <div class="preview-top"><h2 id="preview-title">Tu invento</h2><div class="preview-top-actions"><span id="product-view-label">Taza · crema</span><button type="button" id="expand-preview" class="merch-expand">Ampliar</button></div></div>
         <div class="preview-stage">
           <svg id="product-preview" viewBox="0 0 520 410" role="img" aria-label="Simulación de la mercancía elegida" xmlns="http://www.w3.org/2000/svg">
-            <ellipse cx="260" cy="359" rx="148" ry="14" fill="#e1dace"/>
+            <defs>
+              <linearGradient id="mug-shade"><stop stop-color="#322522" stop-opacity=".36"/><stop offset=".15" stop-color="#fff" stop-opacity=".19"/><stop offset=".38" stop-color="#fff" stop-opacity=".36"/><stop offset=".62" stop-color="#fff" stop-opacity=".05"/><stop offset=".88" stop-color="#3e3024" stop-opacity=".12"/><stop offset="1" stop-color="#392c21" stop-opacity=".46"/></linearGradient>
+              <linearGradient id="cloth-shade"><stop stop-color="#39291c" stop-opacity=".30"/><stop offset=".13" stop-color="#fff" stop-opacity=".18"/><stop offset=".28" stop-color="#39291c" stop-opacity=".09"/><stop offset=".5" stop-color="#fff" stop-opacity=".15"/><stop offset=".68" stop-color="#39291c" stop-opacity=".12"/><stop offset=".85" stop-color="#fff" stop-opacity=".1"/><stop offset="1" stop-color="#39291c" stop-opacity=".32"/></linearGradient>
+              <radialGradient id="floor-shadow"><stop stop-color="#594c39" stop-opacity=".34"/><stop offset="1" stop-color="#594c39" stop-opacity="0"/></radialGradient>
+              <linearGradient id="rim" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#8c7963" stop-opacity=".65"/><stop offset=".5" stop-color="#fff" stop-opacity=".4"/><stop offset="1" stop-color="#fff" stop-opacity=".15"/></linearGradient>
+              <pattern id="weave" width="3" height="3" patternUnits="userSpaceOnUse"><path d="M0 0h3m0 0v3" stroke="#776550" stroke-width=".45" opacity=".42"/></pattern>
+              <clipPath id="mug-cut"><path d="M85 99q0 35 145 35t145-35v213c-1 24-59 39-145 39S86 336 85 312z"/></clipPath>
+              <clipPath id="hoodie-cut"><path d="M178 109 203 76q-11-47 28-58 29-9 61 0 38 13 23 58l27 33 88 36 46 146-62 18-37-106v160H143V203l-37 106-62-18 46-146z"/></clipPath>
+              <clipPath id="tote-cut"><path d="M128 100h264l-17 250q-115 19-230 0z"/></clipPath>
+              <g id="flat-composition"></g><g id="surface-clips"></g>
+            </defs>
+            <ellipse cx="260" cy="362" rx="195" ry="32" fill="url(#floor-shadow)"/>
             <g data-shape="mug">
               <path class="product-fill" d="M328 101h26c56 0 79 35 79 82s-30 84-79 84h-26v-37h23c29 0 43-18 43-47s-14-45-43-45h-23z" stroke="#5f5545" stroke-width="2.5"/>
               <path class="product-fill" d="M85 99q0-34 145-34t145 34v213c-1 24-59 39-145 39S86 336 85 312z" stroke="#5f5545" stroke-width="2.5" stroke-linejoin="round"/>
-              <ellipse cx="230" cy="99" rx="145" ry="35" fill="#b6aea1" stroke="#5f5545" stroke-width="2.5"/>
-              <ellipse cx="230" cy="101" rx="128" ry="22" fill="#e8e1d5"/>
+              <rect x="85" y="100" width="290" height="260" fill="url(#mug-shade)" clip-path="url(#mug-cut)"/>
+              <ellipse class="product-fill" cx="230" cy="99" rx="145" ry="35" stroke="#a99e91" stroke-width="1.8"/>
+              <ellipse cx="230" cy="101" rx="131" ry="25" fill="url(#rim)"/><path d="M97 104q133 51 267 0" stroke="#fff" opacity=".62" stroke-width="2" fill="none"/>
               <path d="M100 304c20 27 240 36 260 0" fill="none" stroke="#b5aa97" stroke-width="2" opacity=".55"/>
             </g>
             <g data-shape="hoodie" style="display:none">
               <path class="product-fill" stroke="#5f5545" stroke-width="2.3" stroke-linejoin="round" d="M178 109 203 76q-11-47 28-58 29-9 61 0 38 13 23 58l27 33 88 36 46 146-62 18-37-106v160H143V203l-37 106-62-18 46-146z"/>
+              <rect x="40" y="10" width="440" height="360" fill="url(#cloth-shade)" clip-path="url(#hoodie-cut)"/>
+              <rect x="40" y="10" width="440" height="360" fill="url(#weave)" opacity=".2" clip-path="url(#hoodie-cut)"/>
+              <path d="M147 196q15 59 5 131M373 191q-13 52-5 132M174 105q-35 7-55 66M346 105q35 7 55 66" stroke="#877a67" stroke-width="5" opacity=".18" fill="none" stroke-linecap="round"/>
               <path fill="none" stroke="#716855" stroke-width="2" d="M203 76q57 29 112 0M224 87l-12 49m84-48 12 48M143 332h234M43 278l58 18m376-18-58 18M217 302h86l38 35H179z" opacity=".65"/>
               <path d="M209 42q51 48 102 0" fill="none" stroke="#716855" stroke-width="2" opacity=".6"/>
             </g>
@@ -41,20 +56,22 @@
               <path d="M192 108V72q0-42 68-42t68 42v36" fill="none" stroke="#6a604f" stroke-width="22" stroke-linecap="round"/>
               <path class="product-stroke" d="M192 108V72q0-42 68-42t68 42v36" fill="none" stroke-width="17" stroke-linecap="round"/>
               <path class="product-fill" d="M128 100h264l-17 250q-115 19-230 0z" stroke="#5f5545" stroke-width="2.3" stroke-linejoin="round"/>
+              <rect x="128" y="100" width="264" height="267" fill="url(#cloth-shade)" clip-path="url(#tote-cut)"/>
+              <rect x="128" y="100" width="264" height="267" fill="url(#weave)" opacity=".30" clip-path="url(#tote-cut)"/>
+              <path d="M140 122q22 104 13 215M380 122q-21 104-13 215" stroke="#806d52" stroke-width="5" fill="none" opacity=".22"/>
               <path d="M142 111h236M153 341q107 16 214 0" fill="none" stroke="#7b705d" stroke-width="1.7" stroke-dasharray="4 3" opacity=".65"/>
             </g>
             <rect id="print-zone" fill="none" stroke="#6f654f" stroke-dasharray="5 5" stroke-width="1.2" opacity=".55"/>
-            <image id="preview-art" preserveAspectRatio="xMidYMid meet"/>
-            <g id="preview-text" style="display:none"></g>
+            <g id="surface-print"></g><g id="surface-finish"></g>
           </svg>
         </div>
         <div class="preview-caption">
           <div><strong id="preview-title-copy">Mando Mandarinita</strong><span id="preview-spec">1 taza · crema</span></div>
           <div class="preview-actions"><button type="button" class="merch-guide" id="toggle-guide" aria-pressed="true">Ocultar área de impresión</button><a class="go-quote" href="#solicitud">Cotizar diseño</a></div>
         </div>
-        <p class="merch-note">Vista esquemática, no fotografía del producto. El color, las proporciones, la calidad y el área real se confirmarán antes de imprimir.</p>
+        <p class="merch-note">Simulación digital de material y curvatura, no fotografía del producto. El color, las proporciones, la calidad y el área real se confirmarán antes de imprimir.</p>
       </section>
-      <p class="merch-mobile-note">Simulación esquemática. La calidad, dimensiones y color reales se confirman antes de imprimir.</p>
+      <p class="merch-mobile-note">Simulación digital. La calidad, dimensiones y color reales se confirman antes de imprimir.</p>
       <section class="merch-controls" aria-label="Personalización">
         <fieldset class="merch-block"><legend><span>01</span> Elige el producto</legend>
           <div class="merch-product-options" role="group" aria-label="Producto">
@@ -67,7 +84,7 @@
             <label>Talla <select id="product-size"></select></label><label>Unidades <input id="quantity" type="number" value="1" min="1" max="100" inputmode="numeric" required></label>
           </div>
         </fieldset>
-        <fieldset class="merch-block"><legend><span>02</span> Elige tu arte</legend>
+        <fieldset class="merch-block"><legend><span>02</span> Colección de arte</legend><p class="merch-note">Pulsa para añadir una capa. Puedes combinar hasta cinco piezas.</p>
           <nav class="merch-categories" aria-label="Tipo de arte" id="art-categories">
             <button type="button" data-category="personaje" aria-pressed="true">Personajes</button><button type="button" data-category="episodio" aria-pressed="false">Viñetas</button><button type="button" data-category="logo" aria-pressed="false">Logo</button><button type="button" data-category="sticker" aria-pressed="false">Stickers</button><button type="button" data-category="objeto" aria-pressed="false">Objetos</button><button type="button" data-category="frase" aria-pressed="false">Títulos</button>
           </nav>
@@ -77,7 +94,14 @@
           <p id="art-empty" class="merch-note" hidden>No encontramos coincidencias. Prueba otro nombre o número.</p>
           <button type="button" class="merch-secondary" id="more-art" hidden>Ver más</button>
         </fieldset>
-        <fieldset class="merch-block"><legend><span>03</span> Ajusta la impresión</legend>
+        <fieldset class="merch-block"><legend><span>03</span> Compón tu diseño</legend>
+          <div class="composition-head"><label>Fondo de impresión <select id="background"><option value="ninguno">Sin fondo</option><option value="crema">Crema</option><option value="mandarina">Mandarina suave</option><option value="hoja">Hoja suave</option><option value="cielo">Cielo</option></select></label><button type="button" class="merch-secondary" id="add-text"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 5h16M12 5v14M8 19h8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg> Añadir texto</button></div>
+          <div id="layer-list" class="layer-list" aria-label="Capas del diseño"></div>
+          <p id="layer-status" role="status" class="merch-note"></p>
+          <div id="text-controls" hidden><label>Tu frase <input id="custom-text" type="text" maxlength="80" placeholder="Exprime el día" aria-describedby="text-policy"></label>
+            <p id="text-policy" class="merch-note">Frases originales y respetuosas. Sin odio, política ni temática religiosa. Revisión humana antes de aceptar la cotización.</p>
+            <div class="text-style"><label>Letra <select id="text-font"><option value="redondo">Redonda</option><option value="editorial">Editorial</option><option value="limpio">Sencilla</option></select></label><label>Tinta <select id="text-ink"><option value="tinta">Tinta oscura</option><option value="blanco">Blanca</option><option value="mandarina">Mandarina</option><option value="hoja">Verde hoja</option><option value="azul">Azul</option></select></label></div></div>
+          <p class="layer-adjust-title">Ajusta la capa seleccionada</p>
           <div class="range-field"><label for="art-scale">Tamaño <output for="art-scale" id="scale-value">75%</output></label><input id="art-scale" type="range" min="35" max="100" value="75"></div>
           <div class="range-field"><label for="art-x">Horizontal <output for="art-x" id="x-value">Centro</output></label><input id="art-x" type="range" min="-100" max="100" value="0"></div>
           <div class="range-field"><label for="art-y">Vertical <output for="art-y" id="y-value">Centro</output></label><input id="art-y" type="range" min="-100" max="100" value="0"></div>
@@ -86,7 +110,7 @@
       </section>
     </div>
     <section class="merch-quote" id="solicitud" aria-labelledby="quote-title">
-      <div><p class="merch-kicker">Cotización</p><h2 id="quote-title">¿Te gusta cómo queda?</h2><p id="quote-summary" class="quote-summary" aria-live="polite">Taza · Mando Mandarinita · 1 unidad</p><p>Déjanos tu correo. Revisaremos el diseño y te responderemos con disponibilidad, precio y forma de entrega. No es una compra ni exige pago.</p></div>
+      <div><h2 id="quote-title">¿Te gusta cómo queda?</h2><p id="quote-summary" class="quote-summary" aria-live="polite">Taza · Mando Mandarinita · 1 unidad</p><p>Déjanos tu correo. Revisaremos el diseño y te responderemos con disponibilidad, precio y forma de entrega. No es una compra ni exige pago.</p></div>
       <form id="merch-form">
         <div class="merch-form-grid"><label>Tu nombre<input name="name" autocomplete="name" required minlength="2" maxlength="100"></label><label>Correo de contacto<input name="email" type="email" autocomplete="email" required maxlength="254"></label></div>
         <label>Ciudad y país (opcional)<input name="city" autocomplete="address-level2" maxlength="100" placeholder="Ej. Santo Domingo, RD"></label>

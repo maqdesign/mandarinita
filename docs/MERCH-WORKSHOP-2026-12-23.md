@@ -25,3 +25,10 @@ No se cambia el sitio publicado; esta propuesta se revisa en una rama independie
 
 ## QA
 `node scripts/test-merch-workshop.mjs`: catálogo, límites de colocación, bloqueo de preview, validación, inserción atómica D1, lectura de metadata solo por administrador, y email simulado (sin llamadas reales).
+
+
+## Composición y superficies v2
+- Hasta cinco capas: catálogo y texto propio, fondo de impresión opcional, tinta, tipografía, escala, posición y orden. Una capa de arte del catálogo debe permanecer. Los diseños se conservan completos en composition_json; el primer arte mantiene campos analíticos existentes. El administrador recupera la composición en fragmento de URL (el texto no se transmite a los servidores por el URL).
+- El filtro básico de frases no sustituye la moderación: un humano debe comprobar odio, política y temática religiosa en toda solicitud, además del arte. No hay aprobación automática; no cobrar ni imprimir antes de revisión. No almacenar contacto en URL.
+- Mockup digital: geometría de superficie en franjas afines SVG (taza cilíndrica, tela con pliegue sutil), luces, sombra, tejido. El arte se reutiliza sin redraw. No son fotografías ni pruebas de impresión ni especificaciones de proveedor. Realismo final pendiente de muestras o fotos autorizadas de proveedor.
+- Probar móviles y estados del editor, restaurar desde fragmento, comprobar contraste y tamaño final. El preview sigue sin envíos reales.
