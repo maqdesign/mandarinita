@@ -1,4 +1,4 @@
-import { ART, PRODUCTS, INITIAL, artFor, artLabel, geometry, designError, searchArt, designFromQuery, layersFor, compositionFor, layerError, textPolicy, INKS, BACKGROUNDS, FONTS, MAX_LAYERS } from './merch-model.js?v=5';
+import { ART, PRODUCTS, INITIAL, artFor, artLabel, geometry, designError, searchArt, designFromQuery, layersFor, compositionFor, layerError, textPolicy, INKS, BACKGROUNDS, FONTS, MAX_LAYERS } from './merch-model.js?v=6';
 const restored=designFromQuery(location.search,location.hash);
 const d={...INITIAL,...restored};
 d.layers=layersFor(d).map(l=>({...l}));d.background=d.background||'ninguno';let active=0;
@@ -98,6 +98,23 @@ $('#add-text').onclick=()=>{if(d.layers.length>=MAX_LAYERS)return;d.layers.push(
 $('#custom-text').oninput=updateText;
 $('#text-ink').onchange=e=>{d.layers[active].ink=e.target.value;renderPreview()};
 $('#text-font').onchange=e=>{d.layers[active].font=e.target.value;renderPreview()};
+const PHOTO={mug:{zone:[118,128,211,202],transform:'translate(68 -195) scale(.76)'},hoodie:{zone:[188,143,143,115],transform:'translate(-162 -47) scale(.55)'},tote:{zone:[163,176,194,167],transform:'translate(-420 -30) scale(.53)'}};
+let photoReady=false;
+const mockAsset=new Image();mockAsset.onload=()=>{photoReady=true;renderPreview()};mockAsset.onerror=()=>{photoReady=false;renderPreview()};mockAsset.src='/assets/merch-blank-studio.png';
+function drawPhoto(p){
+  const scene=$('#photo-scene');scene.replaceChildren();if(!photoReady)return p;
+  const spec=PHOTO[d.product];
+  svg('rect',{x:0,y:0,width:520,height:410,fill:'#faeedf'},scene);
+  const g=svg('g',{transform:spec.transform,'clip-path':'url(#crop-'+d.product+')'},scene);
+  svg('use',{href:'#mock-photo'},g);
+  const rgb=p.colors[d.color].slice(1).match(/../g).map(v=>parseInt(v,16));
+  const base=d.product==='mug'?[248,241,231]:d.product==='hoodie'?[233,223,202]:[234,219,191];
+  const ratio=rgb.map((v,i)=>Math.min(1.18,v/base[i]));
+  $('#tint-matrix').setAttribute('values',ratio[0]+' 0 0 0 0  0 '+ratio[1]+' 0 0 0  0 0 '+ratio[2]+' 0 0  0 0 0 1 0');
+  if(d.color!==(d.product==='tote'?'natural':'crema'))svg('use',{href:'#mock-photo','clip-path':'url(#tint-'+d.product+')',filter:'url(#photo-tint)'},g);
+  return {...p,zone:spec.zone};
+}
+function layerGeometry(l,zone){const[x,y,w,h]=zone,vw=w*l.scale/100,vh=h*l.scale/100;return [x+(w-vw)/2+l.x/100*(w-vw)/2,y+(h-vh)/2+l.y/100*(h-vh)/2,vw,vh]}
 function renderSurface(p){
   const flat=$('#flat-composition'),clips=$('#surface-clips'),surface=$('#surface-print'),finish=$('#surface-finish');
   flat.replaceChildren();clips.replaceChildren();surface.replaceChildren();finish.replaceChildren();
@@ -105,12 +122,12 @@ function renderSurface(p){
   if(d.background!=='ninguno')svg('rect',{...rectAttrs(p.zone),rx:4,fill:BACKGROUNDS[d.background]},flat);
   for(const l of d.layers){
     if(layerError(l))continue;
-    const rect=geometry({...l,product:d.product});
+    const rect=layerGeometry(l,p.zone);
     if(l.kind==='text')renderPhrase(l.text,rect,flat,INKS[l.ink],FONTS[l.font]);
     else {const a=artFor(l.artId);if(a.src)svg('image',{href:a.src,...rectAttrs(rect),preserveAspectRatio:'xMidYMid meet'},flat);else renderPhrase(a.text,rect,flat,d.color==='negro'?'#fffaf3':'#3b322b',FONTS.redondo)}
   }
   // Map the actual flat art to a cylindrical or subtly folded surface via narrow affine strips. No AI redraw.
-  const N=28,cx=zx+zw/2,project=t=>d.product==='mug'?(Math.sin(t*1.05)/Math.sin(1.05)):t+Math.sin(t*7)*.009;
+  const N=32,cx=zx+zw/2,project=t=>d.product==='mug'?(Math.sin(t*1.05)/Math.sin(1.05)):t+Math.sin(t*7)*.009;
   for(let i=0;i<N;i++){
     const x0=zx+zw*i/N,x1=zx+zw*(i+1)/N,t0=(x0-cx)/(zw/2),t1=(x1-cx)/(zw/2);
     const dx0=cx+project(t0)*zw/2,dx1=cx+project(t1)*zw/2,k=(dx1-dx0)/(x1-x0);
@@ -127,11 +144,16 @@ function renderSurface(p){
   if(d.product!=='mug')svg('rect',{...rectAttrs(p.zone),height:zh+8,fill:'url(#weave)',opacity:.22,mask:'url(#ink-mask)'},finish);
 }
 function renderPreview(){
-  syncPrimary();const p=PRODUCTS[d.product],a=artFor(d.artId),l=d.layers[active];
-  for(const g of all('[data-shape]'))g.style.display=g.dataset.shape===d.product?'':'none';
+  syncPrimary();let p=PRODUCTS[d.product];const a=artFor(d.artId),l=d.layers[active];
+  for(const g of all('[data-shape]'))g.style.display=!photoReady&&g.dataset.shape===d.product?'':'none';
   all('.product-fill').forEach(n=>n.setAttribute('fill',p.colors[d.color]));all('.product-stroke').forEach(n=>n.setAttribute('stroke',p.colors[d.color]));
-  setRect($('#print-zone'),p.zone);$('#print-zone').setAttribute('stroke',d.color==='negro'?'#fbf2dc':'#6f654f');$('#print-zone').style.display=guide?'':'none';
+  p=drawPhoto(p);setRect($('#print-zone'),p.zone);$('#print-zone').setAttribute('stroke',d.color==='negro'?'#fbf2dc':'#6f654f');$('#print-zone').style.display=guide?'':'none';
   renderSurface(p);
+  if(photoReady&&d.product==='hoodie'){
+    const finish=$('#surface-finish'),defs=$('#surface-clips'),cord=svg('clipPath',{id:'hood-cords'},defs);
+    svg('path',{d:'M744 285 Q752 302 749 374 L749 466 L741 468 L739 374 Q743 315 737 289 Z M795 285 Q803 300 803 374 L804 466 L795 468 L793 374 Q797 316 790 289 Z'},cord);
+    const g=svg('g',{transform:PHOTO.hoodie.transform,'clip-path':'url(#hood-cords)'},finish);svg('use',{href:'#mock-photo',filter:d.color==='crema'?'none':'url(#photo-tint)'},g);
+  }
   $('#product-preview').setAttribute('aria-label',p.label+' '+d.color+' con '+d.layers.length+(d.layers.length===1?' capa':' capas')+', simulación.');
   $('#product-view-label').textContent=p.label+' · '+d.color;$('#preview-title-copy').textContent=d.layers.length===1?artLabel(a):'Tu mezcla · '+d.layers.length+' capas';$('#preview-spec').textContent=d.quantity+' '+(d.quantity===1?'unidad':'unidades')+' · '+pretty(d.color)+(d.product==='hoodie'?' · '+d.size:'');
   $('#quote-summary').textContent=p.label+' · '+d.layers.length+' '+(d.layers.length===1?'capa':'capas')+' · '+d.quantity+' '+(d.quantity===1?'unidad':'unidades')+(d.product==='hoodie'?' · Talla '+d.size:'');

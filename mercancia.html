@@ -4,8 +4,8 @@
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#F87209"><meta name="robots" content="noindex,nofollow">
   <title>Taller de mercancía — Mandarinita</title>
-  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg"><link rel="stylesheet" href="/styles.css?v=20261208-explora"><link rel="stylesheet" href="/merch-workshop.css?v=5">
-  <script type="module" src="/merch-workshop.js?v=5"></script>
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg"><link rel="stylesheet" href="/styles.css?v=20261208-explora"><link rel="stylesheet" href="/merch-workshop.css?v=6">
+  <script type="module" src="/merch-workshop.js?v=6"></script>
 </head>
 <body class="merch-page">
   <a href="#main" class="skip-link">Saltar al contenido</a>
@@ -34,6 +34,14 @@
               <clipPath id="hoodie-cut"><path d="M178 109 203 76q-11-47 28-58 29-9 61 0 38 13 23 58l27 33 88 36 46 146-62 18-37-106v160H143V203l-37 106-62-18 46-146z"/></clipPath>
               <clipPath id="tote-cut"><path d="M128 100h264l-17 250q-115 19-230 0z"/></clipPath>
               <g id="flat-composition"></g><g id="surface-clips"></g>
+              <image id="mock-photo" href="/assets/merch-blank-studio.png" x="0" y="0" width="1536" height="1024"/>
+              <clipPath id="crop-mug"><rect x="0" y="270" width="506" height="526"/></clipPath>
+              <clipPath id="crop-hoodie"><rect x="510" y="100" width="514" height="742"/></clipPath>
+              <clipPath id="crop-tote"><rect x="1028" y="80" width="508" height="762"/></clipPath>
+              <clipPath id="tint-mug"><path clip-rule="evenodd" fill-rule="evenodd" d="M63 379Q64 350 208 346Q356 345 358 376L358 408Q404 390 439 420Q496 467 486 571Q478 644 436 670Q403 684 356 678L356 718Q354 750 211 756Q66 756 65 721ZM358 465L358 618Q399 678 441 622Q460 590 458 525Q454 465 425 443Q386 425 358 465Z"/></clipPath>
+              <clipPath id="tint-hoodie"><path d="M675 207Q676 159 725 148Q785 125 831 157Q868 183 866 225L882 260Q886 274 871 280Q932 304 951 340Q988 418 1004 518Q1010 607 994 679L991 733Q989 747 979 750L972 792Q953 801 918 785L922 740Q916 728 916 703L909 748Q911 769 897 772Q796 790 648 780Q630 776 627 751L618 698Q622 726 614 742L613 787Q583 800 555 796L545 748Q526 728 524 690Q514 630 526 553Q540 449 573 367Q596 309 663 282Q649 270 653 251Z"/></clipPath>
+              <clipPath id="tint-tote"><path clip-rule="evenodd" fill-rule="evenodd" d="M1076 366L1168 363Q1183 236 1219 155Q1256 83 1302 111Q1342 134 1366 220L1398 365L1490 365Q1494 420 1485 496L1481 694Q1498 759 1481 790Q1474 800 1378 796L1182 795Q1095 802 1089 791Q1070 773 1076 711L1083 624Q1078 523 1074 462ZM1206 365L1348 365Q1337 270 1325 181Q1312 139 1294 130Q1263 119 1240 163Q1216 235 1206 365Z"/></clipPath>
+              <filter id="photo-tint" color-interpolation-filters="sRGB"><feColorMatrix id="tint-matrix" type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 1 0"/></filter>
             </defs>
             <ellipse cx="260" cy="362" rx="195" ry="32" fill="url(#floor-shadow)"/>
             <g data-shape="mug">
@@ -61,6 +69,7 @@
               <path d="M140 122q22 104 13 215M380 122q-21 104-13 215" stroke="#806d52" stroke-width="5" fill="none" opacity=".22"/>
               <path d="M142 111h236M153 341q107 16 214 0" fill="none" stroke="#7b705d" stroke-width="1.7" stroke-dasharray="4 3" opacity=".65"/>
             </g>
+            <g id="photo-scene"></g>
             <rect id="print-zone" fill="none" stroke="#6f654f" stroke-dasharray="5 5" stroke-width="1.2" opacity=".55"/>
             <g id="surface-print"></g><g id="surface-finish"></g>
           </svg>
@@ -69,9 +78,9 @@
           <div><strong id="preview-title-copy">Mando Mandarinita</strong><span id="preview-spec">1 taza · crema</span></div>
           <div class="preview-actions"><button type="button" class="merch-guide" id="toggle-guide" aria-pressed="true">Ocultar área de impresión</button><a class="go-quote" href="#solicitud">Cotizar diseño</a></div>
         </div>
-        <p class="merch-note">Simulación digital de material y curvatura, no fotografía del producto. El color, las proporciones, la calidad y el área real se confirmarán antes de imprimir.</p>
+        <p class="merch-note">Mockup fotográfico de producto vacío generado para simular. Ilustración original superpuesta. Los colores, dimensiones y acabados reales se confirman con el proveedor.</p>
       </section>
-      <p class="merch-mobile-note">Simulación digital. La calidad, dimensiones y color reales se confirman antes de imprimir.</p>
+      <p class="merch-mobile-note">Base fotográfica simulada; ilustración original aplicada. El resultado real depende del proveedor.</p>
       <section class="merch-controls" aria-label="Personalización">
         <fieldset class="merch-block"><legend><span>01</span> Elige el producto</legend>
           <div class="merch-product-options" role="group" aria-label="Producto">

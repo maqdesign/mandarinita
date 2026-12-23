@@ -32,3 +32,7 @@ No se cambia el sitio publicado; esta propuesta se revisa en una rama independie
 - El filtro básico de frases no sustituye la moderación: un humano debe comprobar odio, política y temática religiosa en toda solicitud, además del arte. No hay aprobación automática; no cobrar ni imprimir antes de revisión. No almacenar contacto en URL.
 - Mockup digital: geometría de superficie en franjas afines SVG (taza cilíndrica, tela con pliegue sutil), luces, sombra, tejido. El arte se reutiliza sin redraw. No son fotografías ni pruebas de impresión ni especificaciones de proveedor. Realismo final pendiente de muestras o fotos autorizadas de proveedor.
 - Probar móviles y estados del editor, restaurar desde fragmento, comprobar contraste y tamaño final. El preview sigue sin envíos reales.
+
+
+## Base fotográfica del prototipo
+La hoja de tres productos vacíos (assets/merch-blank-studio.png) fue generada específicamente para esta prueba. No reproduce mercancía física existente y no contiene ningún arte comercial. Se recorta cada panel y se superpone exclusivamente el diseño original del catálogo y las capas de texto; la curva de taza y pliegues de textiles se simulan por mapeo de franjas, con tonalidades configurables y cordones delante de la impresión. Las formas fotográficas/colores son aproximaciones, no garantía de inventario ni del producto de imprenta final. Usar fotografías del proveedor y pruebas de muestra antes de vender.

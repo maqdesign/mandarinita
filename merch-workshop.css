@@ -157,3 +157,5 @@
 @media(min-width:1060px){.preview-stage{max-height:clamp(320px,51vh,500px);aspect-ratio:auto}.preview-stage svg{height:100%;width:auto;max-width:100%}}
 @media(max-width:800px){#composicion{scroll-margin-top:300px}}
 @media(max-width:800px) and (max-height:600px){#composicion{scroll-margin-top:10px}}
+
+.preview-stage,#expanded-stage{background:#faeedf}.preview-stage svg{filter:none}
