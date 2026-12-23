@@ -690,21 +690,40 @@ function renderPanel(direction = 0) {
   const shareButton=document.querySelector('.reader-share');if(shareButton){shareButton.setAttribute('aria-label',language==='en'?'Share this episode':'Compartir este episodio');shareButton.title=shareButton.getAttribute('aria-label');}
   const randomButton=document.querySelector('.reader-random');if(randomButton){randomButton.hidden=!work.episodeId;randomButton.setAttribute('aria-label',language==='en'?'Open a random episode':'Abrir un episodio aleatorio');randomButton.title=randomButton.getAttribute('aria-label');}
 }
-const countedReaderOpens = new Set();
-function countReaderOpen(id) {
-  if (location.hostname !== 'mandarinita.art' || navigator.webdriver || !/^ep-[a-zA-Z0-9_-]{1,96}$/.test(id || '') || countedReaderOpens.has(id)) return;
-  if (document.visibilityState !== 'visible' || new URLSearchParams(location.search).has('admin-banner-preview')) return;
-  countedReaderOpens.add(id);
-  // No user ID, cookie, IP, fingerprint, or free-form content in the event.
-  fetch('/api/episode-open', { method: 'POST', credentials: 'omit', cache: 'no-store', keepalive: true, headers: {'Content-Type':'application/json'}, body: JSON.stringify({ id }) })
-    .catch(() => {}); // Never delay the reader; no retry that could double count.
+const readerEvidence = new Map();
+const evidenceDay = () => new Date(Date.now()-4*60*60*1000).toISOString().slice(0,10);
+function recordingAllowed(id) {
+  return location.hostname==='mandarinita.art' && !navigator.webdriver && /^ep-[a-zA-Z0-9_-]{1,96}$/.test(id||'') &&
+    document.visibilityState==='visible' && !new URLSearchParams(location.search).has('admin-banner-preview');
+}
+function countReaderEvent(work, action) {
+  const id=work?.episodeId;
+  if(!recordingAllowed(id))return;
+  let state=readerEvidence.get(id);
+  if(action==='open' || action==='open-long'){
+    if(state)return;
+    state={day:evidenceDay(),eligible:action==='open-long',seen:new Set()};readerEvidence.set(id,state);
+  }
+  if(!state || state.day!==evidenceDay() || state.seen.has(action) || action==='finish'&&!state.eligible)return;
+  state.seen.add(action);
+  // Only a published episode ID and an event enum. No reader identity or cookie.
+  fetch('/api/episode-open',{method:'POST',credentials:'omit',cache:'no-store',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({id,action})}).catch(()=>{});
+}
+function countReaderOpen(work) {
+  countReaderEvent(work,work?.videoSrc||work?.images?.length>1?'open-long':'open');
+}
+function countFinalPanel(){
+  const work=works[activeWork];
+  if(!dialog?.open||!work||work.videoSrc||work.images.length<2||panelIndex!==work.images.length-1)return;
+  if(image.complete&&image.naturalWidth&&image.getAttribute('src')===work.images[panelIndex].src)countReaderEvent(work,'finish');
 }
 function openReader(key) {
   activeWork = key;
   panelIndex = 0;
   renderPanel();
   if(!dialog.open)dialog.showModal();
-  countReaderOpen(works[activeWork]?.episodeId);
+  countReaderOpen(works[activeWork]);
+  countFinalPanel();
   document.querySelector('.reader-stage')?.focus({preventScroll:true});
 }
 window.openMandarinitaEpisode = episodeId => {
@@ -731,6 +750,7 @@ window.advanceMandarinitaEpisode = () => {
   if(!approvedEpisodeKeys.length)return false;
   const index=approvedEpisodeKeys.findIndex(item=>item.id===works[activeWork]?.episodeId);
   const next=approvedEpisodeKeys[(index+1+approvedEpisodeKeys.length)%approvedEpisodeKeys.length];
+  if(dialog.open && next.id!==works[activeWork]?.episodeId)countReaderEvent(works[activeWork],'next');
   openReader(next.key);
   return true;
 };
@@ -782,6 +802,7 @@ function movePanel(direction) {
   if (nextIndex < 0 || nextIndex >= length) return;
   panelIndex = nextIndex;
   renderPanel(direction);
+  countFinalPanel();
 }
 if (dialog) {
   const stage=document.querySelector('.reader-stage');
@@ -841,7 +862,8 @@ if (dialog) {
   randomConfirmation?.querySelector('.random-confirm-cancel')?.addEventListener('click',()=>randomConfirmation.close());
   randomConfirmation?.querySelector('.random-confirm-accept')?.addEventListener('click',()=>{randomConfirmation.close();window.randomMandarinitaEpisode?.();});
   randomConfirmation?.addEventListener('click',event=>{if(event.target===randomConfirmation)randomConfirmation.close();});
-  image.addEventListener('load',()=>finishReaderLoad(true));
+  image.addEventListener('load',()=>{finishReaderLoad(true);countFinalPanel();});
+  readerVideo?.addEventListener('ended',()=>{if(dialog.open&&works[activeWork]?.videoSrc)countReaderEvent(works[activeWork],'finish');});
   image.addEventListener('error',()=>finishReaderLoad(false));
   document.querySelector('.reader-close')?.addEventListener('click',()=>dialog.close());
   dialog.addEventListener('click',event=>{if(event.target===dialog)dialog.close()});

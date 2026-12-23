@@ -25,7 +25,7 @@ export async function onRequestGet({ request, env }) {
   const endDate = dayKey(today);
   const rangeStart = dayKey(comparisonStart);
   const db = env.MANDARINITA_INBOX;
-  let pageViews, inquiryRows, coverage, readerRows = null, readerCoverage = null;
+  let pageViews, inquiryRows, coverage, readerRows = null, readerCoverage = null, engagementRows = null, engagementCoverage = null;
   try {
     [pageViews, inquiryRows, coverage] = await db.batch([
       db.prepare('SELECT day, path, views FROM public_page_views_daily WHERE day >= ? AND day <= ?')
@@ -48,6 +48,10 @@ export async function onRequestGet({ request, env }) {
       db.prepare('SELECT MIN(day) AS since FROM public_episode_opens_daily')
     ]);
   } catch { /* Report absence of instrumentation explicitly. */ }
+  try {
+    [engagementRows,engagementCoverage]=await db.batch([db.prepare('SELECT day,episode_id,tracked_opens,eligible_opens,finishes,nexts FROM public_episode_engagement_daily WHERE day >= ? AND day <= ?').bind(startDate,endDate),db.prepare('SELECT MIN(day) AS since FROM public_episode_engagement_daily WHERE tracked_opens>0')]);
+  } catch { /* Missing migration is not a zero rate. */ }
+  const engagementSince=engagementCoverage?.results?.[0]?.since??null;
   const readerSince = readerCoverage?.results?.[0]?.since ?? null;
   const episodeMap = new Map();
   const episodeID = /^ep-[a-z0-9_-]{1,96}$/i;
@@ -74,7 +78,12 @@ export async function onRequestGet({ request, env }) {
     else if (length > 1 && row.day >= rangeStart && row.day <= previousEnd) entry.previousReaderOpens += n;
     if (row.day >= startDate && row.day <= currentEnd) entry.currentCompleteReaderOpens = (entry.currentCompleteReaderOpens || 0) + n;
   }
-  const episodes = [...episodeMap.values()].filter(entry => entry.directViews > 0 || entry.readerOpens > 0);
+  for(const row of engagementRows?.results||[]){
+    if(!episodeID.test(row.episode_id))continue;
+    const e=startEpisode(row.episode_id);
+    for(const [key,col] of [['trackedOpens','tracked_opens'],['eligibleOpens','eligible_opens'],['finishes','finishes'],['nexts','nexts']])e[key]=(e[key]||0)+(Number(row[col])||0);
+  }
+  const episodes = [...episodeMap.values()].filter(entry => entry.directViews > 0 || entry.readerOpens > 0 || entry.trackedOpens > 0 || entry.finishes > 0 || entry.nexts > 0);
 
   const since = coverage.results?.[0]?.since ?? null;
   const viewsByDate = new Map();
@@ -114,6 +123,9 @@ export async function onRequestGet({ request, env }) {
       directSince: since,
       readerAvailable: readerRows !== null,
       readerSince,
+      engagementAvailable:engagementRows!==null,
+      engagementSince,
+      engagementTotals:engagementRows===null?null:Object.fromEntries(['trackedOpens','eligibleOpens','finishes','nexts'].map(key=>[key,sum(episodes,key)])),
       directComparable: length > 1 && !!since && since <= rangeStart,
       readerComparable: length > 1 && !!readerSince && readerSince <= rangeStart,
       episodes,

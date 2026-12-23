@@ -17,3 +17,10 @@
 4. Considerar un límite de solicitudes de borde para `POST /api/episode-open` si el volumen crece o hay abuso; no se impone un nuevo servicio de pago.
 5. Pruebas locales: `node scripts/test-admin-insights.mjs` y `node scripts/test-episode-insights.mjs`. No ejecutar eventos contra producción durante QA: se usan SQLite en memoria e identidades ficticias.
 
+
+## Continuidad y final (segunda revisión)
+- La migración aditiva `0011_episode_engagement.sql` registra cuatro conteos diarios por episodio, sin los IDs de lectores. No altera el histórico.
+- El lector envía una apertura medida y, como máximo por episodio y carga de página, un evento de final y otro de acción «Siguiente episodio». No cuenta el avance aleatorio ni el regreso a un episodio anterior. El final de un cómic de varias viñetas exige que se cargue la última imagen en el lector visible; para video, el evento `ended`. Una historieta de una sola viñeta no tiene denominador de final.
+- Las métricas se limitan a la fecha local de apertura para evitar arrastrar sesiones entre días. Las solicitudes perdidas pueden producir anomalías; si el numerador supera su denominador, no se muestra una tasa. Son señales aproximadas, no preferencias demostradas ni evidencia de lectura completa. No se registra identificación ni tiempo exacto de lectura.
+- El panel muestra numerador y denominador; por debajo de cinco aperturas no presenta el porcentaje ni usa ese episodio como líder. Las comparaciones son hipótesis editoriales, no estimaciones causales.
+- Aplicar ambas migraciones, solo tras QA y autorización de producción; el despliegue previo conserva el histórico de visitas incluso si falta cualquiera de ellas.

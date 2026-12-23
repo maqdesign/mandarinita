@@ -1,13 +1,19 @@
 (() => {
   const number = new Intl.NumberFormat('es-DO');
-  const metric = (mode) => mode === 'direct'
+  const engagementMetric = mode => mode==='finish'?{num:'finishes',den:'eligibleOpens',label:'llegadas al final'}:mode==='next'?{num:'nexts',den:'trackedOpens',label:'saltos al siguiente'}:null;
+  const rate=(n,d)=>d>0&&n>=0&&n<=d?n/d:null;
+  const metric = (mode) => engagementMetric(mode) || (mode === 'direct'
     ? { value:'directViews', comparable:'directComparable', current:'currentCompleteDirectViews', previous:'previousDirectViews', label:'visitas a enlaces' }
-    : { value:'readerOpens', comparable:'readerComparable', current:'currentCompleteReaderOpens', previous:'previousReaderOpens', label:'aperturas del lector' };
+    : { value:'readerOpens', comparable:'readerComparable', current:'currentCompleteReaderOpens', previous:'previousReaderOpens', label:'aperturas del lector' });
 
   function rank(metrics, mode, names = new Map(), query = '') {
     if (!metrics || !Array.isArray(metrics.episodes)) return [];
     const spec = metric(mode), needle = query.trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
     const clean = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+    const engagement=engagementMetric(mode);
+    if(engagement){
+      return metrics.episodes.map(row=>{const d=names.get(row.id), numerator=Number(row[engagement.num])||0,denominator=Number(row[engagement.den])||0;return {id:row.id,title:d?.title||'Episodio no identificado',episodeNumber:d?.episodeNumber,link:d?.link,count:rate(numerator,denominator),numerator,denominator,change:null};}).filter(row=>row.count!==null).sort((a,b)=>Number(b.denominator>=5)-Number(a.denominator>=5)||b.count-a.count||b.denominator-a.denominator||a.title.localeCompare(b.title)).map((row,index)=>({...row,position:index+1})).filter(row=>!needle||clean(row.title+' '+row.id+' '+(row.episodeNumber||'')).includes(needle));
+    }
     return metrics.episodes.map(row => {
       const data = names.get(row.id);
       const title = data?.title || 'Episodio no identificado';
@@ -19,6 +25,16 @@
       .map((row,index)=>({...row,position:index+1})).filter(row=>!needle || clean(row.title+' '+row.id+' '+(row.episodeNumber || '')).includes(needle));
   }
   function nextAction(metrics, mode, names) {
+    const engagement=engagementMetric(mode);
+    if(engagement){
+      const rows=rank(metrics,mode,names),qualified=rows.filter(row=>row.denominator>=5);
+      if(!qualified.length)return {title:'Aún no hay una muestra suficiente',detail:'Espera al menos cinco aperturas medidas por episodio antes de comparar porcentajes. No estamos midiendo personas únicas.'};
+      const best=qualified[0],least=qualified.at(-1);
+      if(best.numerator===0)return {title:'Prueba una nueva invitación a continuar',detail:'Todavía no se observan '+engagement.label+' en los episodios con muestra suficiente. Revisa el cierre y la navegación.'};
+      if(qualified.length===1)return {title:'Una primera señal',detail:best.title+' registra '+best.numerator+' de '+best.denominator+' '+engagement.label+'. Aún faltan otros episodios comparables.'};
+      if(best.count===least.count)return {title:'Señales muy parecidas',detail:'Los episodios con muestra suficiente tienen porcentajes similares. Espera más datos antes de cambiar el contenido.'};
+      return {title:mode==='next'?'Busca lo que anima a seguir':'Compara cómo se sostiene el interés',detail:best.title+' lidera con '+best.numerator+' de '+best.denominator+'. Compáralo con '+least.title+' ('+least.numerator+' de '+least.denominator+') para formular una hipótesis editorial, no una conclusión definitiva.'};
+    }
     const rows = rank(metrics,mode,names), count = mode==='direct'?metrics?.directTotal:metrics?.readerTotal;
     if (!rows.length) return { title:'Primero, reunir señales de interés', detail: mode==='reader'?'Las aperturas internas empiezan a contarse desde que se activa la medición. Mientras tanto, consulta los enlaces directos.':'Todavía no hay visitas directas registradas para este periodo.' };
     const first=rows[0], ties=rows.filter(row=>row.count===first.count).length, spec=metric(mode);
@@ -27,7 +43,7 @@
     if (!first.link) return {title:'Identifica el episodio que lidera',detail:'La entrada principal tiene '+number.format(first.count)+' '+spec.label+'. Comprueba el vínculo antes de destacarla.'};
     return {title:'Una oportunidad para volver a destacar',detail:first.title+' registra '+number.format(first.count)+' '+spec.label+'. Prueba destacarlo en la portada y compara periodos completos antes y después.'};
   }
-  const api = {rank, nextAction, metric};
+  const api = {rank, nextAction, metric, engagementMetric, rate};
   if (typeof module !== 'undefined') module.exports = api;
   else globalThis.MandarinitaInsights = api;
 })();

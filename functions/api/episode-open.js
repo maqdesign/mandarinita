@@ -45,8 +45,19 @@ export async function onRequestPost({request,env}) {
     for (;;) {const {done,value}=await reader.read();if(done)break;length+=value.byteLength;if(length>256){await reader.cancel();return noContent();}fragments.push(value);}
     const bytes = new Uint8Array(length); let offset=0;for(const f of fragments){bytes.set(f,offset);offset+=f.byteLength;}
     const event = JSON.parse(new TextDecoder().decode(bytes));
-    if (!event || Object.keys(event).length !== 1 || typeof event.id !== 'string' || !validId.test(event.id) || !(await publicID(env,request,event.id))) return noContent();
-    await env.MANDARINITA_INBOX.prepare(`INSERT INTO public_episode_opens_daily (day, episode_id, opens) VALUES (?, ?, 1) ON CONFLICT(day, episode_id) DO UPDATE SET opens = opens + 1`).bind(analyticsDay(),event.id).run();
+    if (!event || typeof event.id !== 'string' || !validId.test(event.id)) return noContent();
+    const keys=Object.keys(event), action=event.action;
+    const legacy=keys.length===1 && keys[0]==='id';
+    if (!legacy && (keys.length!==2 || !keys.includes('action') || !['open','open-long','finish','next'].includes(action))) return noContent();
+    if (!(await publicID(env,request,event.id))) return noContent();
+    const db=env.MANDARINITA_INBOX,day=analyticsDay();
+    if (legacy || action==='open' || action==='open-long') {
+      await db.prepare('INSERT INTO public_episode_opens_daily (day, episode_id, opens) VALUES (?, ?, 1) ON CONFLICT(day, episode_id) DO UPDATE SET opens = opens + 1').bind(day,event.id).run();
+    }
+    if (!legacy) {
+      const counts={'open':[1,0,0,0],'open-long':[1,1,0,0],finish:[0,0,1,0],next:[0,0,0,1]}[action];
+      await db.prepare('INSERT INTO public_episode_engagement_daily (day,episode_id,tracked_opens,eligible_opens,finishes,nexts) VALUES (?,?,?,?,?,?) ON CONFLICT(day,episode_id) DO UPDATE SET tracked_opens=tracked_opens+excluded.tracked_opens,eligible_opens=eligible_opens+excluded.eligible_opens,finishes=finishes+excluded.finishes,nexts=nexts+excluded.nexts').bind(day,event.id,...counts).run();
+    }
   } catch { /* Metrics must never break the visitor's reading experience. */ }
   return noContent();
 }
