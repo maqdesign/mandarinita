@@ -12,7 +12,7 @@ async function rateLimitKey(ip, secret) {
   return [...signature].map(byte => byte.toString(16).padStart(2, '0')).join('');
 }
 
-export async function onRequestPost({ request, env }) {
+export async function onRequestPost({ request, env, merchDesign }) {
   if (request.headers.get('Origin') !== new URL(request.url).origin) return json({ error: 'Origen no permitido.' }, 403);
   if (!isAuthConfigured(env)) return json({ error: 'El formulario no está configurado en este entorno.' }, 503);
   if (!env.MANDARINITA_INBOX) return json({ error: 'El buzón todavía no está conectado en este entorno.' }, 503);
@@ -49,9 +49,18 @@ export async function onRequestPost({ request, env }) {
   const id = crypto.randomUUID();
   const host = new URL(request.url).hostname;
   const source = ['mandarinita.art', 'www.mandarinita.art', 'mandarinita-bbb.pages.dev'].includes(host) ? 'production' : 'preview';
-  await env.MANDARINITA_INBOX.prepare(`
+  const inquiry = env.MANDARINITA_INBOX.prepare(`
     INSERT INTO inquiries (id, name, email, project, message, status, created_at, updated_at, source)
     VALUES (?, ?, ?, ?, ?, 'new', ?, ?, ?)
-  `).bind(id, name, email, project, message, now, now, source).run();
+  `).bind(id, name, email, project, message, now, now, source);
+  if (merchDesign) {
+    // Only merchandise's server-side adapter passes this context property, never request JSON.
+    const { product, artId, category, episodeId, quantity, color, size, scale, x, y } = merchDesign;
+    const details = env.MANDARINITA_INBOX.prepare(`INSERT INTO inquiry_merch_details
+      (inquiry_id, product, art_id, art_category, episode_id, quantity, color, size, scale_pct, offset_x, offset_y)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?)`).bind(id, product, artId, category, episodeId || null, quantity, color, size, scale, x, y);
+    // Atomic batch: no orphan inquiry or design if the migration is missing.
+    await env.MANDARINITA_INBOX.batch([inquiry, details]);
+  } else await inquiry.run();
   return json({ ok: true, id }, 201);
 }
