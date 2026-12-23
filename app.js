@@ -690,11 +690,21 @@ function renderPanel(direction = 0) {
   const shareButton=document.querySelector('.reader-share');if(shareButton){shareButton.setAttribute('aria-label',language==='en'?'Share this episode':'Compartir este episodio');shareButton.title=shareButton.getAttribute('aria-label');}
   const randomButton=document.querySelector('.reader-random');if(randomButton){randomButton.hidden=!work.episodeId;randomButton.setAttribute('aria-label',language==='en'?'Open a random episode':'Abrir un episodio aleatorio');randomButton.title=randomButton.getAttribute('aria-label');}
 }
+const countedReaderOpens = new Set();
+function countReaderOpen(id) {
+  if (location.hostname !== 'mandarinita.art' || navigator.webdriver || !/^ep-[a-zA-Z0-9_-]{1,96}$/.test(id || '') || countedReaderOpens.has(id)) return;
+  if (document.visibilityState !== 'visible' || new URLSearchParams(location.search).has('admin-banner-preview')) return;
+  countedReaderOpens.add(id);
+  // No user ID, cookie, IP, fingerprint, or free-form content in the event.
+  fetch('/api/episode-open', { method: 'POST', credentials: 'omit', cache: 'no-store', keepalive: true, headers: {'Content-Type':'application/json'}, body: JSON.stringify({ id }) })
+    .catch(() => {}); // Never delay the reader; no retry that could double count.
+}
 function openReader(key) {
   activeWork = key;
   panelIndex = 0;
   renderPanel();
   if(!dialog.open)dialog.showModal();
+  countReaderOpen(works[activeWork]?.episodeId);
   document.querySelector('.reader-stage')?.focus({preventScroll:true});
 }
 window.openMandarinitaEpisode = episodeId => {

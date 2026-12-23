@@ -11,7 +11,7 @@ const PRIVATE_EDITOR_PATHS = new Set([
   '/editor.webmanifest', '/workspace-install.js', '/workspace-install.css', '/editor-service-worker.js', '/editor-art-catalog.json',
   '/admin', '/admin/', '/admin.html', '/admin.css', '/admin.js', '/admin-summary.js', '/admin-banner-art.css',
   '/admin-secciones', '/admin-secciones/', '/admin-secciones.html', '/admin-secciones.js', '/admin-secciones.css',
-  '/admin-buzon.html', '/admin-rendimiento.html', '/admin-rendimiento.css', '/admin-data.js'
+  '/admin-buzon.html', '/admin-rendimiento.html', '/admin-rendimiento.css', '/admin-data.js', '/admin-insights-model.js'
 ]);
 const HERO_IMAGE_PATH = /^(?:assets\/[A-Za-z0-9._/-]+\.(?:png|webp|jpe?g)|\/api\/site-content\/image\/(?:site-content\/hero\/)?[0-9a-f-]{36}\.(?:png|webp|jpg)|\/api\/published-episodes\/ep-[A-Za-z0-9_-]{1,96}\/[1-9][0-9]?\.png\?v=[0-9a-f-]{36})$/i;
 

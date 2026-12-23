@@ -4,8 +4,8 @@
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#fffaf3"><meta name="robots" content="noindex,nofollow">
   <title>Rendimiento · Administración · Mandarinita</title>
   <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
-  <link rel="stylesheet" href="admin.css?v=20261204-plano-1"><script defer src="admin-data.js?v=20261210-insights-1"></script>
-  <link rel="stylesheet" href="/admin-rendimiento.css?v=1">
+  <link rel="stylesheet" href="admin.css?v=20261204-plano-1"><script defer src="/admin-insights-model.js?v=1"></script><script defer src="admin-data.js?v=20261223-decisions-1"></script>
+  <link rel="stylesheet" href="/admin-rendimiento.css?v=2">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -27,7 +27,7 @@
   </nav></aside>
     <main class="admin-main admin-data-main insights" id="rendimiento">
       <header class="insights-header">
-        <div><p class="admin-kicker">SITIO WEB</p><h2>Rendimiento</h2></div>
+        <div><h2>Rendimiento</h2><p class="insights-header-note">Qué leen y cómo está cambiando el interés.</p></div>
         <button class="admin-refresh" id="refresh-analytics" type="button">Actualizar</button>
       </header>
       <div class="insights-periods" role="group" aria-label="Periodo del informe">
@@ -37,22 +37,37 @@
       </div>
       <p id="analytics-status" class="admin-inbox-status" role="status">Consultando las métricas…</p>
       <div id="insights-report" hidden>
+        <section class="episode-insights" aria-labelledby="episode-insights-title" id="episode-insights">
+          <header class="episode-insights-header"><div><h3 id="episode-insights-title">¿Qué episodios despiertan interés?</h3><p class="insights-muted">Compara aperturas del lector y visitas a enlaces directos.</p></div><div class="episode-insights-numbers"><div><span>Aperturas en el lector</span><strong id="episode-opens-total">—</strong></div><div><span>Visitas a enlaces</span><strong id="episode-direct-total">—</strong></div></div></header>
+          <div id="episode-decision" class="episode-decision" hidden><div class="episode-decision-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19h.01M9 16h6M9 13c0-2-3-2.5-3-6a6 6 0 1 1 12 0c0 3.5-3 4-3 6"/></svg></div><div><strong id="episode-decision-title"></strong><p id="episode-decision-detail"></p></div></div>
+          <div class="episode-insights-tools">
+            <div class="episode-metric-tabs" role="group" aria-label="Métrica para ordenar los episodios">
+              <button type="button" data-episode-metric="reader" aria-pressed="true">En el lector</button>
+              <button type="button" data-episode-metric="direct" aria-pressed="false">Enlaces directos</button>
+            </div><label class="episode-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg><input id="episode-rank-search" type="search" placeholder="Buscar episodio" aria-label="Buscar episodio en el ranking"></label>
+          </div>
+          <p id="episode-metric-note" class="insights-muted" role="status"></p>
+          <ol id="episode-rank" class="episode-rank" aria-label="Episodios ordenados por interés"></ol>
+          <p id="episode-rank-empty" class="insights-muted" hidden></p>
+          <button id="episode-rank-more" type="button" class="admin-refresh episode-rank-more" hidden>Ver todos los episodios</button>
+          <p class="insights-muted episode-method">Aperturas y visitas son señales distintas: una persona puede producir ambas. No las sumamos ni las interpretamos como personas únicas o favoritos.</p>
+        </section>
         <section class="insights-traffic" aria-labelledby="traffic-heading">
           <div class="insights-headline">
             <div><h3 id="traffic-heading">Páginas vistas</h3><strong id="analytics-visits">—</strong></div>
             <p id="insights-comparison" class="insights-muted"></p>
           </div>
           <div id="analytics-days" class="insights-chart" aria-hidden="true"></div>
-          <p id="insights-peak" class="insights-muted" hidden></p>
+          <div class="insights-trend-facts"><p id="insights-peak" class="insights-muted" hidden></p><p id="insights-average" class="insights-muted" hidden></p></div>
           <details class="insights-details">
             <summary>Ver datos por día</summary>
             <table aria-label="Actividad por día"><thead><tr><th scope="col">Fecha</th><th scope="col">Vistas</th><th scope="col">Consultas</th></tr></thead><tbody id="insights-day-rows"></tbody></table>
           </details>
-          <p class="insights-muted">Se cuentan aperturas de páginas, no personas. No incluye todos los episodios abiertos dentro del lector.</p>
+          <p class="insights-muted">Se cuentan aperturas de páginas, no personas. Las lecturas dentro del visor se muestran por separado, en Episodios.</p>
         </section>
         <div class="insights-columns">
           <section class="insights-panel" aria-labelledby="insights-content-title">
-            <h3 id="insights-content-title">¿Qué se vio más?</h3>
+            <h3 id="insights-content-title">¿Qué secciones se visitaron más?</h3>
             <ol id="insights-pages" class="insights-ranking"></ol>
             <p id="insights-pages-empty" class="insights-muted" hidden>No hay vistas registradas en este periodo.</p>
           </section>

@@ -25,7 +25,7 @@ export async function onRequestGet({ request, env }) {
   const endDate = dayKey(today);
   const rangeStart = dayKey(comparisonStart);
   const db = env.MANDARINITA_INBOX;
-  let pageViews, inquiryRows, coverage;
+  let pageViews, inquiryRows, coverage, readerRows = null, readerCoverage = null;
   try {
     [pageViews, inquiryRows, coverage] = await db.batch([
       db.prepare('SELECT day, path, views FROM public_page_views_daily WHERE day >= ? AND day <= ?')
@@ -39,6 +39,42 @@ export async function onRequestGet({ request, env }) {
     console.error('Admin analytics query failed', { name: error?.name || 'Error' });
     return json({ error: 'No se pudieron leer las estadísticas. Actualiza la sección para volver a intentarlo.' }, 503);
   }
+
+  // The historical page-view report remains usable even before the additive
+  // reader-event migration has been deployed.
+  try {
+    [readerRows, readerCoverage] = await db.batch([
+      db.prepare('SELECT day, episode_id, opens FROM public_episode_opens_daily WHERE day >= ? AND day <= ?').bind(rangeStart, endDate),
+      db.prepare('SELECT MIN(day) AS since FROM public_episode_opens_daily')
+    ]);
+  } catch { /* Report absence of instrumentation explicitly. */ }
+  const readerSince = readerCoverage?.results?.[0]?.since ?? null;
+  const episodeMap = new Map();
+  const episodeID = /^ep-[a-z0-9_-]{1,96}$/i;
+  const startEpisode = id => {
+    if (!episodeMap.has(id)) episodeMap.set(id, { id, directViews: 0, readerOpens: 0, previousDirectViews: 0, previousReaderOpens: 0 });
+    return episodeMap.get(id);
+  };
+  const directID = path => /^\/share\/(?:en\/)?(ep-[a-z0-9_-]{1,96})$/i.exec(path)?.[1];
+  // Compare completed dates only, using the same periods as the headline.
+  const currentEnd = dayKey(shift(today, -1));
+  const previousEnd = dayKey(shift(comparisonEnd, -1));
+  for (const row of pageViews.results || []) {
+    const id = directID(row.path);
+    if (!id) continue;
+    const entry = startEpisode(id), n = Number(row.views) || 0;
+    if (row.day >= startDate) entry.directViews += n;
+    else if (length > 1 && row.day >= rangeStart && row.day <= previousEnd) entry.previousDirectViews += n;
+    if (row.day >= startDate && row.day <= currentEnd) entry.currentCompleteDirectViews = (entry.currentCompleteDirectViews || 0) + n;
+  }
+  for (const row of readerRows?.results || []) {
+    if (!episodeID.test(row.episode_id)) continue;
+    const entry = startEpisode(row.episode_id), n = Number(row.opens) || 0;
+    if (row.day >= startDate) entry.readerOpens += n;
+    else if (length > 1 && row.day >= rangeStart && row.day <= previousEnd) entry.previousReaderOpens += n;
+    if (row.day >= startDate && row.day <= currentEnd) entry.currentCompleteReaderOpens = (entry.currentCompleteReaderOpens || 0) + n;
+  }
+  const episodes = [...episodeMap.values()].filter(entry => entry.directViews > 0 || entry.readerOpens > 0);
 
   const since = coverage.results?.[0]?.since ?? null;
   const viewsByDate = new Map();
@@ -74,6 +110,16 @@ export async function onRequestGet({ request, env }) {
     pages: [...byPage].map(([path, visits]) => ({ path, visits }))
       .sort((a, b) => b.visits - a.visits || a.path.localeCompare(b.path)),
     comparison,
+    episodeMetrics: {
+      directSince: since,
+      readerAvailable: readerRows !== null,
+      readerSince,
+      directComparable: length > 1 && !!since && since <= rangeStart,
+      readerComparable: length > 1 && !!readerSince && readerSince <= rangeStart,
+      episodes,
+      directTotal: sum(episodes, 'directViews'),
+      readerTotal: readerRows === null ? null : sum(episodes, 'readerOpens')
+    },
     days
   });
 }
