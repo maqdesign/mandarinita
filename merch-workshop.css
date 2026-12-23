@@ -106,3 +106,17 @@
 }
 
 @media(max-width:800px) and (max-height:600px){.merch-preview{position:static}.merch-controls button,.merch-controls input,.merch-controls select{scroll-margin-top:10px}}
+
+.preview-top-actions{display:flex;align-items:center;gap:9px;min-width:0;color:#6a5d51;font-size:.86rem}
+.merch-expand{min-height:36px;border:1px solid #c6b9a6;background:#fffdfa;border-radius:6px;padding:5px 9px;color:#51463b;cursor:pointer;font:inherit;font-weight:600}
+.merch-mobile-note{display:none}
+.merch-preview-dialog{padding:14px;max-width:min(90vw,600px);width:600px;border:1px solid #c6b9a6;border-radius:12px;background:#fffdfa;color:#3b322b}
+.merch-preview-dialog::backdrop{background:#332c2580}
+.merch-preview-dialog .dialog-heading{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.merch-preview-dialog h2{font-size:1.15rem;margin:0}
+.merch-preview-dialog button{min-height:44px;font:inherit;color:#3b322b;background:#fffdfa;border:1px solid #c6b9a6;border-radius:7px;padding:7px 13px}
+#expanded-stage{display:grid;place-items:center;margin-top:12px;background:#f4eee2;padding:8px}#expanded-stage svg{max-width:100%;max-height:68vh;display:block;width:100%}
+@media(min-width:801px) and (max-width:1050px){.product-details{grid-template-columns:minmax(150px,1fr) minmax(85px,.65fr) minmax(62px,.4fr)}}
+@media(max-width:800px){.merch-preview>.merch-note{display:none}.merch-mobile-note{display:block;margin:0 0 2px;color:#6b6156;font-size:.78rem}.preview-stage{height:clamp(145px,20vh,190px)}.merch-controls button,.merch-controls input,.merch-controls select{scroll-margin-top:300px}.preview-caption{padding-block:7px}.merch-preview .preview-actions{gap:0}}
+@media(max-width:480px){.merch-heading h1{font-size:2.1rem}.merch-heading>p{font-size:.94rem;line-height:1.45}.merch-heading{gap:9px;margin-bottom:13px}.merch-main{padding-top:19px}.merch-mode{margin-bottom:15px;font-size:.8rem}.preview-stage{height:145px}.merch-controls button,.merch-controls input,.merch-controls select{scroll-margin-top:270px}}
+@media(max-width:800px) and (max-height:600px){.merch-controls button,.merch-controls input,.merch-controls select{scroll-margin-top:10px}}

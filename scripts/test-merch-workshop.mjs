@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { readFileSync } from 'node:fs';
-import { ART, PRODUCTS, INITIAL, geometry, designError, quoteMessage, searchArt } from '../merch-model.js';
+import { ART, PRODUCTS, INITIAL, geometry, designError, quoteMessage, searchArt, designFromQuery } from '../merch-model.js';
 import {onRequestGet,onRequestPost,sendOwnerNotice} from '../functions/api/merch-quote.js';
 import {onRequestGet as adminInbox} from '../functions/api/admin/inquiries.js';
 import {makeSessionCookie} from '../functions/_lib/session.js';
@@ -14,6 +14,9 @@ const db={
 const env={MANDARINITA_INBOX:db,MERCH_QUOTE_ENABLED:'true',GITHUB_CLIENT_ID:'example',GITHUB_CLIENT_SECRET:'example',SESSION_SECRET:'fake-fixture-only',MANDARINITA_SYNC_EMAIL:'owner@example.invalid'};
 const d={...INITIAL,quantity:3,artId:'ep-001-la-mosca-p1'};
 assert.equal(designError(d),'');
+const config=new URLSearchParams({product:d.product,art:d.artId,color:d.color,size:d.size,quantity:String(d.quantity),scale:String(d.scale),x:String(d.x),y:String(d.y)});
+assert.deepEqual(designFromQuery(config.toString()),d);
+config.set('art','no-existe');assert.equal(designFromQuery(config.toString()),null);
 assert.ok(ART.some(a=>a.category==='objeto'));
 assert.ok(searchArt('episodio','mosca').length>0);
 assert.equal(new Set(ART.map(a=>a.id)).size,ART.length);

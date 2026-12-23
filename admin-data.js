@@ -84,13 +84,22 @@
       project.textContent = item.project;
       card.append(project);
     }
+    if(item.merch){
+      const code=document.createElement('p');
+      code.className='inquiry-project';code.textContent='Código: '+item.id;card.append(code);
+      const m=item.merch,params=new URLSearchParams({product:m.product,art:m.art_id,color:m.color,size:m.size,
+        quantity:String(m.quantity),scale:String(m.scale_pct),x:String(m.offset_x),y:String(m.offset_y)});
+      const preview=document.createElement('a');preview.className='inquiry-reply';
+      preview.href='/mercancia?'+params.toString();preview.target='_blank';preview.rel='noopener noreferrer';preview.textContent='Ver simulación del diseño';
+      card.append(preview);
+    }
     const body = document.createElement('p');
     body.className = 'inquiry-message';
     body.textContent = item.message || '';
     card.append(body);
     const reply = document.createElement('a');
     reply.className = 'inquiry-reply';
-    reply.href = `mailto:${encodeURIComponent(item.email || '')}?subject=${encodeURIComponent('Sobre tu proyecto · Mandarinita')}`;
+    reply.href = `mailto:${encodeURIComponent(item.email || '')}?subject=${encodeURIComponent(item.merch?'Sobre tu cotización · Mandarinita':'Sobre tu proyecto · Mandarinita')}`;
     reply.textContent = 'Responder';
     card.append(reply);
     return card;

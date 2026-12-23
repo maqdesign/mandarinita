@@ -4,8 +4,8 @@
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#F87209"><meta name="robots" content="noindex,nofollow">
   <title>Taller de mercancía — Mandarinita</title>
-  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg"><link rel="stylesheet" href="/styles.css?v=20261208-explora"><link rel="stylesheet" href="/merch-workshop.css?v=2">
-  <script type="module" src="/merch-workshop.js?v=2"></script>
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg"><link rel="stylesheet" href="/styles.css?v=20261208-explora"><link rel="stylesheet" href="/merch-workshop.css?v=3">
+  <script type="module" src="/merch-workshop.js?v=3"></script>
 </head>
 <body class="merch-page">
   <a href="#main" class="skip-link">Saltar al contenido</a>
@@ -15,13 +15,13 @@
   </header>
   <main id="main" class="merch-main">
     <div class="merch-heading">
-      <div><p class="merch-kicker">El taller de Mandarinita</p><h1>Tu personaje favorito.<br>En lo que tú quieras.</h1></div>
-      <p>Prueba una viñeta, el logotipo o una ilustración en una taza, un hoodie o una totebag. Si te gusta, cuéntanos qué quieres y te preparamos una cotización.</p>
+      <div><p class="merch-kicker">El taller de Mandarinita</p><h1>Mandarinita, a tu manera.</h1></div>
+      <p>Prueba una viñeta, un personaje o el logo en una taza, hoodie o totebag. Si te gusta, solicita una cotización.</p>
     </div>
     <p class="merch-mode" id="merch-mode" role="status">Simulación · sin precios ni cargos. Disponibilidad por confirmar.</p>
     <div class="merch-workspace">
       <section class="merch-preview" aria-labelledby="preview-title">
-        <div class="preview-top"><h2 id="preview-title">Vista previa</h2><span id="product-view-label">Taza · crema</span></div>
+        <div class="preview-top"><h2 id="preview-title">Vista previa</h2><div class="preview-top-actions"><span id="product-view-label">Taza · crema</span><button type="button" id="expand-preview" class="merch-expand">Ampliar</button></div></div>
         <div class="preview-stage">
           <svg id="product-preview" viewBox="0 0 520 410" role="img" aria-label="Simulación de la mercancía elegida" xmlns="http://www.w3.org/2000/svg">
             <ellipse cx="260" cy="359" rx="148" ry="14" fill="#e1dace"/>
@@ -54,7 +54,7 @@
         </div>
         <p class="merch-note">Vista esquemática, no fotografía del producto. El color, las proporciones, la calidad y el área real se confirmarán antes de imprimir.</p>
       </section>
-
+      <p class="merch-mobile-note">Simulación esquemática. La calidad, dimensiones y color reales se confirman antes de imprimir.</p>
       <section class="merch-controls" aria-label="Personalización">
         <fieldset class="merch-block"><legend><span>01</span> Elige el producto</legend>
           <div class="merch-product-options" role="group" aria-label="Producto">
@@ -99,5 +99,6 @@
     </section>
     <noscript><p>Activa JavaScript para usar el simulador.</p></noscript>
   </main>
+  <dialog id="expanded-preview" class="merch-preview-dialog" aria-labelledby="expanded-title"><div class="dialog-heading"><h2 id="expanded-title">Vista ampliada</h2><button type="button" id="close-preview">Cerrar</button></div><div id="expanded-stage"></div><p class="merch-note">Simulación. La impresión final requiere revisión de arte.</p></dialog>
   <footer class="merch-footer"><a href="/"><img src="/assets/mandarinita-logo.svg" alt="Mandarinita" width="115" height="43"></a><span>Hecho con pulpa y paciencia en RD.</span><a href="/episodios.html">Volver a los episodios</a></footer>
 </body></html>

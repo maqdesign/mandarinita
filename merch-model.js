@@ -43,3 +43,11 @@ export function searchArt(category, query){
   const q=normalizeQuery(query);
   return ART.filter(a=>(category==='todo'||a.category===category)&&(!q||normalizeQuery([a.title,a.id,a.number!=null?'ep '+a.number:'',a.panel!=null?'viñeta '+a.panel:''].join(' ')).includes(q)));
 }
+
+export function designFromQuery(search){
+  const q=new URLSearchParams(search);
+  if(!q.has('art'))return null;
+  const candidate={product:q.get('product'),artId:q.get('art'),color:q.get('color'),size:q.get('size'),
+    quantity:Number(q.get('quantity')),scale:Number(q.get('scale')),x:Number(q.get('x')),y:Number(q.get('y'))};
+  return designError(candidate)?null:candidate;
+}

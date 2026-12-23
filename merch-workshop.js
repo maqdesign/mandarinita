@@ -1,10 +1,11 @@
-import { ART, PRODUCTS, INITIAL, artFor, artLabel, geometry, designError, searchArt } from './merch-model.js';
-const d={...INITIAL};
+import { ART, PRODUCTS, INITIAL, artFor, artLabel, geometry, designError, searchArt, designFromQuery } from './merch-model.js?v=3';
+const restored=designFromQuery(location.search);
+const d={...INITIAL,...restored};
 const $=s=>document.querySelector(s);
 const all=s=>Array.from(document.querySelectorAll(s));
 const form=$('#merch-form'),status=$('#quote-status'),send=$('#quote-send');
 const artGrid=$('#art-results'),query=$('#art-search');
-let category='personaje',limit=12,guide=true,startedAt=Date.now(),sending=false,accepting=false;
+let category=artFor(d.artId)?.category||'personaje',limit=12,guide=true,startedAt=Date.now(),sending=false,accepting=false;
 const artNotes={
   personaje:'Retratos originales del archivo. El acabado como sticker se revisará antes de imprimir.',
   episodio:'Viñetas publicadas. La vista conserva el arte completo; la versión final de impresión se confirma aparte.',
@@ -106,4 +107,8 @@ form.addEventListener('submit',async e=>{
   }catch(err){message(err.message||'No pudimos recibirla. Inténtalo de nuevo.','error')}
   finally{sending=false;send.disabled=false}
 });
+if(restored){query.value=artFor(d.artId).title;$('#quantity').value=String(d.quantity);$('#art-scale').value=String(d.scale);$('#art-x').value=String(d.x);$('#art-y').value=String(d.y)}
+const expanded=$('#expanded-preview'),expandedStage=$('#expanded-stage');
+$('#expand-preview').onclick=()=>{const copy=$('#product-preview').cloneNode(true);copy.removeAttribute('id');copy.querySelectorAll('[id]').forEach(n=>n.removeAttribute('id'));expandedStage.replaceChildren(copy);expanded.showModal();$('#close-preview').focus()};
+$('#close-preview').onclick=()=>expanded.close();expanded.addEventListener('close',()=>{$('#expand-preview').focus()});
 renderProductControls();renderArt();renderPreview();sessionMode();
