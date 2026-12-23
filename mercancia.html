@@ -4,8 +4,8 @@
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#F87209"><meta name="robots" content="noindex,nofollow">
   <title>Taller de mercancía — Mandarinita</title>
-  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg"><link rel="stylesheet" href="/styles.css?v=20261208-explora"><link rel="stylesheet" href="/merch-workshop.css?v=4">
-  <script type="module" src="/merch-workshop.js?v=4"></script>
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg"><link rel="stylesheet" href="/styles.css?v=20261208-explora"><link rel="stylesheet" href="/merch-workshop.css?v=5">
+  <script type="module" src="/merch-workshop.js?v=5"></script>
 </head>
 <body class="merch-page">
   <a href="#main" class="skip-link">Saltar al contenido</a>
@@ -84,7 +84,7 @@
             <label>Talla <select id="product-size"></select></label><label>Unidades <input id="quantity" type="number" value="1" min="1" max="100" inputmode="numeric" required></label>
           </div>
         </fieldset>
-        <fieldset class="merch-block"><legend><span>02</span> Colección de arte</legend><p class="merch-note">Pulsa para añadir una capa. Puedes combinar hasta cinco piezas.</p>
+        <fieldset class="merch-block"><legend><span>02</span> Colección de arte</legend><div class="collection-hint"><p class="merch-note">Pulsa para añadir hasta cinco piezas.</p><button type="button" id="composition-count">1 capa · Editar</button></div>
           <nav class="merch-categories" aria-label="Tipo de arte" id="art-categories">
             <button type="button" data-category="personaje" aria-pressed="true">Personajes</button><button type="button" data-category="episodio" aria-pressed="false">Viñetas</button><button type="button" data-category="logo" aria-pressed="false">Logo</button><button type="button" data-category="sticker" aria-pressed="false">Stickers</button><button type="button" data-category="objeto" aria-pressed="false">Objetos</button><button type="button" data-category="frase" aria-pressed="false">Títulos</button>
           </nav>
@@ -94,7 +94,7 @@
           <p id="art-empty" class="merch-note" hidden>No encontramos coincidencias. Prueba otro nombre o número.</p>
           <button type="button" class="merch-secondary" id="more-art" hidden>Ver más</button>
         </fieldset>
-        <fieldset class="merch-block"><legend><span>03</span> Compón tu diseño</legend>
+        <fieldset class="merch-block" id="composicion"><legend><span>03</span> Compón tu diseño</legend>
           <div class="composition-head"><label>Fondo de impresión <select id="background"><option value="ninguno">Sin fondo</option><option value="crema">Crema</option><option value="mandarina">Mandarina suave</option><option value="hoja">Hoja suave</option><option value="cielo">Cielo</option></select></label><button type="button" class="merch-secondary" id="add-text"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 5h16M12 5v14M8 19h8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg> Añadir texto</button></div>
           <div id="layer-list" class="layer-list" aria-label="Capas del diseño"></div>
           <p id="layer-status" role="status" class="merch-note"></p>
