@@ -11,7 +11,7 @@ const PRIVATE_EDITOR_PATHS = new Set([
   '/editor.webmanifest', '/workspace-install.js', '/workspace-install.css', '/editor-service-worker.js', '/editor-art-catalog.json',
   '/admin', '/admin/', '/admin.html', '/admin.css', '/admin.js', '/admin-summary.js', '/admin-banner-art.css',
   '/admin-secciones', '/admin-secciones/', '/admin-secciones.html', '/admin-secciones.js', '/admin-secciones.css',
-  '/admin-buzon.html', '/admin-rendimiento.html', '/admin-rendimiento.css', '/admin-data.js'
+  '/admin-buzon.html', '/admin-rendimiento.html', '/admin-rendimiento.css', '/admin-data.js', '/admin-insights-model.js'
 ]);
 const HERO_IMAGE_PATH = /^(?:assets\/[A-Za-z0-9._/-]+\.(?:png|webp|jpe?g)|\/api\/site-content\/image\/(?:site-content\/hero\/)?[0-9a-f-]{36}\.(?:png|webp|jpg)|\/api\/published-episodes\/ep-[A-Za-z0-9_-]{1,96}\/[1-9][0-9]?\.png\?v=[0-9a-f-]{36})$/i;
 
@@ -141,7 +141,11 @@ function unavailablePage(env) {
 export async function onRequest(context) {
   const { request, env, next } = context;
   const url = new URL(request.url);
-  if (!PRIVATE_EDITOR_PATHS.has(url.pathname)) {
+  // Pages also resolves extensionless HTML routes. Guard the same private page
+  // before serving any alias (including a trailing slash).
+  const path = url.pathname.replace(/\/$/, '') || '/';
+  const privatePath = PRIVATE_EDITOR_PATHS.has(path) || PRIVATE_EDITOR_PATHS.has(`${path}.html`);
+  if (!privatePath) {
     const managed = Boolean(env.MANDARINITA_INBOX && isManagedSectionPage(request));
     const share = episodeShareRequest(url, request.method);
     let readAsset = next;
@@ -171,7 +175,7 @@ export async function onRequest(context) {
   const session = await readSession(request, env.SESSION_SECRET);
   if (isAllowedEmail(env, session?.email)) {
     const response = await next();
-    if (url.pathname === '/editor.html' || url.pathname === '/editor' || url.pathname.startsWith('/admin')) {
+    if (path === '/editor.html' || path === '/editor' || path.startsWith('/admin')) {
       const headers = new Headers(response.headers);
       headers.set('Cache-Control', 'private, no-store, max-age=0');
       headers.set('Pragma', 'no-cache');

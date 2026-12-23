@@ -203,6 +203,103 @@
     return 'Todavía falta historial para comparar con el periodo anterior.';
   }
 
+
+  const episodeMetricsButtons = [...document.querySelectorAll('[data-episode-metric]')];
+  let episodeReport = null, episodeMode = null, episodeChoice = false, episodeExpanded = false, namesPromise;
+  const namesByID = new Map();
+  const formatChange = n => new Intl.NumberFormat('es-DO', { style:'percent', maximumFractionDigits:0, signDisplay:'exceptZero'}).format(n);
+  function episodeNames() {
+    if (!namesPromise) namesPromise = Promise.all([
+      fetch('/episodes.json', {cache:'no-cache'}).then(r=>r.ok?r.json():null).catch(()=>null),
+      fetch('/api/published-episodes',{cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null)
+    ]).then(([archive,live])=>{
+      const array = value => Array.isArray(value) ? value : [];
+      const overrides = new Map(array(live?.overrides).filter(x=>x&&x.id).map(x=>[x.id,x]));
+      const current = new Map(array(archive?.episodes).filter(x=>x&&x.id).map(entry=>[entry.id,{...entry,...overrides.get(entry.id)}]));
+      for (const entry of array(live?.episodes).filter(x=>x&&x.id)) current.set(entry.id,entry);
+      for (const [id,entry] of current) {
+        if (!/^ep-[a-zA-Z0-9_-]{1,96}$/.test(id) || entry.status!=='published' || entry.complete!==true) continue;
+        const title = entry.title?.es || entry.title?.en;
+        if (!title) continue;
+        namesByID.set(id,{title,episodeNumber:entry.episodeNumber,link:'/episodios?episode='+encodeURIComponent(id)});
+      }
+      return namesByID;
+    });
+    return namesPromise;
+  }
+  function renderOpportunities(){
+    const box=document.querySelector('#editorial-opportunities');
+    if(!box||!episodeReport||!globalThis.MandarinitaInsights)return;
+    const model=globalThis.MandarinitaInsights.opportunities(episodeReport,namesByID);
+    const summary=document.querySelector('#opportunity-summary'),actions=document.querySelector('#opportunity-actions');
+    const pct=n=>new Intl.NumberFormat('es-DO',{style:'percent',maximumFractionDigits:0}).format(n);
+    const medianNumber=n=>new Intl.NumberFormat('es-DO',{maximumFractionDigits:1}).format(n);
+    actions.replaceChildren();
+    if(model.qualified<3){summary.textContent='Faltan datos: '+model.qualified+' de al menos 3 episodios con muestra suficiente. Cuando haya historial, aparecerán experimentos concretos.';return;}
+    summary.textContent=number.format(model.qualified)+' episodios comparables · medianas: '+medianNumber(model.medianOpens)+' aperturas medidas y '+pct(model.medianRate)+' de continuidad.';
+    if(!model.items.length){summary.textContent+=' No hay diferencias suficientes para sugerir un experimento por ahora.';return;}
+    actions.replaceChildren(...model.items.map(item=>{
+      const article=element('article',undefined,'opportunity-action');article.dataset.type=item.key;
+      const title=element('h4',item.actionTitle),link=element('a',item.title);link.href=item.link;
+      const evidence=element('div',undefined,'opportunity-evidence');
+      evidence.append(element('span',number.format(item.denominator)+' aperturas'),element('strong',pct(item.count)+' continúa'),element('span',number.format(item.numerator)+' de '+number.format(item.denominator)));
+      article.append(title,link,evidence,element('p',item.detail));return article;
+    }));
+  }
+  function renderEpisodeRanking() {
+    const panel = document.querySelector('#episode-insights');
+    if (!panel || !globalThis.MandarinitaInsights || !episodeReport) return;
+    const {rank,nextAction,metric,engagementMetric,rate} = globalThis.MandarinitaInsights;
+    const spec=metric(episodeMode), engagement=engagementMetric(episodeMode);
+    const percent=n=>new Intl.NumberFormat('es-DO',{style:'percent',maximumFractionDigits:0}).format(n);
+    const search=document.querySelector('#episode-rank-search').value;
+    const all=rank(episodeReport,episodeMode,namesByID), rows=rank(episodeReport,episodeMode,namesByID,search);
+    const total=episodeMode==='reader'?episodeReport.readerTotal:episodeReport.directTotal;
+    document.querySelector('#episode-opens-total').textContent=episodeReport.readerAvailable && episodeReport.readerSince ? number.format(episodeReport.readerTotal) : '—';
+    document.querySelector('#episode-direct-total').textContent=episodeReport.directSince ? number.format(episodeReport.directTotal || 0) : '—';
+    const totals=episodeReport.engagementTotals;
+    for(const [kind,num,den] of [['finish','finishes','eligibleOpens'],['next','nexts','trackedOpens']]){
+      const n=Number(totals?.[num])||0,d=Number(totals?.[den])||0,p=rate(n,d);
+      document.querySelector('#episode-'+kind+'-total').textContent=p!==null&&d>=5?percent(p):'—';
+      document.querySelector('#episode-'+kind+'-sample').textContent=d?n+' de '+d+' aperturas'+(d<5?' · poca muestra':''):episodeReport.engagementAvailable?'Sin muestra todavía':'Sin medición todavía';
+    }
+    episodeMetricsButtons.forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.episodeMetric===episodeMode)));
+    const note=document.querySelector('#episode-metric-note');
+    note.textContent=engagement ? !episodeReport.engagementAvailable?'Medición de continuidad todavía no activada.':!episodeReport.engagementSince?'Aún no hay aperturas medidas para continuidad.':(episodeMode==='finish'?'Última viñeta cargada en episodios de varias viñetas o video terminado. No equivale a lectura completa.':'Uso de Siguiente episodio desde el lector, incluso antes de llegar al final.')+' Ordenamos primero los episodios con cinco o más aperturas medidas.' : episodeMode==='reader'
+      ? !episodeReport.readerAvailable ? 'Medición de aperturas aún no activada.' : episodeReport.readerSince ? 'Aperturas registradas desde el '+readableDate(episodeReport.readerSince)+'. Una apertura por episodio y carga de página.' : 'Aún no hay aperturas registradas.'
+      : 'Visitas a enlaces individuales (español e inglés agrupados). No incluyen todas las aperturas dentro del archivo.';
+    if(!engagement&&episodeReport[spec.comparable])note.textContent+=' Las variaciones comparan días completos, sin contar hoy.';
+    const decision=nextAction(episodeReport,episodeMode,namesByID);
+    document.querySelector('#episode-decision').hidden=false;
+    document.querySelector('#episode-decision-title').textContent=decision.title;
+    document.querySelector('#episode-decision-detail').textContent=decision.detail;
+    const list=document.querySelector('#episode-rank'), max=Math.max(1,...all.map(row=>row.count));
+    list.replaceChildren(...(episodeExpanded?rows:rows.slice(0,6)).map(row=>{
+      const li=element('li',undefined,'episode-rank-item'), pos=element('span',String(row.position),'episode-rank-position');
+      const details=element('div',undefined,'episode-rank-details'), title=element(row.link?'a':'span',row.title,'episode-rank-title');
+      if(row.link)title.href=row.link;
+      const sub=element('small',row.episodeNumber?'Episodio '+row.episodeNumber:row.link?'Historieta':'Registro histórico','episode-rank-subtitle');
+      details.append(title,sub);
+      const value=element('div',undefined,'episode-rank-value');if(engagement){value.append(element('strong',row.denominator>=5?percent(row.count):'—'),element('small',number.format(row.numerator)+' de '+number.format(row.denominator)));if(row.denominator<5)value.append(element('small','Poca muestra','sample-warning'));}else value.append(element('strong',number.format(row.count)),element('small',total>0?percent(row.count/total):'—'));
+      if(row.change!==null){const delta=element('span',formatChange(row.change),'episode-rank-change');delta.title='Frente al periodo anterior (días completos, sin contar hoy)';delta.dataset.direction=row.change>0?'up':row.change<0?'down':'flat';delta.setAttribute('aria-label','Cambio en días completos: '+formatChange(row.change));value.append(delta);}
+      const track=element('span',undefined,'episode-rank-track'),fill=element('span',undefined,'episode-rank-fill');track.setAttribute('aria-hidden','true');fill.style.setProperty('--rank-width',Math.min(100,engagement?row.count*100:row.count/max*100)+'%');track.append(fill);if(!engagement||row.denominator>=5)details.append(track);
+      li.append(pos,details,value);return li;
+    }));
+    const empty=document.querySelector('#episode-rank-empty');empty.hidden=rows.length>0;empty.textContent=search?'Ningún episodio coincide con tu búsqueda.':'No hay datos de esta métrica en el periodo seleccionado.';
+    const more=document.querySelector('#episode-rank-more');more.hidden=rows.length<=6 || episodeExpanded;more.textContent='Ver los '+number.format(rows.length)+' episodios';
+  }
+  async function renderEpisodes(metrics,signal) {
+    const panel=document.querySelector('#episode-insights');if(!panel)return;
+    episodeReport=metrics||{episodes:[],directTotal:0,readerTotal:null,readerAvailable:false};
+    if(!episodeChoice)episodeMode=episodeReport.readerSince&&episodeReport.readerTotal>0?'reader':'direct';
+    episodeExpanded=false;renderEpisodeRanking();renderOpportunities();
+    await episodeNames().catch(()=>null);
+    if(!signal.aborted){renderEpisodeRanking();renderOpportunities();}
+  }
+  for(const button of episodeMetricsButtons)button.addEventListener('click',()=>{episodeChoice=true;episodeMode=button.dataset.episodeMetric;episodeExpanded=false;renderEpisodeRanking();});
+  document.querySelector('#episode-rank-search')?.addEventListener('input',()=>{episodeExpanded=false;renderEpisodeRanking();});
+  document.querySelector('#episode-rank-more')?.addEventListener('click',()=>{episodeExpanded=true;renderEpisodeRanking();});
+
   async function loadAnalytics() {
     const button = document.querySelector('#refresh-analytics');
     const chart = document.querySelector('#analytics-days');
@@ -231,10 +328,13 @@
       document.querySelector('#insights-inbox-note').textContent = result.inquiries ? 'Mensajes del formulario en el periodo seleccionado.' : 'No llegaron mensajes del formulario en este periodo.';
       renderDaily(chart, result.days);
       renderPages(result.pages, result.visits);
+      void renderEpisodes(result.episodeMetrics,control.signal);
       const peak = result.days.slice(0, -1).reduce((best, day) => day.inHistory && day.visits > (best?.visits || 0) ? day : best, null);
       const peakLabel = document.querySelector('#insights-peak');
       peakLabel.hidden = !peak;
       peakLabel.textContent = peak ? `Día con más vistas: ${readableDate(peak.date)} (${number.format(peak.visits)}).` : '';
+      const completeDays=result.days.slice(0,-1).filter(day=>day.inHistory);
+      const average=document.querySelector('#insights-average');if(average){average.hidden=!completeDays.length;average.textContent=completeDays.length?'Media por día completo: '+number.format(Math.round(completeDays.reduce((n,day)=>n+day.visits,0)/completeDays.length))+' vistas ('+completeDays.length+' días).':'';}
       const { start, end } = result.period;
       const range = start === end ? readableDate(end) : `${readableDate(start)} al ${readableDate(end)}`;
       const coverage = result.since && result.since > start ? ` Vistas registradas desde el ${readableDate(result.since)}.` : '';
