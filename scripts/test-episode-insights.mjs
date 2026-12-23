@@ -38,3 +38,20 @@ assert.ok(!rank(m,'finish',names).find(row=>row.id==='ep-three'));
 assert.match(nextAction(m,'next',names).detail,/hipótesis editorial/);
 assert.match(nextAction({episodes:[m.episodes[1]]},'next',names).title,/muestra/);
 console.log('Engagement, sample safeguards and invalid-event rejection OK');
+const {opportunities}=require('../admin-insights-model.js');
+const recommendationsNames=new Map([
+ ['ep-high',{title:'Éxito',link:'/episodios?episode=ep-high'}],
+ ['ep-hidden',{title:'Joya',link:'/episodios?episode=ep-hidden'}],
+ ['ep-drop',{title:'Mucho tráfico',link:'/episodios?episode=ep-drop'}],
+ ['ep-middle',{title:'Promedio',link:'/episodios?episode=ep-middle'}],
+ ['ep-small',{title:'Azar',link:'/episodios?episode=ep-small'}]
+]);
+const recommendations={episodes:[{id:'ep-high',trackedOpens:40,nexts:24},{id:'ep-hidden',trackedOpens:12,nexts:9},{id:'ep-drop',trackedOpens:50,nexts:5},{id:'ep-middle',trackedOpens:25,nexts:8},{id:'ep-small',trackedOpens:2,nexts:2}]};
+const plan=opportunities(recommendations,recommendationsNames);
+assert.equal(plan.qualified,4);assert.equal(plan.medianOpens,32.5);
+assert.equal(plan.items.find(x=>x.key==='feature').id,'ep-hidden');
+assert.equal(plan.items.find(x=>x.key==='review').id,'ep-drop');
+assert.equal(plan.items.find(x=>x.key==='reference').id,'ep-high');
+assert.equal(plan.items.find(x=>x.key==='feature').actionTitle,'Volver a destacar');
+assert.equal(opportunities({episodes:recommendations.episodes.slice(0,2)},recommendationsNames).items.length,0);
+console.log('Editorial opportunity model compares only sufficiently measured episodes');

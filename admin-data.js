@@ -227,6 +227,25 @@
     });
     return namesPromise;
   }
+  function renderOpportunities(){
+    const box=document.querySelector('#editorial-opportunities');
+    if(!box||!episodeReport||!globalThis.MandarinitaInsights)return;
+    const model=globalThis.MandarinitaInsights.opportunities(episodeReport,namesByID);
+    const summary=document.querySelector('#opportunity-summary'),actions=document.querySelector('#opportunity-actions');
+    const pct=n=>new Intl.NumberFormat('es-DO',{style:'percent',maximumFractionDigits:0}).format(n);
+    const medianNumber=n=>new Intl.NumberFormat('es-DO',{maximumFractionDigits:1}).format(n);
+    actions.replaceChildren();
+    if(model.qualified<3){summary.textContent='Faltan datos: '+model.qualified+' de al menos 3 episodios con muestra suficiente. Cuando haya historial, aparecerán experimentos concretos.';return;}
+    summary.textContent=number.format(model.qualified)+' episodios comparables · medianas: '+medianNumber(model.medianOpens)+' aperturas medidas y '+pct(model.medianRate)+' de continuidad.';
+    if(!model.items.length){summary.textContent+=' No hay diferencias suficientes para sugerir un experimento por ahora.';return;}
+    actions.replaceChildren(...model.items.map(item=>{
+      const article=element('article',undefined,'opportunity-action');article.dataset.type=item.key;
+      const title=element('h4',item.actionTitle),link=element('a',item.title);link.href=item.link;
+      const evidence=element('div',undefined,'opportunity-evidence');
+      evidence.append(element('span',number.format(item.denominator)+' aperturas'),element('strong',pct(item.count)+' continúa'),element('span',number.format(item.numerator)+' de '+number.format(item.denominator)));
+      article.append(title,link,evidence,element('p',item.detail));return article;
+    }));
+  }
   function renderEpisodeRanking() {
     const panel = document.querySelector('#episode-insights');
     if (!panel || !globalThis.MandarinitaInsights || !episodeReport) return;
@@ -273,9 +292,9 @@
     const panel=document.querySelector('#episode-insights');if(!panel)return;
     episodeReport=metrics||{episodes:[],directTotal:0,readerTotal:null,readerAvailable:false};
     if(!episodeChoice)episodeMode=episodeReport.readerSince&&episodeReport.readerTotal>0?'reader':'direct';
-    episodeExpanded=false;renderEpisodeRanking();
+    episodeExpanded=false;renderEpisodeRanking();renderOpportunities();
     await episodeNames().catch(()=>null);
-    if(!signal.aborted)renderEpisodeRanking();
+    if(!signal.aborted){renderEpisodeRanking();renderOpportunities();}
   }
   for(const button of episodeMetricsButtons)button.addEventListener('click',()=>{episodeChoice=true;episodeMode=button.dataset.episodeMetric;episodeExpanded=false;renderEpisodeRanking();});
   document.querySelector('#episode-rank-search')?.addEventListener('input',()=>{episodeExpanded=false;renderEpisodeRanking();});

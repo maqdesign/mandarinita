@@ -43,7 +43,21 @@
     if (!first.link) return {title:'Identifica el episodio que lidera',detail:'La entrada principal tiene '+number.format(first.count)+' '+spec.label+'. Comprueba el vínculo antes de destacarla.'};
     return {title:'Una oportunidad para volver a destacar',detail:first.title+' registra '+number.format(first.count)+' '+spec.label+'. Prueba destacarlo en la portada y compara periodos completos antes y después.'};
   }
-  const api = {rank, nextAction, metric, engagementMetric, rate};
+  // Editorial suggestions compare only episodes with a usable, common denominator.
+  function opportunities(metrics,names){
+    const qualified=rank(metrics,'next',names).filter(row=>row.denominator>=10&&row.link);
+    if(qualified.length<3)return {qualified:qualified.length,medianOpens:null,medianRate:null,items:[]};
+    const median=values=>{const sorted=[...values].sort((a,b)=>a-b),i=Math.floor(sorted.length/2);return sorted.length%2?sorted[i]:(sorted[i-1]+sorted[i])/2;};
+    const medianOpens=median(qualified.map(row=>row.denominator)),medianRate=median(qualified.map(row=>row.count));
+    const candidate=(key,title,detail,rows,order)=>{const row=rows.sort(order)[0];return row?{...row,key,actionTitle:title,detail}:null;};
+    const items=[
+      candidate('feature','Volver a destacar','Pocas aperturas relativas y continuidad superior a la mediana. Prueba un espacio en portada.',qualified.filter(r=>r.denominator<medianOpens&&r.count>medianRate),(a,b)=>b.count-a.count||b.denominator-a.denominator),
+      candidate('review','Revisar el paso al siguiente','Muchas aperturas relativas, pero menor continuidad. Comprueba el cierre y el botón Siguiente.',qualified.filter(r=>r.denominator>=medianOpens&&r.count<medianRate),(a,b)=>b.denominator-a.denominator||a.count-b.count),
+      candidate('reference','Usar como referencia','Alcance y continuidad relativamente altos. Observa qué elementos conviene repetir.',qualified.filter(r=>r.denominator>=medianOpens&&r.count>medianRate),(a,b)=>b.denominator-a.denominator||b.count-a.count)
+    ].filter(Boolean);
+    return {qualified:qualified.length,medianOpens,medianRate,items};
+  }
+  const api = {rank, nextAction, metric, engagementMetric, rate, opportunities};
   if (typeof module !== 'undefined') module.exports = api;
   else globalThis.MandarinitaInsights = api;
 })();

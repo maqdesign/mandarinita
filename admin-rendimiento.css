@@ -95,3 +95,22 @@ a.episode-rank-title:hover{text-decoration:underline;text-underline-offset:.18em
 @media(max-width:420px){.episode-rank-item{grid-template-columns:1.15rem minmax(0,1fr) auto;gap:.5rem}.episode-insights-numbers{gap:.6rem}.episode-insights-numbers span{font-size:.76rem}.episode-metric-tabs{width:100%}.episode-metric-tabs button{flex:1}.episode-decision{padding:.75rem;grid-template-columns:25px minmax(0,1fr);gap:.45rem}}
 
 .episode-kpi-sample{display:block;color:var(--muted);font-size:.76rem;line-height:1.35;margin-top:.3rem}.episode-rank-value .sample-warning{font-size:.72rem;color:var(--muted);white-space:normal;max-width:8rem}.episode-metric-tabs button{min-height:44px}@media(max-width:600px){.episode-metric-tabs{display:grid;grid-template-columns:1fr 1fr;width:100%}.episode-insights-tools{display:grid;grid-template-columns:minmax(0,1fr)}.episode-search{width:100%}}
+
+/* Editorial experiments: typography first, restrained separators, responsive. */
+.editorial-opportunities{background:var(--paper);border:1px solid var(--line);border-radius:12px;margin-block:0 1.65rem;padding:clamp(1rem,2.4vw,1.65rem)}
+.editorial-opportunities h3{font-size:1.3rem;margin:0;font-weight:650}
+.editorial-opportunities header p{margin:.35rem 0 0}
+#opportunity-summary{margin:.85rem 0}
+.opportunity-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:1.2rem}
+.opportunity-action{min-width:0;border-block-start:2px solid var(--line);padding-top:.75rem;display:grid;align-content:start;gap:.4rem}
+.opportunity-action[data-type=feature]{border-color:#7d9959}
+.opportunity-action[data-type=review]{border-color:#cc9162}
+.opportunity-action[data-type=reference]{border-color:#6f8d8a}
+.opportunity-action h4{font-size:.94rem;line-height:1.35;margin:0;color:var(--muted);font-weight:650}
+.opportunity-action a{font-weight:700;line-height:1.25;font-size:1.12rem;overflow-wrap:anywhere}
+.opportunity-action a:hover{text-decoration:underline;text-underline-offset:.18em}
+.opportunity-evidence{display:flex;flex-wrap:wrap;gap:.35rem .8rem;font-size:.84rem;align-items:center;color:var(--muted)}
+.opportunity-evidence strong{font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums}
+.opportunity-action p{font-size:.86rem;margin:0;line-height:1.5}
+.opportunity-method{font-size:.78rem;margin:1rem 0 0;line-height:1.4}
+@media(max-width:600px){.opportunity-actions{grid-template-columns:1fr;gap:.9rem}.editorial-opportunities{padding:1rem}.opportunity-action{gap:.35rem}.opportunity-action a{min-height:44px;display:flex;align-items:center}}

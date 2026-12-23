@@ -4,8 +4,8 @@
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#fffaf3"><meta name="robots" content="noindex,nofollow">
   <title>Rendimiento · Administración · Mandarinita</title>
   <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
-  <link rel="stylesheet" href="admin.css?v=20261204-plano-1"><script defer src="/admin-insights-model.js?v=2"></script><script defer src="admin-data.js?v=20261223-engagement-decisions-1"></script>
-  <link rel="stylesheet" href="/admin-rendimiento.css?v=3">
+  <link rel="stylesheet" href="admin.css?v=20261204-plano-1"><script defer src="/admin-insights-model.js?v=3"></script><script defer src="admin-data.js?v=20261223-opportunities-1"></script>
+  <link rel="stylesheet" href="/admin-rendimiento.css?v=4">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -53,6 +53,12 @@
           <p id="episode-rank-empty" class="insights-muted" hidden></p>
           <button id="episode-rank-more" type="button" class="admin-refresh episode-rank-more" hidden>Ver todos los episodios</button>
           <p class="insights-muted episode-method">Las métricas son agregadas y no identifican personas. Llegar a la última viñeta no prueba que se haya leído; el porcentaje de final excluye historietas de una sola viñeta.</p>
+        </section>
+        <section class="editorial-opportunities" aria-labelledby="editorial-opportunities-title" id="editorial-opportunities">
+          <header><h3 id="editorial-opportunities-title">¿Dónde vale la pena actuar?</h3><p class="insights-muted">Cruza las aperturas medidas con la continuidad hacia otro episodio.</p></header>
+          <p id="opportunity-summary" class="insights-muted" role="status"></p>
+          <div id="opportunity-actions" class="opportunity-actions"></div>
+          <p class="insights-muted opportunity-method">Son hipótesis para probar, no causas demostradas. Se comparan episodios con al menos 10 aperturas, en el periodo seleccionado.</p>
         </section>
         <section class="insights-traffic" aria-labelledby="traffic-heading">
           <div class="insights-headline">
