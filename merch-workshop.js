@@ -63,7 +63,7 @@ function renderPreview(){
   const p=PRODUCTS[d.product],a=artFor(d.artId);
   for(const g of all('[data-shape]'))g.style.display=g.dataset.shape===d.product?'':'none';
   all('.product-fill').forEach(n=>n.setAttribute('fill',p.colors[d.color]));all('.product-stroke').forEach(n=>n.setAttribute('stroke',p.colors[d.color]));
-  setRect($('#print-zone'),p.zone);$('#print-zone').style.display=guide?'':'none';
+  setRect($('#print-zone'),p.zone);$('#print-zone').setAttribute('stroke',d.color==='negro'?'#fbf2dc':'#6f654f');$('#print-zone').style.display=guide?'':'none';
   const rect=geometry(d),im=$('#preview-art'),txt=$('#preview-text');
   if(a.src){im.setAttribute('href',a.src);setRect(im,rect);im.style.display='';txt.style.display='none'}else{im.removeAttribute('href');im.style.display='none';renderPhrase(a,rect);txt.style.display=''}
   $('#product-preview').setAttribute('aria-label',p.label+' '+d.color+' con '+artLabel(a)+', simulación.');

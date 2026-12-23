@@ -21,7 +21,7 @@ No se cambia el sitio publicado; esta propuesta se revisa en una rama independie
 3. Verificar ambas bases D1 (preview y producción diferentes). Aplicar la nueva migración a ambiente aislado primero, con pruebas ficticias; luego, con aprobación, crear la tabla independiente en producción.
 4. Email (opcional y desactivado): verificar elegibilidad, dominio emisor y coste/plan de Cloudflare Email Sending; configurar secreto de ámbito mínimo y destinatario fijo verificado. Variables `MERCH_EMAIL_ENABLED`, `MERCH_EMAIL_ACCOUNT`, `MERCH_EMAIL_TOKEN` (secreto), `MERCH_EMAIL_FROM`, `MERCH_EMAIL_TO`. La API REST está documentada en https://developers.cloudflare.com/email-service/api/send-emails/rest-api/index.md. No activar ni cambiar DNS, plan o secretos sin decisión del propietario.
 5. Decidir si quiere una pasarela en una fase posterior. Primero validar demanda con cotizaciones y aprobación de diseño/precio. La funcionalidad actual no cobra ni inicia órdenes de cumplimiento.
-6. Revisar a 390, 820 y 1440 px; comprobar estados vacíos, teclado y texto largo, modificar el robots noindex si se aprueba la publicación y habilitar `MERCH_QUOTE_ENABLED=true` en producción después de aprobación y pruebas.
+6. El harness `/prototypes/merch-responsive-qa.html?width=390` (también 820 y 1440) solo carga la app en hosts de preview. Revisar a 390, 820 y 1440 px; comprobar estados vacíos, teclado y texto largo, modificar el robots noindex si se aprueba la publicación y habilitar `MERCH_QUOTE_ENABLED=true` en producción después de aprobación y pruebas.
 
 ## QA
 `node scripts/test-merch-workshop.mjs`: catálogo, límites de colocación, bloqueo de preview, validación, inserción atómica D1, lectura de metadata solo por administrador, y email simulado (sin llamadas reales).

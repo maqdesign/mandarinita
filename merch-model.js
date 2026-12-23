@@ -1,15 +1,15 @@
 import {ART} from './merch-catalog.js';
 export {ART};
 export const PRODUCTS = {
-  mug: {label:'Taza',colors:{crema:'#f8f1e7',blanco:'#ffffff',verde:'#bcc7a3'}, sizes:['Única · por confirmar'], zone:[122,112,218,178]},
+  mug: {label:'Taza',colors:{crema:'#f8f1e7',blanco:'#ffffff',verde:'#bcc7a3'}, sizes:['Única'], zone:[115,138,230,168]},
   hoodie: {label:'Hoodie',colors:{crema:'#e9dfca',verde:'#c1caa6',negro:'#44413b'}, sizes:['XS','S','M','L','XL','2XL'], zone:[174,140,172,152]},
-  tote: {label:'Totebag',colors:{natural:'#eadbbf',blanco:'#f5f4ee',verde:'#bdc8a9'},sizes:['Única · por confirmar'], zone:[156,130,208,206]}
+  tote: {label:'Totebag',colors:{natural:'#eadbbf',blanco:'#f5f4ee',verde:'#bdc8a9'},sizes:['Única'], zone:[156,130,208,206]}
 };
 const artIndex=new Map(ART.map(a=>[a.id,a]));
 export const artFor=id=>artIndex.get(id)||null;
 const int=(value,min,max)=>Number.isInteger(value)&&value>=min&&value<=max;
 const strictText=v=>typeof v==='string'?v.trim():'';
-export const INITIAL={product:'mug', artId:'char-mando-mandarinita', color:'crema', size:'Única · por confirmar', quantity:1, scale:75, x:0,y:0};
+export const INITIAL={product:'mug', artId:'char-mando-mandarinita', color:'crema', size:'Única', quantity:1, scale:75, x:0,y:0};
 export function designError(d){
   if(!d||typeof d!=='object'||Array.isArray(d))return 'El diseño no es válido.';
   const p=PRODUCTS[d.product]; if(!p||!Object.hasOwn(PRODUCTS,d.product))return 'Elige un producto.';
