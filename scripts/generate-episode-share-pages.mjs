@@ -11,7 +11,8 @@ const catalog = JSON.parse(await readFile(path.join(ROOT, 'episodes.json'), 'utf
 if (catalog.schemaVersion !== 1 || catalog.editorialPolicy !== 'manual-approval' || !Array.isArray(catalog.episodes)) {
   throw new Error('The episode catalog is invalid.');
 }
-const comics = catalog.episodes.filter(entry => entry.status === 'published' && entry.type === 'comic' && entry.complete === true && Array.isArray(entry.panels) && entry.panels.length > 0);
+const selected = new Set(process.argv.slice(2));
+const comics = catalog.episodes.filter(entry => (!selected.size || selected.has(entry.id)) && entry.status === 'published' && ['comic','reel'].includes(entry.type) && entry.complete === true && Array.isArray(entry.panels) && entry.panels.length > 0);
 const imageDir = path.join(ROOT, 'assets', 'episode-previews');
 await mkdir(imageDir, { recursive: true });
 await mkdir(path.join(ROOT, 'share', 'en'), { recursive: true });
@@ -30,10 +31,14 @@ const makePage = (entry, panelCount, language) => {
   const title = localizedTitle(entry, language);
   const episodeText = language === 'en' ? `Episode ${entry.episodeNumber}` : `Episodio ${entry.episodeNumber}`;
   const fullTitle = `${episodeText} · ${title} — Mandarinita®`;
-  const description = language === 'en'
+  const animation = entry.type === 'reel';
+  const description = animation
+    ? (language === 'en' ? `Watch ${title}, an animated episode from the Mandarinita archive.` : `Mira «${title}», un episodio animado del archivo de Mandarinita.`)
+    : language === 'en'
     ? `Read ${panelCount} comic panels from ${title} in the Mandarinita archive.`
     : `Lee las ${panelCount} viñetas de «${title}» en el archivo de Mandarinita.`;
-  const previewAlt = language === 'en' ? `Cover panel from ${title}` : `Primera viñeta de «${title}»`;
+  const action = animation ? (language === 'en' ? 'Watch animation' : 'Ver animación') : (language === 'en' ? 'Read episode' : 'Leer episodio');
+  const previewAlt = animation ? title : language === 'en' ? `Cover panel from ${title}` : `Primera viñeta de «${title}»`;
   const sharePath = language === 'en' ? `/share/en/${entry.id}.html` : `/share/${entry.id}.html`;
   const redirectPath = `/episodios.html?episode=${encodeURIComponent(entry.id)}&lang=${language}`;
   const locale = language === 'en' ? 'en_US' : 'es_DO';
@@ -43,7 +48,7 @@ const makePage = (entry, panelCount, language) => {
 <link rel="canonical" href="${SITE}${sharePath}"><meta property="og:site_name" content="Mandarinita®"><meta property="og:type" content="article"><meta property="og:locale" content="${locale}"><meta property="og:url" content="${SITE}${sharePath}"><meta property="og:title" content="${html(fullTitle)}"><meta property="og:description" content="${html(description)}"><meta property="og:image" content="${SITE}/assets/episode-previews/${entry.id}.jpg"><meta property="og:image:secure_url" content="${SITE}/assets/episode-previews/${entry.id}.jpg"><meta property="og:image:type" content="image/jpeg"><meta property="og:image:alt" content="${html(previewAlt)}">
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${html(fullTitle)}"><meta name="twitter:description" content="${html(description)}"><meta name="twitter:image" content="${SITE}/assets/episode-previews/${entry.id}.jpg"><meta name="twitter:image:alt" content="${html(previewAlt)}">
 <style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#fff7e9;color:#35251f;font:16px/1.5 system-ui,sans-serif}.card{width:min(420px,calc(100% - 32px));padding:24px;border:1px solid #ead9c4;border-radius:22px;background:#fff;text-align:center}.card img{width:min(220px,70%);height:auto;border-radius:12px}.card h1{font-size:1.35rem}.card a{display:inline-block;padding:12px 18px;border-radius:999px;background:#f87209;color:#fff;text-decoration:none;font-weight:700}</style>
-</head><body><main class="card"><img src="/assets/episode-previews/${entry.id}.jpg" alt="${html(previewAlt)}"><h1>${html(fullTitle)}</h1><p>${html(description)}</p><a href="${redirectPath}">${language === 'en' ? 'Read episode' : 'Leer episodio'}</a></main><script>setTimeout(()=>location.replace(${JSON.stringify(redirectPath)}),180)</script></body></html>
+</head><body><main class="card"><img src="/assets/episode-previews/${entry.id}.jpg" alt="${html(previewAlt)}"><h1>${html(fullTitle)}</h1><p>${html(description)}</p><a href="${redirectPath}">${action}</a></main><script>setTimeout(()=>location.replace(${JSON.stringify(redirectPath)}),180)</script></body></html>
 `;
 };
 for (const entry of comics) {

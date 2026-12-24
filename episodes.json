@@ -454,6 +454,7 @@
         "en": "What always happens to you, told without words by Mandarinita"
       },
       "episodeNumber": 85,
+      "publishedAt": "2022-03-27",
       "status": "published",
       "type": "comic",
       "complete": true,
@@ -732,7 +733,8 @@
       "editorialNote": "Revisión visual completada el 2026-11-04; se verificó la secuencia de lectura y se conservaron las viñetas completas.",
       "publishedAt": "2023-11-27",
       "characters": [
-        "greg-el-zanahorio"
+        "greg-el-zanahorio",
+        "mando-mandarinita"
       ],
       "objects": [
         "car",
@@ -812,7 +814,10 @@
       "characters": [
         "mandy-mandarinita",
         "mando-mandarinita",
-        "greg-el-zanahorio"
+        "greg-el-zanahorio",
+        "aguacatelo",
+        "don-guineo",
+        "don-manzanillo"
       ],
       "objects": [
         "calendar",
@@ -1043,7 +1048,8 @@
       "editorialNote": "Revisión visual completada el 2026-11-04; se verificó la secuencia de lectura y se conservaron las viñetas completas.",
       "publishedAt": "2024-04-29",
       "characters": [
-        "limon-agrio"
+        "limon-agrio",
+        "mando-mandarinita"
       ],
       "objects": [
         "motorcycle",
@@ -1158,7 +1164,8 @@
       "editorialNote": "Revisión visual completada el 2026-11-04; se verificó la secuencia de lectura y se conservaron las viñetas completas.",
       "publishedAt": "2023-09-12",
       "characters": [
-        "mandy-mandarinita"
+        "mandy-mandarinita",
+        "mando-mandarinita"
       ],
       "objects": [
         "computer",
@@ -1544,7 +1551,8 @@
       "publishedAt": "2022-09-26",
       "characters": [
         "mando-mandarinita",
-        "greg-el-zanahorio"
+        "greg-el-zanahorio",
+        "mandy-mandarinita"
       ],
       "objects": [
         "asteroid"
@@ -1915,7 +1923,8 @@
       "editorialNote": "Revisión visual completada el 2026-11-04; se verificó la secuencia de lectura y se conservaron las viñetas completas.",
       "publishedAt": "2022-04-28",
       "characters": [
-        "mando-mandarinita"
+        "mando-mandarinita",
+        "mandy-mandarinita"
       ],
       "objects": [
         "phone"
@@ -2744,6 +2753,39 @@
       "editorialNote": "Revisión visual 2026-11-04: La segunda imagen es un dibujo sin terminar; confirmar si es material de proceso o una viñeta cuya versión final falta."
     },
     {
+      "id": "ep-075-notificaciones",
+      "title": {
+        "es": "Notificaciones",
+        "en": "Notifications"
+      },
+      "episodeNumber": 75,
+      "status": "published",
+      "type": "reel",
+      "complete": true,
+      "publishedAt": "2021-08-14",
+      "source": {
+        "kind": "notion-archive",
+        "notionUrl": "https://app.notion.com/p/36a3c9a79d5546dc9743838b1f8349cb",
+        "instagramMediaId": null,
+        "instagramPermalink": null
+      },
+      "panels": [
+        {
+          "order": 1,
+          "src": "assets/episodes/ep-075-notificaciones/poster.webp",
+          "alt": {
+            "es": "Cartela original de Notificaciones, de Mandarinita Animada.",
+            "en": "Original title card for Notifications, from Mandarinita Animada."
+          }
+        }
+      ],
+      "videoSrc": "assets/episodes/ep-075-notificaciones/notificaciones.mp4",
+      "characters": [
+        "mando-mandarinita"
+      ],
+      "objects": []
+    },
+    {
       "id": "ep-074-friendo",
       "title": {
         "es": "Friendo",
@@ -2813,7 +2855,8 @@
       "editorialNote": "Revisión visual completada el 2026-11-04; se verificó la secuencia de lectura y se conservaron las viñetas completas.",
       "publishedAt": "2021-07-11",
       "characters": [
-        "mando-mandarinita"
+        "mando-mandarinita",
+        "mandy-mandarinita"
       ],
       "objects": [
         "stove",
@@ -3022,7 +3065,9 @@
       "editorialNote": "Revisión visual completada el 2026-11-04; se verificó la secuencia de lectura y se conservaron las viñetas completas.",
       "publishedAt": "2021-05-09",
       "characters": [
-        "mando-mandarinita"
+        "mando-mandarinita",
+        "greg-el-zanahorio",
+        "mandy-mandarinita"
       ],
       "objects": [
         "soap",
@@ -3103,7 +3148,9 @@
       "editorialNote": "Revisión visual completada el 2026-11-04; se verificó la secuencia de lectura y se conservaron las viñetas completas.",
       "publishedAt": "2021-04-16",
       "characters": [
-        "mando-mandarinita"
+        "mando-mandarinita",
+        "aguacatelo",
+        "mandy-mandarinita"
       ],
       "objects": []
     },
@@ -3227,7 +3274,8 @@
       "editorialNote": "Revisión visual completada el 2026-11-04; se verificó la secuencia de lectura y se conservaron las viñetas completas.",
       "publishedAt": "2021-02-14",
       "characters": [
-        "mando-mandarinita"
+        "mando-mandarinita",
+        "morita"
       ],
       "objects": [
         "paper",
@@ -3820,7 +3868,8 @@
       "editorialNote": "Revisión visual completada el 2026-11-04; se verificó la secuencia de lectura y se conservaron las viñetas completas.",
       "publishedAt": "2020-12-19",
       "characters": [
-        "mando-mandarinita"
+        "mando-mandarinita",
+        "mandy-mandarinita"
       ],
       "objects": [
         "cup",
@@ -4292,7 +4341,8 @@
       "editorialNote": "Revisión visual completada el 2026-11-04; se verificó la secuencia de lectura y se conservaron las viñetas completas.",
       "publishedAt": "2020-10-10",
       "characters": [
-        "mando-mandarinita"
+        "mando-mandarinita",
+        "mandy-mandarinita"
       ],
       "objects": [
         "stove",
@@ -4604,7 +4654,8 @@
       "editorialNote": "Revisión visual completada el 2026-11-04; se verificó la secuencia de lectura y se conservaron las viñetas completas.",
       "publishedAt": "2020-09-05",
       "characters": [
-        "mando-mandarinita"
+        "mando-mandarinita",
+        "mandy-mandarinita"
       ],
       "objects": [
         "glass",
@@ -4759,7 +4810,8 @@
       "publishedAt": "2020-08-22",
       "characters": [
         "mandy-mandarinita",
-        "mando-mandarinita"
+        "mando-mandarinita",
+        "greg-el-zanahorio"
       ],
       "objects": [
         "ticket",
@@ -4838,7 +4890,8 @@
       "publishedAt": "2020-08-15",
       "characters": [
         "mandy-mandarinita",
-        "mando-mandarinita"
+        "mando-mandarinita",
+        "morita"
       ],
       "objects": [
         "leash",
@@ -5071,7 +5124,8 @@
       "publishedAt": "2020-07-25",
       "characters": [
         "mandy-mandarinita",
-        "mando-mandarinita"
+        "mando-mandarinita",
+        "limon-agrio"
       ],
       "objects": [
         "shopping-cart"
@@ -6179,13 +6233,13 @@
     {
       "id": "ep-022-el-fregao",
       "title": {
-        "es": "\"El fregao\"",
-        "en": "Episode 22"
+        "es": "El fregao",
+        "en": "The Dishes"
       },
       "episodeNumber": 22,
-      "status": "review",
+      "status": "published",
       "type": "comic",
-      "complete": false,
+      "complete": true,
       "source": {
         "kind": "notion-archive",
         "notionUrl": "https://app.notion.com/p/4f4dfb8ebf11482e98dd97ada53ed155",
@@ -6199,8 +6253,8 @@
           "originalPosition": 1,
           "src": "assets/episodes/ep-022-el-fregao/22.1.png",
           "alt": {
-            "es": "Lámina 1 del episodio 22: \"El fregao\".",
-            "en": "Page 1 from episode 22."
+            "es": "Viñeta 1 del especial El fregao.",
+            "en": "Panel 1 from The Dishes."
           },
           "sourceSrc": "assets/episodes/ep-022-el-fregao/22.1.png",
           "watermarkedSrc": "assets/watermarked/episodes/ep-022-el-fregao/22.1.webp",
@@ -6211,8 +6265,8 @@
           "originalPosition": 2,
           "src": "assets/episodes/ep-022-el-fregao/22.2.png",
           "alt": {
-            "es": "Lámina 2 del episodio 22: \"El fregao\".",
-            "en": "Page 2 from episode 22."
+            "es": "Viñeta 2 del especial El fregao.",
+            "en": "Panel 2 from The Dishes."
           },
           "sourceSrc": "assets/episodes/ep-022-el-fregao/22.2.png",
           "watermarkedSrc": "assets/watermarked/episodes/ep-022-el-fregao/22.2.webp",
@@ -6223,8 +6277,8 @@
           "originalPosition": 3,
           "src": "assets/episodes/ep-022-el-fregao/22.3.png",
           "alt": {
-            "es": "Lámina 3 del episodio 22: \"El fregao\".",
-            "en": "Page 3 from episode 22."
+            "es": "Viñeta 3 del especial El fregao.",
+            "en": "Panel 3 from The Dishes."
           },
           "sourceSrc": "assets/episodes/ep-022-el-fregao/22.3.png",
           "watermarkedSrc": "assets/watermarked/episodes/ep-022-el-fregao/22.3.webp",
@@ -6235,8 +6289,8 @@
           "originalPosition": 4,
           "src": "assets/episodes/ep-022-el-fregao/22.4.png",
           "alt": {
-            "es": "Lámina 4 del episodio 22: \"El fregao\".",
-            "en": "Page 4 from episode 22."
+            "es": "Viñeta 4 del especial El fregao.",
+            "en": "Panel 4 from The Dishes."
           },
           "sourceSrc": "assets/episodes/ep-022-el-fregao/22.4.png",
           "watermarkedSrc": "assets/watermarked/episodes/ep-022-el-fregao/22.4.webp",
@@ -6247,8 +6301,8 @@
           "originalPosition": 5,
           "src": "assets/episodes/ep-022-el-fregao/22.5.png",
           "alt": {
-            "es": "Lámina 5 del episodio 22: \"El fregao\".",
-            "en": "Page 5 from episode 22."
+            "es": "Tarjeta que anuncia la segunda parte del especial.",
+            "en": "Card announcing part two of the special."
           },
           "sourceSrc": "assets/episodes/ep-022-el-fregao/22.5.png",
           "watermarkedSrc": "assets/watermarked/episodes/ep-022-el-fregao/22.5.webp",
@@ -6259,8 +6313,8 @@
           "originalPosition": 6,
           "src": "assets/episodes/ep-022-el-fregao/22.6.png",
           "alt": {
-            "es": "Lámina 6 del episodio 22: \"El fregao\".",
-            "en": "Page 6 from episode 22."
+            "es": "Tarjeta de transición antes de la segunda parte.",
+            "en": "Transition card before part two."
           },
           "sourceSrc": "assets/episodes/ep-022-el-fregao/22.6.png",
           "watermarkedSrc": "assets/watermarked/episodes/ep-022-el-fregao/22.6.webp",
@@ -6271,8 +6325,8 @@
           "originalPosition": 7,
           "src": "assets/episodes/ep-022-el-fregao/22.7.png",
           "alt": {
-            "es": "Lámina 7 del episodio 22: \"El fregao\".",
-            "en": "Page 7 from episode 22."
+            "es": "Viñeta 5 del especial El fregao.",
+            "en": "Panel 5 from The Dishes."
           },
           "sourceSrc": "assets/episodes/ep-022-el-fregao/22.7.png",
           "watermarkedSrc": "assets/watermarked/episodes/ep-022-el-fregao/22.7.webp",
@@ -6283,8 +6337,8 @@
           "originalPosition": 8,
           "src": "assets/episodes/ep-022-el-fregao/22.8.png",
           "alt": {
-            "es": "Lámina 8 del episodio 22: \"El fregao\".",
-            "en": "Page 8 from episode 22."
+            "es": "Viñeta 6 del especial El fregao.",
+            "en": "Panel 6 from The Dishes."
           },
           "sourceSrc": "assets/episodes/ep-022-el-fregao/22.8.png",
           "watermarkedSrc": "assets/watermarked/episodes/ep-022-el-fregao/22.8.webp",
@@ -6295,8 +6349,8 @@
           "originalPosition": 9,
           "src": "assets/episodes/ep-022-el-fregao/22.9.png",
           "alt": {
-            "es": "Lámina 9 del episodio 22: \"El fregao\".",
-            "en": "Page 9 from episode 22."
+            "es": "Viñeta 7 del especial El fregao.",
+            "en": "Panel 7 from The Dishes."
           },
           "sourceSrc": "assets/episodes/ep-022-el-fregao/22.9.png",
           "watermarkedSrc": "assets/watermarked/episodes/ep-022-el-fregao/22.9.webp",
@@ -6307,15 +6361,22 @@
           "originalPosition": 10,
           "src": "assets/episodes/ep-022-el-fregao/22.10.png",
           "alt": {
-            "es": "Lámina 10 del episodio 22: \"El fregao\".",
-            "en": "Page 10 from episode 22."
+            "es": "Viñeta 8 del especial El fregao.",
+            "en": "Panel 8 from The Dishes."
           },
           "sourceSrc": "assets/episodes/ep-022-el-fregao/22.10.png",
           "watermarkedSrc": "assets/watermarked/episodes/ep-022-el-fregao/22.10.webp",
           "watermarkedThumbnailSrc": "assets/watermarked/episodes/ep-022-el-fregao/thumb-22.10.webp"
         }
       ],
-      "editorialNote": "Revisión visual 2026-11-04: Incluye tarjetas de “sigue para ver más” entre dos tramos narrativos; confirmar si ambos tramos pertenecen al episodio y el orden editorial."
+      "editorialNote": "Especial doble: se conservan las ocho viñetas y las dos tarjetas de transición en el orden original.",
+      "format": "special",
+      "publishedAt": "2020-04-11",
+      "characters": [
+        "mandy-mandarinita",
+        "mando-mandarinita"
+      ],
+      "objects": []
     },
     {
       "id": "ep-021-nada",
@@ -6715,6 +6776,7 @@
         "en": "The Waiting Room Salon"
       },
       "episodeNumber": 15,
+      "publishedAt": "2020-02-22",
       "status": "published",
       "type": "comic",
       "complete": true,
@@ -6777,7 +6839,9 @@
       ],
       "editorialNote": "Published pages 1–4 in reading order. The fifth source image is a rough storyboard of another scene and remains outside the public episode sequence.",
       "characters": [
-        "sra-pera"
+        "sra-pera",
+        "mando-mandarinita",
+        "mandy-mandarinita"
       ],
       "objects": [
         "chair",
@@ -7013,7 +7077,8 @@
       "editorialNote": "Revisión visual completada el 2026-11-04; se verificó la secuencia de lectura y se conservaron las viñetas completas.",
       "publishedAt": "2020-02-08",
       "characters": [
-        "mando-mandarinita"
+        "mando-mandarinita",
+        "mandy-mandarinita"
       ],
       "objects": [
         "bed",

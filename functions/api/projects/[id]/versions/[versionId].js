@@ -49,12 +49,13 @@ export async function onRequestPost(context) {
     return json({ error: 'No se pudo crear una copia de seguridad previa. La versión actual sigue intacta; vuelve a intentarlo.' }, 503);
   }
   project.updatedAt = now;
+  // A restored editable version merits review, even if that backup was clean.
+  delete project.archiveWorkspace;
   let saved;
   try {
     saved = await env.MANDARINITA_PROJECTS.put(currentKey, JSON.stringify(project), {
-      // Use the incoming conditional headers exactly as the regular project
-      // save endpoint does; R2 evaluates If-Match atomically on the write.
-      onlyIf: request.headers,
+      // Keep the latest main's explicit R2 atomic ETag condition.
+      onlyIf: { etagMatches: expectedEtag },
       httpMetadata: { contentType: 'application/vnd.mandarinita+json; charset=utf-8' },
       customMetadata: {
         title: String(project.title || 'Episodio sin título').slice(0, 180), contentType: String(project.contentType || 'episode').slice(0, 40),

@@ -36,7 +36,7 @@
     if (reason === 'oauth-redirect') document.querySelector('#message').textContent = 'GitHub rechazó la dirección de retorno de este taller. Comprueba la URL de retorno registrada en la app de GitHub.';
     if (reason === 'oauth-code') document.querySelector('#message').textContent = 'GitHub dice que el código ya no es válido. Usa Volver a iniciar sesión para pedir uno nuevo.';
     if (reason === 'oauth-email') document.querySelector('#message').textContent = 'GitHub requiere que verifiques el correo principal de tu cuenta antes de autorizar el taller.';
-    if (reason === 'oauth-exchange') document.querySelector('#message').textContent = 'GitHub no completó el intercambio del código. Conserva esta pantalla para revisar el intento; no envíes códigos ni credenciales.';
+    if (reason === 'oauth-exchange') document.querySelector('#message').textContent = 'GitHub no aceptó el intercambio del código de acceso. Si entraste desde una URL de preview de Cloudflare Pages, esa URL debe coincidir exactamente con el callback de la OAuth App y usar su Client ID y secreto de entorno Preview. La URL de producción mandarinita.art requiere su propio callback y sus credenciales de producción.';
   </script>
 </body>
 </html>

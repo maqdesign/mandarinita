@@ -1,0 +1,124 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Prueba de puntas · Mandarinita</title><style>
+*{box-sizing:border-box}body{margin:0;background:#f5efe7;color:#27201c;font:16px system-ui}main{max-width:870px;margin:auto;padding:22px 14px}header{display:flex;justify-content:space-between;align-items:end;gap:8px;margin-bottom:14px}h1{margin:4px 0;font-size:clamp(24px,4vw,40px);letter-spacing:-.04em}p{margin:0;color:#5a4b42}small{color:#7a3819;font-weight:bold}button{background:#fffaf4;color:#322820;border:1px solid #d9c6b7;border-radius:9px;font:inherit;min-height:44px;padding:8px 12px;cursor:pointer}button:focus-visible{outline:3px solid #b74209;outline-offset:2px}button[aria-pressed=true]{background:#ffdbbf;border-color:#aa3d07}button span{display:block;text-align:left;font-size:.85rem;font-weight:650}#brushes{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin:0 0 12px}#brushes button svg{display:block;width:100%;height:22px}#paper{width:100%;height:clamp(270px,54dvh,530px);display:block;background:#fffcf5;border:1px solid #d9c6b7;border-radius:10px;touch-action:none;cursor:crosshair}footer{display:flex;justify-content:space-between;align-items:center;padding-top:8px;gap:10px}label{display:flex;gap:8px;align-items:center}@media(max-width:580px){#brushes{grid-template-columns:repeat(3,minmax(0,1fr))}main{padding-top:12px}header{display:block}#paper{height:46dvh}}</style>
+<main><header><div><small>Mandarinita · prueba del pincel</small><h1>Tinta viva</h1><p>Dibuja con el dedo, ratón o lápiz. Presiona suave y fuerte para comparar.</p></div></header>
+<section id="brushes" aria-label="Puntas y muestras"></section><svg id="paper" aria-label="Papel de prueba"><g id="done"></g><g id="active"></g></svg><footer><label>Grosor <input id="size" type="range" min="2" max="28" value="6"></label><button id="undo">Deshacer</button><button id="clear">Limpiar</button></footer><p>Este lienzo no usa tu cuenta ni guarda borradores.</p></main>
+<script>"use strict";
+const INK_PROFILES={pen:{label:'Bolígrafo',width:1,opacity:1},pencil:{label:'Grafito',width:1.04,opacity:.53},felt:{label:'Felpa',width:1.3,opacity:.9},marker:{label:'Marcador',width:2.2,opacity:.5},calligraphy:{label:'Pluma',width:1.15,opacity:.94},liveink:{label:'Tinta viva',width:1,opacity:1}};
+  function graphiteInkRange(stroke,x,y,start,end) {
+    const size=(Number(stroke.strokeWidth)||5)*INK_PROFILES.pencil.width, points=stroke.points;
+    const pressure=p=>Math.min(1,Math.max(.08,p.pressure??.65));
+    const radius=(p,q)=>size*(.12+.8*q+.56*(p.tilt||0))/2;
+    const dot=(ox,oy)=>((ox-x).toFixed(2)+','+(oy-y).toFixed(2));
+    const random=seed=>{
+      seed=Math.imul(seed^(seed>>>16),0x45d9f3b);
+      seed=Math.imul(seed^(seed>>>16),0x45d9f3b);
+      return ((seed^(seed>>>16))>>>0)/4294967296;
+    };
+    let profilePath='',grain='';
+    for(let i=start;i<end;i++){
+      const p=points[i], prev=points[i-1]||p, px=p.x-prev.x, py=p.y-prev.y;
+      const length=Math.hypot(px,py);
+      if(i&&length<.005)continue;
+      const dx=length?px/length:Math.cos(p.azimuth??0),dy=length?py/length:Math.sin(p.azimuth??0);
+      const q0=pressure(prev), q1=pressure(p), r0=radius(prev,q0), r1=radius(p,q1);
+      const cells=Math.min(360,Math.max(1,Math.ceil(length/Math.max(1.2,Math.min(3.4,size*.2)))));
+      const pitch=length/cells;
+      for(let j=0;j<cells;j++){
+        const t=(j+.5)/cells, q=q0+(q1-q0)*t, r=r0+(r1-r0)*t;
+        const seed=Math.imul(i+1,104729)+Math.imul(j+1,69621);
+        const deposits=Math.min(14,Math.max(3,Math.ceil(3+r*.40+q*3)));
+        for(let k=0;k<deposits;k++){
+          const b=seed+Math.imul(k+1,3011);
+          const along=(random(b)-.5)*(pitch||r*.8);
+          const across=(random(b+31)*2-1)*(k%3===0?1.15:.88)*r;
+          const ox=prev.x+px*t+dx*along-dy*across, oy=prev.y+py*t+dy*along+dx*across;
+          const a=Math.max(.16,Math.min(3.2,(pitch||r*.62)*(.30+random(b+63)*(.35+q*.68))));
+          const w=Math.max(.14,Math.min(1.9,r*(.12+random(b+97)*(.13+q*.23))));
+          const deposit='M'+dot(ox-dx*a,oy-dy*a)+'L'+dot(ox+dx*a*.12+dy*w,oy+dy*a*.12-dx*w)+
+            'L'+dot(ox+dx*a,oy+dy*a)+'L'+dot(ox-dx*a*.12-dy*w*.8,oy-dy*a*.12+dx*w*.8)+'Z';
+          if(k%3===0)grain+=deposit;else profilePath+=deposit;
+        }
+      }
+    }
+    return {profilePath,grain};
+  }
+  // A range retains the preceding sample and absolute grain phase. Appending ranges
+  // yields the exact same nib geometry as rendering the saved stroke in one pass.
+  function vectorInkRange(stroke,x,y,start,end) {
+    if(stroke.brush==='liveink')return liveInkRange(stroke,x,y,start,end);
+    if(stroke.brush==='pencil')return graphiteInkRange(stroke,x,y,start,end);
+    const profile=INK_PROFILES[stroke.brush] || INK_PROFILES.pen;
+    const size=Number(stroke.strokeWidth)||5, points=stroke.points;
+    const polygon=(...pts)=>'M'+pts.map(([a,b])=>[a-x,b-y].map(v=>v.toFixed(2)).join(',')).join('L')+'Z';
+    const disc=(px,py,r)=>{
+      if(!stroke.roundEnvelope)return polygon(...Array.from({length:8},(_,i)=>[px+Math.cos(i*Math.PI/4)*r,py+Math.sin(i*Math.PI/4)*r]));
+      const a=(px-x-r).toFixed(2),b=(px-x+r).toFixed(2),yy=(py-y).toFixed(2),rr=r.toFixed(2);
+      return `M${a},${yy}A${rr},${rr} 0 1 1 ${b},${yy}A${rr},${rr} 0 1 1 ${a},${yy}Z`;
+    };
+    const width=(p,angle=0)=>{
+      const pressure=Math.min(1,Math.max(.08,p.pressure??.65));
+      const tilt=p.tilt||0;
+      const factor=stroke.brush==='marker'?.68+pressure*.52:
+        stroke.brush==='calligraphy'?( .28+pressure*1.45 )*(.65+.6*Math.abs(Math.sin(angle-(p.azimuth??-.85)))+tilt*.25):
+        stroke.brush==='felt'?.75+pressure*.45:.84+pressure*.25;
+      return size*profile.width*factor;
+    };
+    let profilePath='';
+    for(let i=start;i<end;i++){
+      const p=points[i],prev=points[i-1]||p;
+      const angle=Math.atan2(p.y-prev.y,p.x-prev.x), half=width(p,angle)/2;
+      if(stroke.brush!=='marker')profilePath+=disc(p.x,p.y,half);
+      else if(!i)profilePath+=polygon([p.x-half,p.y-half],[p.x+half,p.y-half],[p.x+half,p.y+half],[p.x-half,p.y+half]);
+      if(!i)continue;
+      const length=Math.hypot(p.x-prev.x,p.y-prev.y);
+      if(length<.005)continue;
+      const dx=(p.x-prev.x)/length,dy=(p.y-prev.y)/length;
+      const a=width(prev,angle)/2,b=half, cap=stroke.brush==='marker'?1:0;
+      profilePath+=polygon([prev.x-dx*a*cap+dy*a,prev.y-dy*a*cap-dx*a],[p.x+dx*b*cap+dy*b,p.y+dy*b*cap-dx*b],[p.x+dx*b*cap-dy*b,p.y+dy*b*cap+dx*b],[prev.x-dx*a*cap-dy*a,prev.y-dy*a*cap+dx*a]);
+    }
+    return {profilePath,grain:''};
+  }
+  // Round pressure-dependent joints plus one tapered connector per real sample.
+  // Ranges retain the previous point, so live tail and export share exact geometry.
+  function livingInkRadius(points,index,half) {
+    const point=points[index], previous=points[index-1];
+    const pressure=(point.pointerType==="mouse"||!Number.isFinite(point.pressure))
+      ? .5+(previous?.x!=null ? .12-.24*Math.min(1,Math.hypot(point.x-previous.x,point.y-previous.y)/9) : 0)
+      : Math.min(1,Math.max(.15,point.pressure));
+    return half*(.62+.88*pressure);
+  }
+  function liveInkRange(stroke,x,y,start,end) {
+    const points=stroke.points, half=(Number(stroke.strokeWidth)||5)/2;
+    const radius=index=>livingInkRadius(points,index,half);
+    const f=n=>n.toFixed(2);
+    let profilePath='';
+    for(let i=start;i<end;i++){
+      const p=points[i], r=radius(i), px=p.x-x, py=p.y-y;
+      const left=f(px-r), right=f(px+r), cy=f(py), rr=f(r);
+      profilePath+=`M${left},${cy}A${rr},${rr} 0 1 1 ${right},${cy}A${rr},${rr} 0 1 1 ${left},${cy}Z`;
+      const a=points[i-1]; if(!a)continue;
+      const dx=p.x-a.x,dy=p.y-a.y,d=Math.hypot(dx,dy);
+      if(d<.005)continue;
+      const nx=dy/d,ny=-dx/d,ar=radius(i-1),ax=a.x-x,ay=a.y-y;
+      profilePath+=`M${f(ax+nx*ar)},${f(ay+ny*ar)}L${f(px+nx*r)},${f(py+ny*r)} ${f(px-nx*r)},${f(py-ny*r)} ${f(ax-nx*ar)},${f(ay-ny*ar)}Z`;
+    }
+    return {profilePath,grain:''};
+  }
+  const INK_PREVIEW_CHUNK = 40;
+
+const ns='http://www.w3.org/2000/svg', make=tag=>document.createElementNS(ns,tag),get=id=>document.getElementById(id),paper=get('paper'),done=get('done'),active=get('active'),endpoints=get('brushes');
+let selected='liveink',s=null,frame=0;
+const color='#27201c';
+function layers(root,brush){const group=make('g'),ink=make('path'),grain=make('path');group.append(ink,grain);root.append(group);for(const [node,opacity] of [[ink,INK_PROFILES[brush].opacity],[grain,.3]]){node.setAttribute('fill',color);node.setAttribute('opacity',opacity)}return {group,ink,grain}}
+function plot(out,stroke,start=0,end=stroke.points.length){const a=vectorInkRange(stroke,0,0,start,end);out.ink.setAttribute('d',a.profilePath);out.grain.setAttribute('d',a.grain)}
+for(const [brush,profile] of Object.entries(INK_PROFILES)){const button=document.createElement('button'),icon=make('svg'),name=document.createElement('span');name.textContent=profile.label;icon.setAttribute('viewBox','0 0 100 24');icon.setAttribute('aria-hidden','true');button.append(icon,name);button.setAttribute('aria-pressed',brush===selected);
+const points=Array.from({length:30},(_,i)=>({x:7+i*3,y:12+4*Math.sin(i/5),pressure:.13+.84*Math.sin(Math.PI*i/29),tilt:.42,azimuth:-.6}));
+plot(layers(icon,brush),{points,brush,strokeWidth:5});button.onclick=()=>{selected=brush;for(let b of endpoints.children)b.setAttribute('aria-pressed',b===button)};endpoints.append(button)}
+const pFrom=(e,last)=>{const raw=Number(e.pressure);return {x:e.clientX-s.rect.left,y:e.clientY-s.rect.top,pointerType:e.pointerType,pressure:e.pointerType==='pen'?(raw>0?raw:last?.pressure??.55):e.pointerType==='touch'?(raw>0&&raw!==.5?raw:.62):.62}};
+function render(){frame=0;if(!s)return;while(s.points.length-s.offset>=INK_PREVIEW_CHUNK){const chunk=layers(active,s.brush);plot(chunk,s,s.offset,s.offset+INK_PREVIEW_CHUNK);active.append(s.out.group);s.offset+=INK_PREVIEW_CHUNK}plot(s.out,s,s.offset)}
+function schedule(){if(!frame)frame=requestAnimationFrame(render)}
+paper.onpointerdown=e=>{if(s||e.button!==0)return;e.preventDefault();s={id:e.pointerId,rect:paper.getBoundingClientRect(),brush:selected,strokeWidth:Number(get('size').value),points:[],offset:0,out:layers(active,selected)};s.points.push(pFrom(e));try{paper.setPointerCapture(e.pointerId)}catch{}schedule()};
+function move(e){if(s?.id!==e.pointerId)return;let points=[];try{points=e.getCoalescedEvents?.()||[]}catch{}for(const raw of [...points,e]){const last=s.points.at(-1), p=pFrom(raw,last);if(Math.hypot(p.x-last.x,p.y-last.y)>.25)s.points.push(p)}schedule()}
+function finish(e){if(s?.id!==e.pointerId)return;if(e.type==='pointerup')move(e);plot(layers(done,s.brush),s);s=null;active.replaceChildren();if(frame){cancelAnimationFrame(frame);frame=0}}
+paper.onpointermove=move;paper.onpointerup=finish;paper.onpointercancel=finish;paper.onlostpointercapture=finish;get('undo').onclick=()=>done.lastElementChild?.remove();get('clear').onclick=()=>done.replaceChildren();
+</script></html>

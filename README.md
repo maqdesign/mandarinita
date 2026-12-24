@@ -32,3 +32,5 @@ Open `index.html` directly or serve the repository root using any static file se
 ## Current review scope
 
 See `design-system/IMPLEMENTATION-REVIEW.md` for the Figma comparison, artwork inventory, accessibility and responsive review notes. `design-system/HISTORICAL-AUDIT.md` records research limits and historical source evidence.
+
+For new visual design or AI-assisted UI work, also read `design-system/DESIGN-SIGNATURE.md`; it protects the authored Mandarinita look and defines the anti-slop gate.

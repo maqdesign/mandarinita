@@ -45,7 +45,7 @@ function renderSearchResults(){
     searchResults.append(message);return;
   }
   const found=searchCatalog.filter(item=>{
-    if(item.status!=='published'||item.type!=='comic'||item.complete!==true)return false;
+    if(item.status!=='published'||!['comic','reel'].includes(item.type)||item.complete!==true)return false;
     const titles=[item.title?.es,item.title?.en].some(title=>normalize(title).includes(query));
     const number=String(item.episodeNumber||'').includes(query);
     const characters=labelsFor(item.characters||[],searchCharacters).some(entry=>labelMatches(entry,query));
