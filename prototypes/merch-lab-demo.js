@@ -1,0 +1,19 @@
+import {PRODUCTS,PHOTO,createScene,setupProduct,applySurface,layerGeometry,photoAvailable} from './merch-surface-demo.js';
+const $=s=>document.querySelector(s),NS='http://www.w3.org/2000/svg';
+const stage=$('#stage'),root=createScene();stage.append(root);root.querySelector('#drag-layer').remove();root.querySelector('#print-zone').style.display='none';
+const samples=[{title:'Mando',src:'/assets/characters/mando-transparent.webp'},{title:'Mandy',src:'/assets/characters/mandy-transparent.webp'},{title:'Logo',src:'/assets/mandarinita-logo.svg'}];
+let product='mug',color='crema',sample=0,ready=false;
+function el(tag,attrs,parent){const n=document.createElementNS(NS,tag);Object.entries(attrs).forEach(([k,v])=>n.setAttribute(k,v));parent.append(n);return n;}
+function draw(){const p=PRODUCTS[product],zone=setupProduct(root,product,color,ready),flat=root.querySelector('#flat-composition');flat.replaceChildren();
+ const [zx,zy,zw,zh]=zone,bg=$('#background').value;if(bg!=='transparent')el('rect',{x:zx,y:zy,width:zw,height:zh,fill:bg,rx:3},flat);
+ const r=layerGeometry({scale:Number($('#scale').value),x:Number($('#x').value),y:Number($('#y').value)},zone);
+ el('image',{href:samples[sample].src,x:r[0],y:r[1],width:r[2],height:r[3],preserveAspectRatio:'xMidYMid meet'},flat);
+ const phrase=$('#phrase').value.trim();if(phrase){const lines=phrase.match(/.{1,15}(?:\s|$)|.{1,15}/g)||[];const max=Math.max(...lines.map(l=>l.length),1);const fs=Math.min(19,zw/(max*.64),zh/(Math.max(1,lines.length)*4));for(const [i,line] of lines.entries())el('text',{x:zx+zw/2,y:zy+zh*.88+(i-(lines.length-1))*fs*1.06,fill:color==='negro'&&bg==='transparent'?'#fffaf3':'#302d2a','font-size':fs,'font-family':'Fredoka, sans-serif','text-anchor':'middle','font-weight':600},flat).textContent=line.trim()}
+ applySurface(root,product,zone,color,Boolean(ready&&PHOTO[product]));$('#product-label').textContent=p.label+' · '+color;$('#product-note').textContent=ready&&PHOTO[product]?'Base fotográfica simulada; arte original intacto.':'Boceto orientativo: aún no es una fotografía del producto final.';$('#scale-value').textContent=$('#scale').value+'%';$('#x-value').textContent=$('#x').value;$('#y-value').textContent=$('#y').value;root.setAttribute('aria-label','Simulación de '+p.label+' con '+samples[sample].title);}
+function buttons(parent,entries,select,current,render){parent.replaceChildren(...entries.map(([id,label,extra])=>{const b=document.createElement('button');b.type='button';b.setAttribute('aria-pressed',String(id===current));b.setAttribute('aria-label',label);if(extra==='image'){const img=document.createElement('img');img.src=samples[id].src;img.alt='';b.append(img,document.createTextNode(label));}else if(extra){b.className='swatch';const swatch=document.createElement('span');swatch.style.background=extra;b.append(swatch);}else b.textContent=label;b.onclick=()=>{select(id);render();draw()};return b;}));}
+function renderProducts(){buttons($('#products'),Object.entries(PRODUCTS).map(([id,p])=>[id,p.label]),id=>{product=id;color=Object.keys(PRODUCTS[id].colors)[0];renderColors()},product,renderProducts)}
+function renderColors(){buttons($('#colors'),Object.entries(PRODUCTS[product].colors).map(([id,c])=>[id,'Color '+id,c]),id=>{color=id},color,renderColors)}
+function renderSamples(){buttons($('#samples'),samples.map((a,i)=>[i,a.title,'image']),id=>{sample=id},sample,renderSamples)}
+for(const id of ['phrase','background','scale','x','y'])$('#'+id).addEventListener('input',draw);
+$('#reset').onclick=()=>{$('#phrase').value='Exprime el día';$('#background').value='transparent';$('#scale').value=75;$('#x').value=0;$('#y').value=-70;sample=0;renderSamples();draw();$('#status').textContent='Composición restaurada.'};
+renderProducts();renderColors();renderSamples();draw();photoAvailable().then(value=>{ready=value;draw();});
