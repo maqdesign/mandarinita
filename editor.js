@@ -417,6 +417,7 @@
     if (sync) scheduleCloudSave(project);
   }
   function setCloudStatus(message = '', syncState = 'ready') {
+    syncQaLibraryButton();
     const button = $('#github-sync');
     if (!button) return;
     const signedIn = Boolean(cloudUser);
@@ -1459,6 +1460,64 @@
     }
     return saved;
   }
+  // Private QA library: choose an approved original and explicitly insert one independent layer.
+  const QA_LIBRARY_HOST='mandarinita-taller-qa.pages.dev';
+  let qaLibraryAnchor=null,qaLibrarySession=0;
+  function qaLibraryEligible(){
+    return location.hostname===QA_LIBRARY_HOST&&Boolean(cloudUser)&&!cloudAuthExpired&&Boolean(state)&&!$('#editor-view').hidden&&state.status==='draft'&&!isClosingPanel(currentPanel());
+  }
+  function syncQaLibraryButton(){
+    const button=$('#open-approved-library');if(button)button.hidden=!qaLibraryEligible();
+    if(!qaLibraryEligible()&&$('#approved-library-dialog')?.open){qaLibrarySession++;$('#approved-library-dialog').close();}
+  }
+  async function openApprovedLibrary(){
+    if(!qaLibraryEligible())return;
+    settleInk();
+    const panel=currentPanel(),anchor={projectId:state.projectId,panelId:panel.id};
+    qaLibraryAnchor=anchor;const token=++qaLibrarySession;
+    const dialog=$('#approved-library-dialog'),grid=$('#approved-library-results'),status=$('#approved-library-status'),search=$('#approved-library-search'),collection=$('#approved-library-category');
+    $('#approved-library-destination').textContent='Añadir una capa independiente a la viñeta '+(state.active+1)+'.';
+    grid.replaceChildren();status.textContent='Cargando biblioteca privada…';search.value='';collection.value='all';search.disabled=true;collection.disabled=true;dialog.showModal();
+    try{
+      const [bridge,response]=await Promise.all([import('/prototypes/character-library-bridge.mjs?v=1'),fetch('/prototypes/character-library-preview.json',{credentials:'same-origin',cache:'no-store'})]);
+      if(!response.ok)throw Error('No hay acceso a la biblioteca privada.');
+      const rows=bridge.buildApprovedLibrary(await response.json(),people,archiveCutouts);
+      if(token!==qaLibrarySession||!dialog.open||!qaLibraryEligible()||qaLibraryAnchor!==anchor||!bridge.targetMatches(anchor,state,currentPanel()))return;
+      search.disabled=false;collection.disabled=false;
+      const renderRows=()=>{
+        if(token!==qaLibrarySession||!dialog.open)return;
+        const matches=bridge.filterLibrary(rows,collection.value,search.value);grid.replaceChildren();status.textContent=matches.length+' de '+rows.length+' recursos originales.';
+        for(const row of matches){
+          const card=document.createElement('article');card.className='approved-library-card';
+          const thumb=document.createElement('div');thumb.className='approved-library-thumb';
+          const image=document.createElement('img');image.src=row.src;image.alt='';image.loading='lazy';image.decoding='async';thumb.append(image);
+          const name=document.createElement('strong');name.textContent=[row.masterName,row.label].filter(Boolean).join(' · ');
+          const note=document.createElement('small');note.textContent=[row.kind==='pieza'?'Pieza aislada · no es pose':row.category==='object'?'Objeto':row.category==='background'?'Fondo':'Variante',row.sourceLabel||'Origen del episodio no documentado'].join(' · ');
+          const button=document.createElement('button');button.type='button';button.className='button primary';button.textContent='Añadir a viñeta '+(state.active+1);button.setAttribute('aria-label','Añadir '+name.textContent+' a viñeta '+(state.active+1));
+          button.onclick=()=>{
+            if(token!==qaLibrarySession||!dialog.open||!qaLibraryEligible()||qaLibraryAnchor!==anchor||!bridge.targetMatches(anchor,state,currentPanel())){status.textContent='Cambió la viñeta o la sesión. Cierra y vuelve a abrir la biblioteca.';return;}
+            // The exact existing resource object is passed through the normal editor path.
+            let familyChoice=null;
+            if(row.category==='character'&&row.kind!=='pieza'){
+              const family=characterFamilyOptions().find(x=>x.variants.some(v=>v.resource===row.resource&&v.variantIndex===row.variantIndex&&v.src.replace(/^\//,'')===row.metadata.sourcePath));
+              const option=family?.variants.find(v=>v.resource===row.resource&&v.variantIndex===row.variantIndex&&v.src.replace(/^\//,'')===row.metadata.sourcePath);
+              if(!family||!option){status.textContent='No se pudo confirmar esta variante aprobada.';return;}familyChoice={family,option};
+            }
+            dialog.close();qaLibrarySession++;qaLibraryAnchor=null;
+            addResource(row.resource,row.variantIndex,null,familyChoice,row.metadata);
+            toast('Recorte original añadido como capa independiente.');
+          };
+          card.append(thumb,name,note);
+          if(row.note){const detail=document.createElement('small');detail.textContent=row.note;card.append(detail);}
+          card.append(button);grid.append(card);
+        }
+      };
+      search.oninput=renderRows;collection.onchange=renderRows;renderRows();search.focus();
+    }catch(error){if(token===qaLibrarySession&&dialog.open)status.textContent='No se pudo verificar la biblioteca privada. Cierra y vuelve a intentar.';}
+  }
+  function preserveLibraryReference(item,nextSrc){
+    if(item.libraryRef&&String(nextSrc||'').replace(/^\//,'')!==item.libraryRef.sourcePath)delete item.libraryRef;
+  }
   function sourceFromArchive(resource) {
     return {kind:'episode-crop',panel:resource.source,episodeNumber:resource.episodeNumber,panelOrder:resource.panelOrder,assetId:resource.id};
   }
@@ -1470,6 +1529,7 @@
       const saved=savedCharacterVariants(item,family);
       if(saved.length) item.savedCharacterVariants=saved.map(({name,src})=>({name,src}));
     } else delete item.savedCharacterVariants;
+    preserveLibraryReference(item,option.src);
     item.src=option.src;item.resourceId=family.name;item.characterFamilyId=family.id;
     item.category='character';item.aliases=family.aliases;item.variantName=option.name;
     item.variants=option.fromArchive||option.saved?null:option.resource.variants||null;
@@ -1480,7 +1540,7 @@
     delete item.reviewSource;
     if(option.fromArchive) item.assetSource=sourceFromArchive(option.resource);else delete item.assetSource;
   }
-  function addResource(resource, variantIndex = 0, position = null, familyChoice = null) {
+  function addResource(resource, variantIndex = 0, position = null, familyChoice = null, librarySelection = null) {
     const fromArchive = archiveBySource.get(resource.src)===resource;
     if (!resource.approvedCutout) { toast(resource.note || 'Este archivo es una referencia de escena, no un componente aislado.'); return; }
     const variant = resource.variants?.[variantIndex] || resource;
@@ -1507,6 +1567,7 @@
     if (fromArchive) item.assetSource=sourceFromArchive(resource);
     if (fromArchive && resource.partKey) { item.partKey=resource.partKey; item.characterTarget=resource.characterId; item.templateVariant=resource.variantName; }
     if (familyChoice) applyCharacterArtwork(item,familyChoice.family,familyChoice.option);
+    if(librarySelection&&String(item.src).replace(/^\//,'')===librarySelection.sourcePath)item.libraryRef=JSON.parse(JSON.stringify(librarySelection));
     const items = currentPanel().items;
     if (scenery) {
       const firstArtwork = items.findIndex(entry => !entry.mockupOnly && !entry.graphicTemplate && !entry.locked);
@@ -2843,6 +2904,7 @@
   document.addEventListener('visibilitychange',()=>{if(document.hidden)stopPanelCel();});
 
   function render() {
+    syncQaLibraryButton();
     stopPanelCel();
     $('#open-animation').hidden=state?.contentType!=='episode'||!window.MandarinitaAnimation;
     characterGyroscope?.schedule();
@@ -3740,6 +3802,8 @@
     // Resolve against the shipped catalogue; do not rely on URLs in imported draft metadata.
     const original = item.type==='image' ? archiveBySource.get((item.originalSrc||item.src||'').replace(/^\//,'')) : null;
     const originalLink = original ? `<a class="reference-preview-source layer-source-link" href="${escapeHTML(original.source)}" target="_blank" rel="noopener">Ver viñeta original · ${original.episodeNumber}.${original.panelOrder}</a>` : '';
+    const savedLibraryRef=item.type==='image'&&item.libraryRef?.schemaVersion===1&&typeof item.libraryRef.ref==='string'&&/^(?:character:[a-z0-9-]+\/pose:[a-z0-9-]+|(?:object|background):[a-z0-9-]+)@1$/.test(item.libraryRef.ref)&&String(item.originalSrc||item.src||'').replace(/^\//,'')===item.libraryRef.sourcePath?item.libraryRef:null;
+    const libraryReferenceControl=savedLibraryRef?`<div class="field"><label>Referencia de biblioteca guardada</label><code class="approved-library-ref">${escapeHTML(savedLibraryRef.ref)}</code><button id="copy-library-reference" class="button" type="button">Copiar referencia</button></div>`:'';
     const characterResource = item.type === 'image' && !item.characterTurn && !item.partKey && (item.category === 'character' || resources.some(resource => resource.name === item.resourceId && resource.category === 'character'));
     const replaceControl = characterResource ? `<button type="button" id="replace-character" class="button replace-character has-icon">${svgIcon('replace')}<span class="button-label">Sustituir personaje</span></button>` : '';
     const sampleHex = item.backgroundSample ? `#${item.backgroundSample.map(value => value.toString(16).padStart(2, '0')).join('')}`.toUpperCase() : '';
@@ -3765,10 +3829,11 @@
     const opacity=layerOpacity(item);
     const opacityControl=['image','drawing','shape'].includes(item.type)&&!item.mockupOnly
       ? `<div class="field"><label for="p-opacity">Opacidad · <span id="p-opacity-value">${opacity} %</span></label><input id="p-opacity" type="range" min="0" max="100" step="1" value="${opacity}" aria-valuetext="${opacity} %" aria-describedby="p-opacity-help"><small id="p-opacity-help">0 % invisible, 100 % sólido.</small></div>` : '';
-    box.innerHTML = `<div class="field"><label>Nombre de capa</label><input id="p-name" value=""></div><p class="placement-help">Arrastra el tirador de cuatro flechas para mover. Usa las flechas del teclado para ajustes precisos. Con capas superpuestas: clic con Alt/Opción o mantén pulsado.</p>${characterControls}${opacityControl}${objectShadowInspector(item)}${layerBlurInspector(item)}${imageControls}${bubbleLetteringControl}${bubbleControls}${textControls}${drawingControls}${shapeControls}<div class="field-row"><div class="field"><label>X</label><input id="p-x" type="number" value="${Math.round(item.x)}"></div><div class="field"><label>Y</label><input id="p-y" type="number" value="${Math.round(item.y)}"></div></div><div class="field-row"><div class="field"><label for="p-w">Ancho</label><input id="p-w" type="number" step="any" inputmode="decimal" value="${Number(item.w)}"></div><div class="field"><label for="p-h">Alto</label><input id="p-h" type="number" step="any" inputmode="decimal" value="${Number(item.h)}"></div></div><div class="field"><label for="p-rot">Giro de la capa · ${Math.round(item.rotation || 0)}°</label><input id="p-rot" type="range" min="-180" max="180" value="${item.rotation || 0}"></div>${flipControls}<div class="inspector-buttons"><button id="duplicate">Duplicar</button><button id="delete" class="danger">Borrar</button></div>${recoverControl}`;
+    box.innerHTML = `<div class="field"><label>Nombre de capa</label><input id="p-name" value=""></div><p class="placement-help">Arrastra el tirador de cuatro flechas para mover. Usa las flechas del teclado para ajustes precisos. Con capas superpuestas: clic con Alt/Opción o mantén pulsado.</p>${characterControls}${libraryReferenceControl}${opacityControl}${objectShadowInspector(item)}${layerBlurInspector(item)}${imageControls}${bubbleLetteringControl}${bubbleControls}${textControls}${drawingControls}${shapeControls}<div class="field-row"><div class="field"><label>X</label><input id="p-x" type="number" value="${Math.round(item.x)}"></div><div class="field"><label>Y</label><input id="p-y" type="number" value="${Math.round(item.y)}"></div></div><div class="field-row"><div class="field"><label for="p-w">Ancho</label><input id="p-w" type="number" step="any" inputmode="decimal" value="${Number(item.w)}"></div><div class="field"><label for="p-h">Alto</label><input id="p-h" type="number" step="any" inputmode="decimal" value="${Number(item.h)}"></div></div><div class="field"><label for="p-rot">Giro de la capa · ${Math.round(item.rotation || 0)}°</label><input id="p-rot" type="range" min="-180" max="180" value="${item.rotation || 0}"></div>${flipControls}<div class="inspector-buttons"><button id="duplicate">Duplicar</button><button id="delete" class="danger">Borrar</button></div>${recoverControl}`;
     [['#sample-background','eyedropper'],['#remove-background','image'],['#restore-background','undo'],['#bring-in','focus'],['#flip-x','flipH'],['#flip-y','flipV']].forEach(([selector,icon])=>{const button=box.querySelector(selector);if(!button)return;const label=button.textContent.trim();button.classList.add('has-icon');button.innerHTML=`${svgIcon(icon)}<span class="button-label">${escapeHTML(label)}</span>`;button.setAttribute('aria-label',label);});
     const setInspectorButtonLabel=(button,label)=>{const text=button.querySelector('.button-label');if(text)text.textContent=label;else button.textContent=label;};
     $('#p-name').value = item.name;
+    $('#copy-library-reference')?.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(savedLibraryRef.ref);toast('Referencia de biblioteca copiada.');}catch{toast('No se pudo copiar; selecciona la referencia.');}});
     bindCharacterTurnControls(item);
     bindObjectShadowInspector(item);
     for (const name of ['kind', 'align']) { const input = $(`#p-${name}`); if (input) input.value = item[name] || (name === 'align' ? 'center' : 'dialogue'); }
@@ -3838,7 +3903,7 @@
     $('#restore-background')?.addEventListener('click',()=>{snapshot();item.src=item.originalSrc;delete item.originalSrc;delete item.backgroundSample;commit();toast('Imagen original restaurada.');});
     for (const [axis, property] of [['x','flipX'],['y','flipY']]) $(`#flip-${axis}`)?.addEventListener('click', () => { snapshot(); item[property] = !item[property]; commit(); });
     $('#change-character-variant')?.addEventListener('click',()=>openCharacterVariantPicker(family,{itemId:item.id}));
-    $('#p-variant')?.addEventListener('change', event => { snapshot(); item.variantIndex = Number(event.target.value); item.src = item.variants[item.variantIndex].src; commit(); });
+    $('#p-variant')?.addEventListener('change', event => { snapshot(); item.variantIndex = Number(event.target.value); preserveLibraryReference(item,item.variants[item.variantIndex].src); item.src = item.variants[item.variantIndex].src; commit(); });
     $('#replace-character')?.addEventListener('click', () => openCharacterPicker(item.id));
     const textCanvasElement=()=>activeCanvas()?.querySelector(`[data-id="${item.id}"]`);
     $('#p-text')?.addEventListener('input',event=>{item.text=event.target.value;const el=textCanvasElement();if(el){const textarea=el.querySelector('textarea');if(textarea)textarea.value=item.text;updateCurvedTextElement(item,el);el.syncContinuations?.(true);}autosave();});
@@ -10635,6 +10700,9 @@
     }
     try { sessionStorage.setItem(updateResumeKey,state.projectId); } catch { /* The saved draft is still available from Mis borradores. */ }
   });
+  $('#open-approved-library')?.addEventListener('click',openApprovedLibrary);
+  $('#approved-library-close')?.addEventListener('click',()=>$('#approved-library-dialog').close());
+  $('#approved-library-dialog')?.addEventListener('close',()=>{qaLibrarySession++;qaLibraryAnchor=null;});
   installSceneTurn(); installEvents(); setupResourceFilters(); setupComponentStudio();  loadCloudBases(); const migratedIds=migrateInvalidLocalProjectIds(); renderProjectList(); const cloudStart = setupCloudSync(); void checkDraftPublications();
   const readerEpisode = new URLSearchParams(location.search).get('edit-episode');
   if (readerEpisode) void cloudStart.then(() => openEpisodeFromReader(readerEpisode));
