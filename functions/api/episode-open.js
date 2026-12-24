@@ -14,7 +14,7 @@ async function curatedIndex(env, request) {
       const data = await r.json();
       if (data.schemaVersion !== 1 || data.editorialPolicy !== 'manual-approval' || !Array.isArray(data.episodes)) throw Error('catalog');
       return new Map(data.episodes.filter(entry => validId.test(entry.id || '')).map(entry => [entry.id, entry]));
-    }).catch(() => { cacheUntil = Date.now() + 30000; return new Map(); });
+    }).catch(error => { console.error('Reader catalog unavailable',{name:error?.name||'Error'}); cacheUntil = Date.now() + 30000; return new Map(); });
   }
   return catalogPromise;
 }
@@ -58,6 +58,6 @@ export async function onRequestPost({request,env}) {
       const counts={'open':[1,0,0,0],'open-long':[1,1,0,0],finish:[0,0,1,0],next:[0,0,0,1]}[action];
       await db.prepare('INSERT INTO public_episode_engagement_daily (day,episode_id,tracked_opens,eligible_opens,finishes,nexts) VALUES (?,?,?,?,?,?) ON CONFLICT(day,episode_id) DO UPDATE SET tracked_opens=tracked_opens+excluded.tracked_opens,eligible_opens=eligible_opens+excluded.eligible_opens,finishes=finishes+excluded.finishes,nexts=nexts+excluded.nexts').bind(day,event.id,...counts).run();
     }
-  } catch { /* Metrics must never break the visitor's reading experience. */ }
+  } catch (error) { console.error('Reader metric write unavailable',{name:error?.name||'Error'}); /* No identifiers or raw request data. */ }
   return noContent();
 }

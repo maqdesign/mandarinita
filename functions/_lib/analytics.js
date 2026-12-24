@@ -11,7 +11,7 @@ export function analyticsDay(date = new Date()) {
 export function analyticsPath(request, response) {
   if (request.method !== 'GET' || !response.ok || !response.headers.get('content-type')?.toLowerCase().includes('text/html')) return null;
   const url = new URL(request.url);
-  if (url.hostname !== 'mandarinita.art' || url.searchParams.has('admin-banner-preview')) return null;
+  if (url.hostname !== 'mandarinita.art' || (url.searchParams.has('admin-banner-preview') || url.searchParams.has('analytics-qa'))) return null;
   const purpose = [request.headers.get('Sec-Purpose'), request.headers.get('Purpose')].join(' ');
   if (/prefetch|prerender/i.test(purpose) || automation.test(request.headers.get('User-Agent') || '')) return null;
   const destination = request.headers.get('Sec-Fetch-Dest');

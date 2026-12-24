@@ -694,7 +694,7 @@ const readerEvidence = new Map();
 const evidenceDay = () => new Date(Date.now()-4*60*60*1000).toISOString().slice(0,10);
 function recordingAllowed(id) {
   return location.hostname==='mandarinita.art' && !navigator.webdriver && /^ep-[a-zA-Z0-9_-]{1,96}$/.test(id||'') &&
-    document.visibilityState==='visible' && !new URLSearchParams(location.search).has('admin-banner-preview');
+    document.visibilityState==='visible' && !new URLSearchParams(location.search).has('admin-banner-preview') && !new URLSearchParams(location.search).has('analytics-qa');
 }
 function countReaderEvent(work, action) {
   const id=work?.episodeId;
@@ -706,12 +706,22 @@ function countReaderEvent(work, action) {
   }
   if(!state || state.day!==evidenceDay() || state.seen.has(action) || action==='finish'&&!state.eligible)return;
   state.seen.add(action);
+  const journey=window.MandarinitaAudience;
+  if(action==='open'||action==='open-long'){journey?.stage('open');if(action==='open-long')journey?.stage('eligible');}
+  else journey?.stage(action);
   // Only a published episode ID and an event enum. No reader identity or cookie.
   fetch('/api/episode-open',{method:'POST',credentials:'omit',cache:'no-store',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({id,action})}).catch(()=>{});
 }
 function countReaderOpen(work) {
   countReaderEvent(work,work?.videoSrc||work?.images?.length>1?'open-long':'open');
 }
+for(const type of ['pointerdown','keydown','click'])document.addEventListener(type,e=>{
+ if(!e.isTrusted||!dialog?.open)return;
+ const work=works[activeWork],state=readerEvidence.get(work?.episodeId);
+ if(!state||state.day!==evidenceDay())return;
+ window.MandarinitaAudience?.stage('open');
+ if(state.eligible)window.MandarinitaAudience?.stage('eligible');
+}, {capture:true,passive:true});
 function countFinalPanel(){
   const work=works[activeWork];
   if(!dialog?.open||!work||work.videoSrc||work.images.length<2||panelIndex!==work.images.length-1)return;
