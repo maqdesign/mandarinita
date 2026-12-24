@@ -109,7 +109,7 @@
       <label><select data-frame="fps" aria-label="Fotogramas por segundo"><option>6</option><option>8</option><option>12</option><option>24</option></select> fps</label>
     </div><div class="cel-studio-guides"><label class="cel-guide-master"><input type="checkbox" role="switch" data-frame="guides"> Guías</label><button type="button" data-frame="play" aria-label="Ver fotograma en el montaje"><svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M6 4l10 6-10 6z"/></svg> <span>Montaje</span></button></div>
       <div class="cel-studio-strip" data-frame="strip" role="group" aria-label="Ir a un fotograma"></div>
-      <details class="cel-guide-settings"><summary>Configurar guías <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg></summary>
+      <details class="cel-guide-settings"><summary>Configurar guías <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg></summary>
         <div class="cel-guide-panel">
           <label class="cel-guide-direction"><input type="checkbox" data-frame="before-enabled"><i class="cel-guide-swatch previous" aria-hidden="true"></i> Anteriores</label>
           <label><span class="cel-guide-label">Alcance anterior</span><select data-frame="before" aria-label="Número de fotogramas anteriores"><option>1</option><option>2</option><option>3</option></select></label>
