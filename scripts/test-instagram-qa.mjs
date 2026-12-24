@@ -158,16 +158,16 @@ console.log('Passed templates, caption preview, consent, isolated routes, no-op 
 
 const editorSource = await readFile(new URL('../editor.js', import.meta.url), 'utf8');
 for (const destination of ['web', 'instagram', 'both', 'rehearsal']) assert.match(html, new RegExp('data-publish-channel="' + destination + '"'));
-const choose = editorSource.slice(editorSource.indexOf('  function selectPublishChannel('), editorSource.indexOf('  async function openExportPreview()'));
-const chooseDest = new Function('$', 'location', 'window', 'instagramJob', 'openPublishEpisodeDialog', 'exportPreviewUrls', choose + '\nreturn selectPublishChannel;');
+const choose = editorSource.slice(editorSource.indexOf('  function selectPublishChannel('), editorSource.indexOf('  async function openExportPreview('));
+const chooseDest = new Function('$', 'location', 'openInstagramAfterWeb', 'instagramJob', 'openPublishEpisodeDialog', choose + '\nreturn selectPublishChannel;');
 const routed = [];
-const invoke = site => chooseDest(() => ({ close() {} }), { origin: site }, { MandarinitaInstagramPublisher: { open: job => routed.push({ direct: job }) } }, () => ({ files }), args => routed.push(args), ['blob:1','blob:2']);
+const invoke = site => chooseDest(() => ({ close() {} }), { origin: site }, (job, values, previewOnly, fromWeb) => routed.push({ direct:job, values, previewOnly, fromWeb }), () => ({ files }), args => routed.push(args));
 invoke(origin)('web');
 invoke(origin)('both');
 invoke(origin)('instagram');
 invoke('https://mandarinita.art')('both');
 invoke('https://mandarinita.art')('rehearsal');
-assert.deepEqual(routed, [{ previewOnly: true, instagram: null }, { previewOnly: true, instagram: { files } }, { direct: { files, images: ['blob:1','blob:2'] } }, { previewOnly: false, instagram: { files } }, { previewOnly: true, instagram: { files } }]);
+assert.deepEqual(routed, [{ previewOnly: true, instagram: null }, { previewOnly: true, instagram: { files } }, { direct: { files }, values: {}, previewOnly: false, fromWeb: false }, { previewOnly: false, instagram: { files } }, { previewOnly: true, instagram: { files } }]);
 assert.match(editorSource, /Este paso no es una prueba/);
 assert.match(editorSource, /openInstagramAfterWeb\(options\.instagram, \{ title: titleEs, episodeNumber: Number/);
 assert.match(editorSource, /if \(options\.instagram\) openInstagramAfterWeb\(options\.instagram, \{ title: title\.es, episodeNumber, webScheduled:/);

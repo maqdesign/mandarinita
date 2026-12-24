@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#fffaf3">
   <title>Taller Mandarinita · Editor de episodios</title>
   <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
-  <link rel="stylesheet" href="editor.css?v=20261224-taller-qa-integrado">
+  <link rel="stylesheet" href="editor.css?v=20261224-taller-qa-brand-realism">
   <script defer src="editor-instagram-schedule.js?v=1"></script>
   <script defer src="editor-instagram-import.js?v=2"></script>
   <script defer src="editor-instagram-publisher.js?v=production-4"></script>
@@ -20,7 +20,7 @@
   <script defer src="editor-animation-cels.js?v=19"></script>
   <script defer src="editor-animation.js?v=20"></script>
   <script defer src="editor-alignment-guides.js?v=1"></script>
-  <script defer src="editor.js?v=20261224-taller-qa-integrado"></script>
+  <script defer src="editor.js?v=20261224-taller-qa-brand-realism"></script>
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -29,7 +29,7 @@
   <link rel="apple-touch-icon" sizes="180x180" href="/assets/mandarinita-workspace-180.png">
   <link rel="stylesheet" href="/workspace-install.css?v=1">
   <script defer src="/workspace-install.js?v=1"></script>
-  <meta name="mandarinita-release" content="development">
+  <meta name="mandarinita-release" content="8e3ab370bb9c180430722e2883a15121351afaa3">
   <link rel="stylesheet" href="/workspace-update.css?v=1">
   <script defer src="/workspace-update.js?v=1"></script>
 </head>
@@ -52,8 +52,9 @@
     <main class="home-main">
       <div id="home-heading" class="home-heading">
         <div><span class="eyebrow" id="project-storage-label">CENTRO DE CONTENIDO · BORRADORES</span><h1 id="home-title">Mis borradores</h1><p>Organiza episodios, textos, banners y secciones. Cada pieza queda editable y en revisión hasta que la apruebes.</p></div>
-        <div class="home-actions"><a class="button" href="/editor-merch-lab" target="_blank" rel="noopener">Laboratorio de mercancía</a><a data-qa-link hidden class="button" href="/prototypes/character-library-preview" target="_blank" rel="noopener">Biblioteca de personajes (QA)</a><a data-qa-link hidden class="button" href="/prototypes/stationery-preview" target="_blank" rel="noopener">Gajos de papel (QA)</a><button class="button primary" id="new-project"><span class="ui-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span>Nuevo contenido</button><button class="button" id="import-project" type="button"><span class="ui-icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M12 3v12m-5-5 5 5 5-5M3 15v4a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4"/></svg></span><span>Importar archivo .mandarinita</span></button><!-- iPadOS may disable custom extensions when accept is set. The importer validates projects after selection. --><input id="project-file" type="file" hidden></div>
+        <div class="home-actions"><button class="button primary" id="new-project"><span class="ui-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span>Nuevo contenido</button><button class="button" id="import-project" type="button"><span class="ui-icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M12 3v12m-5-5 5 5 5-5M3 15v4a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4"/></svg></span><span>Importar archivo .mandarinita</span></button><!-- iPadOS may disable custom extensions when accept is set. The importer validates projects after selection. --><input id="project-file" type="file" hidden></div>
       </div>
+      <nav class="home-lab-tools" aria-label="Laboratorios privados"><span class="home-lab-label">Laboratorios privados</span><a class="button" href="/editor-merch-lab" target="_blank" rel="noopener">Laboratorio de mercancía</a><a data-qa-link hidden class="button" href="/prototypes/character-library-preview" target="_blank" rel="noopener">Biblioteca de personajes (QA)</a><a data-qa-link hidden class="button" href="/prototypes/stationery-preview" target="_blank" rel="noopener">Gajos de papel (QA)</a><a data-qa-link hidden class="button" href="/prototypes/brand-monochrome-preview" target="_blank" rel="noopener">Paleta de marca (QA)</a></nav>
       <nav class="home-sections" aria-label="Secciones del taller"><button id="show-drafts" class="active" type="button" aria-current="page">Borradores</button><button id="show-published-episodes" type="button">Episodios publicados</button><button id="open-ig-import-home" type="button" hidden>Traer de Instagram</button><button id="open-ig-schedule-home" type="button" hidden>Cola de Instagram</button></nav>
       <div id="project-list" class="project-list"></div>
       <p id="home-footnote" class="home-footnote">Tus borradores se guardan en este navegador. El archivo .mandarinita sirve para moverlos a otro dispositivo.</p>

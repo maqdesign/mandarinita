@@ -1,7 +1,7 @@
-const CACHE_NAME = 'mandarinita-editor-v134-taller-qa-integrado';
+const CACHE_NAME = 'mandarinita-editor-v135-taller-qa-integrado';
 const APP_SHELL = [
-  '/editor.css?v=20261224-taller-qa-integrado',
-  '/editor.js?v=20261224-taller-qa-integrado',
+  '/editor.css?v=20261224-taller-qa-brand-realism',
+  '/editor.js?v=20261224-taller-qa-brand-realism',
   '/editor-alignment-guides.js?v=1',
   '/editor-animation.css?v=18',
   '/editor-animation-video.js?v=15',
@@ -23,8 +23,9 @@ const APP_SHELL = [
   '/assets/taller-revision/fogata-15-3.webp',
   '/assets/taller-revision/mandy-fregando-45-1.webp',
   '/assets/taller-revision/portarrollos-vacio-45-4.webp',
-  '/merch-surface.js?v=1',
+  '/merch-surface.js?v=2',
   '/assets/merch-blank-studio.png',
+  '/assets/merch-blank-stationery.png',
   '/assets/print/product-fronts.webp',
   '/assets/taller-revision/aguacatelo-brazo-pinza-80-2.webp',
   '/assets/taller-revision/aguacatelo-brazo-sujeta-80-2.webp',
@@ -91,6 +92,7 @@ const APP_SHELL = [
   '/assets/stickers/sticker-pack-07.webp'
 ];
 
+if(self.location.hostname==='mandarinita-taller-qa.pages.dev')APP_SHELL.push('/assets/brand/brand-palette.mjs',"/assets/brand/mandarinita-imagotipo-negro.svg","/assets/brand/mandarinita-simbolo-negro.svg","/assets/brand/mandarinita-imagotipo-blanco.svg","/assets/brand/mandarinita-simbolo-blanco.svg","/assets/brand/mandarinita-imagotipo-naranja.svg","/assets/brand/mandarinita-simbolo-naranja.svg","/assets/brand/mandarinita-imagotipo-verde.svg","/assets/brand/mandarinita-simbolo-verde.svg","/assets/brand/mandarinita-imagotipo-gris.svg","/assets/brand/mandarinita-simbolo-gris.svg");
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(APP_SHELL.map(url => new Request(url, { redirect: 'error' })))));
   self.skipWaiting();

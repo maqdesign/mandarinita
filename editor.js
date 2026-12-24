@@ -27,6 +27,22 @@
     {name:'Isotipo oficial',src:'/assets/favicon.svg',aspect:120/151,aliases:['ícono','icono','símbolo','marca','mandarinita']},
     {name:'Logotipo oficial · blanco',src:'/assets/mandarinita-logo-white.svg',aspect:405/151,aliases:['logo','marca','monocromático','mandarinita']}
   ].map(asset=>({...asset,category:'brand',approvedCutout:true}));
+  // QA-only palette assets are selected from the enumerated master variants;
+  // do not recolor the registered mark or allow arbitrary HEX overrides.
+  let qaBrandState='idle';
+  function loadQaBrandVariants(){
+    if(location.hostname!=='mandarinita-taller-qa.pages.dev'||qaBrandState!=='idle')return;
+    qaBrandState='loading';
+    import('/assets/brand/brand-palette.mjs').then(({BRAND_PALETTE,getBrandVariant})=>{
+      for(const swatch of BRAND_PALETTE)for(const lockup of ['imagotipo','simbolo']){
+        const variant=getBrandVariant(swatch.id,lockup);
+        if(!variant)continue;
+        const title=(lockup==='imagotipo'?'Imagotipo':'Símbolo')+' · '+swatch.label;
+        brandAssets.push({id:variant.id,name:title,src:variant.path,aspect:(lockup==='imagotipo'?405:120)/151,aliases:['marca','logo','monocromático',swatch.label,swatch.id],category:'brand',approvedCutout:true,qaBrandVariant:true,ink:variant.ink,recommendedBackground:variant.recommendedBackground});
+      }
+      qaBrandState='ready';if(document.querySelector('#asset-grid'))renderResources();
+    }).catch(error=>{qaBrandState='unavailable';console.warn('QA brand palette unavailable',error?.name||'Error');});
+  }
   const people = [
     { name: 'Mando Mandarinita', aliases: ['mando', 'mandarino', 'señor mandarino', 'sr. mandarino'], variants: [
       { name: 'Pose completa · episodio 46.3', src: 'assets/characters/mando-transparent.webp' },
@@ -1487,6 +1503,7 @@
     } : scenery ? {x:(LOGICAL_WIDTH-width)/2,y:resource.placementHint==='bottom'?state.pageHeight-height:0} : placeWithoutOverlap(width,height);
     snapshot();
     const item = { id: id(), type: 'image', name: resource.name, resourceId: resource.name, category: resource.category, aliases: resource.aliases || [], src: variant.src, variants: resource.variants || null, variantIndex, x: pos.x, y: pos.y, w: width, h: height, rotation: 0, locked: false };
+    if(resource.qaBrandVariant){item.resourceId=resource.id;item.brandVariantId=resource.id;item.brandInk=resource.ink;}
     if (fromArchive) item.assetSource=sourceFromArchive(resource);
     if (fromArchive && resource.partKey) { item.partKey=resource.partKey; item.characterTarget=resource.characterId; item.templateVariant=resource.variantName; }
     if (familyChoice) applyCharacterArtwork(item,familyChoice.family,familyChoice.option);
@@ -1716,14 +1733,14 @@
     dialog.showModal();
     try {
       const art=await renderPanelPng(currentPanel(),state.active,'image/png',{artwork:{width:480,height:Math.round(480*state.pageHeight/LOGICAL_WIDTH)}});
-      const engine=await import('/merch-surface.js?v=1');const ready=engine.PHOTO[product]?await engine.photoAvailable():false;
+      const engine=await import('/merch-surface.js?v=2');const ready=engine.PHOTO[product]?await engine.photoAvailable(product):false;
       if(dialog.open&&version===productPreviewVersion){const root=engine.createScene();const color=Object.keys(engine.PRODUCTS[product].colors)[0],zone=engine.setupProduct(root,product,color,ready);root.querySelector('#drag-layer').remove();root.querySelector('#print-zone').style.display='none';engine.addArtwork(root,art.toDataURL('image/png'),zone);engine.applySurface(root,product,zone,color,ready);$('#print-scene-art').append(root);$('#print-product-status').textContent=ready?'Simulación de frente: fotografía base simulada.':digital?'Vista orientativa del sticker (se exporta únicamente el arte).':'Boceto de producto, pendiente de foto real de proveedor.';}
     } catch { if(dialog.open&&version===productPreviewVersion)$('#print-product-status').textContent='La simulación no pudo cargar algún recurso. Revisa las imágenes del arte.'; }
   }
   async function savePrintSticker(){
     const dialog=$('#print-product-dialog'),status=$('#print-product-status'),button=$('#print-sticker');if(activePrintProduct()!=='sticker'||dialog.dataset.busy==='true')return;
     dialog.dataset.busy='true';button.disabled=true;status.textContent='Preparando sticker…';
-    try{const engine=await import('/merch-surface.js?v=1');const canvas=await renderPanelPng(currentPanel(),state.active,'image/png',{artwork:{width:512,height:512}});const blob=await engine.exportStickerCanvas(canvas);download(blob,`${slugify(state.title||'mandarinita')||'mandarinita'}-sticker.webp`);status.textContent='WebP 512 × 512 listo para importación manual. No se instaló en WhatsApp.';}
+    try{const engine=await import('/merch-surface.js?v=2');const canvas=await renderPanelPng(currentPanel(),state.active,'image/png',{artwork:{width:512,height:512}});const blob=await engine.exportStickerCanvas(canvas);download(blob,`${slugify(state.title||'mandarinita')||'mandarinita'}-sticker.webp`);status.textContent='WebP 512 × 512 listo para importación manual. No se instaló en WhatsApp.';}
     catch(error){status.textContent=error.message||'No pude exportar el sticker.';}finally{delete dialog.dataset.busy;button.disabled=false;}
   }
   async function savePrintArtwork(type) {
@@ -6062,6 +6079,7 @@
     return terms.every(term => searchWords.some(word => /^\d+$/.test(term) ? Number(word) === Number(term) : word.startsWith(term)));
   }
   function renderResources() {
+    loadQaBrandVariants();
     const grid = $('#asset-grid'); const query = $('#asset-search').value.trim();
     const status = $('#asset-results-status');
     status.hidden = resourceFilter === 'reference';
@@ -6161,7 +6179,7 @@
       const caption=resource.turnViews ? resource.turnViews+' '+(resource.turnViews===1?'vista dibujada':'vistas dibujadas') : resource.customTemplate ? 'Editable por capas'
         : Number.isInteger(resource.episodeNumber) ? `Episodio ${resource.episodeNumber}.${resource.panelOrder}`
         : resource.searchVariant!==undefined ? variant?.name||'' : '';
-      if(resource.src===brandAssets[2].src)card.classList.add('brand-card-on-dark');
+      if(resource.src===brandAssets[2].src||resource.qaBrandVariant&&resource.recommendedBackground==='dark')card.classList.add('brand-card-on-dark');
       card.innerHTML = `<img src="${escapeHTML(thumb)}" alt="" loading="lazy" decoding="async"><span>${escapeHTML(resource.name)}</span>${caption ? `<small>${escapeHTML(caption)}</small>` : ''}`;
       if(resource.customTemplate)card.setAttribute('aria-label','Insertar '+resource.name+(resource.turnViews?' como personaje con vistas':' como capas editables'));
       card.onclick=()=>{
