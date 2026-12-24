@@ -1494,14 +1494,21 @@
           const name=document.createElement('strong');name.textContent=[row.masterName,row.label].filter(Boolean).join(' · ');
           const note=document.createElement('small');note.textContent=[row.kind==='pieza'?'Pieza aislada · no es pose':row.category==='object'?'Objeto':row.category==='background'?'Fondo':'Variante',row.sourceLabel||'Origen del episodio no documentado'].join(' · ');
           const button=document.createElement('button');button.type='button';button.className='button primary';button.textContent='Añadir a viñeta '+(state.active+1);button.setAttribute('aria-label','Añadir '+name.textContent+' a viñeta '+(state.active+1));
-          button.onclick=()=>{
+          button.onclick=async()=>{
             if(token!==qaLibrarySession||!dialog.open||!qaLibraryEligible()||qaLibraryAnchor!==anchor||!bridge.targetMatches(anchor,state,currentPanel())){status.textContent='Cambió la viñeta o la sesión. Cierra y vuelve a abrir la biblioteca.';return;}
+            const expectedOwner={login:cloudUser.login,email:cloudUser.email};button.disabled=true;
+            // Revalidate the server-side owner session, not merely the cached login.
+            try{
+              const session=await cloudFetch('/api/auth/session');
+              if(!session.canEditEpisodes||session.user?.login!==expectedOwner.login||session.user?.email!==expectedOwner.email)throw Error('Sesión no autorizada');
+            }catch{if(dialog.open&&token===qaLibrarySession){status.textContent='La sesión no pudo verificarse. Reconecta GitHub y vuelve a intentar.';button.disabled=false;}return;}
+            if(token!==qaLibrarySession||!dialog.open||!qaLibraryEligible()||qaLibraryAnchor!==anchor||!bridge.targetMatches(anchor,state,currentPanel())||cloudUser.login!==expectedOwner.login||cloudUser.email!==expectedOwner.email)return;
             // The exact existing resource object is passed through the normal editor path.
             let familyChoice=null;
             if(row.category==='character'&&row.kind!=='pieza'){
               const family=characterFamilyOptions().find(x=>x.variants.some(v=>v.resource===row.resource&&v.variantIndex===row.variantIndex&&v.src.replace(/^\//,'')===row.metadata.sourcePath));
               const option=family?.variants.find(v=>v.resource===row.resource&&v.variantIndex===row.variantIndex&&v.src.replace(/^\//,'')===row.metadata.sourcePath);
-              if(!family||!option){status.textContent='No se pudo confirmar esta variante aprobada.';return;}familyChoice={family,option};
+              if(!family||!option){status.textContent='No se pudo confirmar esta variante aprobada.';button.disabled=false;return;}familyChoice={family,option};
             }
             dialog.close();qaLibrarySession++;qaLibraryAnchor=null;
             addResource(row.resource,row.variantIndex,null,familyChoice,row.metadata);

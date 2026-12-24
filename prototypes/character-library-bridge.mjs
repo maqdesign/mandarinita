@@ -19,6 +19,10 @@ export function buildApprovedLibrary(catalog,people,archive){
       if(!e||!identifier(e.id)||!Number.isInteger(origin.panel)||origin.panel<1||!Number.isInteger(origin.number))throw Error('Origen no verificable');
       provenance={episodeId:e.id,episodeNumber:origin.number,panelOrder:origin.panel};
     }
+    if(!candidate.archive){
+      const variant=candidate.resource.variants[candidate.variantIndex],labelled=variant.name?.match(/episodio\s+(\d+)\.(\d+)/i);
+      if(labelled?(!origin||origin.number!==Number(labelled[1])||origin.panel!==Number(labelled[2])):Boolean(origin))throw Error('Origen base discrepante');
+    }
     if(candidate.archive){const r=candidate.resource;if(r.id!==p.id||r.episodeNumber!==origin?.number||r.panelOrder!==origin?.panel||r.source!==origin?.source||!identifier(r.id)||String(r.partKey??'')!==String(p.partKey??''))throw Error('Origen del manifiesto discrepante');provenance.sourcePanel=r.source;}
     const ref=master?'character:'+master.id+'/pose:'+p.id+'@'+p.revision:category+':'+p.id+'@'+p.revision;
     if(refs.has(ref)||paths.has(path))throw Error('Recurso duplicado');refs.add(ref);paths.add(path);
