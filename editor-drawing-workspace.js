@@ -81,6 +81,18 @@
     move(defaultEdge);
   }
 
+  // View-only preferences remain in this browser session, never in the animation track.
+  const guidePreferences={enabled:true,previous:true,next:true,opacity:38,before:1,after:1};
+  function guideLayers(frames,index,prefs){
+    if(!prefs.enabled)return [];
+    const layers=[];
+    // Draw distant frames first; nearby outlines stay legible.
+    for(let distance=3;distance>=1;distance--){
+      if(prefs.previous&&distance<=prefs.before&&frames[index-distance])layers.push({frame:frames[index-distance],tint:'#df3b59',alpha:prefs.opacity/100/distance});
+      if(prefs.next&&distance<=prefs.after&&frames[index+distance])layers.push({frame:frames[index+distance],tint:'#1598bd',alpha:prefs.opacity/100/distance});
+    }
+    return layers;
+  }
   function openCel(bridge,{track,title,orientation,length,selectedFrame=0,background,onEdit,onExit,appearance}){
     const clone=structuredClone, clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
     const dimensions=orientation==='horizontal'?[711,400]:[400,711];
@@ -95,8 +107,23 @@
     </div><div class="cel-studio-exposure" role="group" aria-label="Tiempo del fotograma">
       <button type="button" data-frame="shorter" aria-label="Acortar fotograma">−</button><output data-frame="hold"></output><button type="button" data-frame="longer" aria-label="Alargar fotograma">+</button>
       <label><select data-frame="fps" aria-label="Fotogramas por segundo"><option>6</option><option>8</option><option>12</option><option>24</option></select> fps</label>
-    </div><div class="cel-studio-guides"><label><input type="checkbox" role="switch" data-frame="guides" checked> Guías</label><button type="button" data-frame="play" aria-label="Ver fotograma en el montaje"><svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M6 4l10 6-10 6z"/></svg> <span>Montaje</span></button></div>`;
+    </div><div class="cel-studio-guides"><label class="cel-guide-master"><input type="checkbox" role="switch" data-frame="guides"> Guías</label><button type="button" data-frame="play" aria-label="Ver fotograma en el montaje"><svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M6 4l10 6-10 6z"/></svg> <span>Montaje</span></button></div>
+      <div class="cel-studio-strip" data-frame="strip" role="group" aria-label="Ir a un fotograma"></div>
+      <details class="cel-guide-settings"><summary>Configurar guías <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg></summary>
+        <div class="cel-guide-panel">
+          <label class="cel-guide-direction"><input type="checkbox" data-frame="before-enabled"><i class="cel-guide-swatch previous" aria-hidden="true"></i> Anteriores</label>
+          <label><span class="cel-guide-label">Alcance anterior</span><select data-frame="before" aria-label="Número de fotogramas anteriores"><option>1</option><option>2</option><option>3</option></select></label>
+          <label class="cel-guide-direction"><input type="checkbox" data-frame="after-enabled"><i class="cel-guide-swatch next" aria-hidden="true"></i> Siguientes</label>
+          <label><span class="cel-guide-label">Alcance siguiente</span><select data-frame="after" aria-label="Número de fotogramas siguientes"><option>1</option><option>2</option><option>3</option></select></label>
+          <label class="cel-guide-opacity">Opacidad <input data-frame="opacity" type="range" min="10" max="80" step="1"><output data-frame="opacity-value"></output></label>
+          <p>Las guías son solo referencias; no se exportan.</p>
+        </div>
+      </details>`;
     const get=name=>ui.querySelector('[data-frame="'+name+'"]');
+    const prefs=guidePreferences;
+    for(const [key,value] of [['guides',prefs.enabled],['before-enabled',prefs.previous],['after-enabled',prefs.next]])get(key).checked=value;
+    for(const [key,value] of [['before',prefs.before],['after',prefs.after],['opacity',prefs.opacity]])get(key).value=value;
+    let stripSignature='';
     const active=()=>scene.frames[selected], exposure=f=>clamp(Math.trunc(Number(f?.hold)||1),1,96);
     const used=()=>scene.frames.reduce((sum,f)=>sum+exposure(f),0);
     const limit=(fps=scene.fps)=>Math.max(1,Math.min(96,Math.ceil(length*fps-0.0001)));
@@ -106,10 +133,28 @@
       get('previous').disabled=selected===0;get('next').disabled=selected===scene.frames.length-1;
       get('add').disabled=get('duplicate').disabled=get('longer').disabled=used()>=limit();
       get('shorter').disabled=exposure(active())<=1;get('hold').textContent=exposure(active())+' f';
+      const signature=scene.frames.length+':'+selected;
+      if(signature!==stripSignature){
+        const strip=get('strip');
+        strip.innerHTML=scene.frames.map((_,i)=>`<button type="button" data-index="${i}" aria-label="Ir al fotograma ${i+1}" aria-current="${i===selected?'true':'false'}">${i+1}</button>`).join('');
+        const current=strip.querySelector?.('[aria-current="true"]');
+        if(current&&typeof strip.getBoundingClientRect==='function'){
+          const bounds=strip.getBoundingClientRect(), target=current.getBoundingClientRect();
+          if(target.left<bounds.left)strip.scrollLeft+=target.left-bounds.left-4;
+          else if(target.right>bounds.right)strip.scrollLeft+=target.right-bounds.right+4;
+        }
+        stripSignature=signature;
+      }
       get('fps').value=scene.fps;
       for(const option of get('fps').options)option.disabled=Number(option.value)!==scene.fps&&used()>limit(Number(option.value));
     };
-    const redrawGuides=()=>studio?.guides(get('guides').checked?scene.frames[selected-1]:null,get('guides').checked?scene.frames[selected+1]:null);
+    const redrawGuides=()=>{
+      get('opacity-value').textContent=prefs.opacity+'%';
+      for(const key of ['before-enabled','after-enabled','opacity'])get(key).disabled=!prefs.enabled;
+      get('before').disabled=!prefs.enabled||!prefs.previous;
+      get('after').disabled=!prefs.enabled||!prefs.next;
+      studio?.guides(prefs.enabled&&prefs.previous?scene.frames[selected-1]:null,prefs.enabled&&prefs.next?scene.frames[selected+1]:null,guideLayers(scene.frames,selected,prefs));
+    };
     function load(){
       updating=true;
       lastInk=studio.load(active());
@@ -130,7 +175,13 @@
     };
     get('shorter').onclick=()=>stretch(-1);get('longer').onclick=()=>stretch(1);
     get('fps').onchange=()=>{const n=Number(get('fps').value);if(![6,8,12,24].includes(n)||used()>limit(n)){update();return;}scene.fps=n;update();persist();};
-    get('guides').onchange=redrawGuides;
+    get('strip').onclick=ev=>{
+      const node=ev.target?.closest?.('[data-index]'), index=Number(node?.dataset.index);
+      if(node&&Number.isInteger(index)&&index>=0&&index<scene.frames.length)step(index-selected);
+    };
+    for(const [key,setting] of [['guides','enabled'],['before-enabled','previous'],['after-enabled','next']])get(key).onchange=()=>{prefs[setting]=get(key).checked;redrawGuides();};
+    for(const key of ['before','after'])get(key).onchange=()=>{prefs[key]=clamp(Math.trunc(Number(get(key).value)||1),1,3);redrawGuides();};
+    get('opacity').oninput=()=>{prefs.opacity=clamp(Math.trunc(Number(get('opacity').value)||38),10,80);redrawGuides();};
     get('play').onclick=()=>{playing=true;studio.close();};
     studio=bridge.open({dimensions,title,toolbar:ui,appearance,background,
       onInk(layers,key){

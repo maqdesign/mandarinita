@@ -5741,12 +5741,12 @@
         stamp=signature(cleanLayers());componentSavedFingerprint=componentFingerprint();suppress=false;
         return stamp;
       },
-      guides(previous,next){
+      guides(previous,next,layers){
         if(!painter)return;
-        if(!previous&&!next){ghosts.removeAttribute('href');return;}
+        const references=Array.isArray(layers)?layers:[{frame:previous,tint:'#df3b59',alpha:.38},{frame:next,tint:'#1598bd',alpha:.38}].filter(ref=>ref.frame);
+        if(!references.length){ghosts.removeAttribute('href');return;}
         const ctx=ghostCanvas.getContext('2d');ctx.clearRect(0,0,w,h);
-        painter(ctx,w,h,previous,{tint:'#df3b59',alpha:.38});
-        painter(ctx,w,h,next,{tint:'#1598bd',alpha:.38});
+        for(const ref of references)painter(ctx,w,h,ref.frame,{tint:ref.tint,alpha:ref.alpha});
         ghosts.setAttribute('href',ghostCanvas.toDataURL());
       },
       settle:()=>settleComponentInk(),
