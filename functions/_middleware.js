@@ -5,6 +5,7 @@ import { analyticsDay, analyticsPath } from './_lib/analytics.js';
 import { isAllowedEmail, isAuthConfigured, missingAuthSettings, readSession } from './_lib/session.js';
 
 const PRIVATE_EDITOR_PATHS = new Set([
+  '/editor-merch-lab', '/editor-merch-lab.html', '/editor-merch-lab.js', '/merch-workshop.css', '/merch-model.js', '/merch-catalog.js', '/merch-surface.js',
   '/editor', '/editor/', '/editor.html', '/editor.css', '/editor.js', '/editor-instagram-publisher.js', '/editor-instagram-schedule.js', '/editor-instagram-import.js', '/editor-instagram-matching.js',
   '/editor-animation.css', '/editor-animation.js', '/editor-animation-cels.js', '/editor-animation-video.js', '/editor-drawing-workspace.js', '/editor-alignment-guides.js',
   '/editor-character-gyro.css', '/editor-character-gyro.js', '/editor-scene-turn.css', '/editor-scene-turn.js',
@@ -175,7 +176,7 @@ export async function onRequest(context) {
   const session = await readSession(request, env.SESSION_SECRET);
   if (isAllowedEmail(env, session?.email)) {
     const response = await next();
-    if (path === '/editor.html' || path === '/editor' || path.startsWith('/admin')) {
+    if (path === '/editor.html' || path === '/editor' || path.startsWith('/editor-merch-lab') || path.startsWith('/merch-') || path.startsWith('/admin')) {
       const headers = new Headers(response.headers);
       headers.set('Cache-Control', 'private, no-store, max-age=0');
       headers.set('Pragma', 'no-cache');
