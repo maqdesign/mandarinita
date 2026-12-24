@@ -1,0 +1,14 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+const source=await readFile(new URL('../prototypes/club-gajos-demo-model.js',import.meta.url),'utf8');
+const {initialDemo,points,transition}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
+const member=()=>transition(transition(initialDemo(),'join'),'verify');
+test('anonymous reading remains open',()=>{const g=initialDemo();assert.equal(transition(g,'readGuest').identity,'guest');assert.equal(points(transition(g,'readComplete')),0)});
+test('verification precedes membership and no promotional consent by default',()=>{const g=initialDemo();assert.equal(transition(g,'verify').identity,'guest');assert.equal(transition(g,'join').identity,'pending');assert.equal(points(transition(transition(g,'join'),'readComplete')),0);assert.equal(member().marketing,false)});
+test('marketing can be granted and revoked independent of identity',()=>{const m=member();assert.equal(transition(m,'marketing').marketing,true);assert.equal(transition(transition(m,'marketing'),'marketing').marketing,false);assert.equal(transition(m,'marketing').identity,'member')});
+test('reading credit is idempotent',()=>{const m=transition(member(),'readComplete');assert.equal(points(m),5);assert.equal(points(transition(m,'readComplete')),5)});
+test('refresh, link shares and unverified readers do not earn',()=>{const m=transition(member(),'readComplete');assert.equal(points(transition(m,'refresh')),5);assert.equal(points(transition(m,'share')),5);assert.equal(points(transition(initialDemo(),'comment')),0)});
+test('moderation must precede unique comment credit',()=>{const m=transition(member(),'comment');assert.equal(points(m),0);assert.equal(m.pendingComment,true);const a=transition(m,'moderate');assert.equal(points(a),3);assert.equal(a.pendingComment,false);assert.equal(points(transition(a,'moderate')),3);assert.equal(transition(a,'comment').pendingComment,false)});
+test('reset clears all demo state',()=>{let s=transition(transition(member(),'marketing'),'readComplete');assert.deepEqual(transition(s,'reset'),initialDemo())});
+test('demo cannot send data and has preview-only host gate',async()=>{const html=await readFile(new URL('../prototypes/club-gajos-demo.html',import.meta.url),'utf8');assert.match(html,/connect-src 'none'/);assert.match(html,/form-action 'none'/);assert.match(html,/mandarinita-bbb\.pages\.dev/);assert.doesNotMatch(html,/fetch\(|localStorage|sessionStorage|document\.cookie|XMLHttpRequest|sendBeacon/);});
