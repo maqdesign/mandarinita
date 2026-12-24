@@ -300,6 +300,39 @@
   document.querySelector('#episode-rank-search')?.addEventListener('input',()=>{episodeExpanded=false;renderEpisodeRanking();});
   document.querySelector('#episode-rank-more')?.addEventListener('click',()=>{episodeExpanded=true;renderEpisodeRanking();});
 
+  function renderAudience(result){
+    const root=document.querySelector('#audience-health');if(!root)return;
+    const a=result.audience||{},m=result.merchandise||{},rows=Array.isArray(a.rows)?a.rows:[],metric=result.episodeMetrics||{};
+    const labels={instagram:'Instagram',facebook:'Facebook',whatsapp:'WhatsApp',search:'Buscadores',shared:'Enlaces compartidos',direct:'Directo / interno',other:'Otros'};
+    const stageLabels=[['arrival','Visitas con interacción'],['open','Abren episodio'],['eligible','Abren episodios con final medible'],['finish','Llegan al final'],['next','Abren el siguiente'],['returned','Regresan otro día']];
+    const sum=(key)=>rows.filter(x=>x.stage===key).reduce((n,x)=>n+(Number(x.count)||0),0);
+    const totals=Object.fromEntries(stageLabels.map(([k])=>[k,sum(k)]));
+    const available=!!a.enabled&&Array.isArray(a.rows),arrivals=totals.arrival;
+    const source=rows.filter(x=>x.stage==='arrival'&&Object.hasOwn(labels,x.channel)).sort((a,b)=>b.count-a.count);
+    const channels=document.querySelector('#audience-channels'),funnel=document.querySelector('#audience-funnel'),merch=document.querySelector('#merch-insights');
+    channels.replaceChildren();funnel.replaceChildren();merch.replaceChildren();
+    const empty=(target,message)=>target.append(element('p',message,'audience-state'));
+    const show=(target,label,count,max,detail)=>{
+      const row=element('div',undefined,'audience-row');row.append(element('span',label),element('strong',number.format(count)));
+      if(max>0&&count<=max){const meter=element('meter');meter.min=0;meter.max=max;meter.value=count;meter.setAttribute('aria-label',detail||label);row.append(meter)}
+      target.append(row);
+    };
+    root.textContent=metric.engagementAvailable===false?'Instrumentación de episodios sin migración. No interpretar el cero.':!metric.engagementSince?'No hay aperturas medidas todavía. Verificar instrumentación y esperar lecturas orgánicas.':'Lecturas medidas desde '+readableDate(metric.engagementSince)+'.';
+    if(!available){empty(channels,'Medición de origen pendiente de activación.');empty(funnel,'Embudo voluntario pendiente de activación.')}
+    else if(!arrivals){empty(channels,'Sin interacciones consentidas en este periodo.');empty(funnel,'Aún no hay muestra; no se calculan tasas.')}
+    else{for(const x of source)show(channels,labels[x.channel],x.count,arrivals);
+      for(const [key,label] of stageLabels)show(funnel,label,totals[key],arrivals);
+      empty(funnel,'Regresos son navegadores que aceptaron medir y volvieron otro día; no personas únicas. Continuar y llegar al final son señales distintas.');}
+    const trials=Array.isArray(m.trials)?m.trials:[],quotes=Array.isArray(m.quotes)?m.quotes:[];
+    const productLabels={mug:'Taza',tote:'Totebag',hoodie:'Hoodie'};
+    function human(x){return (productLabels[x.product]||'Producto')+' · '+x.art_category+' · '+(x.episode_id||x.art_id||'').replace(/^ep-\d+-|^char-/,'').replaceAll('-',' ');}
+    if(!m.enabled&&!quotes.length){empty(merch,'El taller aún no registra pruebas reales; las solicitudes aparecerán al habilitarlo.')}
+    else if(!trials.length&&!quotes.length){empty(merch,'Sin diseños probados ni solicitudes registradas.')}
+    else{const ranked=[...trials].sort((a,b)=>b.trials-a.trials).slice(0,5);for(const x of ranked)show(merch,human(x),x.trials,ranked[0]?.trials,'Pruebas de diseño');if(ranked.length)empty(merch,'Pruebas de arte por producto, no ventas.');
+      for(const x of quotes.slice(0,5))show(merch,human(x)+' · solicitudes',x.requests,0);if(quotes.length)empty(merch,'Solicitudes reales de cotización, no compras; arte principal.');}
+    document.querySelector('#audience-action').textContent=arrivals>=10?'Próximo experimento: compara canales y continuidad en el mismo periodo; si hay solicitudes, valida precios con fabricación bajo pedido.':'Próximo paso: reunir una muestra orgánica antes de recomendar canales o fabricar mercancía.';
+  }
+
   async function loadAnalytics() {
     const button = document.querySelector('#refresh-analytics');
     const chart = document.querySelector('#analytics-days');
@@ -328,6 +361,7 @@
       document.querySelector('#insights-inbox-note').textContent = result.inquiries ? 'Mensajes del formulario en el periodo seleccionado.' : 'No llegaron mensajes del formulario en este periodo.';
       renderDaily(chart, result.days);
       renderPages(result.pages, result.visits);
+      renderAudience(result);
       void renderEpisodes(result.episodeMetrics,control.signal);
       const peak = result.days.slice(0, -1).reduce((best, day) => day.inHistory && day.visits > (best?.visits || 0) ? day : best, null);
       const peakLabel = document.querySelector('#insights-peak');

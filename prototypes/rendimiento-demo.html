@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Rendimiento · muestra interactiva · Mandarinita</title><style>
+:root{--paper:#fffdf9;--canvas:#f7f2e9;--ink:#30251e;--muted:#756a60;--line:#e5dcd0;--green:#607d38;--orange:#e66e12}
+*{box-sizing:border-box}body{margin:0;background:var(--canvas);color:var(--ink);font-family:system-ui,-apple-system,BlinkMacSystemFont,sans-serif;font-size:16px}button{font:inherit;color:inherit}header.top{background:var(--paper);border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:.75rem;justify-content:space-between;align-items:center;padding:1rem clamp(1rem,4vw,2.25rem)}header.top img{display:block;width:135px;height:auto}header.top strong{font-size:.83rem;border:1px solid #d49350;background:#fff3dc;color:#6b3211;border-radius:999px;padding:.35rem .65rem}main{max-width:1100px;padding:1.2rem clamp(.9rem,4vw,2rem);margin:auto}h1{font-size:clamp(1.8rem,4vw,2.6rem);letter-spacing:-.04em;margin:0 0 .3rem}.insights-muted{color:var(--muted);line-height:1.5;font-size:.88rem}.intro{max-width:63ch;margin:.3rem 0 1.25rem}.controls{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.7rem;margin:0 0 1rem}.period,.sample{display:flex;flex-wrap:wrap;gap:.35rem}button{border:1px solid var(--line);border-radius:8px;background:var(--paper);padding:.6rem .85rem;min-height:44px;cursor:pointer;font-weight:650}button[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}button:focus-visible{outline:3px solid var(--orange);outline-offset:2px}.sample button[aria-pressed=true]{background:#fff1d8;color:#76390e;border-color:#d49350}.audience-insights{margin-top:1rem}.audience-row meter{appearance:none;-webkit-appearance:none}.audience-row meter::-webkit-meter-bar{background:var(--line);border:0;border-radius:4px}.audience-row meter::-webkit-meter-optimum-value{background:var(--green);border-radius:4px}.note{font-size:.83rem;color:var(--muted);border-top:1px solid var(--line);padding-top:1rem}#demo-guard{padding:2rem}
+.audience-insights{padding:clamp(1rem,2.4vw,1.65rem);margin:0 0 1.65rem;background:var(--paper);border:1px solid var(--line);border-radius:12px}
+.audience-insights h3{font-size:1.3rem;margin:0;font-weight:650}.audience-insights header p{margin:.35rem 0 .8rem}.audience-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,225px),1fr));gap:1.4rem}.audience-grid h4{font-size:1rem;margin:.25rem 0 .8rem}.audience-grid>div{min-width:0;border-top:2px solid var(--line);padding-top:.75rem}.audience-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.3rem .6rem;align-items:center;margin:.5rem 0 .85rem}.audience-row span{font-size:.86rem;overflow-wrap:anywhere}.audience-row strong{font-size:1rem;font-variant-numeric:tabular-nums}.audience-row meter{grid-column:1/-1;width:100%;height:.5rem;accent-color:var(--green)}.audience-action{border-top:1px solid var(--line);padding-top:.8rem;margin-bottom:0}.audience-state{font-size:.86rem;line-height:1.5;color:var(--muted)}
+@media(max-width:600px){.audience-grid{gap:.8rem}.audience-insights{padding:1rem}}
+</style></head><body><div id="demo-guard" hidden>Esta vista está reservada a entornos de prueba.</div><div id="demo" hidden><header class="top"><img src="/assets/mandarinita-logo.svg" alt="Mandarinita"><strong>Demostración · datos ficticios</strong></header><main><h1>Rendimiento</h1><p class="intro insights-muted">Prueba el módulo nuevo sin iniciar sesión. Este ejemplo no usa ni modifica estadísticas reales. Cambia el periodo y el estado de muestra.</p><div class="controls"><div class="period" role="group" aria-label="Periodo de prueba"><button data-days="1" aria-pressed="false">Hoy</button><button data-days="7" aria-pressed="true">7 días</button><button data-days="30" aria-pressed="false">30 días</button></div><div class="sample" role="group" aria-label="Datos de prueba"><button id="sample-data" aria-pressed="true">Ejemplo ficticio</button><button id="empty-data" aria-pressed="false">Sin datos</button></div></div>        <section class="audience-insights" aria-labelledby="audience-title">
+          <header><h3 id="audience-title">Del descubrimiento a la comunidad</h3><p class="insights-muted">Mide interacciones anónimas que el lector acepta voluntariamente; no son personas únicas ni se suman a las vistas.</p></header>
+          <p id="audience-health" class="insights-muted" role="status"></p>
+          <div class="audience-grid">
+            <div><h4>¿De dónde llegan?</h4><div id="audience-channels"></div></div>
+            <div><h4>¿Hasta dónde llegan?</h4><div id="audience-funnel"></div></div>
+            <div><h4>¿Qué desean en mercancía?</h4><div id="merch-insights"></div></div>
+          </div>
+          <p id="audience-action" class="audience-action insights-muted"></p>
+        </section>
+<p class="note">Demostración local del mismo módulo de Rendimiento del candidato. Las cifras solo sirven para probar la interfaz; no representan visitas, lectores ni pedidos de Mandarinita. No contiene acceso a la administración ni llama al servidor de estadísticas.</p></main></div>
+<script>
+(()=>{'use strict';if(!location.hostname.endsWith('.mandarinita-bbb.pages.dev')){document.querySelector('#demo-guard').hidden=false;return}document.querySelector('#demo').hidden=false;
+const number=new Intl.NumberFormat('es-DO');const readableDate=(date)=>new Date(date+'T12:00:00Z').toLocaleDateString('es-DO',{day:'numeric',month:'long',timeZone:'UTC'});
+function element(tag,text,className){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(className)n.className=className;return n}
+  function renderAudience(result){
+    const root=document.querySelector('#audience-health');if(!root)return;
+    const a=result.audience||{},m=result.merchandise||{},rows=Array.isArray(a.rows)?a.rows:[],metric=result.episodeMetrics||{};
+    const labels={instagram:'Instagram',facebook:'Facebook',whatsapp:'WhatsApp',search:'Buscadores',shared:'Enlaces compartidos',direct:'Directo / interno',other:'Otros'};
+    const stageLabels=[['arrival','Visitas con interacción'],['open','Abren episodio'],['eligible','Abren episodios con final medible'],['finish','Llegan al final'],['next','Abren el siguiente'],['returned','Regresan otro día']];
+    const sum=(key)=>rows.filter(x=>x.stage===key).reduce((n,x)=>n+(Number(x.count)||0),0);
+    const totals=Object.fromEntries(stageLabels.map(([k])=>[k,sum(k)]));
+    const available=!!a.enabled&&Array.isArray(a.rows),arrivals=totals.arrival;
+    const source=rows.filter(x=>x.stage==='arrival'&&Object.hasOwn(labels,x.channel)).sort((a,b)=>b.count-a.count);
+    const channels=document.querySelector('#audience-channels'),funnel=document.querySelector('#audience-funnel'),merch=document.querySelector('#merch-insights');
+    channels.replaceChildren();funnel.replaceChildren();merch.replaceChildren();
+    const empty=(target,message)=>target.append(element('p',message,'audience-state'));
+    const show=(target,label,count,max,detail)=>{
+      const row=element('div',undefined,'audience-row');row.append(element('span',label),element('strong',number.format(count)));
+      if(max>0&&count<=max){const meter=element('meter');meter.min=0;meter.max=max;meter.value=count;meter.setAttribute('aria-label',detail||label);row.append(meter)}
+      target.append(row);
+    };
+    root.textContent=metric.engagementAvailable===false?'Instrumentación de episodios sin migración. No interpretar el cero.':!metric.engagementSince?'No hay aperturas medidas todavía. Verificar instrumentación y esperar lecturas orgánicas.':'Lecturas medidas desde '+readableDate(metric.engagementSince)+'.';
+    if(!available){empty(channels,'Medición de origen pendiente de activación.');empty(funnel,'Embudo voluntario pendiente de activación.')}
+    else if(!arrivals){empty(channels,'Sin interacciones consentidas en este periodo.');empty(funnel,'Aún no hay muestra; no se calculan tasas.')}
+    else{for(const x of source)show(channels,labels[x.channel],x.count,arrivals);
+      for(const [key,label] of stageLabels)show(funnel,label,totals[key],arrivals);
+      empty(funnel,'Regresos son navegadores que aceptaron medir y volvieron otro día; no personas únicas. Continuar y llegar al final son señales distintas.');}
+    const trials=Array.isArray(m.trials)?m.trials:[],quotes=Array.isArray(m.quotes)?m.quotes:[];
+    const productLabels={mug:'Taza',tote:'Totebag',hoodie:'Hoodie'};
+    function human(x){return (productLabels[x.product]||'Producto')+' · '+x.art_category+' · '+(x.episode_id||x.art_id||'').replace(/^ep-\d+-|^char-/,'').replaceAll('-',' ');}
+    if(!m.enabled&&!quotes.length){empty(merch,'El taller aún no registra pruebas reales; las solicitudes aparecerán al habilitarlo.')}
+    else if(!trials.length&&!quotes.length){empty(merch,'Sin diseños probados ni solicitudes registradas.')}
+    else{const ranked=[...trials].sort((a,b)=>b.trials-a.trials).slice(0,5);for(const x of ranked)show(merch,human(x),x.trials,ranked[0]?.trials,'Pruebas de diseño');if(ranked.length)empty(merch,'Pruebas de arte por producto, no ventas.');
+      for(const x of quotes.slice(0,5))show(merch,human(x)+' · solicitudes',x.requests,0);if(quotes.length)empty(merch,'Solicitudes reales de cotización, no compras; arte principal.');}
+    document.querySelector('#audience-action').textContent=arrivals>=10?'Próximo experimento: compara canales y continuidad en el mismo periodo; si hay solicitudes, valida precios con fabricación bajo pedido.':'Próximo paso: reunir una muestra orgánica antes de recomendar canales o fabricar mercancía.';
+  }
+
+
+let days=7,sample=true;
+function draw(){
+ const n=days===1?1:days===7?4:15;
+ const rows=sample?[{channel:'instagram',stage:'arrival',count:7*n},{channel:'search',stage:'arrival',count:4*n},{channel:'shared',stage:'arrival',count:3*n},{channel:'direct',stage:'arrival',count:2*n},{channel:'instagram',stage:'open',count:6*n},{channel:'search',stage:'open',count:3*n},{channel:'shared',stage:'open',count:2*n},{channel:'instagram',stage:'eligible',count:5*n},{channel:'search',stage:'eligible',count:2*n},{channel:'instagram',stage:'finish',count:3*n},{channel:'search',stage:'finish',count:1*n},{channel:'instagram',stage:'next',count:2*n},{channel:'search',stage:'next',count:1*n},{channel:'instagram',stage:'returned',count:1*n}]:[];
+ renderAudience({audience:{enabled:true,rows},merchandise:{enabled:true,trials:sample?[{product:'mug',art_category:'personaje',art_id:'char-personaje-ejemplo',trials:5*n},{product:'tote',art_category:'episodio',art_id:'ep-000-ejemplo',episode_id:'ep-000-ejemplo',trials:3*n},{product:'hoodie',art_category:'frase',art_id:'frase-ejemplo',trials:2*n}]:[],quotes:sample?[{product:'mug',art_category:'personaje',art_id:'char-personaje-ejemplo',requests:1*n}]:[]},episodeMetrics:{engagementAvailable:true,engagementSince:null}});
+ document.querySelector('#audience-health').textContent=sample?'Datos ficticios de demostración · no corresponden a tráfico real.':'Estado de muestra vacía · no se calculan tasas ni se inventan resultados.';
+}
+document.querySelectorAll('[data-days]').forEach(b=>b.addEventListener('click',()=>{days=Number(b.dataset.days);document.querySelectorAll('[data-days]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));draw()}));
+for(const [id,value] of [['sample-data',true],['empty-data',false]])document.getElementById(id).onclick=()=>{sample=value;document.getElementById('sample-data').setAttribute('aria-pressed',String(sample));document.getElementById('empty-data').setAttribute('aria-pressed',String(!sample));draw()};
+draw();})();
+</script></body></html>

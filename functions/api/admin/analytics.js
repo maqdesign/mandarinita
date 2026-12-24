@@ -111,7 +111,14 @@ export async function onRequestGet({ request, env }) {
     previousStart: rangeStart,
     previousEnd: dayKey(shift(comparisonEnd, -1))
   } : null;
+  // Separate optional opt-in cohorts and real commercial activity from historical page counts.
+  let journeyRows=null, merchTrials=null, merchQuotes=null;
+  try{journeyRows=(await db.batch([db.prepare('SELECT channel,stage,SUM(events) AS count FROM public_reader_journey_daily WHERE day>=? AND day<=? GROUP BY channel,stage').bind(startDate,endDate)]))[0].results}catch{}
+  try{merchTrials=(await db.batch([db.prepare('SELECT product,art_id,art_category,episode_id,SUM(trials) AS trials FROM public_merch_interest_daily WHERE day>=? AND day<=? GROUP BY product,art_id,art_category,episode_id ORDER BY trials DESC LIMIT 100').bind(startDate,endDate)]))[0].results}catch{}
+  try{merchQuotes=(await db.batch([db.prepare("SELECT d.product,d.art_id,d.art_category,d.episode_id,COUNT(*) AS requests FROM inquiry_merch_details d JOIN inquiries i ON i.id=d.inquiry_id WHERE i.source='production' AND i.created_at>=? AND i.created_at<? GROUP BY d.product,d.art_id,d.art_category,d.episode_id ORDER BY requests DESC LIMIT 100").bind(start.toISOString(),nextDay.toISOString())]))[0].results}catch{}
   return json({
+    audience:{enabled:env.JOURNEY_METRICS_ENABLED==='true',rows:journeyRows,estimated:false},
+    merchandise:{enabled:env.MERCH_INSIGHTS_ENABLED==='true',trials:merchTrials,quotes:merchQuotes},
     period: { start: startDate, end: endDate },
     since,
     visits: sum(days, 'visits'),
