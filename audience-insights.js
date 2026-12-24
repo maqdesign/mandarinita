@@ -65,6 +65,7 @@
  if(typeof module!=='undefined'&&module.exports){module.exports={channel,create};return;}
  if(typeof window==='undefined')return;
  const url=new URL(location.href);
+ if(url.origin!=='https://mandarinita.art')return;
  const allowed=()=>url.origin==='https://mandarinita.art'&&!navigator.webdriver&&navigator.doNotTrack!=='1'&&navigator.globalPrivacyControl!==true&&document.visibilityState==='visible'&&!url.searchParams.has('admin-banner-preview')&&!url.searchParams.has('analytics-qa');
  let local,session;try{local=window.localStorage;session=window.sessionStorage}catch{return;}
  // Do not ask for consent, write storage or send events when the feature is disabled.
@@ -75,7 +76,7 @@
  for(const name of ['pointerdown','keydown','click'])document.addEventListener(name,e=>{if(e.isTrusted)tracker.activate()},{capture:true,passive:true});
  window.MandarinitaAudience=tracker;
  function mount(){
-  const footer=document.querySelector('.site-footer');if(!footer||footer.querySelector('[data-audience-pref]'))return;
+  const footer=document.querySelector('.site-footer,.merch-footer');if(!footer||footer.querySelector('[data-audience-pref]'))return;
   const wrapper=document.createElement('details');wrapper.dataset.audiencePref='true';wrapper.style.cssText='max-width:33rem;margin:.7rem auto;text-align:left;font-size:.85rem';
   const summary=document.createElement('summary');summary.textContent='Medición anónima / Anonymous analytics';wrapper.append(summary);
   const line=document.createElement('label'),check=document.createElement('input');check.type='checkbox';check.checked=tracker.opt();line.append(check,document.createTextNode(' Ayudar a mejorar Mandarinita / Help improve Mandarinita'));
