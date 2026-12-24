@@ -1,6 +1,15 @@
 (() => {
   const textTargets = [...document.querySelectorAll('[data-live-content]')];
   const heroImage = document.querySelector('.hero-family-image');
+  const defaultHeroSrc = '/assets/hero-mandy-mando-morita.webp';
+  const defaultHeroAlt = 'Mandy, Mando y Morita';
+  function restoreHeroArt() {
+    if (!heroImage || heroImage.getAttribute('src') === defaultHeroSrc) return;
+    heroImage.alt = defaultHeroAlt;
+    heroImage.src = defaultHeroSrc;
+  }
+  heroImage?.addEventListener('error', restoreHeroArt);
+  if (heroImage?.complete && !heroImage.naturalWidth && heroImage.hasAttribute('data-server-hero-src')) restoreHeroArt();
   const orbit = document.querySelector('.hero-episode-orbit');
   const controls = document.querySelector('#hero-carousel-controls');
   const status = document.querySelector('#hero-carousel-status');
@@ -14,6 +23,10 @@
   const timing = document.querySelector('#hero-carousel-timing');
   const hero = document.querySelector('.hero');
   const heroArt = document.querySelector('.hero-art-family');
+  const heroArtLink = document.querySelector('.hero-art-link');
+  const heroCta = document.querySelector('.hero-copy .button-dark');
+  const fallbackHref = heroCta?.getAttribute('href') || '/episodios?view=calendario';
+  const heroBannerStickers = document.querySelector('#hero-banner-stickers');
   const previewMode = new URLSearchParams(location.search).has('admin-banner-preview');
   const editLabels = {
     'hero.eyebrow': { es: 'frase de entrada', en: 'intro line' },
@@ -24,40 +37,65 @@
     'hero.episode': { es: 'episodio destacado', en: 'featured episode' }
   };
   if (previewMode) {
+    heroArtLink?.removeAttribute('href');
     document.body.classList.add('hero-only-preview');
     document.querySelectorAll('#main > :not(.hero)').forEach(section => { section.hidden = true; });
   }
   const language = () => document.documentElement.dataset.lang === 'en' ? 'en' : 'es';
-  function dominantImageColor(image) {
-    if (!image?.naturalWidth || !image?.naturalHeight) return '';
+  function bannerDestination(value, lang) {
+    const destination = typeof value === 'string' && value.trim() ? value.trim() : fallbackHref;
+    if (/^#[A-Za-z0-9_-]+$/.test(destination)) return destination;
+    let url;
     try {
-      const canvas = document.createElement('canvas');
-      canvas.width = canvas.height = 18;
-      const context = canvas.getContext('2d', { willReadFrequently: true });
-      if (!context) return '';
-      context.drawImage(image, 0, 0, 18, 18);
-      const pixels = context.getImageData(0, 0, 18, 18).data;
-      const buckets = new Map();
-      for (let i = 0; i < pixels.length; i += 4) {
-        if (pixels[i + 3] < 96) continue;
-        const rgb = [pixels[i], pixels[i + 1], pixels[i + 2]].map(channel => Math.round(channel / 32) * 32);
-        const key = rgb.join(',');
-        buckets.set(key, (buckets.get(key) || 0) + pixels[i + 3]);
+      // Use the site root so relative editorial paths work on all home aliases.
+      url = new URL(destination, location.origin + '/');
+      if (url.origin !== location.origin || url.username || url.password || !/^https?:$/.test(url.protocol)) {
+        url = new URL(fallbackHref, location.origin + '/');
       }
-      const best = [...buckets].sort((a, b) => b[1] - a[1])[0]?.[0];
-      return best ? `rgb(${best})` : '';
-    } catch { return ''; }
+    } catch {
+      url = new URL(fallbackHref, location.origin + '/');
+    }
+    const localized = ['/', '/index.html', '/episodios', '/episodios.html', '/personajes', '/personajes.html', '/bocetos', '/bocetos.html', '/servicios', '/servicios.html', '/colorea', '/colorea.html'];
+    if (localized.includes(url.pathname)) {
+      if (lang === 'en') url.searchParams.set('lang', 'en');
+      else if (url.searchParams.has('lang')) url.searchParams.set('lang', 'es');
+    }
+    return url.pathname + url.search + url.hash;
   }
+
   function updateEpisodeFrame() {
     if (!heroImage || !heroArt) return;
     if (heroArt.dataset.featured !== 'episode' || !heroImage.naturalWidth || !heroImage.naturalHeight) {
-      heroArt.style.removeProperty('--episode-frame-color');
       heroImage.style.removeProperty('--episode-aspect-ratio');
       return;
     }
     heroImage.style.setProperty('--episode-aspect-ratio', `${heroImage.naturalWidth} / ${heroImage.naturalHeight}`);
-    const color = dominantImageColor(heroImage);
-    if (color) heroArt.style.setProperty('--episode-frame-color', color);
+  }
+  function renderBannerStickers(fields) {
+    if (!heroBannerStickers) return;
+    heroBannerStickers.replaceChildren();
+    if (fields['hero.mediaType']?.es !== 'episode') return;
+    let stickers = [];
+    try {
+      const value = fields['hero.stickers']?.es;
+      stickers = Array.isArray(value) ? value : JSON.parse(value || '[]');
+    } catch { stickers = []; }
+    if (!Array.isArray(stickers)) return;
+    for (const sticker of stickers.slice(0, 4)) {
+      const src = safeImage(sticker?.asset);
+      if (!src) continue;
+      const image = document.createElement('img');
+      image.className = 'hero-banner-sticker';
+      image.src = src;
+      image.alt = '';
+      image.setAttribute('aria-hidden', 'true');
+      image.draggable = false;
+      image.style.left = `${Math.max(5, Math.min(95, Number(sticker.x) || 50))}%`;
+      image.style.top = `${Math.max(5, Math.min(95, Number(sticker.y) || 50))}%`;
+      image.style.width = `${Math.max(8, Math.min(45, Number(sticker.size) || 28))}%`;
+      image.style.transform = `translate(-50%,-50%) rotate(${Math.max(-12, Math.min(12, Number(sticker.rotation) || 0))}deg)`;
+      heroBannerStickers.append(image);
+    }
   }
   heroImage?.addEventListener('load', updateEpisodeFrame);
   if (previewMode) {
@@ -88,13 +126,14 @@
     });
   }
   const safeImage = path => {
-    if (typeof path !== 'string' || !(path.startsWith('assets/') || path.startsWith('/api/site-content/image/'))) return null;
+    if (typeof path !== 'string' || !(path.startsWith('assets/') || path.startsWith('/api/site-content/image/') || /^\/api\/published-episodes\/ep-[A-Za-z0-9_-]{1,96}\/[1-9][0-9]?\.png\?v=[0-9a-f-]{36}$/i.test(path))) return null;
     const url = new URL(path, location.href);
     return url.origin === location.origin ? url.href : null;
   };
   let banners = [];
   let current = -1;
   let autoPlay = false;
+  let previewAutoPlayEnabled = false;
   let progressElapsed = 0;
   let progressStartedAt = 0;
   let progressFrame = 0;
@@ -204,7 +243,8 @@
     const fields = banner.fields || {};
     const shouldAnimate = changing && animate && !reduceMotion.matches && !previewMode;
     if (shouldAnimate) {
-      await preloadImage(safeImage(fields['hero.image']?.es));
+      const incomingImage = safeImage(fields['hero.image']?.es);
+      if (incomingImage && heroImage?.src !== new URL(incomingImage, location.origin).href) await preloadImage(incomingImage);
       if (sequence !== transitionSequence) return;
       hero?.classList.add('is-banner-transitioning');
       await new Promise(resolve => setTimeout(resolve, 150));
@@ -215,27 +255,44 @@
       const value = fields[target.dataset.liveContent];
       if (typeof value?.[lang] !== 'string') continue;
       target.textContent = value[lang];
+      if(target.dataset.liveContent==='hero.description'){
+        const paragraph=target.closest('.hero-description')||target;
+        paragraph.hidden=!value[lang].trim();
+      }
       target.dataset.es = value.es;
       target.dataset.en = value.en;
     }
     const image = safeImage(fields['hero.image']?.es);
-    if (heroImage && image) heroImage.src = image;
-    const alt = fields['hero.image.alt']?.[lang];
-    if (heroImage && typeof alt === 'string') heroImage.alt = alt;
+    if (heroImage && image) {
+      const alt = fields['hero.image.alt']?.[lang];
+      heroImage.alt = typeof alt === 'string' ? alt : defaultHeroAlt;
+      if (heroImage.src !== new URL(image, location.origin).href) heroImage.src = image;
+    } else if (fields['hero.image']) restoreHeroArt();
     const featuredEpisode = fields['hero.mediaType']?.es === 'episode';
     const isNewEpisode = featuredEpisode && fields['hero.isNew']?.es === 'true';
+    const angle = fields['hero.mediaStyle']?.es;
+    const composition = angle === 'tilt-left' || angle === 'tilt-right' ? 'full' : 'paper';
     if (heroImage) {
       heroImage.dataset.tilt = fields['hero.mediaStyle']?.es || 'straight';
       heroImage.dataset.shadow = fields['hero.mediaShadow']?.es || 'soft';
     }
+    if (hero) {
+      hero.dataset.featured = featuredEpisode ? 'episode' : 'image';
+      hero.dataset.isNew = String(isNewEpisode);
+      hero.classList.toggle('hero-paper-banner', featuredEpisode && composition === 'paper' && !previewMode);
+    }
     if (heroArt) {
       heroArt.dataset.featured = featuredEpisode ? 'episode' : 'image';
+      heroArt.dataset.composition = featuredEpisode ? composition : '';
+      heroArt.dataset.angle = angle === 'tilt-left' ? 'left' : 'right';
+      heroArt.dataset.shadow = fields['hero.mediaShadow']?.es || 'soft';
       heroArt.dataset.isNew = String(isNewEpisode);
-      heroArt.dataset.newLabel = lang === 'en' ? 'NEW EPISODE' : 'NUEVO EPISODIO';
       updateEpisodeFrame();
     }
-    const cta = document.querySelector('.hero-copy .button-dark');
-    if (cta && (/^#[A-Za-z0-9_-]+$/.test(banner.ctaHref || '') || /^\/\?episode=[a-z0-9-]{1,100}$/i.test(banner.ctaHref || ''))) cta.href = banner.ctaHref;
+    renderBannerStickers(fields);
+    const destination = bannerDestination(banner.ctaHref, lang);
+    heroCta?.setAttribute('href', destination);
+    if (!previewMode) heroArtLink?.setAttribute('href', destination);
     const effect = fields['hero.effect']?.es === 'still' ? 'still' : 'orbit';
     if (orbit) {
       orbit.dataset.effect = effect;
@@ -291,7 +348,7 @@
     }
     if (banners.length >= 2) buildDots();
     else dots?.replaceChildren();
-    autoPlay = !reduceMotion.matches;
+    autoPlay = previewMode ? previewAutoPlayEnabled && !reduceMotion.matches : !reduceMotion.matches;
     updateToggle();
     applyBanner(current, { animate });
   }
@@ -325,7 +382,7 @@
       Date.parse(banner.fields?.['hero.endAt']?.es || '')
     ]).filter(time => Number.isFinite(time) && time > now);
     if (boundaries.length) {
-      scheduledBannerTimer = window.setTimeout(applyScheduledBanners, Math.max(50, Math.min(...boundaries) - now + 80));
+      scheduledBannerTimer = window.setTimeout(refreshScheduledBanners, Math.max(50, Math.min(2147483647, Math.min(...boundaries) - now + 80)));
     }
   }
 
@@ -333,6 +390,7 @@
   next?.addEventListener('click', () => applyBanner(current + 1));
   toggle?.addEventListener('click', () => {
     autoPlay = !autoPlay;
+    if (previewMode) previewAutoPlayEnabled = autoPlay;
     updateToggle();
     if (autoPlay) resumeProgress();
     else stopProgress(true);
@@ -367,7 +425,7 @@
       const editableImage = target?.closest('.hero-family-image');
       const editable = editableText || editableImage;
       if (editable) {
-        const imageEditField = banners[current]?.fields?.['hero.mediaType']?.es === 'episode' ? 'hero.episode' : 'hero.image';
+        const imageEditField = 'hero.image';
         const field = editableText?.dataset.liveContent || imageEditField;
         if (editLabels[field] || field === 'hero.image') {
           event.preventDefault();
@@ -393,13 +451,29 @@
     }, true);
   }
 
-  fetch('/api/site-content', { cache: 'no-store' })
-    .then(response => response.ok ? response.json() : null)
-    .then(result => {
-      if (Array.isArray(result?.banners) && result.banners.length) {
-        scheduledBanners = result.banners.filter(banner => banner?.fields);
+  let refreshing = false;
+  function refreshScheduledBanners() {
+    if (refreshing || previewMode) return;
+    refreshing = true;
+    fetch('/api/site-content', { cache: 'no-store' })
+      .then(response => response.ok ? response.json() : null)
+      .then(result => {
+        if (Array.isArray(result?.banners)) scheduledBanners = result.banners.filter(banner => banner?.fields);
+        applyScheduledBanners();
+      })
+      .catch(() => { applyScheduledBanners(); })
+      .finally(() => { refreshing = false; });
+  }
+  let seeded = false;
+  if (!previewMode) {
+    try {
+      const initial = JSON.parse(document.getElementById('public-hero-banners')?.textContent || 'null');
+      if (Array.isArray(initial)) {
+        scheduledBanners = initial.filter(item => item?.fields);
+        seeded = true;
         applyScheduledBanners();
       }
-    })
-    .catch(() => { /* Static homepage content remains as the fallback. */ });
+    } catch { /* Fetch once if the SSR seed is unavailable. */ }
+  }
+  if (!seeded) refreshScheduledBanners();
 })();

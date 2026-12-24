@@ -2,7 +2,17 @@
   "schemaVersion": 1,
   "generatedFrom": "episodes.json and assets/episodes; manually reviewed character-panel links; source art unmodified",
   "catalogStatus": "review",
-  "policy": "No new cutout, reconstructed background, personality, relationship, or unpublished content is approved by this index.",
+  "policy": "Original archive cutouts listed in the separate component manifest are available. This reference index does not approve reconstructed imagery, generated art or unpublished content.",
+  "reviewCutoutManifest": "editor-art-review-assets.json",
+  "publishedArchiveAudit": {
+    "date": "2026-12-03",
+    "numberedEpisodes": 105,
+    "staticPanelsOrPoster": 371,
+    "publishedEditorPanels": 27,
+    "publishedDynamicEpisodes": [73, 76, 89, 104, 105],
+    "reviewCutouts": {"characterPoses": 17, "characterParts": 7, "object": 26, "background": 4},
+    "scope": "All active episode numbers reviewed as contact sheets; animated episode represented by its poster. Fifty-four selected original regions were inspected at full size. Rejected concept art and sources 103–105 are excluded from the component pool."
+  },
   "panels": [
     {
       "source": "assets/episodes/ep-001-la-mosca/01.1.png",
@@ -6175,9 +6185,9 @@
           "source": "assets/characters/morita-carrera-episodio-59-3.png",
           "sourcePanel": "assets/episodes/ep-059-no-juegues-asi/59.3.png",
           "recipe": "docs/art-review/cutouts/build-morita-59-3-review.py",
-          "status": "review",
-          "editorCutoutApproved": false,
-          "note": "La pose conserva el fondo amarillo de la escena; queda en revisión y no se ofrece como recorte aislado."
+          "status": "insertable",
+          "editorCutoutApproved": true,
+          "note": "Pose de carrera recortada de la viñeta publicada; se conservan los píxeles originales y se excluyen las marcas de polvo separadas."
         }
       ]
     },
@@ -6220,9 +6230,9 @@
           "source": "assets/characters/morita-carrera-episodio-59-4.png",
           "sourcePanel": "assets/episodes/ep-059-no-juegues-asi/59.4.png",
           "recipe": "docs/art-review/cutouts/build-morita-59-4-review.py",
-          "status": "review",
-          "editorCutoutApproved": false,
-          "note": "La pose conserva el fondo amarillo de la escena; queda en revisión y no se ofrece como recorte aislado."
+          "status": "insertable",
+          "editorCutoutApproved": true,
+          "note": "Pose de carrera recortada de la viñeta publicada; se conservan los píxeles originales y se excluyen las marcas de polvo separadas."
         }
       ]
     },
@@ -7355,9 +7365,9 @@
           "kind": "object-cutout",
           "source": "assets/objects/review/toilet-episode-77-3-review.png",
           "recipe": "docs/art-review/cutouts/build-toilet-77-3-review.py",
-          "status": "review",
-          "note": "El fondo turquesa continúa opaco alrededor del objeto; no debe ofrecerse como recorte insertable hasta limpiarlo.",
-          "editorCutoutApproved": false
+          "status": "insertable",
+          "note": "Reusable object cutout made from published source pixels; faint contact shadow retained.",
+          "editorCutoutApproved": true
         }
       ]
     },
@@ -8484,9 +8494,9 @@
           "kind": "object-cutout",
           "source": "assets/objects/review/envelope-episode-85-1-review.png",
           "recipe": "docs/art-review/cutouts/build-envelope-85-1-review.py",
-          "status": "review",
-          "note": "Fondo celeste y sombra de escena siguen visibles; no debe ofrecerse como recorte insertable hasta limpiar los bordes.",
-          "editorCutoutApproved": false
+          "status": "insertable",
+          "note": "Personified envelope cutout from published source pixels; usable as an object component.",
+          "editorCutoutApproved": true
         }
       ],
       "editorReusableBackgrounds": [
@@ -8545,9 +8555,9 @@
           "kind": "object-cutout",
           "source": "assets/objects/review/paperclip-episode-85-3-review.png",
           "recipe": "docs/art-review/cutouts/build-paperclip-85-3-review.py",
-          "status": "review",
-          "note": "Fondo celeste y sombra de escena siguen visibles; no debe ofrecerse como recorte insertable hasta limpiar los bordes.",
-          "editorCutoutApproved": false
+          "status": "insertable",
+          "note": "Paperclip cutout from published source pixels; grayscale line art preserved.",
+          "editorCutoutApproved": true
         }
       ]
     },
@@ -11084,16 +11094,14 @@
         {
           "source": "assets/characters/morita-carrera-episodio-59-3.png",
           "sourcePanel": "assets/episodes/ep-059-no-juegues-asi/59.3.png",
-          "status": "review",
-          "editorCutoutApproved": false,
-          "note": "La pose conserva el fondo amarillo de la escena; queda en revisión y no se ofrece como recorte aislado."
+          "status": "insertable",
+          "editorCutoutApproved": true
         },
         {
           "source": "assets/characters/morita-carrera-episodio-59-4.png",
           "sourcePanel": "assets/episodes/ep-059-no-juegues-asi/59.4.png",
-          "status": "review",
-          "editorCutoutApproved": false,
-          "note": "La pose conserva el fondo amarillo de la escena; queda en revisión y no se ofrece como recorte aislado."
+          "status": "insertable",
+          "editorCutoutApproved": true
         }
       ]
     },

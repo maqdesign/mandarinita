@@ -35,6 +35,10 @@ export async function onRequestPut(context) {
     return json({ error: 'El proyecto no coincide con el identificador solicitado.', code: 'project_id_mismatch' }, 400);
   }
 
+  // Older editor tabs preserve unknown JSON fields while editing. Never let an
+  // older writer hide those edits by copying a marker it does not maintain.
+  if (request.headers.get('X-Mandarinita-Archive-Workspace') !== '1') delete project.archiveWorkspace;
+
   const updatedAt = Number(project.updatedAt) || Date.now();
   const ifMatch = request.headers.get('If-Match');
   const ifNoneMatch = request.headers.get('If-None-Match');
@@ -76,6 +80,8 @@ export async function onRequestPut(context) {
       title: String(project.title || 'Episodio sin título').slice(0, 180),
       contentType: String(project.contentType || 'episode').slice(0, 40),
       status: String(project.status || 'draft').slice(0, 40),
+      ...(/^archive-[A-Za-z0-9_-]{1,96}$/.test(id) && ['baseline','published'].includes(project.archiveWorkspace)
+        ? {archiveWorkspace:project.archiveWorkspace} : {}),
       createdAt: String(Number(project.createdAt) || updatedAt),
       panels: String(Array.isArray(project.panels) ? project.panels.length : 0),
       updatedAt: String(updatedAt)

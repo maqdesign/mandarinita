@@ -4,3 +4,5 @@
 /scripts/* / 302
 /.github/* / 302
 /README.md / 302
+
+/.agents/* / 302

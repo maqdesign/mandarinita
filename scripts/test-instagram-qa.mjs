@@ -125,7 +125,20 @@ assert.equal((await post(form(), { Cookie: '' })).status, 401);
 assert.equal((await post(form(), { Origin: 'https://example.test' })).status, 403);
 assert.equal((await post(form({ items: files.slice(0, 1) }))).status, 400);
 assert.equal((await post(form({ items: [{ data: 'bad', name: 'bad.jpg' }, files[0]] }))).status, 400);
-assert.equal((await call('https://mandarinita.art/instagram-qa?episode=1&publish=1', { method: 'POST' })).status, 404);
+const production = 'https://mandarinita.art';
+const productionCaps = () => call(production + '/instagram-qa?capabilities=1', { headers: { Cookie: cookie } });
+assert.equal((await (await productionCaps()).json()).publishEnabled, false);
+assert.equal((await call(production + '/instagram-qa?episode=1&publish=1', { method: 'POST' })).status, 401);
+assert.equal((await call('https://mandarinita-bbb.pages.dev/instagram-qa?episode=1&publish=1', { method: 'POST' })).status, 404);
+env.META_INSTAGRAM_PRODUCTION_TOKEN = 'prod-test-only';
+assert.equal((await (await productionCaps()).json()).publishEnabled, false);
+env.META_INSTAGRAM_PRODUCTION_MEDIA = bucket;
+assert.equal((await (await productionCaps()).json()).publishEnabled, true);
+assert.equal((await call(production + '/instagram-qa?episode=1&publish=1', {
+  method: 'POST', headers: { Origin: origin, Cookie: cookie }, body: form({ confirmed: true })
+})).status, 403);
+delete env.META_INSTAGRAM_PRODUCTION_TOKEN;
+delete env.META_INSTAGRAM_PRODUCTION_MEDIA;
 env.META_INSTAGRAM_PUBLISH_ENABLED = 'false';
 assert.equal((await post(form({ confirmed: true }), {}, true)).status, 403);
 env.META_INSTAGRAM_PUBLISH_ENABLED = 'true';
@@ -144,7 +157,7 @@ assert.ok([...entries.keys()].every(key => key.startsWith('ig-publish-receipts/'
 console.log('Passed templates, caption preview, consent, isolated routes, no-op test, mocked publish, duplicate prevention and cleanup.');
 
 const editorSource = await readFile(new URL('../editor.js', import.meta.url), 'utf8');
-for (const destination of ['web', 'instagram', 'both']) assert.match(html, new RegExp('data-publish-channel="' + destination + '"'));
+for (const destination of ['web', 'instagram', 'both', 'rehearsal']) assert.match(html, new RegExp('data-publish-channel="' + destination + '"'));
 const choose = editorSource.slice(editorSource.indexOf('  function selectPublishChannel('), editorSource.indexOf('  async function openExportPreview()'));
 const chooseDest = new Function('$', 'location', 'window', 'instagramJob', 'openPublishEpisodeDialog', 'exportPreviewUrls', choose + '\nreturn selectPublishChannel;');
 const routed = [];
@@ -153,8 +166,10 @@ invoke(origin)('web');
 invoke(origin)('both');
 invoke(origin)('instagram');
 invoke('https://mandarinita.art')('both');
-assert.deepEqual(routed, [{ previewOnly: true, instagram: null }, { previewOnly: true, instagram: { files } }, { direct: { files, images: ['blob:1','blob:2'] } }, { previewOnly: false, instagram: { files } }]);
-assert.match(editorSource, /openInstagramAfterWeb\(options\.instagram, values, true\)/);
+invoke('https://mandarinita.art')('rehearsal');
+assert.deepEqual(routed, [{ previewOnly: true, instagram: null }, { previewOnly: true, instagram: { files } }, { direct: { files, images: ['blob:1','blob:2'] } }, { previewOnly: false, instagram: { files } }, { previewOnly: true, instagram: { files } }]);
+assert.match(editorSource, /Este paso no es una prueba/);
+assert.match(editorSource, /openInstagramAfterWeb\(options\.instagram, \{ title: titleEs, episodeNumber: Number/);
 assert.match(editorSource, /if \(options\.instagram\) openInstagramAfterWeb\(options\.instagram, \{ title: title\.es, episodeNumber, webScheduled:/);
 console.log('Passed channel selection and rehearsal routing.');
 const events = editorSource.slice(editorSource.indexOf('  function installEvents('));

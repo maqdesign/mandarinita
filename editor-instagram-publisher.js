@@ -24,7 +24,7 @@
   const caption = $('ig-caption'), tags = $('ig-tags'), template = $('ig-template');
   const close = $('ig-publisher-close'), prev = $('ig-prev'), next = $('ig-next');
   const test = $('ig-test'), publish = $('ig-publish'), status = $('ig-result'), link = $('ig-post-link');
-  let job = null, page = 0, busy = false, enabled = false, published = false, checked = false;
+  let job = null, page = 0, busy = false, enabled = false, published = false, checked = false, canSchedule = false;
 
   function storageKey() { return 'mandarinita-instagram-caption:' + job.projectId; }
   function save() {
@@ -48,10 +48,17 @@
     const d = draft();
     $('ig-char-count').textContent = d.text.length.toLocaleString('es') + ' / 2,200';
     $('ig-preview-text').textContent = d.text || 'Sin texto ni hashtags.';
-    $('ig-action-note').textContent = d.error || (checked && !enabled
-      ? (job?.previewOnly ? 'Modo de prueba para ambos destinos. No se publicará nada.' : 'Puedes probar el carrusel. La publicación real no está habilitada.')
-      : (job?.webScheduled ? 'La web quedó programada. Si confirmas, Instagram se publica ahora.' : 'La prueba no publica. La publicación real solo va a Instagram.'));
+    $('ig-action-note').textContent = d.error || (job?.previewOnly
+      ? 'Modo de prueba: el episodio no se publica ni en la web ni en Instagram.'
+      : job?.fromWeb ? webState() + (job.webScheduled
+        ? canSchedule ? ' Elige una fecha propia para Instagram o publica de inmediato.' : ' Si confirmas la publicación en Instagram, sale ahora, no en la fecha de la web.'
+        : ' La prueba solo comprueba Instagram.')
+      : checked && !enabled ? 'Puedes probar el carrusel. La publicación real no está habilitada.'
+      : 'La prueba solo comprueba Instagram. No cambia la web.');
     test.disabled = busy || Boolean(d.error);
+    $('ig-open-schedule').hidden = !canSchedule || job?.previewOnly === true;
+    $('ig-open-schedule').disabled = busy || published || Boolean(d.error);
+    publish.hidden = job?.previewOnly === true;
     publish.disabled = busy || !enabled || published || Boolean(d.error);
     close.disabled = busy;
     template.disabled = busy;
@@ -71,6 +78,7 @@
     caption.value = models[value](job.title, job.episodeNumber);
     tags.value = value === 'blank' ? '' : DEFAULT_TAGS;
   }
+  function webState() { return job.webScheduled ? 'La publicación web ya quedó programada.' : 'El episodio ya se publicó en la web.'; }
   function showStatus(message) { status.hidden = false; status.textContent = message; }
 
   async function send(real) {
@@ -95,7 +103,8 @@
         redirect: 'error', referrerPolicy: 'same-origin', body
       });
       const out = await res.json();
-      showStatus(out.message || 'No recibimos el resultado de Instagram.');
+      const result = (out.message || 'No recibimos el resultado de Instagram.').replace(/No se publicó nada\./g, 'No se publicó en Instagram.');
+      showStatus(!real && job.fromWeb && !job.previewOnly ? result + ' ' + webState() : result);
       if (out.published || out.uncertain) {
         published = true;
         link.href = typeof out.permalink === 'string' && /^https:\/\/www\.instagram\.com\/p\/[A-Za-z0-9_-]+\/?$/.test(out.permalink) ? out.permalink : PROFILE;
@@ -123,6 +132,15 @@
   next.addEventListener('click', () => { if (page < job.images.length - 1) { page++; displaySlide(); } });
   close.addEventListener('click', () => { if (!busy) dialog.close(); });
   dialog.addEventListener('cancel', event => { if (busy) event.preventDefault(); });
+  $('ig-open-schedule').onclick = () => {
+    if (!canSchedule || !job || job.previewOnly || busy || published) return;
+    const current = refresh();
+    if (current.error) return;
+    window.MandarinitaInstagramSchedule.open({
+      projectId:job.projectId,files:job.files.slice(),text:current.text,
+      onScheduled:when => { published = true; showStatus('Programado para el ' + when + '. Aún no se publicó.'); refresh(); }
+    });
+  };
   test.addEventListener('click', () => send(false));
   publish.addEventListener('click', () => send(true));
 
@@ -131,7 +149,7 @@
     async open(options) {
       if (![ORIGIN, PRODUCTION].includes(location.origin) || busy || dialog.open || options.files.length < 2
           || options.files.length > 8 || options.images.length !== options.files.length) return;
-      job = options; page = 0; enabled = false; published = false; checked = false;
+      job = options; page = 0; enabled = false; published = false; checked = false; canSchedule = false;
       const saved = stored();
       template.value = saved && Object.hasOwn(models, saved.template) ? saved.template : 'new';
       template.dataset.applied = template.value;
@@ -140,6 +158,12 @@
       $('ig-publisher-subtitle').textContent = (job.fromWeb ? 'Paso 2 de 2 · ' : '') + job.files.length + ' viñetas · @mandarinita.art';
       link.hidden = true; status.hidden = true;
       displaySlide(); refresh(); dialog.showModal();
+      if (!options.previewOnly && window.MandarinitaInstagramSchedule) {
+        window.MandarinitaInstagramSchedule.available().then(available => {
+          if (job !== options || !dialog.open) return;
+          canSchedule = available; refresh();
+        });
+      }
       try {
         const res = await fetch('/instagram-qa?capabilities=1', { credentials: 'same-origin', mode: 'same-origin', cache: 'no-store' });
         const available = res.ok && (await res.json()).publishEnabled === true;
