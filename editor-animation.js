@@ -44,6 +44,12 @@
     }
     return result;
   }
+  // Keep source and montage time distinct. Accept only a clip that fits both.
+  function validateAudioEdit({at,in:from,out},duration){
+    if(![at,from,out,duration].every(Number.isFinite)||duration<=0||at<0||from<0||out>duration||out<=from)return null;
+    if(out-from<Math.min(.25,duration)-1e-8||at+out-from>duration+1e-8)return null;
+    return {at,in:from,out};
+  }
   const short = s => time(s).slice(3,11).replace(/^0(?=\d:)/,'');
   const button = (text, action) => { const el = document.createElement('button'); el.type='button'; el.textContent=text; el.onclick=action; return el; };
   // Lucide (ISC), same paths and line weight as the Taller's smaller icon registry.
@@ -113,6 +119,15 @@
       <div class="anim-tabs" role="tablist" aria-label="Herramientas"><button type="button" id="anim-tab-edit" data-pane="edit" role="tab" aria-controls="anim-pane-edit" aria-selected="true">Montaje</button><button type="button" id="anim-tab-text" data-pane="text" role="tab" aria-controls="anim-pane-text" aria-selected="false" tabindex="-1">Textos</button><button type="button" id="anim-tab-output" data-pane="output" role="tab" aria-controls="anim-pane-output" aria-selected="false" tabindex="-1">Salida</button></div>
       <section role="tabpanel" id="anim-pane-edit" aria-labelledby="anim-tab-edit">    <div class="anim-audio"><label class="anim-file-pick"><span>Elegir audio</span><input data-a="file" type="file" accept="audio/*,.wav,.mp3,.m4a"></label><span data-a="filename"></span>
     <audio preload="metadata" data-a="audio"></audio><button type="button" data-a="sample" hidden>Cargar audio de muestra</button><button type="button" data-a="remove-audio" hidden>Quitar del montaje</button></div>
+    <details class="anim-reframe" data-a="audio-edit" hidden><summary>Recorte y posición del audio</summary>
+      <p>Los tiempos están en segundos. El archivo original no se modifica.</p>
+      <label>Inicio en el original <input data-a="audio-in" type="number" min="0" step=".001" inputmode="decimal"></label>
+      <label>Final en el original <input data-a="audio-out" type="number" min="0" step=".001" inputmode="decimal"></label>
+      <label>Colocar en el montaje <input data-a="audio-at" type="number" min="0" step=".001" inputmode="decimal"></label>
+      <p data-a="audio-edit-status" role="status"></p>
+      <button type="button" data-a="audio-apply">Aplicar recorte</button>
+      <button type="button" data-a="audio-restore">Restaurar audio completo</button>
+    </details>
     <div class="anim-silent-span" data-a="silent-span" hidden><span>Duración</span><div role="group" aria-label="Duración del montaje sin audio"><button type="button" data-a="less-time" aria-label="Quitar un segundo">−1 s</button><output data-a="span-value"></output><button type="button" data-a="more-time" aria-label="Añadir un segundo">+1 s</button></div></div>
     <details class="anim-plans"><summary>Viñetas de la animación</summary><p>Las viñetas mantienen su orden. Puedes ajustar cuándo empieza cada plano.</p><div data-a="plans"></div></details>
     <details class="anim-turn" data-a="turn" hidden>
@@ -288,7 +303,7 @@
     let savingRevision=0, selecting=false, unsavedAudio=null, currentFile=null, playbackFile=null, exporting=null, outputUrl="";
     let model={format:'vertical',lines:[],titles:[],starts:{},framing:{},motion:{},fades:[],turns:[],celTracks:structuredClone(initialCelTracks),silentSpan:initialSilentSpan,audioName:null}, storageOK=true, url='', ready=false, peaks=null, waveSeq=0, visibleId=null, revision=0, dirty=false;
     let silentAt=0,silentStart=null,silentRaf=0, monitorObserver=null;
-    let decodedAudio=null, sourceDuration=0, restoreTime=null, preparingSound=false, soundRevision=0;
+    let decodedAudio=null, sourceDuration=0, restoreTime=null, preparingSound=false, soundRevision=0, audioFieldKey='';
     const cache=new Map(), boardThumbs=new Map();
     let thumbObserver;
     let lastOverlay='', celPaintKey='', celRevision=0, celDialog=null, visibleArtId='', turnPanelId=null, turnItemId=null;
@@ -423,6 +438,46 @@
       const at=clamp(Number(e.at)||0,0,d), a=clamp(Number(e.in)||0,0,d);
       return {at,in:a,out:clamp(Number(e.out)||d,a,Math.min(d,a+d-at))};
     }
+    function renderAudioEdit(){
+      const d=total(), edit=trackBounds(), key=JSON.stringify([waveSeq,d,edit]);
+      e('audio-edit').hidden=!currentFile;
+      if(key!==audioFieldKey){
+        audioFieldKey=key;
+        for(const field of ['in','out','at']){
+          const input=e('audio-'+field);
+          input.max=d;
+          input.value=edit[field];
+        }
+        e('audio-edit-status').textContent='';
+      }
+      const busy=!d||Boolean(exporting)||preparingSound||historyBusy||selecting;
+      for(const field of ['in','out','at'])e('audio-'+field).disabled=busy||!decodedAudio;
+      e('audio-apply').disabled=busy||!decodedAudio;
+      e('audio-restore').disabled=busy||!model.audioEdit;
+      if(!decodedAudio&&d&&currentFile)e('audio-edit-status').textContent='Recorte no disponible para este archivo. Puedes conservar o restaurar el original.';
+    }
+    async function applyAudioEdit(next){
+      if(!currentFile||exporting||preparingSound||historyBusy||selecting||next&&!decodedAudio)return;
+      const previous=model.audioEdit;
+      if(JSON.stringify(previous??null)===JSON.stringify(next))return;
+      const rollback=rememberTimeline();
+      model.audioEdit=next;clearOutput();videoMessage('');
+      const ok=await syncAlignedSound();
+      if(!dlg.open)return;
+      if(!ok){model.audioEdit=previous;rollback();}
+      else {timelineAfter=JSON.stringify(model);void save();}
+      audioFieldKey='';drawWave();audioState();
+      e('audio-edit-status').textContent=ok?'Audio actualizado. El original se conserva.':'No se aplicó el cambio. Se conserva el montaje anterior.';
+    }
+    e('audio-apply').onclick=()=>{
+      const next=validateAudioEdit({at:e('audio-at').valueAsNumber,in:e('audio-in').valueAsNumber,out:e('audio-out').valueAsNumber},total());
+      if(!next){
+        e('audio-edit-status').textContent='Revisa los tres tiempos: el recorte debe durar al menos 0.25 s (o el archivo completo si es más corto) y caber en el montaje.';
+        return;
+      }
+      void applyAudioEdit(next);
+    };
+    e('audio-restore').onclick=()=>void applyAudioEdit(null);
     async function makeAlignedSound(buf,edit,isCurrent){
       const rate=buf.sampleRate, n=Math.min(buf.numberOfChannels,2), count=buf.length;
       const output=new ArrayBuffer(44+count*n*2), v=new DataView(output);
@@ -462,7 +517,7 @@
         if(valid())announce('No pude preparar este cambio de audio. Se conserva el sonido anterior.');
         return false;
       }finally{
-        if(token===soundRevision){preparingSound=false;drawWave();renderRange();}
+        if(token===soundRevision){preparingSound=false;drawWave();renderRange();e('play').disabled=audio.readyState<1||Boolean(model.audioEdit&&currentFile===playbackFile)||Boolean(exporting);}
       }
     }
 
@@ -486,8 +541,8 @@
         if(seq!==waveSeq||!dlg.open)return;
         decodedAudio=buf.length*buf.numberOfChannels<=26_000_000?buf:null;
         if(model.audioEdit&&decodedAudio&&sourceDuration&&!preparingSound)void syncAlignedSound();
-        peaks=waveformPeaks(buf);drawWave();
-      }catch{/* Playback and time marking still work without a waveform. */}finally{if(ctx)void ctx.close().catch(()=>{});}
+        peaks=waveformPeaks(buf);drawWave();renderAudioEdit();
+      }catch{/* Playback and time marking still work without a waveform. */}finally{if(ctx)void ctx.close().catch(()=>{});if(seq===waveSeq&&dlg.open)renderAudioEdit();}
     }
     function silentWave(seconds){
       const rate=8000, count=Math.ceil(seconds*rate), bytes=new ArrayBuffer(44+count*2), v=new DataView(bytes);
@@ -727,7 +782,7 @@
       if(Number.isFinite(audio.duration)&&audio.duration>0&&!sourceDuration)sourceDuration=audio.duration;
       if(restoreTime!==null&&audio.readyState>=1){audio.currentTime=Math.min(restoreTime,total());restoreTime=null;}
       const d=total();e('seek').max=d;e('seek').disabled=!d||preparingSound||audio.readyState<1;
-      e('play').disabled=preparingSound||Boolean(exporting)||!((d||currentFile)?d&&audio.readyState>=1:panels.length);
+      e('play').disabled=preparingSound||Boolean(model.audioEdit&&currentFile===playbackFile)||Boolean(exporting)||!((d||currentFile)?d&&audio.readyState>=1:panels.length);
       refreshLines();refreshPlans();refreshTitles();syncRangeFields();renderMarkers();tick();drawWave();
       if(model.audioEdit&&decodedAudio&&sourceDuration&&playbackFile===currentFile&&!preparingSound)void syncAlignedSound();
     }
@@ -743,7 +798,7 @@
       if(reset)silentAt=0;
     }
     function togglePreview(){
-      if(preparingSound||exporting||currentFile&&audio.readyState<1)return;
+      if(preparingSound||exporting||Boolean(model.audioEdit&&currentFile===playbackFile)||currentFile&&audio.readyState<1)return;
       viewFinal(false);
       if(total()){
         if(audio.paused){editingPose=false;return audio.play().catch(()=>announce('No pude iniciar la reproducción.'));}
@@ -791,7 +846,7 @@
     e('seek').oninput=()=>{viewFinal(false);editingPose=false;if(auditionEnd!==null){stopAudition();audio.pause();}audio.currentTime=Number(e('seek').value);tick();};
     e('format').onchange=()=>{syncFormat();clearOutput();videoMessage('');model.format=e('format').value;frame.dataset.format=model.format;tick();void save();};
     async function choose(file){
-      if(!ready||selecting||exporting)return;
+      if(!ready||selecting||exporting||preparingSound||historyBusy)return;
       if(file.size>100_000_000){announce('El archivo supera el límite local de 100 MB. Prueba con un MP3.');return;}
       selecting=true;
       const probe=document.createElement('audio'), candidate=URL.createObjectURL(file);
@@ -815,7 +870,7 @@
         loadAudio(file,true,first);
         announce(first&&probe.duration<oldSpan?'Audio cargado. Ahora el video termina donde termina el audio.':'Audio cargado solo en este dispositivo.');
       }catch{if(dlg.open)announce('No pude abrir ese audio. No se cambió nada. Prueba con MP3, M4A o WAV.');}
-      finally{probe.removeAttribute('src');probe.load();URL.revokeObjectURL(candidate);selecting=false;}
+      finally{probe.removeAttribute('src');probe.load();URL.revokeObjectURL(candidate);selecting=false;if(dlg.open)renderAudioEdit();}
     }
     e('file').onchange=()=>{const file=e('file').files?.[0];if(file)choose(file);e('file').value='';};
     e('sample').hidden=!demo;e('sample').onclick=()=>choose(makeSample());
@@ -877,8 +932,8 @@
       }
     }
     function renderRange(){
-      queueBoard();
-      const d=total(), busy=Boolean(exporting)||preparingSound||audio.readyState<1, scoped=e('export-scope').value==='clip', range=rangeValues();
+      queueBoard();renderAudioEdit();
+      const d=total(), busy=Boolean(exporting)||preparingSound||Boolean(model.audioEdit&&currentFile===playbackFile)||audio.readyState<1, scoped=e('export-scope').value==='clip', range=rangeValues();
       e('export-range').hidden=!scoped;
       e('export-scope').disabled=!d||busy;
       for(const c of rangeControls){c.disabled=!d||busy;c.setAttribute('aria-pressed',c.dataset.rangeChoice===e('export-scope').value);}
@@ -896,12 +951,12 @@
       e('see-final').querySelector('span').textContent=gif?'Ver GIF final':'Ver video final';
       e('switch-final').querySelector('span').textContent=gif?'GIF final':'Video final';
       e('video').disabled=!range||!panels.length||busy||Boolean(gifLong)||(gif?!engine?.renderGif:!engine?.supported(!playbackFile));
-      e('video-note').textContent=gif
+      e('video-note').textContent=model.audioEdit&&currentFile===playbackFile?'El recorte aún no está disponible. Espera o restaura el audio completo antes de exportar.':gif
         ?gifLong?'Para un GIF, elige un fragmento de hasta '+gifLimit+' segundos.':'El GIF no lleva audio. Incluye los cortes, textos y efectos.'
         :!engine?.supported(!playbackFile)?'Este navegador no admite exportación de video. Puedes probar con GIF.'
         :playbackFile?'Incluye el audio, los textos en pantalla y la letra marcada. Puedes verlo aquí antes de descargarlo.'
         :'Sin pista de audio. Los textos y efectos quedan integrados en el video.';
-      e('remove-audio').hidden=!currentFile;e('remove-audio').disabled=busy;
+      e('remove-audio').hidden=!currentFile;e('remove-audio').disabled=Boolean(exporting)||preparingSound||audio.readyState<1;
       e('silent-span').hidden=Boolean(currentFile)||!d;
       e('span-value').textContent=d?short(d):'';
       e('less-time').disabled=busy||d<=1;e('more-time').disabled=busy||d>=1800;
@@ -1020,9 +1075,9 @@
       const audioChanged=JSON.stringify(before.audioEdit)!==JSON.stringify(next.audioEdit);
       historyBusy=true;model=next;showTimelineHistory();redrawTimelineModel();
       if(audioChanged&&!await syncAlignedSound()){
-        model=before;from.push(next);redrawTimelineModel();drawWave();historyBusy=false;showTimelineHistory();return;
+        model=before;from.push(next);redrawTimelineModel();drawWave();historyBusy=false;showTimelineHistory();renderAudioEdit();return;
       }
-      to.push(before);timelineAfter=JSON.stringify(model);historyBusy=false;showTimelineHistory();void save();
+      to.push(before);timelineAfter=JSON.stringify(model);historyBusy=false;showTimelineHistory();renderAudioEdit();void save();
       announce(redo?'Se rehizo el cambio en la línea de tiempo.':'Se deshizo el cambio en la línea de tiempo.');
     }
     e('board-undo').onclick=()=>void restoreTimeline(false);
@@ -1327,5 +1382,5 @@
     tick(start);
     return stop;
   }
-  window.MandarinitaAnimation={open,panelTracks,playPanelCels,waveformPeaks,waveformColumns};
+  window.MandarinitaAnimation={open,panelTracks,playPanelCels,waveformPeaks,waveformColumns,validateAudioEdit};
 })();
