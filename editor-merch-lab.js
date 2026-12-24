@@ -1,5 +1,5 @@
 import { ART, PRODUCTS, INITIAL, artFor, artLabel, geometry, designError, searchArt, designFromQuery, layersFor, compositionFor, layerError, textPolicy, INKS, BACKGROUNDS, FONTS, MAX_LAYERS, DRAFT_KEY, serializeDraft, parseDraft, dragPosition } from './merch-model.js';
-import {setupProduct, applySurface, layerGeometry, PHOTO, exportStickerCanvas} from './merch-surface.js';
+import {setupProduct, applySurface, layerGeometry, PHOTO, photoAvailable, exportStickerCanvas} from './merch-surface.js';
 const restored=designFromQuery(location.search,location.hash);
 const d={...INITIAL,...restored};
 d.layers=layersFor(d).map(l=>({...l}));d.background=d.background||'ninguno';let active=0;
@@ -100,8 +100,10 @@ $('#add-text').onclick=()=>{if(d.layers.length>=MAX_LAYERS)return;d.layers.push(
 $('#custom-text').oninput=updateText;
 $('#text-ink').onchange=e=>{d.layers[active].ink=e.target.value;renderPreview()};
 $('#text-font').onchange=e=>{d.layers[active].font=e.target.value;renderPreview()};
-let photoReady=false,activeZone=null,drag=null;
-const mockAsset=new Image();mockAsset.onload=()=>{photoReady=true;renderPreview()};mockAsset.onerror=()=>{photoReady=false;renderPreview()};mockAsset.src='/assets/merch-blank-studio.png';
+let activeZone=null,drag=null;
+const photoSheets=new Map();
+const photoReady=()=>Boolean(PHOTO[d.product]&&photoSheets.get(PHOTO[d.product].src));
+for(const product of ['mug','notebook'])photoAvailable(product).then(ok=>{photoSheets.set(PHOTO[product].src,ok);renderPreview()});
 function renderSurface(p){
   const flat=$('#flat-composition'),clips=$('#surface-clips'),surface=$('#surface-print'),finish=$('#surface-finish');
   flat.replaceChildren();clips.replaceChildren();surface.replaceChildren();finish.replaceChildren();
@@ -113,11 +115,11 @@ function renderSurface(p){
     if(l.kind==='text')renderPhrase(l.text,rect,flat,INKS[l.ink],FONTS[l.font]);
     else {const a=artFor(l.artId);if(a.src)svg('image',{href:a.src,...rectAttrs(rect),preserveAspectRatio:'xMidYMid meet'},flat);else renderPhrase(a.text,rect,flat,d.color==='negro'?'#fffaf3':'#3b322b',FONTS.redondo)}
   }
-  applySurface($('#product-preview'),d.product,p.zone,d.color,Boolean(photoReady&&PHOTO[d.product]));
+  applySurface($('#product-preview'),d.product,p.zone,d.color,photoReady());
 }
 function renderPreview(){
   syncPrimary();let p=PRODUCTS[d.product];const a=artFor(d.artId),l=d.layers[active];
-  p={...p,zone:setupProduct($('#product-preview'),d.product,d.color,photoReady)};activeZone=p.zone;setRect($('#drag-layer'),layerGeometry(l,p.zone));$('#drag-layer').style.display=l.scale===100||layerError(l)?'none':'';setRect($('#print-zone'),p.zone);$('#print-zone').setAttribute('stroke',d.color==='negro'?'#fbf2dc':'#6f654f');$('#print-zone').style.display=guide?'':'none';
+  p={...p,zone:setupProduct($('#product-preview'),d.product,d.color,photoReady())};activeZone=p.zone;setRect($('#drag-layer'),layerGeometry(l,p.zone));$('#drag-layer').style.display=l.scale===100||layerError(l)?'none':'';setRect($('#print-zone'),p.zone);$('#print-zone').setAttribute('stroke',d.color==='negro'?'#fbf2dc':'#6f654f');$('#print-zone').style.display=guide?'':'none';
   renderSurface(p);
   $('#product-preview').setAttribute('aria-label',p.label+' '+d.color+' con '+d.layers.length+(d.layers.length===1?' capa':' capas')+', simulación.');
   $('#product-view-label').textContent=p.label+' · '+d.color;$('#preview-title-copy').textContent=d.layers.length===1?artLabel(a):'Tu mezcla · '+d.layers.length+' capas';$('#preview-spec').textContent=d.quantity+' '+(d.quantity===1?'unidad':'unidades')+' · '+pretty(d.color)+(p.sizes.length>1?' · '+d.size:'');

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'mandarinita-editor-v133-merch-lab';
+const CACHE_NAME = 'mandarinita-editor-v134-merch-realism';
 const APP_SHELL = [
   '/editor.css?v=20261224-merch-lab',
   '/editor.js?v=20261224-merch-lab',
@@ -23,8 +23,9 @@ const APP_SHELL = [
   '/assets/taller-revision/fogata-15-3.webp',
   '/assets/taller-revision/mandy-fregando-45-1.webp',
   '/assets/taller-revision/portarrollos-vacio-45-4.webp',
-  '/merch-surface.js?v=1',
+  '/merch-surface.js?v=2',
   '/assets/merch-blank-studio.png',
+  '/assets/merch-blank-stationery.png',
   '/assets/print/product-fronts.webp',
   '/assets/taller-revision/aguacatelo-brazo-pinza-80-2.webp',
   '/assets/taller-revision/aguacatelo-brazo-sujeta-80-2.webp',
