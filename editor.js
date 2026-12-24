@@ -1716,7 +1716,7 @@
     dialog.showModal();
     try {
       const art=await renderPanelPng(currentPanel(),state.active,'image/png',{artwork:{width:480,height:Math.round(480*state.pageHeight/LOGICAL_WIDTH)}});
-      const engine=await import('/merch-surface.js?v=1');const ready=engine.PHOTO[product]?await engine.photoAvailable():false;
+      const engine=await import('/merch-surface.js?v=2');const ready=engine.PHOTO[product]?await engine.photoAvailable(product):false;
       if(dialog.open&&version===productPreviewVersion){const root=engine.createScene();const color=Object.keys(engine.PRODUCTS[product].colors)[0],zone=engine.setupProduct(root,product,color,ready);root.querySelector('#drag-layer').remove();root.querySelector('#print-zone').style.display='none';engine.addArtwork(root,art.toDataURL('image/png'),zone);engine.applySurface(root,product,zone,color,ready);$('#print-scene-art').append(root);$('#print-product-status').textContent=ready?'Simulación de frente: fotografía base simulada.':digital?'Vista orientativa del sticker (se exporta únicamente el arte).':'Boceto de producto, pendiente de foto real de proveedor.';}
     } catch { if(dialog.open&&version===productPreviewVersion)$('#print-product-status').textContent='La simulación no pudo cargar algún recurso. Revisa las imágenes del arte.'; }
   }
