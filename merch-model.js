@@ -83,3 +83,24 @@ export function designFromQuery(search,fragment=''){
   if(fragment.startsWith('#composicion=')){try {const c=JSON.parse(decodeURIComponent(fragment.slice('#composicion='.length)));candidate.layers=c.layers;candidate.background=c.background;}catch{return null}}
   return designError(candidate)?null:candidate;
 }
+
+// Drafts contain only the design. Contact, consent and notes never enter storage.
+export const DRAFT_KEY='mandarinita-merch-design-v1';
+export function serializeDraft(d){
+  if(designError(d))return null;
+  const {product,artId,color,size,quantity,scale,x,y}=d;
+  return JSON.stringify({version:1,design:{product,artId,color,size,quantity,scale,x,y,...compositionFor(d)}});
+}
+export function parseDraft(raw){
+  try{
+    const saved=JSON.parse(raw);
+    if(saved?.version!==1||designError(saved.design))return null;
+    const {product,artId,color,size,quantity,scale,x,y}=saved.design;
+    return {product,artId,color,size,quantity,scale,x,y,...compositionFor(saved.design)};
+  }catch{return null}
+}
+export function dragPosition(layer,zone,dx,dy){
+  const [, ,w,h]=zone,freeX=w*(1-layer.scale/100)/2,freeY=h*(1-layer.scale/100)/2;
+  const clamp=n=>Math.max(-100,Math.min(100,Math.round(n)));
+  return {x:freeX>0?clamp(layer.x+dx/freeX*100):layer.x,y:freeY>0?clamp(layer.y+dy/freeY*100):layer.y};
+}

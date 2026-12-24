@@ -36,3 +36,8 @@ No se cambia el sitio publicado; esta propuesta se revisa en una rama independie
 
 ## Base fotográfica del prototipo
 La hoja de tres productos vacíos (assets/merch-blank-studio.png) fue generada específicamente para esta prueba. No reproduce mercancía física existente y no contiene ningún arte comercial. Se recorta cada panel y se superpone exclusivamente el diseño original del catálogo y las capas de texto; la curva de taza y pliegues de textiles se simulan por mapeo de franjas, con tonalidades configurables y cordones delante de la impresión. Las formas fotográficas/colores son aproximaciones, no garantía de inventario ni del producto de imprenta final. Usar fotografías del proveedor y pruebas de muestra antes de vender.
+
+## Edición directa y borrador local v3
+- La capa seleccionada se puede arrastrar sobre la superficie con mouse o toque, limitada al área imprimible; los deslizadores conservan control preciso y alternativa de teclado. El gesto fuera de la capa no intercepta el desplazamiento.
+- Guardar diseño y Recuperar guardan una composición explícitamente en el dispositivo; nunca los datos del formulario, ni hacen solicitudes o envían correo. No se sincroniza entre dispositivos ni se restaura automáticamente sobre un diseño compartido.
+- Toda composición recuperada se valida con el mismo modelo del servidor. El borrador no es una orden de compra.

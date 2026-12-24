@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { readFileSync } from 'node:fs';
-import { ART, PRODUCTS, INITIAL, geometry, designError, quoteMessage, searchArt, designFromQuery, compositionFor, textPolicy } from '../merch-model.js';
+import { ART, PRODUCTS, INITIAL, geometry, designError, quoteMessage, searchArt, designFromQuery, compositionFor, textPolicy, serializeDraft, parseDraft, dragPosition } from '../merch-model.js';
 import {onRequestGet,onRequestPost,sendOwnerNotice} from '../functions/api/merch-quote.js';
 import {onRequestGet as adminInbox} from '../functions/api/admin/inquiries.js';
 import {makeSessionCookie} from '../functions/_lib/session.js';
@@ -34,6 +34,15 @@ assert.ok(designError({...composed,layers:[...composed.layers,{kind:'text',text:
 config.set('art',d.artId);
 assert.deepEqual(designFromQuery(config.toString(),'#composicion='+encodeURIComponent(JSON.stringify(compositionFor(composed)))),composed);
 assert.match(quoteMessage(composed,{}),/Exprime el día/);
+const saved=serializeDraft({...composed,email:'not-save@example.invalid',notes:'private notes',consent:true});
+assert.deepEqual(parseDraft(saved),composed);
+assert.ok(!saved.includes('example.invalid')&&!saved.includes('private notes')&&!saved.includes('consent'));
+assert.equal(parseDraft('not json'),null);
+assert.equal(parseDraft(JSON.stringify({version:2,design:composed})),null);
+assert.equal(serializeDraft({...composed,quantity:0}),null);
+assert.deepEqual(dragPosition({scale:50,x:0,y:0},[0,0,200,100],25,-12.5),{x:50,y:-50});
+assert.deepEqual(dragPosition({scale:50,x:0,y:0},[0,0,200,100],1000,-1000),{x:100,y:-100});
+assert.deepEqual(dragPosition({scale:100,x:0,y:0},[0,0,200,100],1000,-1000),{x:0,y:0});
 const body={design:composed,name:'Visitante de prueba',email:'customer@example.invalid',city:'Ciudad ficticia',notes:'Sin contacto real',website:'',consent:true,startedAt:Date.now()-5000};
 const req=(origin='https://mandarinita.art',b=body)=>new Request(origin+'/api/merch-quote',{method:'POST',headers:{'Origin':origin,'Content-Type':'application/json','CF-Connecting-IP':'192.0.2.3'},body:JSON.stringify(b)});
 assert.equal((await onRequestGet({request:new Request('https://preview.pages.dev/api/merch-quote'),env})).status,200);
