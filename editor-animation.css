@@ -427,3 +427,10 @@ body:has(.anim-dialog[open]){overscroll-behavior:none}
 #stage .artboard-heading .panel-cel-play:focus-visible{outline:2px solid #d6520a;outline-offset:2px}
 .panel-cel-playback{position:absolute;inset:0;z-index:100;display:grid;place-items:center;overflow:hidden;pointer-events:none}
 .panel-cel-playback canvas{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);max-width:none;max-height:none;pointer-events:none}
+
+/* Precise trim is numeric and fits narrow montage controls without sideways scrolling. */
+.anim-dialog [data-a="audio-edit"] label{display:grid;grid-template-columns:minmax(0,1fr) minmax(90px,.8fr);align-items:center;gap:8px;overflow-wrap:anywhere;margin-block:7px}
+.anim-dialog [data-a="audio-edit"] input{width:100%;min-width:0;max-width:100%;min-height:40px;padding:7px 8px;font-variant-numeric:tabular-nums}
+.anim-dialog [data-a="audio-edit"] button{min-height:40px;margin:5px 4px 0 0;white-space:normal}
+.anim-dialog [data-a="audio-edit-status"]{min-height:1.2em;overflow-wrap:anywhere}
+@media(max-width:420px){.anim-dialog [data-a="audio-edit"] label{grid-template-columns:1fr;gap:3px}.anim-dialog [data-a="audio-edit"] button{min-height:44px}}
