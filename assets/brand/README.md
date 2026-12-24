@@ -12,3 +12,9 @@ El maestro utilizado es `assets/mandarinita-logo.svg` (Git blob `c2e098e2d496dd8
 - `catalog.json` propone IDs estables para integraciones futuras de Taller/mercancía, sin activar automáticamente ningún recurso.
 
 Prueba visual: `/prototypes/brand-monochrome-preview` (solo QA).
+
+## Paleta monocromática permitida
+
+El propietario solicitó limitar los colores de las variantes monocromáticas. Incluimos solo cinco tintas planas: negro `#000000`, blanco `#FFFFFF`, naranja `#F87209` (fruta), verde `#607D3B` (hoja) y gris `#55504D` (lettering). Los tres últimos se toman literalmente del maestro, no del UI kit. Cada color dispone de imagotipo y símbolo en SVG independiente. Nada se recolorea en tiempo real, no hay selector libre de HEX, ni se cambian la forma o los calados. No se asume que estos tratamientos monocromáticos alteren la identidad registrada: siguen siendo candidatos de uso, a revisar en la imprenta/arte final.
+
+`brand-palette.mjs` ofrece únicamente selección por ID de tinta y tipo de lockup validados; cualquier otro color o ruta devuelve null. `catalog.json` describe las 10 opciones, su color y máximo contraste recomendado. En la comprobación usamos umbral orientativo de 4.5:1 (no obligación normativa para logos): blanco y naranja sobre oscuro (#242424: 15.52 y 5.47), negro, verde y gris sobre blanco (21.00, 4.67, 7.95). El naranja sobre blanco (2.84), verde sobre oscuro (3.32) y gris sobre oscuro (1.95) generan advertencia.
