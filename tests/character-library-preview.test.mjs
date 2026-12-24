@@ -1,0 +1,11 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+const src=await readFile(new URL('../prototypes/character-library-preview.js',import.meta.url),'utf8');
+const d=JSON.parse(await readFile(new URL('../prototypes/character-library-preview.json',import.meta.url),'utf8'));
+const M=await import('data:text/javascript;base64,'+Buffer.from(src).toString('base64'));
+test('schema and immutable refs',()=>{assert.equal(M.validateCatalog(d),d);assert.equal(d.characters.length,14);assert.equal(d.characters.flatMap(c=>c.poses).length,19);assert.equal(new Set(d.characters.flatMap(c=>c.poses.map(p=>M.poseRef(c,p)))).size,19);assert.equal(M.poseRef(d.characters[0],d.characters[0].poses[0]),'character:mando-mandarinita/pose:completa@1');});
+test('search matches accents, aliases, gestures and source labels',()=>{assert.deepEqual(M.filterCharacters(d.characters,'limon').map(x=>x.id),['limon-agrio']);assert.equal(M.filterCharacters(d.characters,'champiñon').length,1);assert.equal(M.filterCharacters(d.characters,'corriendo')[0].id,'morita');assert.equal(M.filterCharacters(d.characters,'episodio 82').length,2);assert.equal(M.filterCharacters(d.characters,'no-existe').length,0);});
+test('filters distinguish variants and documented originals',()=>{assert.equal(M.filterCharacters(d.characters,'','multi').length,3);assert.equal(M.filterCharacters(d.characters,'','source').length,3);assert.equal(M.filterCharacters(d.characters,'mando','source').length,1);});
+test('published episode relationships are editorial, not invented',()=>{assert.equal(M.relatedEpisodes(d,'mando-mandarinita').length,97);assert.equal(M.relatedEpisodes(d,'mandy-mandarinita').length,76);assert.equal(M.relatedEpisodes(d,'superfreso').length,0);});
+test('reject a forged origin and a review path',()=>{const f=structuredClone(d);f.characters[0].poses[0].provenance.episode='invalid';assert.throws(()=>M.validateCatalog(f));const q=structuredClone(d);q.characters[0].poses[0].src='/assets/characters/review/unapproved.png';assert.throws(()=>M.validateCatalog(q));});

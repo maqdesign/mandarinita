@@ -1,0 +1,1240 @@
+{
+  "schemaVersion": 1,
+  "characters": [
+    {
+      "id": "mando-mandarinita",
+      "name": "Mando Mandarinita",
+      "aliases": [
+        "mando",
+        "mandarino",
+        "señor mandarino",
+        "sr. mandarino"
+      ],
+      "poses": [
+        {
+          "id": "completa",
+          "revision": 1,
+          "label": "Pose completa",
+          "src": "/assets/characters/mando-transparent.webp",
+          "kind": "pose",
+          "provenance": {
+            "episode": "ep-046-sorpresa",
+            "number": 46,
+            "panel": 3
+          }
+        },
+        {
+          "id": "ojos-entrecerrados",
+          "revision": 1,
+          "label": "Ojos entrecerrados",
+          "src": "/assets/characters/mando-episodio-82-3.png",
+          "kind": "expresión",
+          "provenance": {
+            "episode": "ep-082-yo-como-que-te-he-visto",
+            "number": 82,
+            "panel": 3
+          }
+        }
+      ]
+    },
+    {
+      "id": "mandy-mandarinita",
+      "name": "Mandy Mandarinita",
+      "aliases": [
+        "mandy",
+        "mandarinita"
+      ],
+      "poses": [
+        {
+          "id": "completa",
+          "revision": 1,
+          "label": "Pose completa aislada",
+          "src": "/assets/characters/mandy-transparent.webp",
+          "kind": "pose",
+          "provenance": null
+        }
+      ]
+    },
+    {
+      "id": "greg-el-zanahorio",
+      "name": "Greg el Zanahorio",
+      "aliases": [
+        "greg",
+        "zanahorio",
+        "zanahoria"
+      ],
+      "poses": [
+        {
+          "id": "catalogo",
+          "revision": 1,
+          "label": "Pose del catálogo",
+          "src": "/assets/characters/greg-transparent.webp",
+          "kind": "pose",
+          "provenance": null
+        },
+        {
+          "id": "de-pie-14-1",
+          "revision": 1,
+          "label": "De pie",
+          "src": "/assets/characters/greg-episodio-14-1.png",
+          "kind": "pose",
+          "provenance": {
+            "episode": "ep-014-un-dia-malo",
+            "number": 14,
+            "panel": 1
+          }
+        },
+        {
+          "id": "hablando-82-1",
+          "revision": 1,
+          "label": "Gesto de hablar",
+          "src": "/assets/characters/greg-episodio-82-1.png",
+          "kind": "expresión",
+          "provenance": {
+            "episode": "ep-082-yo-como-que-te-he-visto",
+            "number": 82,
+            "panel": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "limon-agrio",
+      "name": "Limón Agrio",
+      "aliases": [
+        "limon",
+        "limón"
+      ],
+      "poses": [
+        {
+          "id": "recorte",
+          "revision": 1,
+          "label": "Recorte transparente",
+          "src": "/assets/characters/limon-agrio-transparent.webp",
+          "kind": "pose",
+          "provenance": null
+        }
+      ]
+    },
+    {
+      "id": "aguacatelo",
+      "name": "Aguacatelo",
+      "aliases": [
+        "aguacate"
+      ],
+      "poses": [
+        {
+          "id": "recorte",
+          "revision": 1,
+          "label": "Recorte transparente",
+          "src": "/assets/characters/aguacatelo-transparent.png",
+          "kind": "pose",
+          "provenance": null
+        }
+      ]
+    },
+    {
+      "id": "morita",
+      "name": "Morita",
+      "aliases": [
+        "mora"
+      ],
+      "poses": [
+        {
+          "id": "catalogo",
+          "revision": 1,
+          "label": "Pose del catálogo",
+          "src": "/assets/characters/morita.png",
+          "kind": "pose",
+          "provenance": null
+        },
+        {
+          "id": "carrera-59-3",
+          "revision": 1,
+          "label": "Corriendo · 59.3",
+          "src": "/assets/characters/morita-carrera-episodio-59-3.png",
+          "kind": "movimiento",
+          "provenance": {
+            "episode": "ep-059-no-juegues-asi",
+            "number": 59,
+            "panel": 3
+          }
+        },
+        {
+          "id": "carrera-59-4",
+          "revision": 1,
+          "label": "Corriendo · 59.4",
+          "src": "/assets/characters/morita-carrera-episodio-59-4.png",
+          "kind": "movimiento",
+          "provenance": {
+            "episode": "ep-059-no-juegues-asi",
+            "number": 59,
+            "panel": 4
+          }
+        }
+      ]
+    },
+    {
+      "id": "sra-pera",
+      "name": "Sra. Pera",
+      "aliases": [
+        "pera",
+        "señora pera"
+      ],
+      "poses": [
+        {
+          "id": "recorte",
+          "revision": 1,
+          "label": "Recorte transparente",
+          "src": "/assets/characters/sra-pera-transparent.webp",
+          "kind": "pose",
+          "provenance": null
+        }
+      ]
+    },
+    {
+      "id": "champi-non",
+      "name": "Champi Ñón",
+      "aliases": [
+        "champi",
+        "champiñón",
+        "champi ñon",
+        "hongo"
+      ],
+      "poses": [
+        {
+          "id": "aprobada",
+          "revision": 1,
+          "label": "Pose aprobada",
+          "src": "/assets/characters/champi-transparent.webp",
+          "kind": "pose",
+          "provenance": null
+        }
+      ]
+    },
+    {
+      "id": "los-cherrys",
+      "name": "Los Cherrys",
+      "aliases": [
+        "cherry",
+        "cherrys",
+        "cereza",
+        "cerezas"
+      ],
+      "poses": [
+        {
+          "id": "aprobada",
+          "revision": 1,
+          "label": "Pose aprobada",
+          "src": "/assets/characters/cherrys-transparent.webp",
+          "kind": "pose",
+          "provenance": null
+        }
+      ]
+    },
+    {
+      "id": "don-guineo",
+      "name": "Don Guineo",
+      "aliases": [
+        "guineo",
+        "banana",
+        "banano"
+      ],
+      "poses": [
+        {
+          "id": "aprobada",
+          "revision": 1,
+          "label": "Pose aprobada",
+          "src": "/assets/characters/don-guineo-transparent.webp",
+          "kind": "pose",
+          "provenance": null
+        }
+      ]
+    },
+    {
+      "id": "don-pepino",
+      "name": "Don Pepino",
+      "aliases": [
+        "pepino"
+      ],
+      "poses": [
+        {
+          "id": "aprobada",
+          "revision": 1,
+          "label": "Pose aprobada",
+          "src": "/assets/characters/don-pepino-transparent.webp",
+          "kind": "pose",
+          "provenance": null
+        }
+      ]
+    },
+    {
+      "id": "don-manzanillo",
+      "name": "Don Manzanillo",
+      "aliases": [
+        "manzanillo",
+        "manzana"
+      ],
+      "poses": [
+        {
+          "id": "aprobada",
+          "revision": 1,
+          "label": "Pose aprobada",
+          "src": "/assets/characters/manzanillo-transparent.webp",
+          "kind": "pose",
+          "provenance": null
+        }
+      ]
+    },
+    {
+      "id": "sandy-la-sandia",
+      "name": "Sandy la Sandía",
+      "aliases": [
+        "sandy",
+        "sandía",
+        "sandia"
+      ],
+      "poses": [
+        {
+          "id": "aprobada",
+          "revision": 1,
+          "label": "Pose aprobada",
+          "src": "/assets/characters/sandy-transparent.webp",
+          "kind": "pose",
+          "provenance": null
+        }
+      ]
+    },
+    {
+      "id": "superfreso",
+      "name": "Superfreso",
+      "aliases": [
+        "superfreso",
+        "freso",
+        "fresa"
+      ],
+      "poses": [
+        {
+          "id": "aprobada",
+          "revision": 1,
+          "label": "Pose aprobada",
+          "src": "/assets/characters/superfreso-transparent.webp",
+          "kind": "pose",
+          "provenance": null
+        }
+      ]
+    }
+  ],
+  "episodes": [
+    {
+      "id": "ep-001-la-mosca",
+      "title": "La mosca",
+      "number": 1,
+      "characters": [
+        "mandy-mandarinita",
+        "mando-mandarinita"
+      ]
+    },
+    {
+      "id": "ep-002-ansiosa",
+      "title": "Ansiosa",
+      "number": 2,
+      "characters": [
+        "mandy-mandarinita",
+        "mando-mandarinita"
+      ]
+    },
+    {
+      "id": "ep-044-el-teletrabajo",
+      "title": "El teletrabajo",
+      "number": 44,
+      "characters": [
+        "mando-mandarinita"
+      ]
+    },
+    {
+      "id": "ep-051-tienes-hambre",
+      "title": "¿Tienes hambre?",
+      "number": 51,
+      "characters": [
+        "mandy-mandarinita",
+        "mando-mandarinita"
+      ]
+    },
+    {
+      "id": "ep-052-fruitflix",
+      "title": "Fruitflix",
+      "number": 52,
+      "characters": [
+        "mandy-mandarinita",
+        "mando-mandarinita"
+      ]
+    },
+    {
+      "id": "ep-085-lo-que-siempre-te-pasa",
+      "title": "Lo que siempre te pasa, contado sin palabras por Mandarinita",
+      "number": 85,
+      "characters": [
+        "mandy-mandarinita"
+      ]
+    },
+    {
+      "id": "ep-103-ups-le-dimos-un-botoncito-nuevo-y-miren-esto",
+      "title": "¡Ups! Le dimos un botoncito nuevo… y miren esto.",
+      "number": 103,
+      "characters": [
+        "mandy-mandarinita",
+        "mando-mandarinita",
+        "greg-el-zanahorio"
+      ]
+    },
+    {
+      "id": "ep-099-la-mandarina-que-informa-por-que-los-choferes-no-ponen-l",
+      "title": "La mandarina que informa: ¿por qué los choferes no ponen las luces direccionales para rebasar? Ya sabes…",
+      "number": 99,
+      "characters": [
+        "greg-el-zanahorio",
+        "mando-mandarinita"
+      ]
+    },
+    {
+      "id": "ep-098-el-tiempo-vuela-ya-tenemos-4-anos-compartiendo-mandarini",
+      "title": "¡El tiempo “vuela”! ¡Ya tenemos 4 años compartiendo mandarinitas contigo! ¿No es eso algo sorprendente? Ha sido difícil mantener el ritmo y no siempre podemos publicar pero gracias por mantenerse con nosotros a pesar de todo. Comparte con amigos y familiares si deseas apoyarnos para que podamos seguir activos.",
+      "number": 98,
+      "characters": [
+        "mandy-mandarinita",
+        "mando-mandarinita",
+        "greg-el-zanahorio",
+        "aguacatelo",
+        "don-guineo",
+        "don-manzanillo"
+      ]
+    },
+    {
+      "id": "ep-097-reveri-que-se-trae-entre-manos-mando-mandarino-atentos-p",
+      "title": "“Réveri”… ¿Qué se trae entre manos Mando Mandarino? Atentos porque ¡este jueves nace un nuevo proyecto de los creadores de Mandarinita! @reveri.art",
+      "number": 97,
+      "characters": [
+        "mando-mandarinita"
+      ]
+    },
+    {
+      "id": "ep-100-cada-vez-que-lavo-el-auto-seguro-que-tambien-te-pasa-cue",
+      "title": "Cada vez que lavo el auto 🚙 seguro que también te pasa. Cuenta en los comentarios si te ha pasado o menciona a ese amigo que siempre le pasa",
+      "number": 100,
+      "characters": [
+        "mando-mandarinita"
+      ]
+    },
+    {
+      "id": "ep-101-eres-motoconcho-o-pasajero-comenta-tus-maravillosas-expe",
+      "title": "¿Eres motoconcho o pasajero? Comenta tus maravillosas experiencias… OJO: No tengo nada en contra de los motoconcho. A excepción de los que se ajustan al estereotipo :)",
+      "number": 101,
+      "characters": [
+        "limon-agrio",
+        "mando-mandarinita"
+      ]
+    },
+    {
+      "id": "ep-102-hoy-se-siente-como-uno-de-esos-jueves-que-no-pidieron-in",
+      "title": "Hoy se siente como uno de esos jueves que no pidieron invitación pero igual llegaron… 😅 ¿Alguien más siente que este jueves está siendo innecesariamente jueves? 🍊",
+      "number": 102,
+      "characters": [
+        "mandy-mandarinita"
+      ]
+    },
+    {
+      "id": "ep-096-por-que-me-espias",
+      "title": "¿Por qué me espías?",
+      "number": 96,
+      "characters": [
+        "mandy-mandarinita",
+        "mando-mandarinita"
+      ]
+    },
+    {
+      "id": "ep-095-ensayando-para-quedarse-en-casa",
+      "title": "Ensayando para quedarse en casa",
+      "number": 95,
+      "characters": [
+        "mando-mandarinita"
+      ]
+    },
+    {
+      "id": "ep-094-el-dia-mas-largo-del-ano",
+      "title": "El día más largo del año",
+      "number": 94,
+      "characters": [
+        "mandy-mandarinita",
+        "mando-mandarinita"
+      ]
+    },
+    {
+      "id": "ep-093-el-vaso-de-la-licuadora",
+      "title": "El vaso de la licuadora",
+      "number": 93,
+      "characters": [
+        "mando-mandarinita"
+      ]
+    },
+    {
+      "id": "ep-092-cada-vez-menos",
+      "title": "Cada vez menos",
+      "number": 92,
+      "characters": [
+        "mando-mandarinita",
+        "greg-el-zanahorio"
+      ]
+    },
+    {
+      "id": "ep-091-una-nave-es-enviada-a-impactar-un-asteroide-de-verdad-ve",
+      "title": "Una nave es enviada a impactar un asteroide, de verdad verdad",
+      "number": 91,
+      "characters": [
+        "mando-mandarinita",
+        "greg-el-zanahorio",
+        "mandy-mandarinita"
+      ]
+    },
+    {
+      "id": "ep-090-hoy-fue-juernes",
+      "title": "Hoy fue juernes",
+      "number": 90,
+      "characters": [
+        "mando-mandarinita"
+      ]
+    },
+    {
+      "id": "ep-088-buena-organizacion-digital",
+      "title": "Buena organización digital",
+      "number": 88,
+      "characters": [
+        "mando-mandarinita"
+      ]
+    },
+    {
+      "id": "ep-087-eso-es-mental-decian-nada-facil-la-temperatura-en-la-cap",
+      "title": "“Eso es mental” decían… nada fácil la temperatura en la capital…",
+      "number": 87,
+      "characters": [
+        "mando-mandarinita"
+      ]
+    },
+    {
+      "id": "ep-086-melon-musk",
+      "title": "Melon Musk",
+      "number": 86,
+      "characters": [
+        "mando-mandarinita",
+        "mandy-mandarinita"
+      ]
+    },
+    {
+      "id": "ep-084-como-se-llama-la-obra",
+      "title": "¿Cómo se llama la obra?",
+      "number": 84,
+      "characters": [
+        "mando-mandarinita"
+      ]
+    },
+    {
+      "id": "ep-083-cuando-uno-cree-que-va-de-robo",
+      "title": "Cuando uno cree que va de robo",
+      "number": 83,
+      "characters": [
+        "mandy-mandarinita",
+        "mando-mandarinita"
+      ]
+    },
+    {
+      "id": "ep-082-yo-como-que-te-he-visto",
+      "title": "“Yo como que te he visto”",
+      "number": 82,
+      "characters": [
+        "mando-mandarinita",
+        "greg-el-zanahorio"
+      ]
+    },
+    {
+      "id": "ep-081-el-conteo-eterno",
+      "title": "El conteo eterno",
+      "number": 81,
+      "characters": [
+        "mando-mandarinita"
+      ]
+    },
+    {
+      "id": "ep-080-siempre-se-pierde-seguro-que-eso-no-le-pasa-a-ustedes-o-",
+      "title": "Siempre se pierde. Seguro que eso no le pasa a ustedes, ¿o sí?",
+      "number": 80,
+      "characters": [
+        "aguacatelo"
+      ]
+    },
+    {
+      "id": "ep-079-cuando-dice-mandarinadas",
+      "title": "Cuando dice Mandarinadas",
+      "number": 79,
+      "characters": [
+        "mandy-mandarinita",
+        "mando-mandarinita"
+      ]
+    },
+    {
+      "id": "ep-078-esta-en-su-adn",
+      "title": "Está en su ADN",
+      "number": 78,
+      "characters": [
+        "mandy-mandarinita",
+        "mando-mandarinita"
+      ]
+    },
+    {
+      "id": "ep-077-no-arrojar-papeles",
+      "title": "No arrojar papeles",
+      "number": 77,
+      "characters": [
+        "mando-mandarinita"
+      ]
+    },
+    {
+      "id": "ep-075-notificaciones",
+      "title": "Notificaciones",
+      "number": 75,
+      "characters": [
+        "mando-mandarinita"
+      ]
+    },
+    {
+      "id": "ep-074-friendo",
+      "title": "Friendo",
+      "number": 74,
+      "characters": [
+        "mando-mandarinita",
+        "mandy-mandarinita"
+      ]
+    },
+    {
+      "id": "ep-072-acurrucados",
+      "title": "Acurrucados",
+      "number": 72,
+      "characters": [
+        "mandy-mandarinita",
+        "mando-mandarinita"
+      ]
+    },
+    {
+      "id": "ep-071-chuaaaaaaa",
+      "title": "Chuaaaaaaa",
+      "number": 71,
+      "characters": [
+        "mando-mandarinita"
+      ]
+    },
+    {
+      "id": "ep-070-emociones-graficas",
+      "title": "Emociones gráficas",
+      "number": 70,
+      "characters": [
+        "mando-mandarinita",
+        "greg-el-zanahorio",
+        "mandy-mandarinita"
+      ]
+    },
+    {
+      "id": "ep-069-yo-tambien-merezco-graduarme",
+      "title": "Yo también merezco graduarme",
+      "number": 69,
+      "characters": [
+        "mando-mandarinita"
+      ]
+    },
+    {
+      "id": "ep-068-tu-otra-vez",
+      "title": "¿Tú otra vez?",
+      "number": 68,
+      "characters": [
+        "mando-mandarinita",
+        "aguacatelo",
+        "mandy-mandarinita"
+      ]
+    },
+    {
+      "id": "ep-067-el-mejor-momento-para-hablar",
+      "title": "El “mejor” momento para hablar",
+      "number": 67,
+      "characters": [
+        "mandy-mandarinita",
+        "mando-mandarinita"
+      ]
+    },
+    {
+      "id": "ep-066-vacaciones-silenciosas",
+      "title": "Vacaciones silenciosas",
+      "number": 66,
+      "characters": [
+        "mandy-mandarinita",
+        "mando-mandarinita",
+        "greg-el-zanahorio",
+        "limon-agrio",
+        "aguacatelo",
+        "sandy-la-sandia"
+      ]
+    },
+    {
+      "id": "ep-065-aunque-corras-no-podras-escapar",
+      "title": "Aunque corras no podrás escapar",
+      "number": 65,
+      "characters": [
+        "mando-mandarinita",
+        "morita"
+      ]
+    },
+    {
+      "id": "ep-064-bombas-de-tiempo",
+      "title": "Bombas de tiempo",
+      "number": 64,
+      "characters": [
+        "mandy-mandarinita",
+        "mando-mandarinita"
+      ]
+    },
+    {
+      "id": "ep-063-llegara-la-pizza",
+      "title": "¿Llegará la pizza?",
+      "number": 63,
+      "characters": [
+        "mando-mandarinita"
+      ]
+    },
+    {
+      "id": "ep-062-fruitgle",
+      "title": "“Fruitgle”",
+      "number": 62,
+      "characters": [
+        "mandy-mandarinita",
+        "mando-mandarinita"
+      ]
+    },
+    {
+      "id": "ep-061-llego-el-delivery",
+      "title": "Llegó el delivery",
+      "number": 61,
+      "characters": [
+        "mando-mandarinita"
+      ]
+    },
+    {
+      "id": "ep-060-el-pedido",
+      "title": "El pedido",
+      "number": 60,
+      "characters": [
+        "mandy-mandarinita",
+        "mando-mandarinita"
+      ]
+    },
+    {
+      "id": "ep-059-no-juegues-asi",
+      "title": "No juegues así",
+      "number": 59,
+      "characters": [
+        "mandy-mandarinita",
+        "mando-mandarinita",
+        "morita"
+      ]
+    },
+    {
+      "id": "ep-058-perdi-mi-celular",
+      "title": "Perdí mi celular",
+      "number": 58,
+      "characters": [
+        "mandy-mandarinita",
+        "mando-mandarinita"
+      ]
+    },
+    {
+      "id": "ep-056-procrastinacion",
+      "title": "Procrastinación",
+      "number": 56,
+      "characters": [
+        "mandy-mandarinita",
+        "mando-mandarinita"
+      ]
+    },
+    {
+      "id": "ep-057-dejame-un-chin",
+      "title": "déjame un chin",
+      "number": 57,
+      "characters": [
+        "mando-mandarinita",
+        "mandy-mandarinita"
+      ]
+    },
+    {
+      "id": "ep-055-quiero-compania",
+      "title": "quiero “compañía”",
+      "number": 55,
+      "characters": [
+        "mandy-mandarinita",
+        "mando-mandarinita"
+      ]
+    },
+    {
+      "id": "ep-054-quisquilloso-o-descuidada",
+      "title": "¿Quisquilloso o descuidada?",
+      "number": 54,
+      "characters": [
+        "mandy-mandarinita",
+        "mando-mandarinita"
+      ]
+    },
+    {
+      "id": "ep-053-ellas-vs-ellos",
+      "title": "Ellas vs. ellos",
+      "number": 53,
+      "characters": [
+        "mandy-mandarinita",
+        "mando-mandarinita"
+      ]
+    },
+    {
+      "id": "ep-050-a-que-fue-que-vine",
+      "title": "“¿A qué fue que vine?”",
+      "number": 50,
+      "characters": [
+        "mandy-mandarinita",
+        "mando-mandarinita"
+      ]
+    },
+    {
+      "id": "ep-049-no-se-vale-picar",
+      "title": "¿No se vale picar?",
+      "number": 49,
+      "characters": [
+        "mandy-mandarinita",
+        "mando-mandarinita"
+      ]
+    },
+    {
+      "id": "ep-048-interrupciones",
+      "title": "Interrupciones",
+      "number": 48,
+      "characters": [
+        "mando-mandarinita",
+        "mandy-mandarinita"
+      ]
+    },
+    {
+      "id": "ep-046-sorpresa",
+      "title": "¡Sorpresa!",
+      "number": 46,
+      "characters": [
+        "mandy-mandarinita",
+        "mando-mandarinita"
+      ]
+    },
+    {
+      "id": "ep-047-gases-toxicos",
+      "title": "Gases tóxicos",
+      "number": 47,
+      "characters": [
+        "mandy-mandarinita",
+        "mando-mandarinita"
+      ]
+    },
+    {
+      "id": "ep-045-frustraciones-de-la-vida",
+      "title": "frustraciones de la vida",
+      "number": 45,
+      "characters": [
+        "mandy-mandarinita",
+        "mando-mandarinita"
+      ]
+    },
+    {
+      "id": "ep-043-otro-vaso",
+      "title": "“¿Otro vaso?”",
+      "number": 43,
+      "characters": [
+        "mando-mandarinita",
+        "mandy-mandarinita"
+      ]
+    },
+    {
+      "id": "ep-042-cuando-lo-tienes-frente-a-tus-ojos",
+      "title": "Cuando lo tienes frente a tus ojos",
+      "number": 42,
+      "characters": [
+        "mandy-mandarinita",
+        "mando-mandarinita"
+      ]
+    },
+    {
+      "id": "ep-041-agarra-eso-ahi",
+      "title": "“Agarra eso ahí”",
+      "number": 41,
+      "characters": [
+        "mandy-mandarinita",
+        "mando-mandarinita",
+        "greg-el-zanahorio"
+      ]
+    },
+    {
+      "id": "ep-040-quiero-una-mascota-parte-2",
+      "title": "Quiero una mascota -parte 2",
+      "number": 40,
+      "characters": [
+        "mandy-mandarinita",
+        "mando-mandarinita",
+        "morita"
+      ]
+    },
+    {
+      "id": "ep-039-quiero-una-mascota-parte-1",
+      "title": "Quiero una mascota -parte 1",
+      "number": 39,
+      "characters": [
+        "mandy-mandarinita",
+        "mando-mandarinita"
+      ]
+    },
+    {
+      "id": "ep-038-la-cartera-del-infinito",
+      "title": "La cartera del infinito",
+      "number": 38,
+      "characters": [
+        "mandy-mandarinita",
+        "mando-mandarinita"
+      ]
+    },
+    {
+      "id": "ep-037-distanciamiento-social",
+      "title": "Distanciamiento social",
+      "number": 37,
+      "characters": [
+        "mandy-mandarinita",
+        "mando-mandarinita",
+        "limon-agrio"
+      ]
+    },
+    {
+      "id": "ep-036-la-compra",
+      "title": "La compra",
+      "number": 36,
+      "characters": [
+        "mandy-mandarinita",
+        "mando-mandarinita"
+      ]
+    },
+    {
+      "id": "ep-035-la-cucaracha",
+      "title": "La cucaracha",
+      "number": 35,
+      "characters": [
+        "mandy-mandarinita",
+        "mando-mandarinita"
+      ]
+    },
+    {
+      "id": "ep-034-la-cosa",
+      "title": "La “cosa”",
+      "number": 34,
+      "characters": [
+        "mandy-mandarinita",
+        "mando-mandarinita"
+      ]
+    },
+    {
+      "id": "ep-033-repetir-ropa",
+      "title": "Repetir ropa",
+      "number": 33,
+      "characters": [
+        "mandy-mandarinita",
+        "mando-mandarinita"
+      ]
+    },
+    {
+      "id": "ep-032-frutify",
+      "title": "“Frutify”",
+      "number": 32,
+      "characters": [
+        "mandy-mandarinita",
+        "mando-mandarinita"
+      ]
+    },
+    {
+      "id": "ep-031-que-calor",
+      "title": "¡Qué calor!",
+      "number": 31,
+      "characters": [
+        "mandy-mandarinita",
+        "mando-mandarinita"
+      ]
+    },
+    {
+      "id": "ep-030-el-gran-lava-o",
+      "title": "El gran lava’o",
+      "number": 30,
+      "characters": [
+        "mandy-mandarinita",
+        "mando-mandarinita"
+      ]
+    },
+    {
+      "id": "ep-027-de-donde-salio",
+      "title": "\"¿De dónde salió?\"",
+      "number": 27,
+      "characters": [
+        "mandy-mandarinita",
+        "mando-mandarinita"
+      ]
+    },
+    {
+      "id": "ep-029-cafe",
+      "title": "Café",
+      "number": 29,
+      "characters": [
+        "mandy-mandarinita",
+        "mando-mandarinita"
+      ]
+    },
+    {
+      "id": "ep-028-trukea",
+      "title": "\"Trukea\"",
+      "number": 28,
+      "characters": [
+        "mandy-mandarinita",
+        "mando-mandarinita",
+        "greg-el-zanahorio"
+      ]
+    },
+    {
+      "id": "ep-026-tutoriales-de-youtube",
+      "title": "Tutoriales de YouTube™",
+      "number": 26,
+      "characters": [
+        "mandy-mandarinita",
+        "mando-mandarinita"
+      ]
+    },
+    {
+      "id": "ep-025-quien-era-ese",
+      "title": "“¿Quién era ese?”",
+      "number": 25,
+      "characters": [
+        "mandy-mandarinita",
+        "mando-mandarinita",
+        "los-cherrys"
+      ]
+    },
+    {
+      "id": "ep-024-como-me-queda",
+      "title": "¿Cómo me queda?",
+      "number": 24,
+      "characters": [
+        "mandy-mandarinita",
+        "mando-mandarinita"
+      ]
+    },
+    {
+      "id": "ep-023-organizadora-compulsiva",
+      "title": "Organizadora compulsiva",
+      "number": 23,
+      "characters": [
+        "mandy-mandarinita",
+        "mando-mandarinita"
+      ]
+    },
+    {
+      "id": "ep-022-el-fregao",
+      "title": "El fregao",
+      "number": 22,
+      "characters": [
+        "mandy-mandarinita",
+        "mando-mandarinita"
+      ]
+    },
+    {
+      "id": "ep-021-nada",
+      "title": "\"¡Nada!\"",
+      "number": 21,
+      "characters": [
+        "mandy-mandarinita",
+        "mando-mandarinita"
+      ]
+    },
+    {
+      "id": "ep-020-el-jarron-de-agua",
+      "title": "El jarrón de agua",
+      "number": 20,
+      "characters": [
+        "mandy-mandarinita",
+        "mando-mandarinita"
+      ]
+    },
+    {
+      "id": "ep-017-el-pela-o-y-el-mentiole",
+      "title": "El pela'o y el \"mentiolé\"",
+      "number": 17,
+      "characters": [
+        "mandy-mandarinita",
+        "mando-mandarinita"
+      ]
+    },
+    {
+      "id": "ep-019-noche-de-peliculas",
+      "title": "Noche de películas",
+      "number": 19,
+      "characters": [
+        "mandy-mandarinita",
+        "mando-mandarinita"
+      ]
+    },
+    {
+      "id": "ep-018-coronavirus",
+      "title": "Coronavirus",
+      "number": 18,
+      "characters": [
+        "mandy-mandarinita",
+        "mando-mandarinita"
+      ]
+    },
+    {
+      "id": "ep-015-salon-de-la-es-pera",
+      "title": "Salón de la Es-pera",
+      "number": 15,
+      "characters": [
+        "sra-pera",
+        "mando-mandarinita",
+        "mandy-mandarinita"
+      ]
+    },
+    {
+      "id": "ep-016-mandarino-vs-agua-fria",
+      "title": "Mandarino vs agua fría",
+      "number": 16,
+      "characters": [
+        "mandy-mandarinita",
+        "mando-mandarinita"
+      ]
+    },
+    {
+      "id": "ep-014-un-dia-malo",
+      "title": "Un día malo",
+      "number": 14,
+      "characters": [
+        "mandy-mandarinita",
+        "mando-mandarinita",
+        "greg-el-zanahorio",
+        "aguacatelo",
+        "sandy-la-sandia"
+      ]
+    },
+    {
+      "id": "ep-013-siempre-con-sueno",
+      "title": "Siempre con sueño",
+      "number": 13,
+      "characters": [
+        "mando-mandarinita",
+        "mandy-mandarinita"
+      ]
+    },
+    {
+      "id": "ep-012-enero-sin-fin",
+      "title": "enero sin fin",
+      "number": 12,
+      "characters": [
+        "mandy-mandarinita",
+        "mando-mandarinita"
+      ]
+    },
+    {
+      "id": "ep-011-el-virus-vuelve-y-vuelve",
+      "title": "el virus vuelve y vuelve",
+      "number": 11,
+      "characters": [
+        "mandy-mandarinita",
+        "mando-mandarinita"
+      ]
+    },
+    {
+      "id": "ep-010-fabrica-de-recuerdos",
+      "title": "Fábrica de recuerdos",
+      "number": 10,
+      "characters": [
+        "mandy-mandarinita",
+        "mando-mandarinita"
+      ]
+    },
+    {
+      "id": "ep-009-la-cena",
+      "title": "La cena",
+      "number": 9,
+      "characters": [
+        "mandy-mandarinita",
+        "mando-mandarinita"
+      ]
+    },
+    {
+      "id": "ep-006-parodia",
+      "title": "parodia",
+      "number": 6,
+      "characters": [
+        "mandy-mandarinita",
+        "mando-mandarinita",
+        "limon-agrio"
+      ]
+    },
+    {
+      "id": "ep-005-cinco-minutos-mas",
+      "title": "Cinco minutos más",
+      "number": 5,
+      "characters": [
+        "mandy-mandarinita",
+        "mando-mandarinita"
+      ]
+    },
+    {
+      "id": "ep-007-this-guy-is-on-fire",
+      "title": "This guy is on fire",
+      "number": 7,
+      "characters": [
+        "mando-mandarinita"
+      ]
+    },
+    {
+      "id": "ep-008-pepino-felino",
+      "title": "Pepino Felino",
+      "number": 8,
+      "characters": [
+        "mandy-mandarinita",
+        "mando-mandarinita",
+        "greg-el-zanahorio",
+        "aguacatelo",
+        "don-pepino"
+      ]
+    },
+    {
+      "id": "ep-004-el-metro",
+      "title": "El metro",
+      "number": 4,
+      "characters": [
+        "champi-non",
+        "mando-mandarinita"
+      ]
+    },
+    {
+      "id": "ep-003-preguntan-y-preguntan",
+      "title": "Preguntan y  preguntan",
+      "number": 3,
+      "characters": [
+        "mandy-mandarinita",
+        "mando-mandarinita",
+        "greg-el-zanahorio",
+        "aguacatelo",
+        "don-manzanillo",
+        "don-guineo"
+      ]
+    }
+  ]
+}

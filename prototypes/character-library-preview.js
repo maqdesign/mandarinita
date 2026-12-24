@@ -1,0 +1,34 @@
+const hostname=typeof location!=='undefined'?location.hostname:'';
+const allowed=hostname==='localhost'||hostname==='127.0.0.1'||hostname.endsWith('.mandarinita-bbb.pages.dev');
+const $=s=>document.querySelector(s);
+function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e;}
+function img(src,alt){const e=el('img');e.src=src;e.alt=alt;e.loading='lazy';e.decoding='async';return e;}
+function btn(text,cls,fn){const e=el('button',cls,text);e.type='button';e.addEventListener('click',fn);return e;}
+export function normalize(s){return String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();}
+export function poseRef(character,pose){return 'character:'+character.id+'/pose:'+pose.id+'@'+pose.revision;}
+export function filterCharacters(characters,q='',filter='all'){const terms=normalize(q).split(/\s+/).filter(Boolean);return characters.filter(c=>{const body=normalize([c.name,...c.aliases,...c.poses.flatMap(p=>[p.label,p.kind,p.provenance?'episodio '+p.provenance.number:''])].join(' '));return terms.every(t=>body.includes(t))&&(filter!=='multi'||c.poses.length>1)&&(filter!=='source'||c.poses.some(p=>p.provenance));});}
+export function relatedEpisodes(data,characterId){return data.episodes.filter(e=>e.characters.includes(characterId)).sort((a,b)=>(b.number??0)-(a.number??0)||a.title.localeCompare(b.title,'es'));}
+export function validateCatalog(data){if(data.schemaVersion!==1||!Array.isArray(data.characters)||!Array.isArray(data.episodes))throw Error('Esquema incompatible');const ids=new Set(),refs=new Set();for(const c of data.characters){if(ids.has(c.id)||!c.poses.length)throw Error('Personaje duplicado o sin recorte');ids.add(c.id);for(const p of c.poses){const key=poseRef(c,p);if(refs.has(key)||!/^\/assets\/characters\/[\w.-]+\.(?:png|webp)$/.test(p.src)||p.revision!==1)throw Error('Recorte incompatible');refs.add(key);if(p.provenance&&!data.episodes.some(e=>e.id===p.provenance.episode&&e.number===p.provenance.number&&e.characters.includes(c.id)))throw Error('Origen no verificable');}}return data;}
+async function init(){if(!allowed){$('#blocked').hidden=false;return;}$('#app').hidden=false;let data;
+try{const res=await fetch('./character-library-preview.json');if(!res.ok)throw Error('catálogo');data=validateCatalog(await res.json());}catch{ $('#cards').append(el('p','empty','No se pudo leer el catálogo. Vuelve a cargar la página.'));return;}
+let selected=data.characters[0]?.id,poseId=data.characters[0]?.poses[0].id,filter='all',query='';
+$('#count-characters').textContent=data.characters.length;
+$('#count-poses').textContent=data.characters.reduce((n,c)=>n+c.poses.length,0);
+$('#count-episodes').textContent=data.episodes.length;
+function renderCards(){const list=filterCharacters(data.characters,query,filter),wrap=$('#cards');wrap.replaceChildren();$('#results').textContent=list.length+' de '+data.characters.length;
+if(!list.length){wrap.append(el('p','empty','No hay coincidencias. Cambia el filtro o la búsqueda.'));$('#inspector').hidden=true;return;}
+if(!list.some(c=>c.id===selected)){selected=list[0].id;poseId=list[0].poses[0].id;}
+for(const c of list){const card=btn('','card',()=>{selected=c.id;poseId=c.poses[0].id;renderCards();if(matchMedia('(max-width:820px)').matches)$('#inspector').scrollIntoView({block:'start',behavior:'auto'});});card.setAttribute('aria-pressed',String(c.id===selected));const art=el('div','art');art.append(img(c.poses[0].src,''));card.append(art,el('strong','',c.name),el('small','',c.poses.length+' '+(c.poses.length===1?'recorte':'recortes')+' · '+relatedEpisodes(data,c.id).length+' ep. etiquetados'));wrap.append(card);}renderInspector();}
+function renderInspector(){const c=data.characters.find(x=>x.id===selected),p=c?.poses.find(x=>x.id===poseId),wrap=$('#inspector');if(!c||!p)return;wrap.hidden=false;wrap.replaceChildren();const related=relatedEpisodes(data,c.id);
+const head=el('div','inspector-header'),headText=el('div');headText.append(el('h2','',c.name),el('p','sub',c.poses.length+' recortes originales · '+related.length+' episodios etiquetados'));head.append(headText);wrap.append(head);
+const hero=el('div','hero');const main=img(p.src,p.label+' de '+c.name);main.loading='eager';hero.append(main);wrap.append(hero);
+const row=el('div','hero-label');row.append(el('strong','',p.label),el('span','kind',p.kind));wrap.append(row);
+const source=el('p','source');if(p.provenance){const e=data.episodes.find(e=>e.id===p.provenance.episode);source.textContent='Origen catalogado: episodio '+p.provenance.number+', viñeta '+p.provenance.panel+' · '+e.title+'.';}else{source.textContent='Recorte aprobado en el catálogo del editor. Origen del episodio aún no documentado.';}wrap.append(source);
+const ref=poseRef(c,p),code=el('div','code'),status=el('p','','');status.id='copy-status';status.setAttribute('role','status');const refText=el('code','',ref);const copy=btn('Copiar referencia','',async()=>{try{await navigator.clipboard.writeText(ref);status.textContent='Referencia copiada.';}catch{status.textContent='No se pudo copiar automáticamente. Puedes seleccionar el texto.';}});code.append(refText,copy);wrap.append(code,status);
+const poses=el('section','section');poses.append(el('h3','','Variantes disponibles'));const poseList=el('div','pose-list');for(const variant of c.poses){const choice=btn('','pose',()=>{poseId=variant.id;renderInspector();});choice.setAttribute('aria-pressed',String(variant.id===p.id));const thumb=el('div','thumb');thumb.append(img(variant.src,''));choice.append(thumb,el('span','',variant.label));poseList.append(choice);}poses.append(poseList);wrap.append(poses);
+const episodeSection=el('section','section');episodeSection.append(el('h3','','Episodios donde aparece'),el('p','notice','Según las etiquetas editoriales. No indica cuántas veces se utilizó este recorte.'));if(related.length){const list=el('div','episodes');for(const e of related){const item=el('div','episode');const link=el('a','episode-link',e.title);link.href='/episodios?episode='+encodeURIComponent(e.id);link.target='_blank';link.rel='noopener noreferrer';link.setAttribute('aria-label','Ver '+e.title+' en el archivo de prueba');item.append(el('b','',e.number==null?'—':'#'+String(e.number).padStart(2,'0')),link);list.append(item);}episodeSection.append(list);}else{episodeSection.append(el('p','empty','Aún no hay episodios publicados etiquetados con este personaje.'));}wrap.append(episodeSection);
+}
+$('#search').addEventListener('input',e=>{query=e.target.value;renderCards();});
+for(const button of document.querySelectorAll('[data-filter]'))button.addEventListener('click',()=>{filter=button.dataset.filter;for(const b of document.querySelectorAll('[data-filter]'))b.setAttribute('aria-pressed',String(b===button));renderCards();});
+renderCards();}
+if(typeof document!=='undefined')init();
