@@ -17,7 +17,14 @@ export async function onRequestGet(context) {
   const limit = Math.max(1, Math.min(100, Number(new URL(context.request.url).searchParams.get('limit')) || 50));
   try {
     const result = await auth.db.prepare(`SELECT id, name, email, project, message, status, created_at, updated_at FROM inquiries ORDER BY created_at DESC LIMIT ?`).bind(limit).all();
-    return json({ inquiries: result.results || [] });
+    let rows = result.results || [];
+    // Back-compatible during preview/rolling deploys before the merchandise migration.
+    try {
+      const metadata = await auth.db.prepare('SELECT * FROM inquiry_merch_details WHERE inquiry_id IN (SELECT id FROM inquiries ORDER BY created_at DESC LIMIT ?)').bind(limit).all();
+      const byId=new Map((metadata.results||[]).map(item=>[item.inquiry_id,item]));
+      rows=rows.map(row=>byId.has(row.id)?{...row,merch:byId.get(row.id)}:row);
+    } catch {}
+    return json({ inquiries: rows });
   } catch (error) {
     console.error('Admin inbox query failed', { name: error?.name || 'Error' });
     return json({ error: 'No se pudo consultar el buzón. Actualiza la sección para volver a intentarlo.' }, 503);
