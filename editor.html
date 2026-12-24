@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#fffaf3">
   <title>Taller Mandarinita · Editor de episodios</title>
   <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
-  <link rel="stylesheet" href="editor.css?v=20261224-tipografias">
+  <link rel="stylesheet" href="editor.css?v=20261224-merch-lab">
   <script defer src="editor-instagram-schedule.js?v=1"></script>
   <script defer src="editor-instagram-import.js?v=2"></script>
   <script defer src="editor-instagram-publisher.js?v=production-4"></script>
@@ -20,7 +20,7 @@
   <script defer src="editor-animation-cels.js?v=19"></script>
   <script defer src="editor-animation.js?v=19"></script>
   <script defer src="editor-alignment-guides.js?v=1"></script>
-  <script defer src="editor.js?v=20261224-tipografias"></script>
+  <script defer src="editor.js?v=20261224-merch-lab"></script>
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -52,7 +52,7 @@
     <main class="home-main">
       <div id="home-heading" class="home-heading">
         <div><span class="eyebrow" id="project-storage-label">CENTRO DE CONTENIDO · BORRADORES</span><h1 id="home-title">Mis borradores</h1><p>Organiza episodios, textos, banners y secciones. Cada pieza queda editable y en revisión hasta que la apruebes.</p></div>
-        <div class="home-actions"><button class="button primary" id="new-project"><span class="ui-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span>Nuevo contenido</button><button class="button" id="import-project" type="button"><span class="ui-icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M12 3v12m-5-5 5 5 5-5M3 15v4a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4"/></svg></span><span>Importar archivo .mandarinita</span></button><!-- iPadOS may disable custom extensions when accept is set. The importer validates projects after selection. --><input id="project-file" type="file" hidden></div>
+        <div class="home-actions"><a class="button" href="/editor-merch-lab" target="_blank" rel="noopener">Laboratorio de mercancía</a><button class="button primary" id="new-project"><span class="ui-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span>Nuevo contenido</button><button class="button" id="import-project" type="button"><span class="ui-icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M12 3v12m-5-5 5 5 5-5M3 15v4a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4"/></svg></span><span>Importar archivo .mandarinita</span></button><!-- iPadOS may disable custom extensions when accept is set. The importer validates projects after selection. --><input id="project-file" type="file" hidden></div>
       </div>
       <nav class="home-sections" aria-label="Secciones del taller"><button id="show-drafts" class="active" type="button" aria-current="page">Borradores</button><button id="show-published-episodes" type="button">Episodios publicados</button><button id="open-ig-import-home" type="button" hidden>Traer de Instagram</button><button id="open-ig-schedule-home" type="button" hidden>Cola de Instagram</button></nav>
       <div id="project-list" class="project-list"></div>
@@ -209,7 +209,7 @@
       </footer>
     </form>
   </dialog>
-  <dialog id="new-content-dialog" class="template-dialog"><form method="dialog"><button class="close" aria-label="Cerrar"><span class="ui-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></span></button></form><span class="eyebrow">CENTRO DE CONTENIDO</span><h2>¿Qué quieres crear?</h2><p>Todo empieza como borrador local y requiere revisión antes de llegar al sitio.</p><div class="template-grid content-type-grid"><button type="button" class="template-card content-type-card" data-content-type="episode"><span class="template-art strip-template"><i></i><i></i><i></i></span><b>Episodio</b><small>Una historia con varias viñetas y orden de lectura</small></button><button type="button" class="template-card content-type-card" data-content-type="copy"><span class="template-art blank-template"><i></i></span><b>Texto o copy</b><small>Titulares, descripciones y llamadas a la acción</small></button><button type="button" class="template-card content-type-card" data-content-type="banner"><span class="template-art carousel-template"><i></i><i></i></span><b>Banner</b><small>Composición para una promoción o portada</small></button><button type="button" class="template-card content-type-card" data-content-type="section"><span class="template-art square-template"><i></i><i></i><i></i><i></i></span><b>Sección web</b><small>Un bloque visual editable para revisar</small></button><button type="button" class="template-card content-type-card" data-content-type="design"><span class="template-art square-template"><i></i><i></i><i></i></span><b>Diseño gráfico</b><small>Posts, frases y anuncios editables</small></button><button type="button" class="template-card content-type-card" data-content-type="mockup"><span class="product-sample" data-product="shirt" aria-hidden="true"></span><b>Producto impreso</b><small>Prueba un diseño en camiseta, tote o taza</small></button></div></dialog>
+  <dialog id="new-content-dialog" class="template-dialog"><form method="dialog"><button class="close" aria-label="Cerrar"><span class="ui-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></span></button></form><span class="eyebrow">CENTRO DE CONTENIDO</span><h2>¿Qué quieres crear?</h2><p>Todo empieza como borrador local y requiere revisión antes de llegar al sitio.</p><div class="template-grid content-type-grid"><button type="button" class="template-card content-type-card" data-content-type="episode"><span class="template-art strip-template"><i></i><i></i><i></i></span><b>Episodio</b><small>Una historia con varias viñetas y orden de lectura</small></button><button type="button" class="template-card content-type-card" data-content-type="copy"><span class="template-art blank-template"><i></i></span><b>Texto o copy</b><small>Titulares, descripciones y llamadas a la acción</small></button><button type="button" class="template-card content-type-card" data-content-type="banner"><span class="template-art carousel-template"><i></i><i></i></span><b>Banner</b><small>Composición para una promoción o portada</small></button><button type="button" class="template-card content-type-card" data-content-type="section"><span class="template-art square-template"><i></i><i></i><i></i><i></i></span><b>Sección web</b><small>Un bloque visual editable para revisar</small></button><button type="button" class="template-card content-type-card" data-content-type="design"><span class="template-art square-template"><i></i><i></i><i></i></span><b>Diseño gráfico</b><small>Posts, frases y anuncios editables</small></button><button type="button" class="template-card content-type-card" data-content-type="mockup"><span class="product-sample" data-product="shirt" aria-hidden="true"></span><b>Producto impreso</b><small>Prueba tu arte en nueve productos, incluida papelería y sticker digital</small></button></div></dialog>
   <dialog id="design-template-dialog" class="template-dialog design-template-dialog" aria-labelledby="design-template-title">
     <form method="dialog"><button class="close" aria-label="Cerrar"><span class="ui-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></span></button></form>
     <h2 id="design-template-title">Empieza con una composición</h2>
@@ -222,6 +222,12 @@
       <button type="button" class="template-card design-template-card product-template-choice" data-design-template="shirt" hidden><span class="product-sample" data-product="shirt" aria-hidden="true"></span><b>Camiseta</b><small>Arte transparente · simulación aparte</small></button>
       <button type="button" class="template-card design-template-card product-template-choice" data-design-template="tote" hidden><span class="product-sample" data-product="tote" aria-hidden="true"></span><b>Tote bag</b><small>Arte transparente · simulación aparte</small></button>
       <button type="button" class="template-card design-template-card product-template-choice" data-design-template="mug" hidden><span class="product-sample" data-product="mug" aria-hidden="true"></span><b>Taza</b><small>Arte transparente · simulación aparte</small></button>
+<button type="button" class="template-card design-template-card product-template-choice" data-design-template="hoodie" hidden><span class="product-sample product-lab-sample" data-product="hoodie" aria-hidden="true"><svg viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"><path d="M8 7 9 3h6l1 4 6 3-3 8-3-2v6H8v-6l-3 2-3-8zM9 3l3 6 3-6"/></svg></span><b>Hoodie</b><small>Arte transparente · simulación aparte</small></button>
+<button type="button" class="template-card design-template-card product-template-choice" data-design-template="notebook" hidden><span class="product-sample product-lab-sample" data-product="notebook" aria-hidden="true"><svg viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"><path d="M5 3h14v18H5zM8 3v18"/></svg></span><b>Libreta</b><small>Papelería · portada de prueba</small></button>
+<button type="button" class="template-card design-template-card product-template-choice" data-design-template="planner" hidden><span class="product-sample product-lab-sample" data-product="planner" aria-hidden="true"><svg viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"><path d="M5 3h14v18H5zM16 3v18M8 8h5"/></svg></span><b>Agenda</b><small>Papelería · portada de prueba</small></button>
+<button type="button" class="template-card design-template-card product-template-choice" data-design-template="calendar" hidden><span class="product-sample product-lab-sample" data-product="calendar" aria-hidden="true"><svg viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"><path d="M4 5h16v17H4zM8 2v6m8-6v6M4 10h16"/></svg></span><b>Calendario</b><small>Papelería · portada de prueba</small></button>
+<button type="button" class="template-card design-template-card product-template-choice" data-design-template="pin" hidden><span class="product-sample product-lab-sample" data-product="pin" aria-hidden="true"><svg viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"><path d="M12 3a9 9 0 1 1 0 18 9 9 0 1 1 0-18"/></svg></span><b>Pin</b><small>Arte transparente · simulación aparte</small></button>
+<button type="button" class="template-card design-template-card product-template-choice" data-design-template="sticker" hidden><span class="product-sample product-lab-sample" data-product="sticker" aria-hidden="true"><svg viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"><path d="M4 3h16v11l-7 7H4zM13 21v-7h7"/></svg></span><b>Sticker digital</b><small>WebP transparente 512 × 512</small></button>
     </div>
   </dialog>
   <dialog id="print-product-dialog" class="print-product-dialog" aria-labelledby="print-product-title">
@@ -236,8 +242,8 @@
       </figure>
       <section class="print-settings" aria-labelledby="print-settings-title">
         <h3 id="print-settings-title">Preparar el arte</h3>
-        <p>Usa las medidas exactas del área que te indique tu imprenta. La foto no se incluye en el archivo.</p>
-        <div class="print-fields">
+        <p id="print-settings-help">Usa las medidas exactas del área que te indique tu imprenta. La foto no se incluye en el archivo.</p>
+        <div id="print-size-controls"><div class="print-fields">
           <label>Ancho (cm)<input id="print-width" type="number" min="1" max="120" step="0.01" required inputmode="decimal" placeholder="cm"></label>
           <label>Alto (cm)<input id="print-height" type="number" min="1" max="120" step="0.01" required inputmode="decimal" placeholder="cm"></label>
           <label>Resolución<select id="print-dpi"><option value="150">150 ppp</option><option value="300" selected>300 ppp</option><option value="600">600 ppp</option></select></label>
@@ -247,7 +253,7 @@
           <button id="print-png" class="button print-primary" type="button" disabled>PNG transparente</button>
           <button id="print-svg" class="button" type="button" disabled>SVG editable</button>
         </div>
-        <p class="print-note">Antes de producir: confirma sangrado, perfil de color y formato con la imprenta.</p>
+        </div><button id="print-sticker" class="button print-primary" type="button" hidden>Descargar sticker WebP</button><p id="print-note" class="print-note">Antes de producir: confirma sangrado, perfil de color y formato con la imprenta.</p>
         <button id="print-toggle-art" class="button" type="button" hidden>Ocultar la guía antigua al cerrar</button>
         <p id="print-product-status" class="print-status" role="status" aria-live="polite"></p>
       </section>

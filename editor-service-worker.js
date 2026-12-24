@@ -1,7 +1,7 @@
-const CACHE_NAME = 'mandarinita-editor-v132-tipografias';
+const CACHE_NAME = 'mandarinita-editor-v133-merch-lab';
 const APP_SHELL = [
-  '/editor.css?v=20261224-tipografias',
-  '/editor.js?v=20261224-tipografias',
+  '/editor.css?v=20261224-merch-lab',
+  '/editor.js?v=20261224-merch-lab',
   '/editor-alignment-guides.js?v=1',
   '/editor-animation.css?v=18',
   '/editor-animation-video.js?v=15',
@@ -23,6 +23,8 @@ const APP_SHELL = [
   '/assets/taller-revision/fogata-15-3.webp',
   '/assets/taller-revision/mandy-fregando-45-1.webp',
   '/assets/taller-revision/portarrollos-vacio-45-4.webp',
+  '/merch-surface.js?v=1',
+  '/assets/merch-blank-studio.png',
   '/assets/print/product-fronts.webp',
   '/assets/taller-revision/aguacatelo-brazo-pinza-80-2.webp',
   '/assets/taller-revision/aguacatelo-brazo-sujeta-80-2.webp',
@@ -111,7 +113,7 @@ self.addEventListener('fetch', event => {
 
   if (request.mode === 'navigate') return;
 
-  const isEditorFile = /^\/(editor(?:-instagram-(?:publisher|schedule|import|matching)|-episode-recovery|-character-gyro|-scene-turn|-drawing-workspace|-animation(?:-video|-cels)?)?\.(?:css|js|webmanifest)|workspace-install\.(?:css|js)|editor-art-catalog\.json|assets\/|docs\/art-review\/cutouts\/.*\.png$)/.test(url.pathname);
+  const isEditorFile = /^\/(editor(?:-instagram-(?:publisher|schedule|import|matching)|-episode-recovery|-character-gyro|-scene-turn|-drawing-workspace|-animation(?:-video|-cels)?)?\.(?:css|js|webmanifest)|merch-surface\.js|workspace-install\.(?:css|js)|editor-art-catalog\.json|assets\/|docs\/art-review\/cutouts\/.*\.png$)/.test(url.pathname);
   if (!isEditorFile) return;
   // respondWith must be called synchronously during fetch dispatch. Check the
   // client inside that promise so this root-scoped worker leaves the public

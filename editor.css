@@ -2377,3 +2377,10 @@ dialog.text-style-dialog[open]{display:flex;flex-direction:column;}
 }
 @media(max-width:335px){.type-picker-grid{grid-template-columns:1fr}.type-card{grid-template-rows:80px 1fr}.type-picker-header h2{font-size:21px}}
 @media(max-height:490px) and (orientation:landscape){.type-picker-header{padding:10px 14px 6px}.type-picker-controls{grid-template-columns:1fr 1fr;padding:2px 14px 6px}.type-picker-controls input{height:38px}.type-picker-filters{padding-bottom:6px}.type-picker-header p{display:none}.type-picker-footer{padding:5px 14px}.type-picker-results{padding-block:6px}}
+
+/* Private lab shares the product surface simulator with the catalogue composer. */
+.print-product-scene{background:#faeedf;aspect-ratio:520/410;max-height:420px;width:100%;height:auto}
+.print-product-scene #print-scene-art{position:absolute!important;inset:0!important;display:grid;place-items:center;overflow:hidden}
+.print-product-scene #print-scene-art svg{width:100%;height:100%;max-height:420px;display:block}
+.product-sample.product-lab-sample{display:grid;place-items:center;background:#f2e6d6;color:#50473b;font-size:46px;font-weight:600}
+.product-sample.product-lab-sample[data-product="hoodie"]{background:#f2e6d6;color:#50473b}

@@ -1621,7 +1621,7 @@
     const baseline=item.h*.58,amount=(Number(item.textCurve)||0)*textBoxScale(item);path.id=pathId;path.setAttribute('d',`M 4 ${baseline} Q ${item.w/2} ${baseline-amount*1.8} ${item.w-4} ${baseline}`);defs.append(path);svg.append(defs);
     const text=document.createElementNS('http://www.w3.org/2000/svg','text'),textPath=document.createElementNS('http://www.w3.org/2000/svg','textPath');textPath.setAttribute('href',`#${pathId}`);textPath.setAttribute('startOffset','50%');textPath.setAttribute('text-anchor','middle');textPath.textContent=String(item.text||'');text.setAttribute('font-family',item.fontFamily||'Comic Neue');text.setAttribute('font-size',(item.fontSize||34)*textBoxScale(item));text.setAttribute('font-weight',item.fontWeight||700);text.setAttribute('fill',item.color||'#302d2a');text.append(textPath);svg.append(text);element.classList.add('curved-text');
   }
-  const PRODUCT_NAMES = {shirt:'Camiseta',tote:'Tote bag',mug:'Taza'};
+  const PRODUCT_NAMES = {shirt:'Camiseta',tote:'Tote bag',mug:'Taza',hoodie:'Hoodie',notebook:'Libreta',planner:'Agenda',calendar:'Calendario (portada)',pin:'Pin',sticker:'Sticker digital'};
   function activePrintProduct() {
     if (Object.hasOwn(PRODUCT_NAMES,state.printProduct)) return state.printProduct;
     return /taza/i.test(state.title) ? 'mug' : /tote/i.test(state.title) ? 'tote' : 'shirt';
@@ -1635,7 +1635,7 @@
   function createDesignProject(key){
     const product=Object.hasOwn(PRODUCT_NAMES,key);
     const names={post:'Post Mandarinita',story:'Post vertical',promo:'Anuncio de producto',quote:'Frase destacada'};
-    const format=key==='mug'?'web':['shirt','story'].includes(key)?'portrait':'square';
+    const format=key==='mug'?'web':['shirt','story','hoodie','notebook','planner'].includes(key)?'portrait':'square';
     state=makeProject(product?`Arte para ${PRODUCT_NAMES[key].toLowerCase()}`:names[key]||'Diseño nuevo',product?'mockup':'design');
     state.format=format;state.pageHeight=FORMAT[format].logicalHeight;
     const background={post:'#FFF8EC',story:'#F7C843',promo:'#FFF8EC',quote:'#F3EEE1'};
@@ -1702,6 +1702,7 @@
     const dialog=$('#print-product-dialog'),product=activePrintProduct(),version=++productPreviewVersion;
     const settings=state.printSettingsByProduct?.[product]||{};
     $('#print-product-title').textContent=PRODUCT_NAMES[product];
+    const digital=product==='sticker';$('#print-sticker').hidden=!digital;$('#print-size-controls').hidden=digital;$('#print-note').hidden=digital;$('#print-settings-help').textContent=digital?'WebP estático y transparente de 512 × 512, preparado para importación manual en una herramienta de stickers.':'Usa las medidas exactas del área que te indique tu imprenta. La foto no se incluye en el archivo.';
     $('#print-product-scene').dataset.product=product;
     $('#print-toggle-art').hidden=!currentPanel().items.some(item=>item.mockupOnly);
     $('#print-toggle-art').textContent=state.mockupPreview===false?'Mostrar la guía antigua al cerrar':'Ocultar la guía antigua al cerrar';
@@ -1711,11 +1712,19 @@
     $('#print-product-status').textContent='Preparando la simulación…';
     $('#print-scene-art').replaceChildren();
     setPrintFormSize();
+    if(digital)$('#print-sticker').disabled=false;
     dialog.showModal();
     try {
       const art=await renderPanelPng(currentPanel(),state.active,'image/png',{artwork:{width:480,height:Math.round(480*state.pageHeight/LOGICAL_WIDTH)}});
-      if(dialog.open&&version===productPreviewVersion){art.setAttribute('aria-label','Aplicación orientativa del arte sobre el producto');$('#print-scene-art').append(art);$('#print-product-status').textContent='';}
+      const engine=await import('/merch-surface.js?v=1');const ready=engine.PHOTO[product]?await engine.photoAvailable():false;
+      if(dialog.open&&version===productPreviewVersion){const root=engine.createScene();const color=Object.keys(engine.PRODUCTS[product].colors)[0],zone=engine.setupProduct(root,product,color,ready);root.querySelector('#drag-layer').remove();root.querySelector('#print-zone').style.display='none';engine.addArtwork(root,art.toDataURL('image/png'),zone);engine.applySurface(root,product,zone,color,ready);$('#print-scene-art').append(root);$('#print-product-status').textContent=ready?'Simulación de frente: fotografía base simulada.':digital?'Vista orientativa del sticker (se exporta únicamente el arte).':'Boceto de producto, pendiente de foto real de proveedor.';}
     } catch { if(dialog.open&&version===productPreviewVersion)$('#print-product-status').textContent='La simulación no pudo cargar algún recurso. Revisa las imágenes del arte.'; }
+  }
+  async function savePrintSticker(){
+    const dialog=$('#print-product-dialog'),status=$('#print-product-status'),button=$('#print-sticker');if(activePrintProduct()!=='sticker'||dialog.dataset.busy==='true')return;
+    dialog.dataset.busy='true';button.disabled=true;status.textContent='Preparando sticker…';
+    try{const engine=await import('/merch-surface.js?v=1');const canvas=await renderPanelPng(currentPanel(),state.active,'image/png',{artwork:{width:512,height:512}});const blob=await engine.exportStickerCanvas(canvas);download(blob,`${slugify(state.title||'mandarinita')||'mandarinita'}-sticker.webp`);status.textContent='WebP 512 × 512 listo para importación manual. No se instaló en WhatsApp.';}
+    catch(error){status.textContent=error.message||'No pude exportar el sticker.';}finally{delete dialog.dataset.busy;button.disabled=false;}
   }
   async function savePrintArtwork(type) {
     const size=setPrintFormSize();
@@ -9604,9 +9613,11 @@
     };
     $('#print-product-dialog').addEventListener('cancel',event=>{if($('#print-product-dialog').dataset.busy==='true')event.preventDefault();});
     $('#print-product-close').onclick=()=>{if($('#print-product-dialog').dataset.busy!=='true')$('#print-product-dialog').close();};
+    $('#print-product-dialog').addEventListener('close',()=>{productPreviewVersion++;$('#print-scene-art').replaceChildren();});
     ['#print-width','#print-height','#print-dpi'].forEach(selector=>$(selector).addEventListener('input',setPrintFormSize));
     $('#print-png').onclick=()=>savePrintArtwork('png');
     $('#print-svg').onclick=()=>savePrintArtwork('svg');
+    $('#print-sticker').onclick=savePrintSticker;
     $('#export-vector').onclick=()=>exportPanelSvg();
     const episodeTemplateForm = $('#episode-template-form');
     episodeTemplateForm.addEventListener('change', event => {
