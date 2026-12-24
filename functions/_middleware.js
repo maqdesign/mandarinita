@@ -145,6 +145,14 @@ export async function onRequest(context) {
   // Pages also resolves extensionless HTML routes. Guard the same private page
   // before serving any alias (including a trailing slash).
   const path = url.pathname.replace(/\/$/, '') || '/';
+  if (['/prototypes/merch-lab-demo','/prototypes/merch-lab-demo.html','/prototypes/merch-lab-demo.js','/prototypes/merch-surface-demo.js'].includes(path)) {
+    // The only no-login demo uses public artwork, has no persistence or submissions,
+    // and exists solely on immutable Cloudflare preview hosts.
+    if (!/^[0-9a-f]{8}\.mandarinita-bbb\.pages\.dev$/i.test(url.hostname)) return new Response('Not found', {status:404,headers:{'Cache-Control':'no-store','X-Robots-Tag':'noindex,nofollow'}});
+    const demo=await next(),headers=new Headers(demo.headers);
+    headers.set('Cache-Control','no-store');headers.set('X-Robots-Tag','noindex,nofollow');
+    return new Response(demo.body,{status:demo.status,headers});
+  }
   const privatePath = PRIVATE_EDITOR_PATHS.has(path) || PRIVATE_EDITOR_PATHS.has(`${path}.html`);
   if (!privatePath) {
     const managed = Boolean(env.MANDARINITA_INBOX && isManagedSectionPage(request));
