@@ -34,6 +34,6 @@ test('mug print uses cylindrical projection with compressed edge arcs and raised
   assert.ok(s.every((v,i)=>i===0||v.clip.x>s[i-1].clip.x));
 });
 test('all physical products have measured photo print zones with stable local paths',()=>{
-  for(const [key,photo] of Object.entries(PHOTO)){const [x,y,w,h]=photo.zone;assert.ok(PRODUCTS[key]);assert.ok(x>=0&&y>=0&&x+w<=520&&y+h<=410);assert.match(photo.src,/^\\/assets\\/merch-blank-(studio|stationery)\\.png$/);assert.equal(photo.base.length,3);}
+  for(const [key,photo] of Object.entries(PHOTO)){const [x,y,w,h]=photo.zone;assert.ok(PRODUCTS[key]);assert.ok(x>=0&&y>=0&&x+w<=520&&y+h<=410);assert.ok(['/assets/merch-blank-studio.png','/assets/merch-blank-stationery.png'].includes(photo.src));assert.equal(photo.base.length,3);}
   assert.equal(Object.keys(PHOTO).length,8);assert.equal(PHOTO.sticker,undefined);
 });
