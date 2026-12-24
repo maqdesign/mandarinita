@@ -1,0 +1,54 @@
+{
+  "schema": 1,
+  "status": "candidate-owner-review",
+  "master": {
+    "path": "assets/mandarinita-logo.svg",
+    "blob": "c2e098e2d496dd8a939b557a94bd5010be4e5002"
+  },
+  "assets": [
+    {
+      "id": "brand-imagotipo-negro",
+      "label": "imagotipo negro",
+      "path": "assets/brand/mandarinita-imagotipo-negro.svg",
+      "ink": "#000000",
+      "background": "light",
+      "width": 405,
+      "height": 151,
+      "mediaType": "image/svg+xml",
+      "transparent": true
+    },
+    {
+      "id": "brand-simbolo-negro",
+      "label": "simbolo negro",
+      "path": "assets/brand/mandarinita-simbolo-negro.svg",
+      "ink": "#000000",
+      "background": "light",
+      "width": 120,
+      "height": 151,
+      "mediaType": "image/svg+xml",
+      "transparent": true
+    },
+    {
+      "id": "brand-imagotipo-blanco",
+      "label": "imagotipo blanco",
+      "path": "assets/brand/mandarinita-imagotipo-blanco.svg",
+      "ink": "#FFFFFF",
+      "background": "dark",
+      "width": 405,
+      "height": 151,
+      "mediaType": "image/svg+xml",
+      "transparent": true
+    },
+    {
+      "id": "brand-simbolo-blanco",
+      "label": "simbolo blanco",
+      "path": "assets/brand/mandarinita-simbolo-blanco.svg",
+      "ink": "#FFFFFF",
+      "background": "dark",
+      "width": 120,
+      "height": 151,
+      "mediaType": "image/svg+xml",
+      "transparent": true
+    }
+  ]
+}
