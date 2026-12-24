@@ -36,12 +36,13 @@ function card(a){
   else{sample.classList.add('phrase');sample.textContent=a.text}
   const name=document.createElement('span');name.className='art-name';name.textContent=a.title;b.append(sample,name);
   if(a.number!=null){const s=document.createElement('small');s.textContent='Ep. '+a.number+(a.panel!=null?' · Viñeta '+a.panel:'');b.append(s)}
-  b.onclick=()=>{
+  b.onclick=event=>{
     const found=d.layers.findIndex(l=>l.kind==='art'&&l.artId===a.id);
     if(found>=0)active=found;
     else if(d.layers.length<MAX_LAYERS){const first=d.layers.length===1&&d.layers[0].scale===75&&d.layers[0].x===0&&d.layers[0].y===0;if(first)Object.assign(d.layers[0],{scale:55,x:-85,y:-35});d.layers.push({kind:'art',artId:a.id,scale:50,x:85,y:-35});active=d.layers.length-1}
     else{$('#layer-status').textContent='Hasta cinco capas. Elimina una para agregar esta.';return}
     refreshLayers();renderPreview();all('[data-art-id]').forEach(n=>n.setAttribute('aria-pressed',String(d.layers.some(l=>l.kind==='art'&&l.artId===n.dataset.artId))));
+    if(event.isTrusted)window.MandarinitaAudience?.artTrial(d.product,a.id);
   };return b;
 }
 function renderArt(){
@@ -195,8 +196,9 @@ restoreButton.onclick=()=>{
   $('#quantity').value=d.quantity;renderProductControls();renderArt();refreshLayers();renderPreview();
   draftStatus.textContent='Diseño recuperado.';
 };
-for(const button of all('[data-product]')) button.onclick=()=>{
+for(const button of all('[data-product]')) button.onclick=event=>{
   d.product=button.dataset.product;const p=PRODUCTS[d.product];d.color=Object.keys(p.colors)[0];d.size=d.product==='hoodie'?'M':p.sizes[0];renderProductControls();renderPreview();
+  if(event.isTrusted)for(const layer of d.layers)if(layer.kind==='art')window.MandarinitaAudience?.artTrial(d.product,layer.artId);
 };
 for(const button of all('[data-category]'))button.onclick=()=>{category=button.dataset.category;query.value='';limit=12;renderArt()};
 query.oninput=()=>{limit=12;renderArt()};

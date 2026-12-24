@@ -41,3 +41,6 @@ La hoja de tres productos vacíos (assets/merch-blank-studio.png) fue generada e
 - La capa seleccionada se puede arrastrar sobre la superficie con mouse o toque, limitada al área imprimible; los deslizadores conservan control preciso y alternativa de teclado. El gesto fuera de la capa no intercepta el desplazamiento.
 - Guardar diseño y Recuperar guardan una composición explícitamente en el dispositivo; nunca los datos del formulario, ni hacen solicitudes o envían correo. No se sincroniza entre dispositivos ni se restaura automáticamente sobre un diseño compartido.
 - Toda composición recuperada se valida con el mismo modelo del servidor. El borrador no es una orden de compra.
+
+### Señales comerciales con consentimiento
+El taller registra una prueba de producto/arte únicamente tras un gesto explícito con consentimiento voluntario, no al iniciarse ni restaurar un diseño. No transmite el texto libre. Depende de Rendimiento: migración 0013 y endpoints de PR #71, con flags aprobados; antes de integrar o en preview no se generan datos reales. Las solicitudes aceptadas y las pruebas son métricas separadas; ninguna implica una venta.
