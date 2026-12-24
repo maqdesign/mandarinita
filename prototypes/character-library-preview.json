@@ -34,6 +34,362 @@
             "number": 82,
             "panel": 3
           }
+        },
+        {
+          "id": "mando-espaldas-71-1",
+          "revision": 1,
+          "label": "Sentado de espaldas",
+          "src": "/assets/taller-revision/mando-espaldas-71-1.webp",
+          "kind": "pose",
+          "aliases": [
+            "mando",
+            "mandarino",
+            "espaldas",
+            "sentado",
+            "episodio 71",
+            "71.1"
+          ],
+          "tags": [
+            "pose",
+            "baño"
+          ],
+          "provenance": {
+            "episode": "ep-071-chuaaaaaaa",
+            "number": 71,
+            "panel": 1,
+            "source": "assets/episodes/ep-071-chuaaaaaaa/71.1.png"
+          },
+          "note": "La vista trasera conserva el asiento, integrado en el dibujo. No son partes separadas.",
+          "width": 504,
+          "height": 728
+        },
+        {
+          "id": "mando-silla-22-7",
+          "revision": 1,
+          "label": "En silla plegable",
+          "src": "/assets/taller-revision/mando-silla-22-7.webp",
+          "kind": "pose",
+          "aliases": [
+            "mando",
+            "mandarino",
+            "silla",
+            "silla azul",
+            "silla plegable",
+            "sentado",
+            "episodio 22",
+            "22.7"
+          ],
+          "tags": [
+            "pose",
+            "cocina"
+          ],
+          "provenance": {
+            "episode": "ep-022-el-fregao",
+            "number": 22,
+            "panel": 7,
+            "source": "assets/episodes/ep-022-el-fregao/22.7.png"
+          },
+          "note": "Pose sentada con la silla azul y el vaso del dibujo original, unidos a la escena del personaje. No es una silla vacía.",
+          "width": 561,
+          "height": 728
+        },
+        {
+          "id": "mando-hoja-angular-92-2",
+          "revision": 1,
+          "label": "Hoja angulosa",
+          "src": "/assets/taller-revision/mando-hoja-angular-92-2.webp",
+          "kind": "pieza",
+          "aliases": [
+            "mando",
+            "mandarino",
+            "hoja",
+            "hojita",
+            "episodio 92",
+            "92.2"
+          ],
+          "tags": [
+            "pieza",
+            "hoja"
+          ],
+          "provenance": {
+            "episode": "ep-092-cada-vez-menos",
+            "number": 92,
+            "panel": 2,
+            "source": "assets/episodes/ep-092-cada-vez-menos/92.2.png"
+          },
+          "note": "Hoja del diseño angular, dibujada separada del cuerpo en este panel. Recorte directo sin prolongar la unión.",
+          "width": 116,
+          "height": 82,
+          "partKey": "leaf",
+          "partSide": null
+        },
+        {
+          "id": "mando-bigote-82-3",
+          "revision": 1,
+          "label": "Bigote · gesto de duda",
+          "src": "/assets/taller-revision/mando-bigote-82-3.webp",
+          "kind": "pieza",
+          "aliases": [
+            "mando",
+            "mandarino",
+            "bigote",
+            "expresión",
+            "cara",
+            "episodio 82",
+            "82.3"
+          ],
+          "tags": [
+            "pieza",
+            "rasgos"
+          ],
+          "provenance": {
+            "episode": "ep-082-yo-como-que-te-he-visto",
+            "number": 82,
+            "panel": 3,
+            "source": "assets/episodes/ep-082-yo-como-que-te-he-visto/82.3.png"
+          },
+          "note": "Rasgo aislado de la cara. Solo contiene el bigote original, no la boca ni una expresión completa.",
+          "width": 164,
+          "height": 86,
+          "partKey": "accessory",
+          "partSide": null
+        },
+        {
+          "id": "mando-ojos-mirada-lateral-92-2",
+          "revision": 1,
+          "label": "Ojos mirando al lado",
+          "src": "/assets/taller-revision/mando-ojos-mirada-lateral-92-2.webp",
+          "kind": "pieza",
+          "aliases": [
+            "mando",
+            "mandarino",
+            "ojos",
+            "mirada",
+            "expresión",
+            "cara",
+            "episodio 92",
+            "92.2"
+          ],
+          "tags": [
+            "pieza",
+            "rasgos"
+          ],
+          "provenance": {
+            "episode": "ep-092-cada-vez-menos",
+            "number": 92,
+            "panel": 2,
+            "source": "assets/episodes/ep-092-cada-vez-menos/92.2.png"
+          },
+          "note": "Solo los dos trazos originales de los ojos sobre piel naranja. Se conservó su color; no incluye cejas ni rostro completo.",
+          "width": 62,
+          "height": 61,
+          "partKey": "eyes",
+          "partSide": null
+        },
+        {
+          "id": "mando-gesticulando-01-2",
+          "revision": 1,
+          "label": "Gesticulando · trazo de 2019",
+          "src": "/assets/taller-revision/mando-gesticulando-01-2.webp",
+          "kind": "pose",
+          "aliases": [
+            "mando",
+            "mandarino",
+            "manos",
+            "sonrisa",
+            "gesticulando",
+            "episodio 1",
+            "1.2"
+          ],
+          "tags": [
+            "pose"
+          ],
+          "provenance": {
+            "episode": "ep-001-la-mosca",
+            "number": 1,
+            "panel": 2,
+            "source": "assets/comic-focus-2019.webp"
+          },
+          "note": "Pose completa de 2019. Se excluyó la otra figura y la sombra integrada.",
+          "width": 628,
+          "height": 588
+        },
+        {
+          "id": "mando-ojos-asustados-88-4",
+          "revision": 1,
+          "label": "Ojos asustados",
+          "src": "/assets/taller-revision/mando-ojos-asustados-88-4.webp",
+          "kind": "pieza",
+          "aliases": [
+            "mando",
+            "ojos",
+            "mirada",
+            "asustado",
+            "sorpresa",
+            "expresión",
+            "episodio 88",
+            "88.4"
+          ],
+          "tags": [
+            "pieza",
+            "rasgos"
+          ],
+          "provenance": {
+            "episode": "ep-088-buena-organizacion-digital",
+            "number": 88,
+            "panel": 4,
+            "source": "assets/episodes/ep-088-buena-organizacion-digital/88.4.png"
+          },
+          "note": "Dos ojos completos del dibujo, con contorno y blanco originales; no es un rostro completo.",
+          "width": 193,
+          "height": 86,
+          "partKey": "eyes",
+          "partSide": null
+        },
+        {
+          "id": "mando-aburrido-90-1",
+          "revision": 1,
+          "label": "Gesto de tedio · silueta",
+          "src": "/assets/taller-revision/mando-aburrido-90-1.webp",
+          "kind": "pose",
+          "aliases": [
+            "mando",
+            "tedio",
+            "aburrido",
+            "fastidio",
+            "expresión",
+            "juernes",
+            "episodio 90",
+            "90.1"
+          ],
+          "tags": [
+            "pose"
+          ],
+          "provenance": {
+            "episode": "ep-090-hoy-fue-juernes",
+            "number": 90,
+            "panel": 1,
+            "source": "assets/episodes/ep-090-hoy-fue-juernes/90.1.png"
+          },
+          "note": "Silueta expresiva de Mando tal como fue dibujada, sin extremidades en este original. No es un cuerpo neutro para rig.",
+          "width": 310,
+          "height": 361
+        },
+        {
+          "id": "mando-con-sueno-24-4",
+          "revision": 1,
+          "label": "Con sueño",
+          "src": "/assets/taller-revision/mando-con-sueno-24-4.webp",
+          "kind": "pose",
+          "aliases": [
+            "mando",
+            "mandarino",
+            "sueño",
+            "cansado",
+            "bostezo",
+            "somnoliento",
+            "episodio 24",
+            "24.4"
+          ],
+          "tags": [
+            "pose"
+          ],
+          "provenance": {
+            "episode": "ep-024-como-me-queda",
+            "number": 24,
+            "panel": 4,
+            "source": "assets/episodes/ep-024-como-me-queda/24.4.png"
+          },
+          "note": "Pose original completa, separada de Mandy y del diálogo.",
+          "width": 478,
+          "height": 628
+        },
+        {
+          "id": "mando-aplastado-87-2",
+          "revision": 1,
+          "label": "Aplastado por el calor",
+          "src": "/assets/taller-revision/mando-aplastado-87-2.webp",
+          "kind": "pose",
+          "aliases": [
+            "mando",
+            "calor",
+            "agachado",
+            "aplastado",
+            "bajo",
+            "cansado",
+            "episodio 87",
+            "87.2"
+          ],
+          "tags": [
+            "pose"
+          ],
+          "provenance": {
+            "episode": "ep-087-eso-es-mental-decian-nada-facil-la-temperatura-en-la-cap",
+            "number": 87,
+            "panel": 2,
+            "source": "assets/episodes/ep-087-eso-es-mental-decian-nada-facil-la-temperatura-en-la-cap/87.2.png"
+          },
+          "note": "Dibujo deliberadamente bajo. Se mantiene el óvalo amarillo original bajo los pies.",
+          "width": 463,
+          "height": 368
+        },
+        {
+          "id": "mando-derretido-87-3",
+          "revision": 1,
+          "label": "Derretido por el calor",
+          "src": "/assets/taller-revision/mando-derretido-87-3.webp",
+          "kind": "pose",
+          "aliases": [
+            "mando",
+            "calor",
+            "derretido",
+            "charco",
+            "aplastado",
+            "episodio 87",
+            "87.3"
+          ],
+          "tags": [
+            "pose"
+          ],
+          "provenance": {
+            "episode": "ep-087-eso-es-mental-decian-nada-facil-la-temperatura-en-la-cap",
+            "number": 87,
+            "panel": 3,
+            "source": "assets/episodes/ep-087-eso-es-mental-decian-nada-facil-la-temperatura-en-la-cap/87.3.png"
+          },
+          "note": "El color, la deformación y el charco amarillo se toman del original.",
+          "width": 608,
+          "height": 251
+        },
+        {
+          "id": "mando-mascara-respirador-18-3",
+          "revision": 1,
+          "label": "Con respirador y gafas",
+          "src": "/assets/taller-revision/mando-mascara-respirador-18-3.webp",
+          "kind": "pose",
+          "aliases": [
+            "mando",
+            "mandarino",
+            "mascara",
+            "respirador",
+            "gafas",
+            "antiparras",
+            "bandana",
+            "episodio 18",
+            "18.3"
+          ],
+          "tags": [
+            "pose"
+          ],
+          "provenance": {
+            "episode": "ep-018-coronavirus",
+            "number": 18,
+            "panel": 3,
+            "source": "assets/episodes/ep-018-coronavirus/18.3.jpg"
+          },
+          "note": "Pose completa con el equipo que aparece en la escena; sin globo ni sombra.",
+          "width": 668,
+          "height": 623
         }
       ]
     },
@@ -52,6 +408,244 @@
           "src": "/assets/characters/mandy-transparent.webp",
           "kind": "pose",
           "provenance": null
+        },
+        {
+          "id": "mandy-disgustada-01-2",
+          "revision": 1,
+          "label": "Disgustada · trazo de 2019",
+          "src": "/assets/taller-revision/mandy-disgustada-01-2.webp",
+          "kind": "pose",
+          "aliases": [
+            "mandy",
+            "mandarinita",
+            "disgustada",
+            "molesta",
+            "enojada",
+            "de pie",
+            "episodio 1",
+            "1.2"
+          ],
+          "tags": [
+            "pose"
+          ],
+          "provenance": {
+            "episode": "ep-001-la-mosca",
+            "number": 1,
+            "panel": 2,
+            "source": "assets/comic-focus-2019.webp"
+          },
+          "note": "Pose completa de 2019; solo la figura de Mandy.",
+          "width": 597,
+          "height": 628
+        },
+        {
+          "id": "mandy-vestido-azul-33-1",
+          "revision": 1,
+          "label": "Sosteniendo un vestido azul",
+          "src": "/assets/taller-revision/mandy-vestido-azul-33-1.webp",
+          "kind": "pose",
+          "aliases": [
+            "mandy",
+            "mandarinita",
+            "vestido",
+            "ropa",
+            "feliz",
+            "sonrisa",
+            "episodio 33",
+            "33.1"
+          ],
+          "tags": [
+            "pose"
+          ],
+          "provenance": {
+            "episode": "ep-033-repetir-ropa",
+            "number": 33,
+            "panel": 1,
+            "source": "assets/episodes/ep-033-repetir-ropa/33.1.png"
+          },
+          "note": "Pose completa sosteniendo el vestido. La prenda no está separada de las manos.",
+          "width": 514,
+          "height": 628
+        },
+        {
+          "id": "mandy-boca-grito-102-1",
+          "revision": 1,
+          "label": "Boca abierta de grito",
+          "src": "/assets/taller-revision/mandy-boca-grito-102-1.webp",
+          "kind": "pieza",
+          "aliases": [
+            "mandy",
+            "mandarinita",
+            "boca",
+            "gesto",
+            "grito",
+            "expresión",
+            "episodio 102",
+            "102.1"
+          ],
+          "tags": [
+            "pieza",
+            "rasgos"
+          ],
+          "provenance": {
+            "episode": "ep-102-hoy-se-siente-como-uno-de-esos-jueves-que-no-pidieron-in",
+            "number": 102,
+            "panel": 1,
+            "source": "assets/episodes/ep-102-hoy-se-siente-como-uno-de-esos-jueves-que-no-pidieron-in/102.1.png"
+          },
+          "note": "Dientes, interior y lengua tal como aparecen en el gesto de Mandy. No se reconstruyó una cara.",
+          "width": 225,
+          "height": 195,
+          "partKey": "mouth",
+          "partSide": null
+        },
+        {
+          "id": "mandy-traje-24-4",
+          "revision": 1,
+          "label": "Con traje negro y rojo",
+          "src": "/assets/taller-revision/mandy-traje-24-4.webp",
+          "kind": "pose",
+          "aliases": [
+            "mandy",
+            "mandarinita",
+            "traje",
+            "ropa",
+            "vestido",
+            "elegante",
+            "episodio 24",
+            "24.4"
+          ],
+          "tags": [
+            "pose"
+          ],
+          "provenance": {
+            "episode": "ep-024-como-me-queda",
+            "number": 24,
+            "panel": 4,
+            "source": "assets/episodes/ep-024-como-me-queda/24.4.png"
+          },
+          "note": "Pose completa con el traje original. No se separó la ropa del cuerpo.",
+          "width": 537,
+          "height": 628
+        },
+        {
+          "id": "mandy-de-pie-22-9",
+          "revision": 1,
+          "label": "De pie, junto al fregadero",
+          "src": "/assets/taller-revision/mandy-de-pie-22-9.webp",
+          "kind": "pose",
+          "aliases": [
+            "mandy",
+            "mandarinita",
+            "de pie",
+            "cocina",
+            "fregadero",
+            "episodio 22",
+            "22.9"
+          ],
+          "tags": [
+            "pose"
+          ],
+          "provenance": {
+            "episode": "ep-022-el-fregao",
+            "number": 22,
+            "panel": 9,
+            "source": "assets/episodes/ep-022-el-fregao/22.9.png"
+          },
+          "note": "Solo la figura de Mandy. No incluye el otro personaje, el mueble ni el diálogo.",
+          "width": 632,
+          "height": 732
+        },
+        {
+          "id": "mandy-celebra-43-1",
+          "revision": 1,
+          "label": "Celebrando de un salto",
+          "src": "/assets/taller-revision/mandy-celebra-43-1.webp",
+          "kind": "pose",
+          "aliases": [
+            "mandy",
+            "mandarinita",
+            "saltar",
+            "salta",
+            "celebra",
+            "alegre",
+            "feliz",
+            "brazos arriba",
+            "episodio 43",
+            "43.1"
+          ],
+          "tags": [
+            "pose"
+          ],
+          "provenance": {
+            "episode": "ep-043-otro-vaso",
+            "number": 43,
+            "panel": 1,
+            "source": "assets/episodes/ep-043-otro-vaso/43.1.png"
+          },
+          "note": "Pose completa con brazos y piernas abiertos; sin globo ni fregadero.",
+          "width": 628,
+          "height": 591
+        },
+        {
+          "id": "mandy-confundida-18-3",
+          "revision": 1,
+          "label": "Confundida",
+          "src": "/assets/taller-revision/mandy-confundida-18-3.webp",
+          "kind": "pose",
+          "aliases": [
+            "mandarinita",
+            "mandy",
+            "duda",
+            "extrañada",
+            "confundida",
+            "gesto",
+            "episodio 18",
+            "18.3"
+          ],
+          "tags": [
+            "pose"
+          ],
+          "provenance": {
+            "episode": "ep-018-coronavirus",
+            "number": 18,
+            "panel": 3,
+            "source": "assets/episodes/ep-018-coronavirus/18.3.jpg"
+          },
+          "note": "Pose de Mandy con una mano levantada; se excluyeron el texto y la sombra.",
+          "width": 597,
+          "height": 668
+        },
+        {
+          "id": "mandy-fregando-45-1",
+          "revision": 1,
+          "label": "Fregando con un suape",
+          "src": "/assets/taller-revision/mandy-fregando-45-1.webp",
+          "kind": "pose",
+          "aliases": [
+            "mandy",
+            "fregando",
+            "trapear",
+            "limpieza",
+            "suape",
+            "trapeador",
+            "escoba",
+            "45.1",
+            "episodio 45"
+          ],
+          "tags": [
+            "recorte original",
+            "limpieza"
+          ],
+          "provenance": {
+            "episode": "ep-045-frustraciones-de-la-vida",
+            "number": 45,
+            "panel": 1,
+            "source": "assets/episodes/ep-045-frustraciones-de-la-vida/45.1.png"
+          },
+          "note": "Variante original de Mandy con el suape en la mano, inseparable de la pose. Sin cubeta ni sombra del piso.",
+          "width": 478,
+          "height": 728
         }
       ]
     },
@@ -95,6 +689,65 @@
             "number": 82,
             "panel": 1
           }
+        },
+        {
+          "id": "greg-con-mascarilla-82-4",
+          "revision": 1,
+          "label": "Con mascarilla y lentes azules",
+          "src": "/assets/taller-revision/greg-con-mascarilla-82-4.webp",
+          "kind": "pose",
+          "aliases": [
+            "greg",
+            "zanahorio",
+            "mascarilla",
+            "lentes",
+            "de pie",
+            "episodio 82",
+            "82.4"
+          ],
+          "tags": [
+            "pose"
+          ],
+          "provenance": {
+            "episode": "ep-082-yo-como-que-te-he-visto",
+            "number": 82,
+            "panel": 4,
+            "source": "assets/episodes/ep-082-yo-como-que-te-he-visto/82.4.png"
+          },
+          "note": "La pose conserva los lentes y la mascarilla del dibujo.",
+          "width": 189,
+          "height": 435
+        },
+        {
+          "id": "greg-uniforme-pizza-92-4",
+          "revision": 1,
+          "label": "Con uniforme de pizzería",
+          "src": "/assets/taller-revision/greg-uniforme-pizza-92-4.webp",
+          "kind": "pose",
+          "aliases": [
+            "greg",
+            "zanahorio",
+            "gafas",
+            "lentes",
+            "gorra",
+            "pizza",
+            "repartidor",
+            "uniforme",
+            "episodio 92",
+            "92.4"
+          ],
+          "tags": [
+            "pose"
+          ],
+          "provenance": {
+            "episode": "ep-092-cada-vez-menos",
+            "number": 92,
+            "panel": 4,
+            "source": "assets/episodes/ep-092-cada-vez-menos/92.4.png"
+          },
+          "note": "Pose completa con gorra y gafas verdes; se excluyeron las otras figuras y la sombra del piso.",
+          "width": 206,
+          "height": 414
         }
       ]
     },
@@ -130,6 +783,100 @@
           "src": "/assets/characters/aguacatelo-transparent.png",
           "kind": "pose",
           "provenance": null
+        },
+        {
+          "id": "aguacatelo-funda-pan-80-1",
+          "revision": 1,
+          "label": "Con una funda de pan",
+          "src": "/assets/taller-revision/aguacatelo-funda-pan-80-1.webp",
+          "kind": "expresión",
+          "aliases": [
+            "aguacatelo",
+            "aguacate",
+            "pan",
+            "funda",
+            "episodio 80",
+            "80.1"
+          ],
+          "tags": [
+            "pose",
+            "de pie",
+            "sosteniendo",
+            "expresión"
+          ],
+          "provenance": {
+            "episode": "ep-080-siempre-se-pierde-seguro-que-eso-no-le-pasa-a-ustedes-o-",
+            "number": 80,
+            "panel": 1,
+            "source": "assets/episodes/ep-080-siempre-se-pierde-seguro-que-eso-no-le-pasa-a-ustedes-o-/80.1.png"
+          },
+          "note": "La funda está unida a la mano en el original. La pose se conserva completa.",
+          "width": 502,
+          "height": 593
+        },
+        {
+          "id": "aguacatelo-brazo-sujeta-80-2",
+          "revision": 1,
+          "label": "Brazo sujetando",
+          "src": "/assets/taller-revision/aguacatelo-brazo-sujeta-80-2.webp",
+          "kind": "pieza",
+          "aliases": [
+            "aguacatelo",
+            "aguacate",
+            "brazo",
+            "extremidad",
+            "mano",
+            "sujetar",
+            "episodio 80",
+            "80.2"
+          ],
+          "tags": [
+            "pieza",
+            "brazo"
+          ],
+          "provenance": {
+            "episode": "ep-080-siempre-se-pierde-seguro-que-eso-no-le-pasa-a-ustedes-o-",
+            "number": 80,
+            "panel": 2,
+            "source": "assets/episodes/ep-080-siempre-se-pierde-seguro-que-eso-no-le-pasa-a-ustedes-o-/80.2.png"
+          },
+          "note": "Brazo derecho del encuadre, ya dibujado separado del cuerpo. Se conserva la forma visible, no se dibujó la unión oculta.",
+          "width": 197,
+          "height": 229,
+          "partKey": "arm",
+          "partSide": "right"
+        },
+        {
+          "id": "aguacatelo-brazo-pinza-80-2",
+          "revision": 1,
+          "label": "Brazo en pinza",
+          "src": "/assets/taller-revision/aguacatelo-brazo-pinza-80-2.webp",
+          "kind": "pieza",
+          "aliases": [
+            "aguacatelo",
+            "aguacate",
+            "brazo",
+            "extremidad",
+            "mano",
+            "pinza",
+            "episodio 80",
+            "80.2"
+          ],
+          "tags": [
+            "pieza",
+            "brazo"
+          ],
+          "provenance": {
+            "episode": "ep-080-siempre-se-pierde-seguro-que-eso-no-le-pasa-a-ustedes-o-",
+            "number": 80,
+            "panel": 2,
+            "source": "assets/episodes/ep-080-siempre-se-pierde-seguro-que-eso-no-le-pasa-a-ustedes-o-/80.2.png"
+          },
+          "note": "Brazo izquierdo del encuadre, aislado del cuerpo en el dibujo. Se ha dejado fuera el cierre de la funda.",
+          "width": 199,
+          "height": 252,
+          "partKey": "arm",
+          "partSide": "left"
         }
       ]
     },
@@ -171,6 +918,63 @@
             "number": 59,
             "panel": 4
           }
+        },
+        {
+          "id": "morita-lengua-40-3",
+          "revision": 1,
+          "label": "Lengua afuera",
+          "src": "/assets/taller-revision/morita-lengua-40-3.webp",
+          "kind": "pose",
+          "aliases": [
+            "morita",
+            "perro",
+            "mascota",
+            "lengua",
+            "sentada",
+            "episodio 40",
+            "40.3"
+          ],
+          "tags": [
+            "pose"
+          ],
+          "provenance": {
+            "episode": "ep-040-quiero-una-mascota-parte-2",
+            "number": 40,
+            "panel": 3,
+            "source": "assets/episodes/ep-040-quiero-una-mascota-parte-2/40.3.png"
+          },
+          "note": "Recorte de la forma visible en la viñeta 40.3. No se completaron partes ocultas ni se modificó la viñeta.",
+          "width": 236,
+          "height": 177
+        },
+        {
+          "id": "morita-lengua-40-4",
+          "revision": 1,
+          "label": "De frente con la lengua afuera",
+          "src": "/assets/taller-revision/morita-lengua-40-4.webp",
+          "kind": "pose",
+          "aliases": [
+            "morita",
+            "mora",
+            "mascota",
+            "lengua",
+            "de pie",
+            "asomando",
+            "episodio 40",
+            "40.4"
+          ],
+          "tags": [
+            "pose"
+          ],
+          "provenance": {
+            "episode": "ep-040-quiero-una-mascota-parte-2",
+            "number": 40,
+            "panel": 4,
+            "source": "assets/episodes/ep-040-quiero-una-mascota-parte-2/40.4.png"
+          },
+          "note": "Pose frontal de Morita, identificada en el atlas original del panel; se excluyeron letras y suelo.",
+          "width": 370,
+          "height": 311
         }
       ]
     },
@@ -1235,6 +2039,942 @@
         "don-manzanillo",
         "don-guineo"
       ]
+    }
+  ],
+  "objects": [
+    {
+      "id": "regalo-lazo-22-5",
+      "revision": 1,
+      "label": "Regalo con lazo · 22.5",
+      "src": "/assets/taller-revision/regalo-lazo-22-5.webp",
+      "kind": "objeto",
+      "aliases": [
+        "regalo",
+        "lazo",
+        "caja",
+        "envoltorio",
+        "episodio 22",
+        "22.5"
+      ],
+      "tags": [
+        "utilería",
+        "sorpresa"
+      ],
+      "provenance": {
+        "episode": "ep-022-el-fregao",
+        "number": 22,
+        "panel": 5,
+        "source": "assets/episodes/ep-022-el-fregao/22.5.png"
+      },
+      "note": "El regalo sale de la tarjeta intermedia del especial; se excluyó el título y la línea del suelo fuera de la caja.",
+      "width": 667,
+      "height": 728
+    },
+    {
+      "id": "cucaracha-vuelo-35-4",
+      "revision": 1,
+      "label": "Cucaracha en vuelo · 35.4",
+      "src": "/assets/taller-revision/cucaracha-vuelo-35-4.webp",
+      "kind": "objeto",
+      "aliases": [
+        "cucaracha",
+        "insecto",
+        "bicho",
+        "vuelo",
+        "episodio 35",
+        "35.4"
+      ],
+      "tags": [
+        "utilería",
+        "alas",
+        "volando"
+      ],
+      "provenance": {
+        "episode": "ep-035-la-cucaracha",
+        "number": 35,
+        "panel": 4,
+        "source": "assets/episodes/ep-035-la-cucaracha/35.4.png"
+      },
+      "note": "El insecto y las líneas de las alas son del original. Se excluyó la onomatopeya y la trayectoria.",
+      "width": 343,
+      "height": 228
+    },
+    {
+      "id": "sol-30-2",
+      "revision": 1,
+      "label": "Sol dibujado · 30.2",
+      "src": "/assets/taller-revision/sol-30-2.webp",
+      "kind": "objeto",
+      "aliases": [
+        "sol",
+        "día",
+        "verano",
+        "clima",
+        "episodio 30",
+        "30.2"
+      ],
+      "tags": [
+        "utilería",
+        "cielo"
+      ],
+      "provenance": {
+        "episode": "ep-030-el-gran-lava-o",
+        "number": 30,
+        "panel": 2,
+        "source": "assets/episodes/ep-030-el-gran-lava-o/30.2.png"
+      },
+      "note": "Sol original con sus rayos, sin escena ni texto.",
+      "width": 608,
+      "height": 563
+    },
+    {
+      "id": "mesa-cuencos-59-4",
+      "revision": 1,
+      "label": "Mesa con dos cuencos · 59.4",
+      "src": "/assets/taller-revision/mesa-cuencos-59-4.webp",
+      "kind": "objeto",
+      "aliases": [
+        "mesa",
+        "mesita",
+        "comedor",
+        "plato",
+        "cuenco",
+        "episodio 59",
+        "59.4"
+      ],
+      "tags": [
+        "utilería",
+        "mueble"
+      ],
+      "provenance": {
+        "episode": "ep-059-no-juegues-asi",
+        "number": 59,
+        "panel": 4,
+        "source": "assets/episodes/ep-059-no-juegues-asi/59.3.png"
+      },
+      "note": "Mesa con sus cuencos tal como se dibujó. No incluye a los personajes ni el suelo.",
+      "width": 728,
+      "height": 408
+    },
+    {
+      "id": "escritorio-volcado-35-4",
+      "revision": 1,
+      "label": "Escritorio volcado · 35.4",
+      "src": "/assets/taller-revision/escritorio-volcado-35-4.webp",
+      "kind": "objeto",
+      "aliases": [
+        "escritorio",
+        "mesa",
+        "mesita",
+        "mueble",
+        "episodio 35",
+        "35.4"
+      ],
+      "tags": [
+        "oficina",
+        "utilería",
+        "volcado"
+      ],
+      "provenance": {
+        "episode": "ep-035-la-cucaracha",
+        "number": 35,
+        "panel": 4,
+        "source": "assets/episodes/ep-035-la-cucaracha/35.4.png"
+      },
+      "note": "Se conserva la vista lateral visible. La silla, el crédito lateral y las sombras del suelo no forman parte del recorte.",
+      "width": 728,
+      "height": 512
+    },
+    {
+      "id": "auto-mando-100-3",
+      "revision": 1,
+      "label": "Auto con Mando al volante · 100.3",
+      "src": "/assets/taller-revision/auto-mando-100-3.webp",
+      "kind": "objeto",
+      "aliases": [
+        "auto",
+        "carro",
+        "automóvil",
+        "coche",
+        "vehículo",
+        "transporte",
+        "mando",
+        "episodio 100",
+        "100.3"
+      ],
+      "tags": [
+        "utilería",
+        "carro en marcha"
+      ],
+      "provenance": {
+        "episode": "ep-100-cada-vez-que-lavo-el-auto-seguro-que-tambien-te-pasa-cue",
+        "number": 100,
+        "panel": 3,
+        "source": "assets/episodes/ep-100-cada-vez-que-lavo-el-auto-seguro-que-tambien-te-pasa-cue/100.3.png"
+      },
+      "note": "Auto original con Mando dentro y su sombra dibujada. No es un auto vacío; se separaron las letras y la nube de polvo.",
+      "width": 370,
+      "height": 310
+    },
+    {
+      "id": "tablas-madera-28-3",
+      "revision": 1,
+      "label": "Tablas de madera",
+      "src": "/assets/taller-revision/tablas-madera-28-3.webp",
+      "kind": "objeto",
+      "aliases": [
+        "tablas",
+        "madera",
+        "tablones",
+        "muebles",
+        "armar",
+        "episodio 28",
+        "28.3"
+      ],
+      "tags": [
+        "utilería",
+        "recorte original"
+      ],
+      "provenance": {
+        "episode": "ep-028-trukea",
+        "number": 28,
+        "panel": 3,
+        "source": "assets/episodes/ep-028-trukea/28.3.png"
+      },
+      "note": "Recorte de la forma visible en la viñeta 28.3. No se completaron partes ocultas ni se modificó la viñeta.",
+      "width": 601,
+      "height": 473
+    },
+    {
+      "id": "caja-carton-abierta-28-3",
+      "revision": 1,
+      "label": "Caja de cartón abierta",
+      "src": "/assets/taller-revision/caja-carton-abierta-28-3.webp",
+      "kind": "objeto",
+      "aliases": [
+        "caja",
+        "cartón",
+        "empaque",
+        "mudanza",
+        "episodio 28",
+        "28.3"
+      ],
+      "tags": [
+        "utilería",
+        "recorte original"
+      ],
+      "provenance": {
+        "episode": "ep-028-trukea",
+        "number": 28,
+        "panel": 3,
+        "source": "assets/episodes/ep-028-trukea/28.3.png"
+      },
+      "note": "Recorte de la forma visible en la viñeta 28.3. No se completaron partes ocultas ni se modificó la viñeta.",
+      "width": 430,
+      "height": 282
+    },
+    {
+      "id": "caja-piezas-28-3",
+      "revision": 1,
+      "label": "Caja con piezas",
+      "src": "/assets/taller-revision/caja-piezas-28-3.webp",
+      "kind": "objeto",
+      "aliases": [
+        "caja",
+        "piezas",
+        "madera",
+        "cartón",
+        "muebles",
+        "episodio 28",
+        "28.3"
+      ],
+      "tags": [
+        "utilería",
+        "recorte original"
+      ],
+      "provenance": {
+        "episode": "ep-028-trukea",
+        "number": 28,
+        "panel": 3,
+        "source": "assets/episodes/ep-028-trukea/28.3.png"
+      },
+      "note": "Recorte de la forma visible en la viñeta 28.3. No se completaron partes ocultas ni se modificó la viñeta.",
+      "width": 330,
+      "height": 217
+    },
+    {
+      "id": "altavoz-azul-32-4",
+      "revision": 1,
+      "label": "Bocina azul",
+      "src": "/assets/taller-revision/altavoz-azul-32-4.webp",
+      "kind": "objeto",
+      "aliases": [
+        "bocina",
+        "altavoz",
+        "música",
+        "radio",
+        "parlante",
+        "episodio 32",
+        "32.4"
+      ],
+      "tags": [
+        "utilería",
+        "recorte original"
+      ],
+      "provenance": {
+        "episode": "ep-032-frutify",
+        "number": 32,
+        "panel": 4,
+        "source": "assets/episodes/ep-032-frutify/32.4.png"
+      },
+      "note": "Recorte de la forma visible en la viñeta 32.4. No se completaron partes ocultas ni se modificó la viñeta.",
+      "width": 366,
+      "height": 372
+    },
+    {
+      "id": "espejo-pie-53-3",
+      "revision": 1,
+      "label": "Espejo de pie",
+      "src": "/assets/taller-revision/espejo-pie-53-3.webp",
+      "kind": "objeto",
+      "aliases": [
+        "espejo",
+        "tocador",
+        "vestidor",
+        "mueble",
+        "episodio 53",
+        "53.3"
+      ],
+      "tags": [
+        "utilería",
+        "recorte original"
+      ],
+      "provenance": {
+        "episode": "ep-053-ellas-vs-ellos",
+        "number": 53,
+        "panel": 3,
+        "source": "assets/episodes/ep-053-ellas-vs-ellos/53.3.png"
+      },
+      "note": "Recorte de la forma visible en la viñeta 53.3. No se completaron partes ocultas ni se modificó la viñeta.",
+      "width": 203,
+      "height": 614
+    },
+    {
+      "id": "vaso-turquesa-43-4",
+      "revision": 1,
+      "label": "Vaso turquesa",
+      "src": "/assets/taller-revision/vaso-turquesa-43-4.webp",
+      "kind": "objeto",
+      "aliases": [
+        "vaso",
+        "cristal",
+        "taza",
+        "agua",
+        "turquesa",
+        "episodio 43",
+        "43.4"
+      ],
+      "tags": [
+        "utilería",
+        "recorte original"
+      ],
+      "provenance": {
+        "episode": "ep-043-otro-vaso",
+        "number": 43,
+        "panel": 4,
+        "source": "assets/episodes/ep-043-otro-vaso/43.4.png"
+      },
+      "note": "Recorte de la forma visible en la viñeta 43.4. No se completaron partes ocultas ni se modificó la viñeta.",
+      "width": 222,
+      "height": 231
+    },
+    {
+      "id": "goma-suelta-14-3",
+      "revision": 1,
+      "label": "Goma suelta de vehículo · 14.3",
+      "src": "/assets/taller-revision/goma-suelta-14-3.webp",
+      "kind": "objeto",
+      "aliases": [
+        "goma",
+        "llanta",
+        "neumático",
+        "rueda",
+        "carro",
+        "auto",
+        "vehículo",
+        "episodio 14",
+        "14.3"
+      ],
+      "tags": [
+        "utilería"
+      ],
+      "provenance": {
+        "episode": "ep-014-un-dia-malo",
+        "number": 14,
+        "panel": 3,
+        "source": "assets/episodes/ep-014-un-dia-malo/14.3.png"
+      },
+      "note": "Goma en el suelo del panel original, sin la guagua ni la sombra.",
+      "width": 112,
+      "height": 79
+    },
+    {
+      "id": "llave-cruz-14-3",
+      "revision": 1,
+      "label": "Llave de ruedas en cruz · 14.3",
+      "src": "/assets/taller-revision/llave-cruz-14-3.webp",
+      "kind": "objeto",
+      "aliases": [
+        "llave",
+        "llave de cruz",
+        "vehículo",
+        "rueda",
+        "taller",
+        "carro",
+        "episodio 14",
+        "14.3"
+      ],
+      "tags": [
+        "utilería"
+      ],
+      "provenance": {
+        "episode": "ep-014-un-dia-malo",
+        "number": 14,
+        "panel": 3,
+        "source": "assets/episodes/ep-014-un-dia-malo/14.3.png"
+      },
+      "note": "Herramienta original junto a la goma, sin reconstrucción.",
+      "width": 129,
+      "height": 77
+    },
+    {
+      "id": "cesto-ropa-30-2",
+      "revision": 1,
+      "label": "Canasta de ropa · 30.2",
+      "src": "/assets/taller-revision/cesto-ropa-30-2.webp",
+      "kind": "objeto",
+      "aliases": [
+        "cesto",
+        "canasta",
+        "ropa",
+        "lavandería",
+        "casa",
+        "laundry",
+        "episodio 30",
+        "30.2"
+      ],
+      "tags": [
+        "utilería"
+      ],
+      "provenance": {
+        "episode": "ep-030-el-gran-lava-o",
+        "number": 30,
+        "panel": 2,
+        "source": "assets/episodes/ep-030-el-gran-lava-o/30.2.png"
+      },
+      "note": "Canasta con ropa tal como aparece; no incluye el área de suelo amarilla.",
+      "width": 401,
+      "height": 370
+    },
+    {
+      "id": "ventilador-pedestal-31-2",
+      "revision": 1,
+      "label": "Ventilador de pedestal · 31.2",
+      "src": "/assets/taller-revision/ventilador-pedestal-31-2.webp",
+      "kind": "objeto",
+      "aliases": [
+        "ventilador",
+        "abanico",
+        "calor",
+        "pedestal",
+        "casa",
+        "episodio 31",
+        "31.2"
+      ],
+      "tags": [
+        "utilería"
+      ],
+      "provenance": {
+        "episode": "ep-031-que-calor",
+        "number": 31,
+        "panel": 2,
+        "source": "assets/episodes/ep-031-que-calor/31.2.png"
+      },
+      "note": "Conserva la silueta lateral y su base. Se excluyó el brazo ajeno y la sombra.",
+      "width": 226,
+      "height": 628
+    },
+    {
+      "id": "espejo-reflejo-33-1",
+      "revision": 1,
+      "label": "Espejo de pie con reflejo · 33.1",
+      "src": "/assets/taller-revision/espejo-reflejo-33-1.webp",
+      "kind": "objeto",
+      "aliases": [
+        "espejo",
+        "espejo de pie",
+        "reflejo",
+        "cuarto",
+        "dormitorio",
+        "vestidor",
+        "episodio 33",
+        "33.1"
+      ],
+      "tags": [
+        "utilería"
+      ],
+      "provenance": {
+        "episode": "ep-033-repetir-ropa",
+        "number": 33,
+        "panel": 1,
+        "source": "assets/episodes/ep-033-repetir-ropa/33.1.png"
+      },
+      "note": "Espejo con el reflejo naranja que ya aparece dibujado en el cristal. No es un espejo vacío.",
+      "width": 319,
+      "height": 628
+    },
+    {
+      "id": "ducha-cabezal-39-2",
+      "revision": 1,
+      "label": "Cabezal de ducha · 39.2",
+      "src": "/assets/taller-revision/ducha-cabezal-39-2.webp",
+      "kind": "objeto",
+      "aliases": [
+        "ducha",
+        "regadera",
+        "baño",
+        "cabezal",
+        "agua",
+        "grifo",
+        "episodio 39",
+        "39.2"
+      ],
+      "tags": [
+        "utilería"
+      ],
+      "provenance": {
+        "episode": "ep-039-quiero-una-mascota-parte-1",
+        "number": 39,
+        "panel": 2,
+        "source": "assets/episodes/ep-039-quiero-una-mascota-parte-1/39.2.png"
+      },
+      "note": "Cabezal y tramo visible de tubería; no incluye las gotas ni el texto de la escena.",
+      "width": 481,
+      "height": 390
+    },
+    {
+      "id": "maceta-pedestal-55-4",
+      "revision": 1,
+      "label": "Maceta sobre pedestal · 55.4",
+      "src": "/assets/taller-revision/maceta-pedestal-55-4.webp",
+      "kind": "objeto",
+      "aliases": [
+        "maceta",
+        "planta",
+        "vegetación",
+        "pedestal",
+        "decoración",
+        "mesa amarilla",
+        "episodio 55",
+        "55.4"
+      ],
+      "tags": [
+        "utilería"
+      ],
+      "provenance": {
+        "episode": "ep-055-quiero-compania",
+        "number": 55,
+        "panel": 4,
+        "source": "assets/episodes/ep-055-quiero-compania/55.4.png"
+      },
+      "note": "La maceta y el pedestal amarillo se mantienen juntos, tal como aparecen en el fondo.",
+      "width": 380,
+      "height": 614
+    },
+    {
+      "id": "telefono-mesita-58-4",
+      "revision": 1,
+      "label": "Teléfono sobre mesita · 58.4",
+      "src": "/assets/taller-revision/telefono-mesita-58-4.webp",
+      "kind": "objeto",
+      "aliases": [
+        "teléfono",
+        "telefono",
+        "teléfono fijo",
+        "mesita",
+        "mesa",
+        "mueble",
+        "sala",
+        "episodio 58",
+        "58.4"
+      ],
+      "tags": [
+        "utilería"
+      ],
+      "provenance": {
+        "episode": "ep-058-perdi-mi-celular",
+        "number": 58,
+        "panel": 4,
+        "source": "assets/episodes/ep-058-perdi-mi-celular/58.4.png"
+      },
+      "note": "Teléfono rosa y mesa del episodio, sin los personajes de la escena.",
+      "width": 397,
+      "height": 409
+    },
+    {
+      "id": "dispensador-agua-71-4",
+      "revision": 1,
+      "label": "Dispensador de agua · 71.4",
+      "src": "/assets/taller-revision/dispensador-agua-71-4.webp",
+      "kind": "objeto",
+      "aliases": [
+        "agua",
+        "dispensador",
+        "botellón",
+        "garrafón",
+        "jarra",
+        "botella",
+        "cocina",
+        "episodio 71",
+        "71.4"
+      ],
+      "tags": [
+        "utilería"
+      ],
+      "provenance": {
+        "episode": "ep-071-chuaaaaaaa",
+        "number": 71,
+        "panel": 4,
+        "source": "assets/episodes/ep-071-chuaaaaaaa/71.4.png"
+      },
+      "note": "Se conserva el bidón, la bomba y el pedestal dibujados juntos.",
+      "width": 386,
+      "height": 628
+    },
+    {
+      "id": "cajas-pizza-92-2",
+      "revision": 1,
+      "label": "Dos cajas de pizza · 92.2",
+      "src": "/assets/taller-revision/cajas-pizza-92-2.webp",
+      "kind": "objeto",
+      "aliases": [
+        "pizza",
+        "caja",
+        "comida",
+        "restaurante",
+        "pedido",
+        "episodio 92",
+        "92.2"
+      ],
+      "tags": [
+        "utilería"
+      ],
+      "provenance": {
+        "episode": "ep-092-cada-vez-menos",
+        "number": 92,
+        "panel": 2,
+        "source": "assets/episodes/ep-092-cada-vez-menos/92.2.png"
+      },
+      "note": "Dos cajas apiladas con el elemento dibujado sobre la tapa, sin el personaje de la escena.",
+      "width": 198,
+      "height": 136
+    },
+    {
+      "id": "auto-sin-ocupantes-100-2",
+      "revision": 1,
+      "label": "Auto sin ocupantes",
+      "src": "/assets/taller-revision/auto-sin-ocupantes-100-2.webp",
+      "kind": "objeto",
+      "aliases": [
+        "auto",
+        "carro",
+        "vehículo",
+        "coche",
+        "transporte",
+        "vacío",
+        "episodio 100",
+        "100.2"
+      ],
+      "tags": [
+        "utilería",
+        "recorte original"
+      ],
+      "provenance": {
+        "episode": "ep-100-cada-vez-que-lavo-el-auto-seguro-que-tambien-te-pasa-cue",
+        "number": 100,
+        "panel": 2,
+        "source": "assets/episodes/ep-100-cada-vez-que-lavo-el-auto-seguro-que-tambien-te-pasa-cue/100.2.png"
+      },
+      "note": "Auto de la segunda viñeta, sin un personaje dentro. Conserva la sombra bajo las ruedas y el dibujo claro de la carrocería.",
+      "width": 368,
+      "height": 309
+    },
+    {
+      "id": "televisor-mueble-09-1",
+      "revision": 1,
+      "label": "Televisor sobre mueble",
+      "src": "/assets/taller-revision/televisor-mueble-09-1.webp",
+      "kind": "objeto",
+      "aliases": [
+        "tv",
+        "televisor",
+        "televisión",
+        "pantalla",
+        "mueble",
+        "sala",
+        "episodio 9",
+        "9.1"
+      ],
+      "tags": [
+        "utilería"
+      ],
+      "provenance": {
+        "episode": "ep-009-la-cena",
+        "number": 9,
+        "panel": 1,
+        "source": "assets/episodes/ep-009-la-cena/09.1.png"
+      },
+      "note": "Televisor y mueble unidos como están en la escena; sin globos ni sombra del piso.",
+      "width": 243,
+      "height": 628
+    },
+    {
+      "id": "cubeta-agua-45-1",
+      "revision": 1,
+      "label": "Cubeta con agua",
+      "src": "/assets/taller-revision/cubeta-agua-45-1.webp",
+      "kind": "objeto",
+      "aliases": [
+        "cubo",
+        "balde",
+        "cubeta",
+        "agua",
+        "fregar",
+        "limpieza",
+        "casa",
+        "episodio 45",
+        "45.1"
+      ],
+      "tags": [
+        "utilería"
+      ],
+      "provenance": {
+        "episode": "ep-045-frustraciones-de-la-vida",
+        "number": 45,
+        "panel": 1,
+        "source": "assets/episodes/ep-045-frustraciones-de-la-vida/45.1.png"
+      },
+      "note": "Cubeta visible completa, con asa y agua del original.",
+      "width": 284,
+      "height": 222
+    },
+    {
+      "id": "charco-45-1",
+      "revision": 1,
+      "label": "Charco pequeño",
+      "src": "/assets/taller-revision/charco-45-1.webp",
+      "kind": "objeto",
+      "aliases": [
+        "charco",
+        "agua",
+        "derrame",
+        "piso",
+        "mojado",
+        "puddle",
+        "episodio 45",
+        "45.1"
+      ],
+      "tags": [
+        "utilería"
+      ],
+      "provenance": {
+        "episode": "ep-045-frustraciones-de-la-vida",
+        "number": 45,
+        "panel": 1,
+        "source": "assets/episodes/ep-045-frustraciones-de-la-vida/45.1.png"
+      },
+      "note": "Charco de agua pintado a mano. No contiene el calcetín ni la gota encima.",
+      "width": 380,
+      "height": 150
+    },
+    {
+      "id": "fogata-15-3",
+      "revision": 1,
+      "label": "Fogata con leña · 15.3",
+      "src": "/assets/taller-revision/fogata-15-3.webp",
+      "kind": "objeto",
+      "aliases": [
+        "fuego",
+        "fogata",
+        "leña",
+        "llamas",
+        "campamento",
+        "campfire",
+        "hoguera",
+        "episodio 15",
+        "15.3"
+      ],
+      "tags": [
+        "utilería",
+        "exterior"
+      ],
+      "provenance": {
+        "episode": "ep-015-salon-de-la-es-pera",
+        "number": 15,
+        "panel": 3,
+        "source": "assets/episodes/ep-015-salon-de-la-es-pera/15.3.png"
+      },
+      "note": "Fogata original con su leña y la punta de la ramita visible entre las llamas; sin personaje ni resplandor de fondo.",
+      "width": 384,
+      "height": 618
+    },
+    {
+      "id": "portarrollos-vacio-45-4",
+      "revision": 1,
+      "label": "Portarrollos vacío",
+      "src": "/assets/taller-revision/portarrollos-vacio-45-4.webp",
+      "kind": "objeto",
+      "aliases": [
+        "portarrollos",
+        "papel higiénico",
+        "papel de baño",
+        "baño",
+        "rollo agotado",
+        "45.4",
+        "episodio 45"
+      ],
+      "tags": [
+        "recorte original",
+        "limpieza"
+      ],
+      "provenance": {
+        "episode": "ep-045-frustraciones-de-la-vida",
+        "number": 45,
+        "panel": 4,
+        "source": "assets/episodes/ep-045-frustraciones-de-la-vida/45.4.png"
+      },
+      "note": "Portarrollos del remate, sin líneas de énfasis ni fondo. Se conservó el dibujo original.",
+      "width": 311,
+      "height": 254
+    }
+  ],
+  "backgrounds": [
+    {
+      "id": "cielo-turquesa-nube-30-2",
+      "revision": 1,
+      "label": "Cielo turquesa con nube · 30.2",
+      "src": "/assets/taller-revision/cielo-turquesa-nube-30-2.webp",
+      "kind": "fondo",
+      "aliases": [
+        "cielo",
+        "fondo",
+        "nube",
+        "turquesa",
+        "episodio 30",
+        "30.2"
+      ],
+      "tags": [
+        "fondo",
+        "exterior",
+        "día"
+      ],
+      "provenance": {
+        "episode": "ep-030-el-gran-lava-o",
+        "number": 30,
+        "panel": 2,
+        "source": "assets/episodes/ep-030-el-gran-lava-o/30.2.png"
+      },
+      "note": "Franja original de cielo sin personajes, texto ni marcas. No se amplió ni reconstruyó el paisaje.",
+      "width": 720,
+      "height": 458
+    },
+    {
+      "id": "cielo-dos-nubes-85-4",
+      "revision": 1,
+      "label": "Cielo con dos nubes",
+      "src": "/assets/taller-revision/cielo-dos-nubes-85-4.webp",
+      "kind": "fondo",
+      "aliases": [
+        "cielo",
+        "nubes",
+        "turquesa",
+        "fondo",
+        "exterior",
+        "episodio 85",
+        "85.4"
+      ],
+      "tags": [
+        "fondo",
+        "recorte original"
+      ],
+      "provenance": {
+        "episode": "ep-085-lo-que-siempre-te-pasa",
+        "number": 85,
+        "panel": 4,
+        "source": "assets/episodes/ep-085-lo-que-siempre-te-pasa/85.4.png"
+      },
+      "note": "Franja de la viñeta original. No incluye globos, personajes ni marcas; conserva los bordes rectos del recorte.",
+      "width": 661,
+      "height": 169
+    },
+    {
+      "id": "franja-agua-100-4",
+      "revision": 1,
+      "label": "Franja de agua de lluvia",
+      "src": "/assets/taller-revision/franja-agua-100-4.webp",
+      "kind": "fondo",
+      "aliases": [
+        "agua",
+        "lluvia",
+        "ondas",
+        "charco",
+        "inundación",
+        "fondo",
+        "episodio 100",
+        "100.4"
+      ],
+      "tags": [
+        "fondo",
+        "recorte original"
+      ],
+      "provenance": {
+        "episode": "ep-100-cada-vez-que-lavo-el-auto-seguro-que-tambien-te-pasa-cue",
+        "number": 100,
+        "panel": 4,
+        "source": "assets/episodes/ep-100-cada-vez-que-lavo-el-auto-seguro-que-tambien-te-pasa-cue/100.4.png"
+      },
+      "note": "Franja de la viñeta original. No incluye globos, personajes ni marcas; conserva los bordes rectos del recorte.",
+      "width": 728,
+      "height": 138
+    },
+    {
+      "id": "lavado-azul-86-2",
+      "revision": 1,
+      "label": "Mancha azul de fondo",
+      "src": "/assets/taller-revision/lavado-azul-86-2.webp",
+      "kind": "fondo",
+      "aliases": [
+        "mancha",
+        "azul",
+        "acuarela",
+        "textura",
+        "fondo",
+        "episodio 86",
+        "86.2"
+      ],
+      "tags": [
+        "fondo",
+        "recorte original"
+      ],
+      "provenance": {
+        "episode": "ep-086-melon-musk",
+        "number": 86,
+        "panel": 2,
+        "source": "assets/episodes/ep-086-melon-musk/86.2.png"
+      },
+      "note": "Franja de la viñeta original. No incluye globos, personajes ni marcas; conserva los bordes rectos del recorte.",
+      "width": 206,
+      "height": 302
     }
   ]
 }
