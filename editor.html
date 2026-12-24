@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#fffaf3">
   <title>Taller Mandarinita · Editor de episodios</title>
   <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
-  <link rel="stylesheet" href="editor.css?v=20261224-taller-qa-brand-realism">
+  <link rel="stylesheet" href="editor.css?v=20261224-taller-qa-library-bridge">
   <script defer src="editor-instagram-schedule.js?v=1"></script>
   <script defer src="editor-instagram-import.js?v=2"></script>
   <script defer src="editor-instagram-publisher.js?v=production-4"></script>
@@ -20,7 +20,7 @@
   <script defer src="editor-animation-cels.js?v=19"></script>
   <script defer src="editor-animation.js?v=20"></script>
   <script defer src="editor-alignment-guides.js?v=1"></script>
-  <script defer src="editor.js?v=20261224-taller-qa-brand-realism"></script>
+  <script defer src="editor.js?v=20261224-taller-qa-library-bridge"></script>
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -97,6 +97,7 @@
         </div>
         <section id="components-panel" class="left-tab-panel" role="tabpanel" aria-labelledby="tab-components">
           <button id="open-component-studio" class="component-studio-launch" type="button">Taller de piezas</button>
+          <button id="open-approved-library" class="component-studio-launch" type="button" hidden>Biblioteca de recortes originales</button>
           <details class="speech-library" id="speech-library">
             <summary>Globos de texto</summary>
             <p id="speech-library-help">Arrastra un globo a la viñeta o tócalo para insertarlo.</p>
@@ -547,5 +548,11 @@
   </dialog>
   <div id="toast" role="status" aria-live="polite"></div>
 <script>if(location.hostname==="mandarinita-taller-qa.pages.dev")document.querySelectorAll("[data-qa-link]").forEach(link=>link.hidden=false);</script>
+<dialog id="approved-library-dialog" class="approved-library-dialog" aria-labelledby="approved-library-heading">
+  <header class="approved-library-heading"><div><span class="eyebrow">MANDARINITA ARTS · BIBLIOTECA ORIGINAL (QA)</span><h2 id="approved-library-heading">Añadir recorte original</h2><p id="approved-library-destination"></p></div><button id="approved-library-close" class="button" type="button" aria-label="Cerrar biblioteca">×</button></header>
+  <div class="approved-library-tools"><label>Buscar por personaje, pose, objeto o episodio<input id="approved-library-search" type="search" placeholder="Ej. Greg, brazo pinza, episodio 80"></label><label>Colección<select id="approved-library-category"><option value="all">Todos</option><option value="character">Personajes</option><option value="parts">Piezas aisladas</option><option value="object">Objetos</option><option value="background">Fondos</option></select></label></div>
+  <p id="approved-library-status" role="status" aria-live="polite"></p><div id="approved-library-results" class="approved-library-results"></div>
+  <footer>Solo recursos aprobados. No modifica las ilustraciones originales ni publica el episodio. Cada recorte se añade como una capa de imagen independiente, no como vectores editables.</footer>
+</dialog>
 </body>
 </html>
