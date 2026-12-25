@@ -385,10 +385,60 @@
       localStorage.removeItem(LEGACY_KEY);
     } catch { /* Ignore a corrupt older draft and let the owner import a saved file. */ }
   }
+  // Optional metadata belongs to the editable draft, not a canvas layer or publication payload.
+  const AUTHOR_NOTE_LIMITS = {origin:8000,intent:8000,direction:16000};
+  function normalizeAuthorNotes(value) {
+    return Object.fromEntries(Object.entries(AUTHOR_NOTE_LIMITS).map(([key,limit])=>[key, typeof value?.[key]==='string' ? value[key].slice(0,limit) : '']));
+  }
+  function refreshAuthorNotesButton() {
+    const button=$('#open-author-notes');
+    if(!button||!state)return;
+    const hasNotes=Object.values(normalizeAuthorNotes(state.authorNotes)).some(value=>value.trim());
+    button.querySelector('.author-notes-indicator').hidden=!hasNotes;
+    button.setAttribute('aria-label',hasNotes?'Notas del autor (con contenido)':'Notas del autor');
+  }
+  function installAuthorNotes() {
+    const dialog=$('#author-notes-dialog'),form=$('#author-notes-form');
+    let projectId=null;
+    const fields=Object.keys(AUTHOR_NOTE_LIMITS);
+    $('#open-author-notes').onclick=()=>{
+      projectId=state.projectId;
+      const notes=normalizeAuthorNotes(state.authorNotes);
+      for(const key of fields)$('#author-notes-'+key).value=notes[key];
+      $('#author-notes-project').textContent=draftProjectTitle(state);
+      $('#author-notes-status').textContent='Las notas no son una capa del lienzo.';
+      dialog.showModal();
+    };
+    const saveAndClose=()=>{
+      if(!state||state.projectId!==projectId){
+        $('#author-notes-status').textContent='El borrador cambió. Copia tus notas antes de cerrar.';
+        return;
+      }
+      const notes=normalizeAuthorNotes(Object.fromEntries(fields.map(key=>[key,$('#author-notes-'+key).value])));
+      const before=normalizeAuthorNotes(state.authorNotes);
+      if(JSON.stringify(notes)!==JSON.stringify(before)){
+        snapshot();
+        const previous=state.authorNotes;
+        state.authorNotes=notes;
+        if(!autosave({requireLocal:true})){
+          state.authorNotes=previous;
+          undoStack.pop();
+          $('#author-notes-status').textContent='No se pudieron guardar. Libera espacio y vuelve a intentarlo.';
+          return;
+        }
+        refreshAuthorNotesButton();
+      }
+      dialog.close();
+    };
+    form.onsubmit=event=>{event.preventDefault();saveAndClose();};
+    $('#author-notes-close').onclick=saveAndClose;
+    dialog.addEventListener('cancel',event=>{event.preventDefault();saveAndClose();});
+  }
   function normalizeProject(project) {
     const normalized = { ...makeProject(project.title || 'Episodio importado'), ...project };
     if (!validProjectId(normalized.projectId)) normalized.projectId = id();
     normalized.contentType ||= 'episode';
+    normalized.authorNotes = normalizeAuthorNotes(normalized.authorNotes);
     normalized.format = FORMAT[normalized.format] ? normalized.format : 'web';
     normalized.exportStyle = ['classic','cream','footer','bleed'].includes(normalized.exportStyle) ? normalized.exportStyle : DEFAULT_EXPORT_STYLE;
     normalized.pageHeight = normalized.pageHeight || FORMAT[normalized.format].logicalHeight;
@@ -2938,6 +2988,7 @@
     const drawToolbar=$('#draw-toolbar'), workspaceBar=$('.workspace-bar');
     if(drawToolbar&&workspaceBar){drawToolbar.style.top=`${workspaceBar.offsetHeight+8}px`;drawToolbar.style.setProperty('--workbench-top',`${workspaceBar.offsetHeight+8}px`);}
     $('#project-title').textContent = draftProjectTitle(state);
+    refreshAuthorNotesButton();
     $('#export-preset').value = state.format;
     $('#export-style').value = state.exportStyle || DEFAULT_EXPORT_STYLE;
     const closing=getClosingPanel(),closingButton=$('#add-cta-panel');
@@ -9622,6 +9673,7 @@
   }
 
   function installEvents() {
+    installAuthorNotes();
     installCharacterGyroscope();
     installInstagramImport();
     installCanvasContextControls();
