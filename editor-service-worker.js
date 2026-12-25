@@ -1,13 +1,13 @@
-const CACHE_NAME = 'mandarinita-editor-v136-taller-qa-local-library-audio';
+const CACHE_NAME = 'mandarinita-editor-v137-taller-qa-audio-mix';
 const APP_SHELL = [
   '/editor.css?v=20261224-taller-qa-local-library-audio',
   '/editor.js?v=20261224-taller-qa-local-library-audio',
   '/editor-alignment-guides.js?v=1',
-  '/editor-animation.css?v=19',
+  '/editor-animation.css?v=20',
   '/editor-animation-video.js?v=15',
   '/editor-drawing-workspace.js?v=3',
   '/editor-animation-cels.js?v=19',
-  '/editor-animation.js?v=21',
+  '/editor-animation.js?v=22',
   '/editor-character-gyro.css?v=2',
   '/editor-character-gyro.js?v=3',
   '/editor-scene-turn.css?v=1',
