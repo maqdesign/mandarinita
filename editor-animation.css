@@ -434,3 +434,33 @@ body:has(.anim-dialog[open]){overscroll-behavior:none}
 .anim-dialog [data-a="audio-edit"] button{min-height:40px;margin:5px 4px 0 0;white-space:normal}
 .anim-dialog [data-a="audio-edit-status"]{min-height:1.2em;overflow-wrap:anywhere}
 @media(max-width:420px){.anim-dialog [data-a="audio-edit"] label{grid-template-columns:1fr;gap:3px}.anim-dialog [data-a="audio-edit"] button{min-height:44px}}
+
+/* Mezcla de audio: un bloque integrado, sin añadir otro diálogo. */
+.anim-dialog .anim-audio-mix{margin:.6rem 0;padding:.65rem 0;border-top:1px solid var(--line);display:grid;gap:.4rem;min-width:0}
+.anim-dialog .anim-audio-mix-heading{display:flex;align-items:baseline;justify-content:space-between;gap:.35rem;flex-wrap:wrap}
+.anim-dialog .anim-audio-mix-heading small{color:var(--anim-secondary);font-size:.78rem}
+.anim-dialog .anim-gain-label{display:flex;justify-content:space-between;align-items:center;font-weight:650}
+.anim-dialog .anim-gain-label output{color:var(--anim-accent);font-variant-numeric:tabular-nums;font-weight:700}
+.anim-dialog .anim-audio-mix [type=range]{width:100%;min-width:0;min-height:44px;margin:0;flex:auto}
+.anim-dialog .anim-fade-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem}
+.anim-dialog .anim-fade-fields label{display:grid;gap:.25rem;min-width:0;font-size:.84rem}
+.anim-dialog .anim-fade-fields input{box-sizing:border-box;width:100%;min-width:0;min-height:44px;font-size:16px}
+.anim-dialog .anim-audio-mix p{font-size:.78rem;color:var(--anim-secondary);margin:.15rem 0 0;line-height:1.4}
+
+/* The inspector reads in editing order: cut, mix, curve, action. */
+.anim-dialog .anim-audio-inspector{padding:.35rem .05rem .6rem;display:grid;gap:.55rem}
+.anim-dialog .anim-trim-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.45rem}
+.anim-dialog .anim-trim-fields label{display:grid;gap:.25rem;font-weight:600;font-size:.8rem;min-width:0}
+.anim-dialog .anim-trim-fields input{width:100%;min-width:0;min-height:44px;font-variant-numeric:tabular-nums;font-size:16px;padding:7px 8px}
+.anim-dialog .anim-audio-mix{margin:.2rem 0 0;gap:.5rem;padding-block:.75rem .1rem}
+.anim-dialog .anim-mix-envelope{margin:.2rem 0 0;padding:.55rem .7rem;background:var(--surface-soft);border:1px solid var(--line);border-radius:8px;min-width:0}
+.anim-dialog .anim-mix-envelope figcaption,.anim-dialog .anim-mix-endpoints{display:flex;justify-content:space-between;align-items:center;gap:.5rem;color:var(--anim-secondary);font-size:.72rem}
+.anim-dialog .anim-mix-envelope figcaption span:first-child{color:var(--ink);font-weight:680}
+.anim-dialog .anim-mix-envelope svg{display:block;width:100%;height:56px;color:var(--anim-accent);margin:.4rem 0 .1rem;overflow:visible}
+.anim-dialog .anim-mix-grid{stroke:var(--line);stroke-width:1;fill:none;vector-effect:non-scaling-stroke}
+.anim-dialog .anim-mix-envelope polygon{fill:currentColor;opacity:.15}
+.anim-dialog .anim-mix-envelope polyline{stroke:currentColor;stroke-width:2.2;stroke-linejoin:round;stroke-linecap:round;fill:none;vector-effect:non-scaling-stroke}
+.anim-dialog .anim-mix-actions{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem}
+.anim-dialog .anim-mix-actions button{flex:1 1 120px;min-height:44px}
+.anim-dialog .anim-mix-actions [data-a=audio-restore]{border-color:transparent;background:transparent;color:var(--anim-secondary)}
+.anim-dialog [data-a=audio-edit-status]:empty{display:none}

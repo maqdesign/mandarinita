@@ -41,14 +41,39 @@
       const begin=Math.max(0,Math.floor((edit.in+from-edit.at)*peaks.length/sourceDuration));
       const end=Math.min(peaks.length,Math.ceil((edit.in+to-edit.at)*peaks.length/sourceDuration));
       for(let j=begin;j<end;j++)result[i]=Math.max(result[i],peaks[j]);
+      const localFrom=from-edit.at,localTo=to-edit.at;
+      result[i]*=Math.max(audioEnvelope(edit,localFrom),audioEnvelope(edit,localTo),audioEnvelope(edit,clamp(edit.fadeIn||0,localFrom,localTo)));
     }
     return result;
   }
   // Keep source and montage time distinct. Accept only a clip that fits both.
-  function validateAudioEdit({at,in:from,out},duration){
+  function validateAudioEdit({at,in:from,out,gain=1,fadeIn=0,fadeOut=0},duration){
     if(![at,from,out,duration].every(Number.isFinite)||duration<=0||at<0||from<0||out>duration||out<=from)return null;
     if(out-from<Math.min(.25,duration)-1e-8||at+out-from>duration+1e-8)return null;
-    return {at,in:from,out};
+    if(![gain,fadeIn,fadeOut].every(Number.isFinite)||gain<0||gain>1||fadeIn<0||fadeOut<0||fadeIn+fadeOut>out-from+1e-8)return null;
+    return {at,in:from,out,...(gain!==1?{gain}:{}),...(fadeIn?{fadeIn}:{}),...(fadeOut?{fadeOut}:{})};
+  }
+  // Parameters are non-destructive metadata. Shortening a clip limits its fades
+  // proportionally; moving it leaves the mix unchanged.
+  function fitAudioMix(edit){
+    const length=Math.max(0,edit.out-edit.in), gain=clamp(Number.isFinite(edit.gain)?edit.gain:1,0,1);
+    let fadeIn=Math.max(0,Number.isFinite(edit.fadeIn)?edit.fadeIn:0),fadeOut=Math.max(0,Number.isFinite(edit.fadeOut)?edit.fadeOut:0);
+    if(fadeIn+fadeOut>length){const ratio=length/(fadeIn+fadeOut);fadeIn*=ratio;fadeOut*=ratio;}
+    return {...edit,gain,fadeIn,fadeOut};
+  }
+  function audioEnvelope(edit,t){
+    const length=edit.out-edit.in;
+    if(!Number.isFinite(t)||t<0||t>length||length<=0)return 0;
+    const gain=Number.isFinite(edit.gain)?clamp(edit.gain,0,1):1;
+    const fadeIn=edit.fadeIn||0,fadeOut=edit.fadeOut||0;
+    return gain*Math.min(1,fadeIn>0?t/fadeIn:1,fadeOut>0?(length-t)/fadeOut:1);
+  }
+  // Visual envelope, not a simulated audio waveform. Reuses the applied mix.
+  function mixCurve(edit){
+    const fitted=fitAudioMix(edit),length=fitted.out-fitted.in;
+    if(!(length>0))return '0,44 240,44';
+    const y=44-fitted.gain*38,fadeIn=fitted.fadeIn,fadeOut=fitted.fadeOut;
+    return [[0,fadeIn?44:y],[240*fadeIn/length,y],[240*(length-fadeOut)/length,y],[240,fadeOut?44:y]].map(([x,y])=>x.toFixed(2)+','+y.toFixed(2)).join(' ');
   }
   const short = s => time(s).slice(3,11).replace(/^0(?=\d:)/,'');
   const button = (text, action) => { const el = document.createElement('button'); el.type='button'; el.textContent=text; el.onclick=action; return el; };
@@ -119,14 +144,34 @@
       <div class="anim-tabs" role="tablist" aria-label="Herramientas"><button type="button" id="anim-tab-edit" data-pane="edit" role="tab" aria-controls="anim-pane-edit" aria-selected="true">Montaje</button><button type="button" id="anim-tab-text" data-pane="text" role="tab" aria-controls="anim-pane-text" aria-selected="false" tabindex="-1">Textos</button><button type="button" id="anim-tab-output" data-pane="output" role="tab" aria-controls="anim-pane-output" aria-selected="false" tabindex="-1">Salida</button></div>
       <section role="tabpanel" id="anim-pane-edit" aria-labelledby="anim-tab-edit">    <div class="anim-audio"><label class="anim-file-pick"><span>Elegir audio</span><input data-a="file" type="file" accept="audio/*,.wav,.mp3,.m4a"></label><span data-a="filename"></span>
     <audio preload="metadata" data-a="audio"></audio><button type="button" data-a="sample" hidden>Cargar audio de muestra</button><button type="button" data-a="remove-audio" hidden>Quitar del montaje</button></div>
-    <details class="anim-reframe" data-a="audio-edit" hidden><summary>Recorte y posición del audio</summary>
-      <p>Los tiempos están en segundos. El archivo original no se modifica.</p>
-      <label>Inicio en el original <input data-a="audio-in" type="number" min="0" step=".001" inputmode="decimal"></label>
-      <label>Final en el original <input data-a="audio-out" type="number" min="0" step=".001" inputmode="decimal"></label>
-      <label>Colocar en el montaje <input data-a="audio-at" type="number" min="0" step=".001" inputmode="decimal"></label>
+    <details class="anim-reframe" data-a="audio-edit" hidden><summary>Audio · recorte y mezcla</summary>
+      <div class="anim-audio-inspector">
+      <div class="anim-audio-mix-heading"><strong>Recorte</strong><small>Segundos · origen y montaje</small></div>
+      <div class="anim-trim-fields">
+        <label>Desde<input data-a="audio-in" aria-label="Inicio en el original (segundos)" type="number" min="0" step=".001" inputmode="decimal"></label>
+        <label>Hasta<input data-a="audio-out" aria-label="Final en el original (segundos)" type="number" min="0" step=".001" inputmode="decimal"></label>
+        <label>Posición<input data-a="audio-at" aria-label="Posición en el montaje (segundos)" type="number" min="0" step=".001" inputmode="decimal"></label>
+      </div>
+      <div class="anim-audio-mix">
+        <div class="anim-audio-mix-heading"><strong>Mezcla</strong><small>El sonido original se conserva.</small></div>
+        <label class="anim-gain-label" for="anim-audio-gain"><span>Volumen</span><output data-a="gain-value">100%</output></label>
+        <input id="anim-audio-gain" data-a="audio-gain" type="range" min="0" max="100" step="1" value="100" aria-label="Volumen del audio en porcentaje">
+        <div class="anim-fade-fields"><label>Entrada suave (s)<input data-a="audio-fade-in" type="number" min="0" step=".05" inputmode="decimal" value="0"></label><label>Salida suave (s)<input data-a="audio-fade-out" type="number" min="0" step=".05" inputmode="decimal" value="0"></label></div>
+        <figure class="anim-mix-envelope">
+          <figcaption><span>Curva de volumen</span><span data-a="mix-duration"></span></figcaption>
+          <svg viewBox="0 0 240 48" preserveAspectRatio="none" role="img" aria-label="Curva de volumen del recorte" data-a="mix-graph">
+            <path d="M0 44H240M0 6H240" class="anim-mix-grid"/>
+            <polygon data-a="mix-area" points="0,44 0,6 240,6 240,44"/>
+            <polyline data-a="mix-line" points="0,6 240,6"/>
+          </svg>
+          <div class="anim-mix-endpoints"><span>Inicio</span><span>Fin</span></div>
+        </figure>
+        <p class="anim-mix-note">Se aplica al monitor y al video exportado. Conserva el archivo original.</p>
+      </div>
       <p data-a="audio-edit-status" role="status"></p>
-      <button type="button" data-a="audio-apply">Aplicar recorte</button>
-      <button type="button" data-a="audio-restore">Restaurar audio completo</button>
+      <div class="anim-mix-actions"><button type="button" data-a="audio-apply" class="primary">Aplicar audio</button>
+      <button type="button" data-a="audio-restore">Restaurar original</button></div>
+      </div>
     </details>
     <div class="anim-silent-span" data-a="silent-span" hidden><span>Duración</span><div role="group" aria-label="Duración del montaje sin audio"><button type="button" data-a="less-time" aria-label="Quitar un segundo">−1 s</button><output data-a="span-value"></output><button type="button" data-a="more-time" aria-label="Añadir un segundo">+1 s</button></div></div>
     <details class="anim-plans"><summary>Viñetas de la animación</summary><p>Las viñetas mantienen su orden. Puedes ajustar cuándo empieza cada plano.</p><div data-a="plans"></div></details>
@@ -434,9 +479,18 @@
     // The original is never replaced in storage. Preview and export use the same aligned audio.
     function trackBounds(d=total()){
       const e=model.audioEdit;
-      if(!e||!d)return {at:0,in:0,out:d};
+      if(!e||!d)return fitAudioMix({at:0,in:0,out:d});
       const at=clamp(Number(e.at)||0,0,d), a=clamp(Number(e.in)||0,0,d);
-      return {at,in:a,out:clamp(Number(e.out)||d,a,Math.min(d,a+d-at))};
+      return fitAudioMix({...e,at,in:a,out:clamp(Number(e.out)||d,a,Math.min(d,a+d-at))});
+    }
+    function drawMixEnvelope(){
+      const from=e('audio-in').valueAsNumber,out=e('audio-out').valueAsNumber,gain=e('audio-gain').valueAsNumber/100;
+      const fadeIn=e('audio-fade-in').valueAsNumber,fadeOut=e('audio-fade-out').valueAsNumber;
+      const shape=validateAudioEdit({at:e('audio-at').valueAsNumber,in:from,out,gain,fadeIn,fadeOut},total());
+      const curve=shape?mixCurve(shape):'0,44 240,44';
+      e('mix-line').setAttribute('points',curve);e('mix-area').setAttribute('points','0,44 '+curve+' 240,44');
+      e('mix-graph').setAttribute('aria-label',shape?'Curva de volumen: '+Math.round(gain*100)+'%, entrada '+fadeIn+' s, salida '+fadeOut+' s':'Curva no disponible: revisa los tiempos');
+      e('mix-duration').textContent=shape?Number((out-from).toFixed(3))+' s':'Revisar tiempos';
     }
     function renderAudioEdit(){
       const d=total(), edit=trackBounds(), key=JSON.stringify([waveSeq,d,edit]);
@@ -448,14 +502,20 @@
           input.max=d;
           input.value=edit[field];
         }
+        e('audio-gain').value=Math.round(edit.gain*100);e('gain-value').textContent=e('audio-gain').value+'%';
+        e('audio-fade-in').max=e('audio-fade-out').max=Math.max(0,edit.out-edit.in);
+        e('audio-fade-in').value=Math.floor(edit.fadeIn*1000+1e-8)/1000;e('audio-fade-out').value=Math.floor(edit.fadeOut*1000+1e-8)/1000;
         e('audio-edit-status').textContent='';
       }
+      drawMixEnvelope();
       const busy=!d||Boolean(exporting)||preparingSound||historyBusy||selecting;
-      for(const field of ['in','out','at'])e('audio-'+field).disabled=busy||!decodedAudio;
+      for(const field of ['in','out','at','gain','fade-in','fade-out'])e('audio-'+field).disabled=busy||!decodedAudio;
       e('audio-apply').disabled=busy||!decodedAudio;
       e('audio-restore').disabled=busy||!model.audioEdit;
       if(!decodedAudio&&d&&currentFile)e('audio-edit-status').textContent='Recorte no disponible para este archivo. Puedes conservar o restaurar el original.';
     }
+    e('audio-gain').oninput=()=>{e('gain-value').textContent=e('audio-gain').value+'%';drawMixEnvelope();};
+    for(const field of ['in','out','at','fade-in','fade-out'])e('audio-'+field).addEventListener('input',drawMixEnvelope);
     async function applyAudioEdit(next){
       if(!currentFile||exporting||preparingSound||historyBusy||selecting||next&&!decodedAudio)return;
       const previous=model.audioEdit;
@@ -470,9 +530,10 @@
       e('audio-edit-status').textContent=ok?'Audio actualizado. El original se conserva.':'No se aplicó el cambio. Se conserva el montaje anterior.';
     }
     e('audio-apply').onclick=()=>{
-      const next=validateAudioEdit({at:e('audio-at').valueAsNumber,in:e('audio-in').valueAsNumber,out:e('audio-out').valueAsNumber},total());
+      const times={at:e('audio-at').valueAsNumber,in:e('audio-in').valueAsNumber,out:e('audio-out').valueAsNumber};
+      const next=validateAudioEdit({...times,gain:e('audio-gain').valueAsNumber/100,fadeIn:e('audio-fade-in').valueAsNumber,fadeOut:e('audio-fade-out').valueAsNumber},total());
       if(!next){
-        e('audio-edit-status').textContent='Revisa los tres tiempos: el recorte debe durar al menos 0.25 s (o el archivo completo si es más corto) y caber en el montaje.';
+        e('audio-edit-status').textContent=validateAudioEdit(times,total())?'Revisa los fundidos: su duración combinada no puede superar la del recorte.':'Revisa los tres tiempos: el recorte debe durar al menos 0.25 s (o el archivo completo si es más corto) y caber en el montaje.';
         return;
       }
       void applyAudioEdit(next);
@@ -489,9 +550,12 @@
       const channels=Array.from({length:n},(_,i)=>buf.getChannelData(i));
       for(let off=0;off<length;off+=65536){
         if(!isCurrent())return null;
-        for(let i=off;i<Math.min(off+65536,length);i++)for(let ch=0;ch<n;ch++){
-          const x=clamp(channels[ch][input+i],-1,1);
-          v.setInt16(44+((at+i)*n+ch)*2,x*(x<0?32768:32767),true);
+        for(let i=off;i<Math.min(off+65536,length);i++){
+          const level=audioEnvelope(edit,i/rate);
+          for(let ch=0;ch<n;ch++){
+            const x=clamp(channels[ch][input+i]*level,-1,1);
+            v.setInt16(44+((at+i)*n+ch)*2,x*(x<0?32768:32767),true);
+          }
         }
         if(off+65536<length)await new Promise(resolve=>setTimeout(resolve,0));
       }
@@ -1275,7 +1339,7 @@
         const old=trackBounds(), finish=old.at+old.out-old.in;
         if(finish-old.at>=.24)clip('sound','audio',currentFile?.name||'Audio',old.at,finish,[Math.max(0,old.at-old.in),Math.min(d,old.at+d-old.in)],async(a,b,edge)=>{
           const prior=model.audioEdit;
-          model.audioEdit=edge==='move'?{...old,at:a}:edge==='left'?{...old,at:a,in:roundSec(old.in+a-old.at)}:{...old,out:Math.min(d,roundSec(old.in+b-old.at))};
+          model.audioEdit=fitAudioMix(edge==='move'?{...old,at:a}:edge==='left'?{...old,at:a,in:roundSec(old.in+a-old.at)}:{...old,out:Math.min(d,roundSec(old.in+b-old.at))});
           clearOutput();
           if(await syncAlignedSound())return true;
           model.audioEdit=prior;drawWave();return false;
@@ -1383,5 +1447,5 @@
     tick(start);
     return stop;
   }
-  window.MandarinitaAnimation={open,panelTracks,playPanelCels,waveformPeaks,waveformColumns,validateAudioEdit};
+  window.MandarinitaAnimation={open,panelTracks,playPanelCels,waveformPeaks,waveformColumns,validateAudioEdit,fitAudioMix,audioEnvelope,mixCurve};
 })();
