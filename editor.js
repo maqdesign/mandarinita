@@ -7910,14 +7910,14 @@
   function crc32(bytes) { let crc = -1; for (const byte of bytes) { crc ^= byte; for (let i = 0; i < 8; i++) crc = (crc >>> 1) ^ ((crc & 1) ? 0xedb88320 : 0); } return (crc ^ -1) >>> 0; }
   function downloadEditableProject(project, notify=true) {
     const clone = JSON.parse(JSON.stringify(project)); clone.selected = null;
+    const hasSketch=clone.panels.some(panel=>panel.items.some(item=>item.draftSketch));
+    if(hasSketch&&!window.confirm('Este archivo conserva tus bocetos privados. Ábrelo solo en el Taller QA compatible: las versiones anteriores podrían mostrar los bocetos al exportar arte. ¿Descargar el archivo editable?'))return;
     const bytes = new TextEncoder().encode(JSON.stringify(clone, null, 2));
     download(zipStore([{ name: 'proyecto.json', data: bytes }]), `${slugify(clone.title||'episodio')}.mandarinita`);
     if(notify)toast('Archivo editable .mandarinita descargado.');
   }
   async function exportSource() {
     const clone = captureState(); clone.selected = null;
-    const hasSketch=clone.panels.some(panel=>panel.items.some(item=>item.draftSketch));
-    if(hasSketch&&!window.confirm('Este archivo conserva tus bocetos privados. Ábrelo solo en el Taller QA compatible: las versiones anteriores podrían mostrar los bocetos al exportar arte. ¿Descargar el archivo editable?'))return;
     downloadEditableProject(clone);
   }
   function svgEscape(value) { return String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[char])); }

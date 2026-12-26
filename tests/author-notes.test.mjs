@@ -28,5 +28,5 @@ test('notes are excluded from published artwork and review metadata',()=>{
  assert.ok(modal);assert.match(modal,/no en imágenes, videos, revisiones ni publicaciones/);
  assert.match(modal,/aria-labelledby="author-notes-title"/);
  assert.equal((modal.match(/<textarea/g)||[]).length,3);
- assert.match(sw,/v141-private-sketch-layers/);
+ assert.match(sw,/v142-private-sketch-layers/);
 });
