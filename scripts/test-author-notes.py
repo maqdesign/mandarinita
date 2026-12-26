@@ -45,20 +45,22 @@ def check(browser,w,h):
     expect(p.locator('#author-notes-intent')).to_have_value(notes['intent'])
     expect(p.locator('#author-notes-direction')).to_have_value(notes['direction'])
     p.screenshot(path=OUT/f'notes-{w}.png')
-    p.locator('#author-tab-sketch').click()
-    canvas=p.locator('#author-sketch-canvas')
-    canvas.scroll_into_view_if_needed()
-    b=canvas.bounding_box()
-    p.mouse.move(b['x']+b['width']*.20,b['y']+b['height']*.20)
-    p.mouse.down();p.mouse.move(b['x']+b['width']*.40,b['y']+b['height']*.40,steps=8);p.mouse.up()
-    assert canvas.evaluate("(c)=>c.getContext('2d').getImageData(240,180,1,1).data[3]")>0
-    expect(p.locator('#author-sketch-undo')).to_be_enabled()
-    p.screenshot(path=OUT/f'sketchbook-{w}.png')
-    with p.expect_download() as sheet:p.locator('#author-sketch-download').click()
-    assert sheet.value.suggested_filename.endswith('-hoja-1.png')
-    p.locator('#author-sheet-add').click()
-    expect(p.locator('#author-sheet-index')).to_have_text('2 / 2')
-    p.locator('#author-tab-text').click()
+    expect(p.locator('#author-legacy-tabs')).not_to_be_visible()
+    p.locator('#author-notes-close').click()
+    if w<640:p.locator('#mobile-library').click()
+    elif not p.locator('#tab-layers').is_visible():p.locator('#mobile-library').click()
+    p.locator('#tab-layers').click()
+    p.locator('#add-sketch-layer').click()
+    expect(p.locator('.draft-sketch-row')).to_have_count(1)
+    if w<640:p.locator('#close-library').click()
+    board=p.locator('.artboard-canvas').first
+    b=board.bounding_box()
+    p.mouse.move(b['x']+b['width']*.35,b['y']+b['height']*.6)
+    p.mouse.down();p.mouse.move(b['x']+b['width']*.6,b['y']+b['height']*.7,steps=8);p.mouse.up()
+    expect(board.locator('.drawing svg path').first).to_be_attached()
+    p.screenshot(path=OUT/f'sketch-layer-{w}.png')
+    p.locator('#toggle-draw').click()
+    p.locator('#open-author-notes').click()
     bounds=p.locator('#author-notes-dialog').bounding_box()
     assert bounds['x']>=0 and bounds['x']+bounds['width']<=w+1 and bounds['y']>=0 and bounds['y']+bounds['height']<=h+1,bounds
     marker='PRIVADO_TEST_NO_PUBLICAR'
@@ -81,7 +83,11 @@ def check(browser,w,h):
     with zipfile.ZipFile(source) as z:
         saved=json.loads(z.read('proyecto.json'))
         assert saved['authorNotes']['intent']==marker and saved['format']=='portrait'
-        assert len(saved['authorSketches'])==2 and saved['authorSketches'][0]['strokes']
+        assert len(saved['authorSketches'])==0
+        layer=next(i for i in saved['panels'][0]['items'] if i.get('draftSketch'))
+        assert layer['opacity']==35 and layer['strokes']
+        saved['panels'][0]['items']=[i for i in saved['panels'][0]['items'] if not i.get('draftSketch')]
+        source=OUT/f'without-sketch-{w}.mandarinita';source.write_bytes(archive(saved))
     p.locator('#back-home').click()
     p.locator('#project-file').set_input_files(source)
     expect(p.locator('#project-title')).to_have_text('Borrador ficticio de QA')

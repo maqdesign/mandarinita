@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#fffaf3">
   <title>Taller Mandarinita · Editor de episodios</title>
   <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
-  <link rel="stylesheet" href="editor.css?v=20261225-author-sketchbook">
+  <link rel="stylesheet" href="editor.css?v=20261225-private-sketch-layers">
   <script defer src="editor-instagram-schedule.js?v=1"></script>
   <script defer src="editor-instagram-import.js?v=2"></script>
   <script defer src="editor-instagram-publisher.js?v=production-4"></script>
@@ -21,7 +21,7 @@
   <script defer src="editor-animation.js?v=22"></script>
   <script defer src="editor-alignment-guides.js?v=1"></script>
   <script defer src="editor-author-sketchbook.js?v=1"></script>
-  <script defer src="editor.js?v=20261225-author-sketchbook"></script>
+  <script defer src="editor.js?v=20261225-private-sketch-layers"></script>
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -81,7 +81,6 @@
       <div class="top-actions">
         <button id="undo" title="Deshacer · Toca el lienzo con dos dedos" aria-label="Deshacer"></button><button id="redo" title="Rehacer · Toca el lienzo con tres dedos" aria-label="Rehacer"></button>
         <button id="open-animation" type="button" aria-label="Animación" title="Animación" hidden><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 5v14m10-14v14m-7-10 4 3-4 3z"/></svg><span>Animación</span></button>
-        <button id="open-author-notes" class="has-icon" type="button" aria-label="Notas del autor" title="Notas del autor"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-9zM14 3v7h7M7 13h10M7 17h7"/></svg><span class="button-label">Notas</span><span class="author-notes-indicator" aria-hidden="true" hidden></span></button>
         <button id="preview-export" class="primary" type="button">Vista previa final</button>
         <button id="taller-downloads-trigger" type="button" popovertarget="taller-downloads" aria-label="Descargas">Descargas</button>
         <div id="taller-downloads" class="taller-downloads" popover aria-label="Descargas del borrador">
@@ -124,13 +123,14 @@
         </section>
         <section id="layers-panel" class="left-tab-panel layers-tab-panel" role="tabpanel" aria-labelledby="tab-layers" hidden>
           <div id="offstage-panel" class="offstage-panel" hidden><div class="layer-title"><span class="eyebrow">FUERA DEL LIENZO</span><span id="offstage-count">0</span></div><div id="offstage-list"></div></div>
-          <div class="layers"><div class="layer-title"><span class="eyebrow">VIÑETA ACTIVA</span><span id="layer-count">0 capas</span></div><div id="layer-commands" class="layer-commands" role="group" aria-label="Acciones de la capa seleccionada" hidden><button type="button" id="layer-command-up" aria-label="Subir capa" title="Subir capa"></button><button type="button" id="layer-command-down" aria-label="Bajar capa" title="Bajar capa"></button><button type="button" id="layer-command-rename" aria-label="Renombrar capa" title="Renombrar capa (F2)"></button></div><span id="layer-order-message" class="layer-order-message" role="status" aria-live="polite"></span><div id="layer-list" role="list" aria-label="Capas de la viñeta"></div></div>
+          <div class="layers"><div class="layer-title"><span class="eyebrow">VIÑETA ACTIVA</span><span id="layer-count">0 capas</span></div><div id="layer-commands" class="layer-commands" role="group" aria-label="Acciones de la capa seleccionada" hidden><button type="button" id="layer-command-up" aria-label="Subir capa" title="Subir capa"></button><button type="button" id="layer-command-down" aria-label="Bajar capa" title="Bajar capa"></button><button type="button" id="layer-command-rename" aria-label="Renombrar capa" title="Renombrar capa (F2)"></button></div><span id="layer-order-message" class="layer-order-message" role="status" aria-live="polite"></span><button id="add-sketch-layer" class="add-sketch-layer" type="button"><svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span>Boceto privado</span></button><p class="sketch-layer-help">Dibuja sobre tu viñeta. El boceto no se exporta.</p><div id="layer-list" role="list" aria-label="Capas de la viñeta"></div></div>
         </section>
       </aside>
       <section class="workspace">
         <div class="workspace-bar">
           <div class="breadcrumbs"><span>EPISODIO</span><span class="breadcrumb-separator" aria-hidden="true"></span><span id="current-panel-label">VIÑETA 1</span></div>
           <div class="workspace-actions">
+            <button id="open-author-notes" class="has-icon" type="button" aria-label="Notas del autor" title="Notas privadas del episodio" aria-haspopup="dialog"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-9zM14 3v7h7M7 13h10M7 17h7"/></svg><span class="button-label">Notas</span><span class="author-notes-indicator" aria-hidden="true" hidden></span></button>
             <button id="toggle-draw" type="button" aria-pressed="false">Dibujar</button>
             <button id="episode-alignment-toggle" type="button" aria-label="Guías magnéticas de alineación" aria-pressed="true" title="Desactivar guías magnéticas"></button>
             <details id="view-settings" class="view-settings">
@@ -439,9 +439,9 @@
         <div><span class="eyebrow">CUADERNO CREATIVO · PRIVADO</span><h2 id="author-notes-title">Notas del autor</h2><p id="author-notes-project"></p></div>
         <button type="button" id="author-notes-close" class="compact-x" aria-label="Guardar y cerrar" title="Guardar y cerrar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
       </header>
-      <nav class="author-tabbar" role="tablist" aria-label="Cuaderno creativo">
+      <nav class="author-tabbar" id="author-legacy-tabs" hidden role="tablist" aria-label="Cuaderno creativo">
         <button id="author-tab-text" type="button" role="tab" aria-controls="author-text-panel" aria-selected="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14M12 5v14m-4 0h8"/></svg> Notas escritas</button>
-        <button id="author-tab-sketch" type="button" role="tab" aria-controls="author-sketch-panel" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 20 4-1 12-12-3-3L5 16zM14 7l3 3"/></svg> A mano</button>
+        <button id="author-tab-sketch" type="button" role="tab" aria-controls="author-sketch-panel" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 20 4-1 12-12-3-3L5 16zM14 7l3 3"/></svg> Hojas anteriores</button>
       </nav>
       <div id="author-text-panel" class="author-notes-body" role="tabpanel" aria-labelledby="author-tab-text">
         <p class="author-notes-privacy"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg><span>Solo para ti y quienes tengan acceso al borrador. Se incluyen en el .mandarinita editable, no en imágenes, videos, revisiones ni publicaciones.</span></p>
@@ -453,7 +453,7 @@
         <textarea id="author-notes-direction" rows="5" maxlength="16000" placeholder="Notas para cuando vuelvas a dibujar…"></textarea>
       </div>
       <section id="author-sketch-panel" class="author-sketch-panel" role="tabpanel" aria-labelledby="author-tab-sketch" hidden>
-        <p class="author-sketch-intro">Escribe o dibuja con Apple Pencil, dedo o mouse. Esta hoja no forma parte del episodio.</p>
+        <p class="author-sketch-intro">Hojas de bocetos anteriores, conservadas en tu archivo. Para nuevos bocetos usa Capas → Boceto privado.</p>
         <div class="author-sketch-toolbar" role="group" aria-label="Herramientas de boceto">
           <div class="author-sketch-tools">
             <button id="author-tool-ink" type="button" aria-pressed="true" aria-label="Lápiz" title="Lápiz"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 20 4-1 12-12-3-3L5 16zM14 7l3 3"/></svg></button>
@@ -471,14 +471,14 @@
           <div class="author-sheet-nav">
             <button id="author-sheet-prev" aria-label="Hoja anterior" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button><span id="author-sheet-index">1 / 1</span>
             <button id="author-sheet-next" aria-label="Hoja siguiente" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
-            <button id="author-sheet-add" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Hoja</span></button>
+            <button id="author-sheet-add" hidden type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Hoja</span></button>
           </div>
           <button id="author-sketch-download" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v6h16v-6"/></svg><span>PNG</span></button>
         </div>
         <p id="author-sketch-status" class="author-sketch-status" role="status">Hoja privada</p>
         <p class="author-sketch-note">Puedes descargar solo esta hoja para preparar un futuro boceto. No se publica nada automáticamente.</p>
       </section>
-      <footer class="author-notes-footer"><p id="author-notes-status" role="status" aria-live="polite">Las notas no son una capa del lienzo.</p><button class="primary" type="submit">Guardar notas</button></footer>
+      <footer class="author-notes-footer"><p id="author-notes-status" role="status" aria-live="polite">Tus notas se guardan en el borrador privado.</p><button class="primary" type="submit">Guardar notas</button></footer>
     </form>
   </dialog>
   <dialog id="export-preview-dialog" class="export-preview-dialog" aria-labelledby="export-preview-title"><header class="export-preview-header"><div><span class="eyebrow">REVISIÓN ANTES DE EXPORTAR</span><h2 id="export-preview-title">Vista previa final</h2><p id="export-preview-template" role="status"></p></div><button id="export-preview-close" class="round" type="button" aria-label="Cerrar vista previa" title="Cerrar">×</button></header><label id="export-preview-destination-field" class="preview-destination" hidden>Ver como <select id="export-preview-destination"><option value="web">Sitio web</option><option value="instagram">Instagram</option></select></label><div id="export-preview-pages" class="export-preview-pages" aria-label="Páginas exportadas"></div><footer class="export-preview-footer"><span>La vista usa la misma plantilla que el archivo exportado.</span><div class="export-preview-actions"><span id="export-preview-instagram-note" hidden>Descargar no envía nada a Instagram.</span><button id="export-preview-instagram" type="button" hidden>Descargar carrusel JPG</button><button id="export-preview-meta" type="button" aria-describedby="export-preview-meta-status" hidden>Elegir dónde publicar</button><button id="publish-episode" class="primary" type="button">Publicar en la web</button><button id="archive-mark-reviewed" type="button" hidden>Quitar de Mis borradores</button><button id="restore-archive-art" type="button" hidden>Restaurar arte anterior</button><button id="export-preview-download" type="button">Exportar esta revisión</button></div><p id="export-preview-meta-status" role="status" hidden></p><p id="archive-art-status" role="status" hidden></p></footer></dialog>
