@@ -97,3 +97,12 @@ test('home cover dimensions come from the loaded original ratio, not a guessed r
   assert.ok(app.includes('cover.width=cover.naturalWidth;cover.height=cover.naturalHeight'));
   assert.ok(app.includes("cover.addEventListener('load',setNaturalSize)"));
 });
+
+test('home loads the licensed local variable fonts with swap; only the heading face is preloaded', () => {
+  assert.ok(index.includes("font-family:'Fredoka';src:url('/assets/fonts/fredoka-latin.woff2') format('woff2');font-style:normal;font-weight:400 700;font-display:swap"));
+  assert.ok(index.includes("font-family:'Work Sans';src:url('/assets/fonts/work-sans-latin.woff2') format('woff2');font-style:normal;font-weight:400 700;font-display:swap"));
+  assert.ok(index.includes('rel="preload" href="/assets/fonts/fredoka-latin.woff2" as="font"'));
+  assert.equal(index.includes('fonts.googleapis.com'), false);
+  assert.equal(index.includes('fonts.gstatic.com'), false);
+  assert.equal(index.includes('rel="preload" href="/assets/fonts/work-sans-latin.woff2"'), false);
+});
