@@ -317,6 +317,7 @@ let approvedEpisodeKeys=[];
 
 // Add catalog entries to the public reader only when they are ready to display.
 // The curated artwork remains available if the optional catalog cannot load.
+function releaseDirectReader(){if(!document.documentElement.dataset.directEpisode)return;delete document.documentElement.dataset.directEpisode;window.dispatchEvent(new Event('mandarinita:direct-reader-release'));}
 async function loadApprovedEpisodes() {
   const grid = document.querySelector('.work-grid');
   if (!grid) return;
@@ -456,9 +457,10 @@ async function loadApprovedEpisodes() {
     const requestedEpisode = new URLSearchParams(window.location.search).get('episode');
     if (requestedEpisode) {
       const match = approved.find(({entry}) => entry.id === requestedEpisode);
-      if (match) { openReader(match.key); }
+      if (match) { openReader(match.key); } else { releaseDirectReader(); }
     }
   } catch (_) {
+    releaseDirectReader();
     if (grid.id === 'home-featured-grid') grid.innerHTML = '<p class="home-archive-loading">No pudimos cargar las historietas. Usa el botón para abrir el archivo completo.</p>';
   }
 }
@@ -733,6 +735,7 @@ function openReader(key) {
   panelIndex = 0;
   renderPanel();
   if(!dialog.open)dialog.showModal();
+  if(document.documentElement.dataset.directEpisode==='pending')document.documentElement.dataset.directEpisode='open';
   countReaderOpen(works[activeWork]);
   countFinalPanel();
   document.querySelector('.reader-stage')?.focus({preventScroll:true});
@@ -880,6 +883,7 @@ if (dialog) {
   dialog.addEventListener('click',event=>{if(event.target===dialog)dialog.close()});
   dialog.addEventListener('close',()=>{
     if(dialog.open)return;
+    releaseDirectReader();
     resetSwipe();
     clearReaderTurn();
     stopReaderVideo();
