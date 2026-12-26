@@ -180,3 +180,6 @@ body.hero-only-preview .hero[data-featured="episode"] .hero-art.hero-art-family[
 body.hero-only-preview .hero[data-featured="episode"] .hero-art.hero-art-family[data-composition="full"] .hero-comic-sheet .hero-family-image {
   max-height: min(37vh, 385px);
 }
+
+/* Picture is only a format selector: the original img remains the layout item. */
+.hero-responsive-picture { display: contents; }
