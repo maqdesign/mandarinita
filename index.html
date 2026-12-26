@@ -53,9 +53,12 @@
       for(const type of ['pointerdown','keydown','wheel'])window.addEventListener(type,release,{once:true,capture:true,passive:true});
     }catch{}})();
   </script>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Work+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <!-- The same licensed local variable families used by the Taller; avoid a cross-origin blocking CSS request. -->
+  <link rel="preload" href="/assets/fonts/fredoka-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <style>
+    @font-face{font-family:'Fredoka';src:url('/assets/fonts/fredoka-latin.woff2') format('woff2');font-style:normal;font-weight:400 700;font-display:swap}
+    @font-face{font-family:'Work Sans';src:url('/assets/fonts/work-sans-latin.woff2') format('woff2');font-style:normal;font-weight:400 700;font-display:swap}
+  </style>
   <link rel="stylesheet" href="styles.css?v=20261226-lighthouse-qa1">
   <link rel="stylesheet" href="hero-comic-sheet.css?v=3">
   <script defer src="favorites.js?v=20261112-local-favorites-1"></script><script defer src="episode-print-reader.js?v=1"></script><script defer src="episode-reader-instagram.js?v=2"></script><script defer src="/audience-insights.js?v=1"></script><script defer src="app.js?v=20261226-lighthouse-qa1"></script><script defer src="site-content.js?v=20261221-portada-directa"></script><script defer src="hero-orbit.js?v=20261118-orbit-16"></script><script defer src="global-search.js?v=20261203-archivo-animado-1"></script>
