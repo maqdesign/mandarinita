@@ -62,12 +62,25 @@ export async function readPublicBanners(env, instant = new Date()) {
   const rows = await Promise.all((result.results || []).map(row => resolvePublishedBannerImage(row, env.MANDARINITA_PROJECTS, records, santoDomingoMinute(instant))));
   return rows.map(toBanner);
 }
-export function activeBanner(banners, instant = new Date()) {
-  return banners.find(({ fields }) => {
+export function activeBanners(banners, instant = new Date()) {
+  return banners.filter(({ fields }) => {
     const start = Date.parse(fields['hero.startAt']?.es || '');
     const end = Date.parse(fields['hero.endAt']?.es || '');
     return (!Number.isFinite(start) || start <= +instant) && (!Number.isFinite(end) || end > +instant);
-  }) || null;
+  });
+}
+export function activeBanner(banners, instant = new Date()) {
+  return activeBanners(banners,instant)[0] || null;
+}
+const carouselAttribute=value=>String(value).replace(/[&"<]/g,ch=>({'&':'&amp;','"':'&quot;','<':'&lt;'})[ch]);
+export function carouselDotsMarkup(items, lang) {
+  if(items.length<2)return '';
+  const english=lang==='en';
+  return items.map((item,index)=>{
+    const title=item.fields?.['hero.title.first']?.[lang]||'';
+    const label=english?`Show banner ${index+1}: ${title}`:`Mostrar banner ${index+1}: ${title}`;
+    return `<button type="button" class="hero-carousel-dot" data-banner-id="${carouselAttribute(item.id)}" aria-current="${index===0}" aria-label="${carouselAttribute(label)}"></button>`;
+  }).join('');
 }
 export function embeddedBannerJson(banners) {
   return JSON.stringify(banners).replace(/</g, '\\u003c');

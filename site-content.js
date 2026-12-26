@@ -387,16 +387,19 @@
   }
   function buildDots() {
     if (!dots) return;
-    dots.replaceChildren();
+    const existing=[...dots.children];
+    const reuse=existing.length===banners.length&&existing.every((dot,index)=>dot.tagName==='BUTTON'&&dot.dataset.bannerId===String(banners[index].id));
+    if(!reuse)dots.replaceChildren();
     banners.forEach((banner, index) => {
-      const dot = document.createElement('button');
+      const dot = reuse?existing[index]:document.createElement('button');
+      dot.dataset.bannerId=String(banner.id);
       dot.type = 'button';
       dot.className = 'hero-carousel-dot';
       dot.setAttribute('aria-current', index === current ? 'true' : 'false');
       const title = banner.fields?.['hero.title.first']?.[language()] || '';
       dot.setAttribute('aria-label', language() === 'en' ? `Show banner ${index + 1}: ${title}` : `Mostrar banner ${index + 1}: ${title}`);
-      dot.addEventListener('click', () => applyBanner(index));
-      dots.append(dot);
+      dot.onclick=()=>applyBanner(index);
+      if(!reuse)dots.append(dot);
     });
   }
   function initializeCarousel(items, initialIndex = 0, { animate = false } = {}) {
@@ -407,6 +410,7 @@
     if (!controls) { applyBanner(current); return; }
     const showControls = banners.length >= 2 || previewMode;
     controls.hidden = !showControls;
+    controls.removeAttribute('inert');
     if (!showControls) {
       autoPlay = false;
       applyBanner(current);

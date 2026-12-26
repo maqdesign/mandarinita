@@ -1,4 +1,4 @@
-import { activeBanner, embeddedBannerJson, readPublicBanners } from './_lib/public-banners.js';
+import { activeBanners, carouselDotsMarkup, embeddedBannerJson, readPublicBanners } from './_lib/public-banners.js';
 import { episodeShareRequest, rewriteEpisodeShare } from './_lib/episode-share.js';
 import { isManagedSectionPage, renderPublicSections } from './_lib/site-sections.js';
 import { analyticsDay, analyticsPath } from './_lib/analytics.js';
@@ -30,7 +30,8 @@ async function updateHomeShareImage(request, env, next) {
     const instant = new Date();
     const banners = await readPublicBanners(env, instant);
     if (!banners?.length) return response;
-    const banner = activeBanner(banners, instant);
+    const active = activeBanners(banners,instant);
+    const banner = active[0] || null;
     const fields = banner?.fields || {};
     const lang = new URL(request.url).searchParams.get('lang') === 'en' ? 'en' : 'es';
     const hero = { image_path: fields['hero.image']?.es, alt_es: fields['hero.image.alt']?.[lang], effect: fields['hero.effect']?.es };
@@ -49,7 +50,28 @@ async function updateHomeShareImage(request, env, next) {
       element.setAttribute('data-is-new', String(featured && fields['hero.isNew']?.es === 'true'));
       if (featured && paper) element.setAttribute('class', (element.getAttribute('class') || '') + ' hero-paper-banner');
     }});
+    // Match the scheduled client view on first paint, including the exact
+    // active count and ordering; no dummy carousel row on a 0/1-banner page.
+    if(active.length>=2){
+      const english=lang==='en';
+      const localizedLabel=(selector,es,en)=>rewriter.on(selector,{element(node){node.setAttribute('aria-label',english?en:es);}});
+      rewriter.on('#hero-carousel-controls',{element(node){node.removeAttribute('hidden');node.setAttribute('inert','');}});
+      rewriter.on('#hero-carousel-status',{element(node){node.setInnerContent(english?`Banner 1 of ${active.length}`:`Banner 1 de ${active.length}`);node.setAttribute('aria-live','off');}});
+      rewriter.on('#hero-carousel-dots',{element(node){
+        node.setInnerContent(carouselDotsMarkup(active,lang),{html:true});
+      }});
+      localizedLabel('#hero-carousel-controls','Controles del carrusel de portada','Homepage carousel controls');
+      localizedLabel('#hero-carousel-previous','Banner anterior','Previous banner');
+      localizedLabel('#hero-carousel-next','Banner siguiente','Next banner');
+      localizedLabel('#hero-carousel-dots','Elegir banner','Choose banner');
+      localizedLabel('#hero-carousel-toggle','Pausar rotación automática','Pause automatic rotation');
+      localizedLabel('#hero-carousel-progress','Progreso de este banner','Banner progress');
+      rewriter.on('#hero-carousel-toggle-label',{element(node){node.setInnerContent(english?'Pause':'Pausar');}});
+      rewriter.on('#hero-carousel-timing',{element(node){node.setInnerContent(english?'8 s per banner':'8 s por banner');}});
+    }
     if (banner) {
+      const description=fields['hero.description']?.[lang];
+      if(typeof description==='string')rewriter.on('.hero-description',{element(node){if(description.trim())node.removeAttribute('hidden');else node.setAttribute('hidden','');}});
       rewriter.on('.hero [data-live-content]', { element(element) {
         const value = fields[element.getAttribute('data-live-content')];
         if (typeof value?.[lang] !== 'string') return;
