@@ -656,13 +656,13 @@
 /* Home hero: a light, linked carousel orbit that keeps the approved artwork as its center. */
 .hero-art.hero-art-family{position:relative;overflow:visible}
 .hero-art.hero-art-family .hero-family-image{position:absolute;z-index:1;inset:15% 15%;width:70%;height:70%;}
-.hero-episode-orbit{position:absolute;inset:0;pointer-events:none}
+.hero-episode-orbit{position:absolute;inset:0;width:100%;height:100%;contain:layout style;pointer-events:none}
 .episode-orbit-layer{position:absolute;inset:0;pointer-events:none}
 .episode-orbit-back{z-index:0}
 .episode-orbit-front{z-index:2}
 .episode-orbit-items{pointer-events:none}
 .episode-orbit-card[hidden]{display:none!important}
-.episode-orbit-card{position:absolute;display:grid;grid-template-rows:1fr auto;gap:3px;place-items:center;width:88px;height:78px;padding:5px 5px 4px;border:1px solid rgba(109,87,64,.18);border-radius:13px;background:rgba(255,252,247,.96);box-shadow:0 7px 20px rgba(57,38,20,.14);color:#43352a;text-decoration:none;pointer-events:auto;transform:translate(-50%,-50%);transition:box-shadow .18s ease,scale .18s ease;will-change:transform,filter}
+.episode-orbit-card{position:absolute;left:50%;top:50%;display:grid;grid-template-rows:1fr auto;gap:3px;place-items:center;width:88px;height:78px;padding:5px 5px 4px;border:1px solid rgba(109,87,64,.18);border-radius:13px;background:rgba(255,252,247,.96);box-shadow:0 7px 20px rgba(57,38,20,.14);color:#43352a;text-decoration:none;pointer-events:auto;transform:translate(-50%,-50%);transition:box-shadow .18s ease,scale .18s ease;will-change:transform,filter}
 .episode-orbit-card:hover,.episode-orbit-card:focus-visible{scale:1.12;box-shadow:0 10px 26px rgba(57,38,20,.22)}
 .episode-orbit-card:focus-visible{z-index:5!important;filter:blur(0)!important;opacity:1!important}
 .episode-orbit-card:focus-visible{outline:3px solid #f87209;outline-offset:3px}
@@ -1183,3 +1183,9 @@ html[data-direct-language="en"] .direct-reader-en{display:inline}
 @media(max-width:680px){.hero-discover{margin-inline:auto}.hero-discover summary{margin-inline:auto}.hero-discover ul{text-align:left}}
 
 body.hero-only-preview .hero-discover{display:none!important}
+
+/* Orbit and discovery occupy their final space at first paint. Async artwork
+   fills fixed absolute cards, never a new layout row. Still banners retain a
+   useful discovery link; reduced-motion remains a static orbit. */
+.hero-discover summary{line-height:1.25;min-height:44px}
+.hero-discover:not([open]) ul{display:none}

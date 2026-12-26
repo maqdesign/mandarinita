@@ -170,6 +170,11 @@ export async function onRequest(context) {
   // Pages also resolves extensionless HTML routes. Guard the same private page
   // before serving any alias (including a trailing slash).
   const path = url.pathname.replace(/\/$/, '') || '/';
+  // The public comic site does not advertise agent services. Do not return the
+  // SPA shell as a fictitious machine-readable manifest for these optional paths.
+  if(path==='/.well-known/ard.json'||path==='/.well-known/ai-catalog.json'){
+    return new Response(null,{status:404,headers:{'Cache-Control':'public, max-age=3600','X-Content-Type-Options':'nosniff'}});
+  }
   const privatePath = PRIVATE_EDITOR_PATHS.has(path) || PRIVATE_EDITOR_PATHS.has(`${path}.html`);
   if (!privatePath) {
     const managed = Boolean(env.MANDARINITA_INBOX && isManagedSectionPage(request));

@@ -5,9 +5,9 @@
   const discovery=document.querySelector('#hero-discover');
   const discoveryList=document.querySelector('#hero-discover-list');
   if (!orbit || !backLayer || !frontLayer || !discovery || !discoveryList || !window.mandarinitaEpisodesCatalogPromise) return;
+  const fallbackItem=discoveryList.firstElementChild?.cloneNode(true);
   let effectEnabled = orbit.dataset.effect !== 'still';
   orbit.hidden = !effectEnabled;
-    discovery.hidden = !effectEnabled;
 
   const language = () => document.documentElement.lang === 'en' ? 'en' : 'es';
   const thumbnail = src => src.replace(/([^/]+)\.(?:png|jpe?g|webp)$/i, 'thumb-320-$1.webp');
@@ -23,7 +23,6 @@
   const render = episodes => {
     effectEnabled = orbit.dataset.effect !== 'still';
     orbit.hidden = !effectEnabled;
-    discovery.hidden = !effectEnabled;
     backLayer.replaceChildren();
     frontLayer.replaceChildren();
     discoveryList.replaceChildren();
@@ -95,7 +94,7 @@
       const visibleCount = Math.max(6, Math.min(12, Math.floor(circumference / (cardWidth * 1.35))));
       cards.forEach(({ anchor, index }) => {
         const isVisible = index < visibleCount;
-        anchor.hidden = !isVisible;
+        if(anchor.hidden===isVisible)anchor.hidden=!isVisible;
         if (!isVisible) return;
         const phase = -Math.PI / 2 + Math.PI * 2 * index / visibleCount;
         const theta = phase + angle;
@@ -126,8 +125,6 @@
         // Inside each half, let the lowest card paint last. This keeps card
         // overlaps consistent with the orbit's near/far depth at every frame.
         anchor.style.zIndex = String(Math.max(0, Math.round((y + radiusY) * 100)));
-        anchor.style.left = '50%';
-        anchor.style.top = '50%';
         anchor.style.transform = `translate(-50%,-50%) translate(${positionX}px,${positionY}px) scale(${scale})`;
         // Apply blur only to cards on the far half; front cards avoid an
         // animated filter so the browser can composite them cheaply.
@@ -155,7 +152,6 @@
     window.addEventListener('mandarinita:hero-effect', event => {
       effectEnabled = event.detail === 'orbit';
       orbit.hidden = !effectEnabled;
-    discovery.hidden = !effectEnabled;
       if (effectEnabled) { layoutDirty = true; positionCards(); start(); }
       else stop();
     });
@@ -185,5 +181,5 @@
     if (!episodes.length) return;
     const updateLanguage = render(episodes);
     document.querySelector('.language-toggle')?.addEventListener('click', updateLanguage);
-  }).catch(() => {orbit.remove();discovery.hidden=true;});
+  }).catch(() => {orbit.remove();if(fallbackItem)discoveryList.replaceChildren(fallbackItem);});
 })();

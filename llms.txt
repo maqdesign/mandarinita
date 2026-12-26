@@ -1,0 +1,15 @@
+# Mandarinita®
+
+> Historietas originales de humor cotidiano del proyecto de Mauricio Quezada y Yosdina García, República Dominicana. Mandarinita publica episodios, personajes, bocetos, videos y materiales creativos. El sitio ofrece contenido en español e inglés.
+
+## Lectura y contenido público
+
+- [Inicio](https://mandarinita.art/): presentación del proyecto y selección de episodios.
+- [Episodios](https://mandarinita.art/episodios): archivo de historietas publicadas, navegación y lector.
+- [Personajes](https://mandarinita.art/personajes): conoce el elenco de Mandarinita.
+- [Bocetos](https://mandarinita.art/bocetos): dibujos y procesos creativos compartidos públicamente.
+- [Videos](https://mandarinita.art/videos): animaciones y videos publicados.
+- [Colorea con Mando](https://mandarinita.art/colorea): materiales creativos gratuitos para colorear.
+- [Servicios](https://mandarinita.art/servicios): información sobre servicios creativos.
+
+Los episodios, personajes e ilustraciones son obras de sus autores; la disponibilidad pública no concede permiso para reproducirlos ni utilizarlos comercialmente.
