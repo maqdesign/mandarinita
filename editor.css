@@ -625,6 +625,7 @@ dialog.ig-publisher{width:min(760px,94vw);max-width:none;max-height:94dvh;paddin
 #ig-preview-label{color:var(--muted)}
 #ig-preview-slide{display:block;width:100%;height:clamp(130px,30dvh,250px);object-fit:contain;background:var(--surface-soft)}
 .ig-preview-nav{display:flex;align-items:center;justify-content:center;gap:11px;padding:5px;font-size:12px;color:var(--muted)}
+.ig-preview-nav[hidden]{display:none}
 .ig-preview-nav button{border:1px solid var(--line);border-radius:7px;color:var(--ink);background:var(--surface);width:36px;height:36px;font-size:20px}
 #ig-preview-text{max-height:12em;overflow:auto;margin:0;padding:0 12px 12px;font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere}
 .ig-publisher-footer{border-top:1px solid var(--line)}

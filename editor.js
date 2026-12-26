@@ -8866,10 +8866,15 @@
   let instagramPreviewFiles = [];
   let outputPreviewGeneration=0;
   let instagramPreviewSlug = '';
-  const INSTAGRAM_CAROUSEL_MIN = 2;
+  const INSTAGRAM_CAROUSEL_MIN = 1;
   const INSTAGRAM_CAROUSEL_MAX = 20;
   function downloadInstagramPreview() {
     if (instagramPreviewFiles.length < INSTAGRAM_CAROUSEL_MIN) return;
+    if (instagramPreviewFiles.length === 1) {
+      download(new Blob([instagramPreviewFiles[0].data], {type:'image/jpeg'}), `${instagramPreviewSlug}-instagram.jpg`);
+      toast('Imagen descargada. No se ha publicado.');
+      return;
+    }
     download(zipStore(instagramPreviewFiles), `${instagramPreviewSlug}-instagram.zip`);
     toast('Carrusel descargado. No se ha publicado.');
   }
@@ -8884,9 +8889,9 @@
     window.MandarinitaInstagramPublisher.open({ ...job, ...values, images, previewOnly, fromWeb });
   }
   function openPublishChannels() {
-    if (!window.MandarinitaInstagramPublisher || instagramPreviewFiles.length < 2 || instagramPreviewFiles.length > 8) return;
+    if (!window.MandarinitaInstagramPublisher || instagramPreviewFiles.length < 1 || instagramPreviewFiles.length > 8) return;
     $('#publish-channels-note').hidden = location.origin !== META_QA_ORIGIN;
-    $('#channel-publication-kind').value=state.publicationKind || (state.publishedEpisodeId||state.contentType==='episode'?'episode':'publication');
+    $('#channel-publication-kind').value=state.publicationKind || (state.publishedEpisodeId||(state.contentType==='episode'&&instagramPreviewFiles.length>1)?'episode':'publication');
     $('#channel-publication-kind').disabled=Boolean(state.publishedEpisodeId);
     $('#publish-channels').showModal();
   }
@@ -8930,14 +8935,14 @@
     state.pageHeight=FORMAT[state.format].logicalHeight;autosave();render();}
     const formatLabel=$('#export-preset').selectedOptions[0]?.textContent.trim()||FORMAT[state.format].label;
     const styleLabel=$('#export-style').selectedOptions[0]?.textContent.trim()||state.exportStyle;
-    const instagram = !archiveId && state.format === 'portrait' && ['episode','design'].includes(state.contentType || 'episode');
     const instagramPanels=panelsForDestination('instagram');
+    const instagram = !archiveId && (state.format === 'portrait' || (state.format === 'square' && instagramPanels.length === 1)) && ['episode','design'].includes(state.contentType || 'episode');
     const previewDestination=archiveId?'web':typeof destination==='string'?destination:(instagram?'instagram':'web');
     const displayPanels=panelsForDestination(previewDestination);
     $('#export-preview-destination-field').hidden=Boolean(archiveId)||!getClosingPanel();
     target.value=previewDestination;
     const canDownloadCarousel = instagram && instagramPanels.some(({panel})=>!isClosingPanel(panel)) && instagramPanels.length >= INSTAGRAM_CAROUSEL_MIN && instagramPanels.length <= INSTAGRAM_CAROUSEL_MAX;
-    const formatNote = instagram ? (canDownloadCarousel ? ' · JPG 1080 × 1350 · No se publica' : ' · El carrusel admite de 2 a 20 viñetas') : '';
+    const formatNote = instagram ? (canDownloadCarousel ? ' · JPG '+FORMAT[state.format].width+' × '+FORMAT[state.format].height+' · No se publica' : ' · Instagram admite de 1 a 20 imágenes') : '';
     instagramPreviewSlug = slugify(state.title || '') || 'episodio';
     const graphic=state.contentType==='design';
     $('#export-preview-template').textContent=graphic?`Formato: ${formatLabel} · Diseño sin marco ni firma añadida`
@@ -8980,11 +8985,12 @@
     if(generation!==outputPreviewGeneration)return;
     instagramPreviewFiles = carouselFiles;
     carouselDownload.hidden = !canDownloadCarousel;
+    carouselDownload.textContent = carouselFiles.length === 1 ? 'Descargar JPG' : 'Descargar carrusel JPG';
     $('#export-preview-instagram-note').hidden = !instagram;
     if (canDownloadCarousel && (location.origin === META_QA_ORIGIN || window.MandarinitaInstagramPublisher?.productionEnabled)) {
       metaButton.hidden = carouselFiles.length > 8;
       if (metaButton.hidden) {
-        metaStatus.textContent = 'El publicador de Instagram admite de 2 a 8 viñetas.';
+        metaStatus.textContent = 'El publicador de Instagram admite de 1 a 8 imágenes.';
         metaStatus.hidden = false;
       }
     }
