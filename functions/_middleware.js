@@ -15,6 +15,10 @@ const PRIVATE_EDITOR_PATHS = new Set([
 ]);
 const HERO_IMAGE_PATH = /^(?:assets\/[A-Za-z0-9._/-]+\.(?:png|webp|jpe?g)|\/api\/site-content\/image\/(?:site-content\/hero\/)?[0-9a-f-]{36}\.(?:png|webp|jpg)|\/api\/published-episodes\/ep-[A-Za-z0-9_-]{1,96}\/[1-9][0-9]?\.png\?v=[0-9a-f-]{36})$/i;
 
+const HERO_PREVIEW_SIZES = '(max-width: 680px) 82vw, (max-width: 1100px) 46vw, 575px';
+const attribute = value=>String(value).replace(/[&"<]/g,ch=>({'&':'&amp;','"':'&quot;','<':'&lt;'})[ch]);
+const heroSrcset = (responsive,format)=>(responsive?.preview?.[format]||[]).map(item=>`${item.url} ${item.width}w`).join(', ');
+
 async function updateHomeShareImage(request, env, next) {
   const response = await next();
   if (!env.MANDARINITA_INBOX) return response;
@@ -83,10 +87,26 @@ async function updateHomeShareImage(request, env, next) {
         .on('meta[name="twitter:image:alt"]', { element: element => element.setAttribute('content', hero.alt_es) });
     }
     if (imageUrl) {
+      const responsive=banner?.imageResponsive;
+      const avif=heroSrcset(responsive,'avif'), webp=heroSrcset(responsive,'webp');
+      const sources=[['avif',avif],['webp',webp]].filter(([,srcset])=>srcset)
+        .map(([format,srcset])=>`<source class="hero-preview-${format}" type="image/${format}" srcset="${attribute(srcset)}" sizes="${attribute(HERO_PREVIEW_SIZES)}">`).join('');
+      if(sources)rewriter.on('picture.hero-responsive-picture',{element(node){node.prepend(sources,{html:true});}});
+      // Preload one preferred candidate list, never both WebP and AVIF. Browsers
+      // that cannot use this type discover their fallback from the picture.
+      rewriter.on('head',{element(node){
+        const preferred=avif||webp;
+        const preload=preferred
+          ? `<link rel="preload" as="image" type="image/${avif?'avif':'webp'}" imagesrcset="${attribute(preferred)}" imagesizes="${attribute(HERO_PREVIEW_SIZES)}" fetchpriority="high">`
+          : `<link rel="preload" as="image" href="${attribute(imageUrl)}" fetchpriority="high">`;
+        node.append(preload,{html:true});
+      }});
       rewriter.on('img.hero-family-image', { element: element => {
         if (imageUrl) {
           element.setAttribute('src', imageUrl);
           element.setAttribute('data-server-hero-src', imageUrl);
+          if(responsive?.dimensions){const {width,height}=responsive.dimensions;element.setAttribute('width',String(width));element.setAttribute('height',String(height));element.setAttribute('style',`--episode-aspect-ratio:${width} / ${height}`);}
+
         }
         if (hero.alt_es) element.setAttribute('alt', hero.alt_es);
       } });
