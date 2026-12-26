@@ -3,13 +3,73 @@
   const heroImage = document.querySelector('.hero-family-image');
   const defaultHeroSrc = '/assets/hero-mandy-mando-morita.webp';
   const defaultHeroAlt = 'Mandy, Mando y Morita';
+  const HERO_PREVIEW_SIZES='(max-width: 680px) 82vw, (max-width: 1100px) 46vw, 575px';
+  const heroPicture=document.querySelector('picture.hero-responsive-picture');
+  const heroFormats=['avif','webp'];
+  const findSource=format=>heroPicture?.querySelector(`source.hero-preview-${format}`);
+  function setSource(format,srcset=''){
+    if(!heroPicture)return;
+    let source=findSource(format);
+    if(!srcset){source?.remove();return;}
+    if(!source){
+      source=document.createElement('source');
+      source.className=`hero-preview-${format}`;source.type=`image/${format}`;
+      source.setAttribute('sizes',HERO_PREVIEW_SIZES);source.setAttribute('srcset',srcset);
+      if(format==='avif')heroPicture.prepend(source);else heroPicture.insertBefore(source,heroImage);
+      return;
+    }
+    if(source.getAttribute('sizes')!==HERO_PREVIEW_SIZES)source.setAttribute('sizes',HERO_PREVIEW_SIZES);
+    if(source.getAttribute('srcset')!==srcset)source.setAttribute('srcset',srcset);
+  }
+  function clearResponsiveHero(){for(const format of heroFormats)setSource(format);}
+  function safePreviewSrcset(image,responsive,format){
+    try {
+      const original=new URL(image,location.origin);
+      const match=/^\/api\/published-episodes\/(ep-[A-Za-z0-9_-]{1,96}\/[1-9][0-9]?)\.png$/.exec(original.pathname);
+      const rev=original.searchParams.get('v');
+      if(original.origin!==location.origin||!match||!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(rev||''))return '';
+      const entries=responsive?.preview?.[format];if(!Array.isArray(entries))return '';
+      return entries.flatMap(item=>{
+        const width=Number(item?.width), expected=`/api/published-episodes/${match[1]}-${width}.${format}?v=${rev}`;
+        return [480,720,1080].includes(width)&&item.url===expected?[expected+' '+width+'w']:[];
+      }).join(', ');
+    }catch{return '';}
+  }
+  function applyResponsiveHero(image,responsive){
+    const absolute=new URL(image,location.origin).href;
+    if(heroImage.src!==absolute)delete heroImage.dataset.previewFallback;
+    const dims=responsive?.dimensions;
+    if(Number.isInteger(dims?.width)&&Number.isInteger(dims?.height)&&dims.width>0&&dims.height>0&&Math.max(dims.width,dims.height)<=16384){
+      heroImage.width=dims.width;heroImage.height=dims.height;
+      heroImage.dataset.declaredRatio=dims.width+' / '+dims.height;
+    }else if(heroImage.src!==absolute){
+      delete heroImage.dataset.declaredRatio;
+      if(absolute===new URL(defaultHeroSrc,location.origin).href){heroImage.width=1448;heroImage.height=1086;}
+      else {heroImage.removeAttribute('width');heroImage.removeAttribute('height');}
+    }
+    if(heroImage.src!==absolute)heroImage.src=image;
+    for(const format of heroFormats)setSource(format,heroImage.dataset.previewFallback===absolute?'':safePreviewSrcset(image,responsive,format));
+  }
+  function recoverHeroImage(){
+    if(!heroImage)return;
+    const hadDerivatives=heroFormats.some(format=>findSource(format)?.hasAttribute('srcset'));
+    if(hadDerivatives&&heroImage.dataset.previewFallback!==heroImage.src){
+      heroImage.dataset.previewFallback=heroImage.src;
+      clearResponsiveHero();
+      return; // The picture reselects the same signed PNG when sources are cleared.
+    }
+    restoreHeroArt();
+  }
   function restoreHeroArt() {
     if (!heroImage || heroImage.getAttribute('src') === defaultHeroSrc) return;
+    clearResponsiveHero();
+    delete heroImage.dataset.declaredRatio;
+    heroImage.width=1448;heroImage.height=1086;
     heroImage.alt = defaultHeroAlt;
     heroImage.src = defaultHeroSrc;
   }
-  heroImage?.addEventListener('error', restoreHeroArt);
-  if (heroImage?.complete && !heroImage.naturalWidth && heroImage.hasAttribute('data-server-hero-src')) restoreHeroArt();
+  heroImage?.addEventListener('error', recoverHeroImage);
+  if (heroImage?.complete && !heroImage.naturalWidth && heroImage.hasAttribute('data-server-hero-src')) recoverHeroImage();
   const orbit = document.querySelector('.hero-episode-orbit');
   const controls = document.querySelector('#hero-carousel-controls');
   const status = document.querySelector('#hero-carousel-status');
@@ -65,6 +125,7 @@
 
   function updateEpisodeFrame() {
     if (!heroImage || !heroArt) return;
+    if(heroArt.dataset.featured==='episode'&&heroImage.dataset.declaredRatio){heroImage.style.setProperty('--episode-aspect-ratio',heroImage.dataset.declaredRatio);return;}
     if (heroArt.dataset.featured !== 'episode' || !heroImage.naturalWidth || !heroImage.naturalHeight) {
       heroImage.style.removeProperty('--episode-aspect-ratio');
       return;
@@ -244,7 +305,8 @@
     const shouldAnimate = changing && animate && !reduceMotion.matches && !previewMode;
     if (shouldAnimate) {
       const incomingImage = safeImage(fields['hero.image']?.es);
-      if (incomingImage && heroImage?.src !== new URL(incomingImage, location.origin).href) await preloadImage(incomingImage);
+      // The responsive picture selects one variant; do not separately fetch the full PNG.
+      if (incomingImage && heroImage?.src !== new URL(incomingImage, location.origin).href && !safePreviewSrcset(incomingImage,banner.imageResponsive,'avif') && !safePreviewSrcset(incomingImage,banner.imageResponsive,'webp')) await preloadImage(incomingImage);
       if (sequence !== transitionSequence) return;
       hero?.classList.add('is-banner-transitioning');
       await new Promise(resolve => setTimeout(resolve, 150));
@@ -266,7 +328,7 @@
     if (heroImage && image) {
       const alt = fields['hero.image.alt']?.[lang];
       heroImage.alt = typeof alt === 'string' ? alt : defaultHeroAlt;
-      if (heroImage.src !== new URL(image, location.origin).href) heroImage.src = image;
+      applyResponsiveHero(image,banner.imageResponsive);
     } else if (fields['hero.image']) restoreHeroArt();
     const featuredEpisode = fields['hero.mediaType']?.es === 'episode';
     const isNewEpisode = featuredEpisode && fields['hero.isNew']?.es === 'true';
