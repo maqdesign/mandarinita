@@ -407,8 +407,9 @@
       const notes=normalizeAuthorNotes(state.authorNotes);
       for(const key of fields)$('#author-notes-'+key).value=notes[key];
       $('#author-notes-project').textContent=draftProjectTitle(state);
-      $('#author-notes-status').textContent='Las notas no son una capa del lienzo.';
+      $('#author-notes-status').textContent='Tus notas se guardan en el borrador privado.';
       sketches.load(state.authorSketches);
+      $('#author-legacy-tabs').hidden=!window.MandarinitaAuthorSketchbook.hasInk(state.authorSketches);
       dialog.showModal();
     };
     const saveAndClose=()=>{
@@ -1101,7 +1102,7 @@
   }
   function draftPreviewPanel(project) {
     const panels = Array.isArray(project?.panels) ? project.panels : [];
-    const firstArt = panels.findIndex(panel => Array.isArray(panel?.items) && panel.items.some(item => item && !item.hidden && item.visible !== false));
+    const firstArt = panels.findIndex(panel => Array.isArray(panel?.items) && panel.items.some(item => item && !item.draftSketch && !item.hidden && item.visible !== false));
     return firstArt >= 0 ? firstArt : panels.findIndex(panel => panel?.backgroundColor && !/^#(?:fff|ffffff)$/i.test(panel.backgroundColor));
   }
   function paintDraftPreview(preview, canvas) {
@@ -2417,6 +2418,11 @@
   }
   function selectItem(itemId) {
     state.selected = itemId;
+    if($('#toggle-draw').getAttribute('aria-pressed')==='true'){
+      const target=currentItem();
+      drawingObjectId=target?.type==='drawing'&&!target.locked&&!target.hidden?target.id:null;
+      syncDrawingLayerControls();
+    }
     characterGyroscope?.schedule();
     $$('.placed').forEach(element => {
       const active = element.dataset.id === itemId;
@@ -3573,6 +3579,7 @@
     };
   }
   function renderItem(item, index, panelIndex, boardCanvas, syncContinuationCopies) {
+    if(item.draftSketch&&(item.hidden||item.visible===false))return;
     const element = document.createElement('div');
     element.syncContinuations=(refreshContent=true)=>{
       if(item.isolatedInk){
@@ -4098,6 +4105,7 @@
     const list=$('#layer-list');
     if(layerDrag)clearLayerDrag(layerDrag);
     const scroll=list.scrollTop;list.replaceChildren();
+    $('#add-sketch-layer').disabled=isClosingPanel(currentPanel());
     const items=[...currentPanel().items].reverse(),activeIndex=items.findIndex(item=>item.id===state.selected),active=items[activeIndex];
     $('#layer-count').textContent=`${items.length} ${items.length===1?'capa':'capas'}`;
     $('#layer-count-tab').textContent=String(items.length);
@@ -4111,17 +4119,19 @@
     down.onclick=()=>{if(active)reorderLayer(active.id,-1,down);};
     items.forEach(item=>{
       const row=document.createElement('div');
-      row.className=`layer-row${item.id===state.selected?' active':''}${isOffstage(item)?' layer-offstage':''}`;
+      row.className=`layer-row${item.id===state.selected?' active':''}${isOffstage(item)?' layer-offstage':''}${item.draftSketch?' draft-sketch-row':''}${item.draftSketch&&item.hidden?' sketch-hidden':''}`;
       row.dataset.layerId=item.id;row.setAttribute('role','listitem');
       const name=item.name||'Capa';
-      row.innerHTML=`<button type="button" class="layer-grip" aria-label="Reordenar capa ${escapeHTML(name)}" title="Arrastrar para reordenar" aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown">${svgIcon('grip')}</button><button type="button" class="layer-name" aria-pressed="${item.id===state.selected}" title="${escapeHTML(name)}" aria-keyshortcuts="F2 Alt+ArrowUp Alt+ArrowDown"><span class="layer-icon" aria-hidden="true">${svgIcon(item.type==='bubble'?'bubble':item.type==='drawing'?'pen':item.type==='text'?'pen':item.type==='shape'?'shape':'image')}</span><span class="layer-label">${escapeHTML(name)}</span></button><button type="button" class="lock" aria-label="${item.locked?'Desbloquear':'Bloquear'} capa ${escapeHTML(name)}" title="${item.locked?'Desbloquear':'Bloquear'}">${svgIcon(item.locked?'lock':'unlock')}</button>`;
+      row.innerHTML=`<button type="button" class="layer-grip" aria-label="Reordenar capa ${escapeHTML(name)}" title="Arrastrar para reordenar" aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown">${svgIcon('grip')}</button><button type="button" class="layer-name" aria-pressed="${item.id===state.selected}" title="${escapeHTML(name)}" aria-keyshortcuts="F2 Alt+ArrowUp Alt+ArrowDown"><span class="layer-icon" aria-hidden="true">${svgIcon(item.type==='bubble'?'bubble':item.type==='drawing'?'pen':item.type==='text'?'pen':item.type==='shape'?'shape':'image')}</span><span class="layer-label">${escapeHTML(name)}</span>${item.draftSketch?'<small class="sketch-private-label">Privado</small>':''}</button>${item.draftSketch?`<button type="button" class="sketch-visibility" aria-label="${item.hidden?'Mostrar':'Ocultar'} boceto ${escapeHTML(name)}" aria-pressed="${!item.hidden}" title="${item.hidden?'Mostrar':'Ocultar'} boceto">${svgIcon(item.hidden?'eyeOff':'eye')}</button>`:''}<button type="button" class="lock" aria-label="${item.locked?'Desbloquear':'Bloquear'} capa ${escapeHTML(name)}" title="${item.locked?'Desbloquear':'Bloquear'}">${svgIcon(item.locked?'lock':'unlock')}</button>`;
       row.querySelector('.layer-name').onclick=event=>{
         if(event.detail>0&&lastLayerNameClick?.id===item.id&&event.timeStamp-lastLayerNameClick.time<400){
           lastLayerNameClick=null;startLayerRename(item,row);return;
         }
         lastLayerNameClick=event.detail>0?{id:item.id,time:event.timeStamp}:null;
-        if(state.selected!==item.id)selectLayerRow(item.id);
+        if(state.selected!==item.id||$('#toggle-draw').getAttribute('aria-pressed')==='true')selectLayerRow(item.id);
       };
+      const visibility=row.querySelector('.sketch-visibility');
+      if(visibility)visibility.onclick=()=>{snapshot();item.hidden=!item.hidden;if(item.hidden&&drawingObjectId===item.id){drawingObjectId=null;syncDrawingLayerControls();}commit();focusLayerRow(item.id,'.sketch-visibility');};
       row.querySelector('.lock').onclick=()=>{
         snapshot();item.locked=!item.locked;
         if(item.locked&&state.selected===item.id)state.selected=null;
@@ -7298,7 +7308,7 @@
     state?.panels.forEach((panel,owner)=>{
       const shift=(panelIndex-owner)*LOGICAL_WIDTH;
       for(const item of [...panel.items].reverse()){
-        if(item.type!=='drawing'||item.locked||item.hidden||!item.strokes?.length||(shift&&(!item.continuousInk||item.isolatedInk||panelFocusActive())))continue;
+        if(!isInkLayerTarget(item)||!item.strokes?.length||(shift&&(!item.continuousInk||item.isolatedInk||panelFocusActive())))continue;
         const local=projectPointToInk(item,{...point,x:point.x+shift});
         const frame=inkGeometry(item);
         if(local.x<frame.x||local.y<frame.y||local.x>frame.x+frame.w||local.y>frame.y+frame.h)continue;
@@ -7362,6 +7372,9 @@
     button.innerHTML = svgIcon(continuousDraw ? 'joinedPanels' : 'columns') + `<span aria-hidden="true">${continuousDraw ? 'Continuo' : 'Separado'}</span>`;
   }
   const STAGE_TAP_DRIFT = 9;
+  function isInkLayerTarget(item){
+    return item.type==='drawing'&&!item.hidden&&!item.locked&&(drawingObjectId&&drawingObjectId!=='__new_drawing_object__'?item.id===drawingObjectId:!item.draftSketch);
+  }
   function beginDrawing(event, board = event.currentTarget) {
     if (brushMode==='bucket'||$('#toggle-draw').getAttribute('aria-pressed') !== 'true' || pinchZoom || !event.isPrimary || !canStartInk(event)) return;
     $('#stage-wrap').focus({preventScroll:true});
@@ -7385,7 +7398,7 @@
     }
     let first = pointOnCanvas(event,target), tone=null;
     if(isEffectInk(brushMode)&&effectInside){
-      const layers=state.panels[panelIndex].items.filter(item=>item.type==='drawing'&&!item.hidden&&!item.locked&&item.strokes?.length).reverse();
+      const layers=state.panels[panelIndex].items.filter(item=>isInkLayerTarget(item)&&item.strokes?.length).reverse();
       layers.sort((a,b)=>Number(b.id===state.selected)-Number(a.id===state.selected));
       for(const item of layers){
         const local=projectPointToInk(item,first),effectClip=effectContour(item.strokes,local,true);
@@ -7393,7 +7406,7 @@
       }
       if(!tone){toast('Empieza dentro de un contorno cerrado para que la pintura no se salga.');return;}
     }
-    const isolated=panelFocusActive();
+    const isolated=panelFocusActive()||Boolean(currentPanel().items.find(item=>item.id===drawingObjectId&&item.draftSketch));
     drawing = { ...session, isolated, continuous:!isolated&&continuousDraw, segments:new Map([[panelIndex,{canvas:target,points:[first]}]]), color:selectedColor, size:tipSizes[brushMode], brush:brushMode, panelIndex, objectId:drawingObjectId,tone,strength:effectStrength[brushMode], lastClient:{...first,x:event.clientX,y:event.clientY} };
     captureInkPointer(drawing);
     scheduleInkPreview();
@@ -7402,7 +7415,7 @@
     if (!erasing) return;
     const {panelIndex,radius,mode,lastPoint}=erasing;
     const targets=state.panels.flatMap((panel,anchorIndex)=>panel.items
-      .filter(item=>item.type==='drawing'&&!item.locked&&!item.hidden&&(anchorIndex===panelIndex||(!panelFocusActive()&&item.continuousInk&&!item.isolatedInk)))
+      .filter(item=>isInkLayerTarget(item)&&(anchorIndex===panelIndex||(!panelFocusActive()&&item.continuousInk&&!item.isolatedInk)))
       .map(item=>({item,anchorIndex,items:panel.items})));
     inkSweep(lastPoint,point,radius,cursor=>{
       for(const {item,anchorIndex,items} of targets){
@@ -7423,7 +7436,8 @@
         const strokes=drawingStrokes(item),next=eraseInk(strokes,inverse,adjustedRadius,mode);
         if(next===strokes)continue;
         if(!erasing.snapshot){snapshot();erasing.snapshot=true;}
-        if(!next.length){items.splice(items.indexOf(item),1);}
+        if(!next.length&&!item.draftSketch){items.splice(items.indexOf(item),1);}
+        else if(!next.length){item.strokes=[];item.path='';}
         else {
           item.strokes=next;
           // Continuous drawings rebox in scene coordinates without moving the existing ink.
@@ -7431,7 +7445,7 @@
           if(item.continuousInk||(!item.rotation&&!item.flipX&&!item.flipY))updateDrawingBounds(item);
           else item.path=next.map(stroke=>inkPath(stroke,item.x,item.y)).join(' ');
         }
-        erasing.dirty.set(item,{anchorIndex,removed:!next.length});
+        erasing.dirty.set(item,{anchorIndex,removed:!next.length&&!item.draftSketch});
         erasing.changed=true;
       }
     });
@@ -7713,7 +7727,7 @@
     if(!artwork){ctx.fillStyle=panel.backgroundColor||'#FFFFFF';ctx.fillRect(bounds.x,bounds.y,bounds.w,bounds.h);}
     const exportItems=[];
     project.panels.forEach((sourcePanel,sourcePanelIndex)=>(sourcePanel.items || []).forEach((item,layerIndex)=>{
-      if(!item || (thumbnail||artwork)&&(item.hidden||item.visible===false) || artwork&&item.mockupOnly)return;
+      if(!item || item.draftSketch || (thumbnail||artwork)&&(item.hidden||item.visible===false) || artwork&&item.mockupOnly)return;
       if(sourcePanelIndex!==panelIndex && (item.isolatedInk||isClosingPanel(panel)||isClosingPanel(sourcePanel)))return;
       const panelX=item.x+(sourcePanelIndex-panelIndex)*LOGICAL_WIDTH;
       const {min,max}=panelLayerHorizontalBounds(item,style==='bleed');
@@ -7931,12 +7945,12 @@
     await document.fonts?.ready;
     const hasMockup=(state.contentType||'')==='mockup';
     const fontFiles={'Fredoka':'/assets/fonts/fredoka-latin.woff2','Baloo 2':'/assets/fonts/baloo-2-latin.woff2','Bangers':'/assets/fonts/bangers-latin.woff2','Comic Neue':'/assets/fonts/comic-neue-regular.ttf','Lilita One':'/assets/fonts/lilita-one-latin.woff2','Work Sans':'/assets/fonts/work-sans-latin.woff2'};
-    const usedFonts=[...new Set(panel.items.filter(item=>(item.type==='text'&&!item.mockupOnly)||item.type==='bubble').map(item=>item.type==='bubble'?'Comic Neue':item.fontFamily).filter(font=>fontFiles[font]))];
+    const usedFonts=[...new Set(panel.items.filter(item=>!item.draftSketch&&((item.type==='text'&&!item.mockupOnly)||item.type==='bubble')).map(item=>item.type==='bubble'?'Comic Neue':item.fontFamily).filter(font=>fontFiles[font]))];
     const fontFaces=await Promise.all(usedFonts.flatMap(font=>(font==='Comic Neue'?[['400','/assets/fonts/comic-neue-regular.ttf'],['700','/assets/fonts/comic-neue-bold.ttf']]:[[(['Bangers','Lilita One'].includes(font)?'400':font==='Baloo 2'?'400 800':'400 700'),fontFiles[font]]]).map(async ([weight,path])=>`@font-face{font-family:'${font}';src:url('${await base64Asset(path)}') format('${font==='Comic Neue'?'truetype':'woff2'}');font-weight:${weight};font-style:normal}`)));
     const content=[];
     if(!hasMockup&&panel.backgroundColor)content.push(`<rect width="${LOGICAL_WIDTH}" height="${state.pageHeight}" fill="${svgEscape(panel.backgroundColor)}"/>`);
     for(const item of panel.items){
-      if(item.mockupOnly||printSize&&(item.hidden||item.visible===false))continue;
+      if(item.draftSketch||item.mockupOnly||printSize&&(item.hidden||item.visible===false))continue;
       const opacity=layerOpacity(item);
       if(!opacity)continue;
       const start=content.length;
@@ -8033,7 +8047,7 @@
       return person ? [person.name] : [];
     }))];
     const objects = [...new Set(imageItems.filter(item => item.category === 'object').map(item => item.name).filter(Boolean))];
-    const swatches = [...new Set(storyPanels.map(panel => panel.backgroundColor).concat(storyPanels.flatMap(panel => panel.items.flatMap(item => [item.color, item.fillColor]))).filter(value => typeof value === 'string' && /^#[\da-f]{6}$/i.test(value)))];
+    const swatches = [...new Set(storyPanels.map(panel => panel.backgroundColor).concat(storyPanels.flatMap(panel => panel.items.filter(item=>!item.draftSketch).flatMap(item => [item.color, item.fillColor]))).filter(value => typeof value === 'string' && /^#[\da-f]{6}$/i.test(value)))];
     const knownColorNames = { '#f87209': 'naranja Mandarinita', '#607d3b': 'verde Mandarinita', '#fac421': 'amarillo Mandarinita', '#ffc928': 'amarillo sol', '#fff8ec': 'crema Mandarinita', '#282522': 'tinta oscura', '#ffffff': 'blanco' };
     const colors = [...new Set(swatches.flatMap(color => [color.toUpperCase(), knownColorNames[color.toLowerCase()]].filter(Boolean)))];
     const spokenText = storyPanels.flatMap(panel => panel.items.filter(item => item.type === 'text' || item.type === 'bubble').map(item => String(item.text || '').trim())).filter(Boolean).join('\n');
@@ -10434,7 +10448,8 @@
       toast(continuousDraw ? 'Al cruzar viñetas, el trazo se guarda como un solo dibujo.' : 'Al cruzar viñetas, el trazo se separa en una capa por viñeta.');
     };
     for(const selector of ['#draw-new-layer','#component-studio-new-layer'])$(selector).innerHTML=svgIcon('layersPlus');
-    $('#draw-new-layer').onclick=createEpisodeDrawingLayer;
+    $('#draw-new-layer').onclick=()=>createEpisodeDrawingLayer(false);
+    $('#add-sketch-layer').onclick=()=>{setDrawMode(true);createEpisodeDrawingLayer(true);};
     $('#group-drawing').innerHTML = svgIcon('layers')+'<span class="ink-layer-label" aria-hidden="true">Capa</span>'; $('#end-drawing-object').innerHTML = svgIcon('fit');
     $('#draw-touch-draw').onclick = $('#component-studio-touch-draw').onclick = toggleFingerDrawing;
     refreshFingerControls();
@@ -10503,7 +10518,9 @@
       $$('#draw-toolbar .ink-options').forEach(option=>option.open=false);
     }
     $('#toggle-draw').setAttribute('aria-pressed', String(enabled)); $('#draw-toolbar').hidden = !enabled;
-    if(!enabled){drawingObjectId=null;syncDrawingLayerControls();}
+    if(!enabled)drawingObjectId=null;
+    else {const selected=currentItem();drawingObjectId=selected?.type==='drawing'&&!selected.hidden&&!selected.locked?selected.id:null;}
+    syncDrawingLayerControls();
     render();
   }
   function nextDrawingLayerName(layers) {
@@ -10511,18 +10528,19 @@
     while(layers.some(layer=>layer.name===`Dibujo ${n}`))n++;
     return `Dibujo ${n}`;
   }
-  function createEpisodeDrawingLayer(){
+  function createEpisodeDrawingLayer(sketch=false){
     settleInk();
     const panel=currentPanel();
     snapshot();
-    const layer={id:id(),type:'drawing',name:nextDrawingLayerName(panel.items),x:0,y:0,w:1,h:1,
+    const layer={id:id(),type:'drawing',name:sketch?'Boceto privado':nextDrawingLayerName(panel.items),x:0,y:0,w:1,h:1,
       path:'',strokes:[],color:selectedColor,strokeWidth:tipSizes[brushMode],fillEnabled:false,
       fillColor:'#F87209',locked:false,rotation:0};
+    if(sketch){layer.draftSketch=true;layer.opacity=35;layer.isolatedInk=true;layer.continuousInk=true;}
     panel.items.push(layer);
     state.selected=drawingObjectId=layer.id;
     syncDrawingLayerControls();
     commit();
-    toast('Capa vacía creada. Los próximos trazos van aquí.');
+    toast(sketch?'Boceto privado · 35 % de opacidad · no se exporta.':'Capa vacía creada. Los próximos trazos van aquí.');
   }
   function syncDrawingLayerControls() {
     const grouping = Boolean(drawingObjectId);
