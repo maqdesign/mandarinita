@@ -174,6 +174,7 @@ async function createEpisodeBanner(context, db, input) {
   if (count.total >= 8) return json({ error: 'El carrusel ya tiene ocho banners. Quita o reutiliza uno antes de publicar otro.' }, 409);
 
   const episodeNumber = Number(manifest.episodeNumber);
+  if (manifest.type === 'publication' || !Number.isInteger(episodeNumber) || episodeNumber < 1) return json({error:'Este banner requiere un episodio numerado.'},409);
   const titleEs = typeof manifest.title === 'string' ? manifest.title : String(manifest.title?.es || '').trim();
   const titleEn = typeof manifest.title === 'string' ? manifest.title : String(manifest.title?.en || titleEs).trim();
   const firstPanel = manifest.panels[0];

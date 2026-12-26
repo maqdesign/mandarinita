@@ -48,7 +48,7 @@ test('persisted edit with raw playback file blocks both previews and export (exp
 });
 test('cache versions and new module protected, no public or Club Gajos endpoints',()=>{
  const html=read('editor.html'),sw=read('editor-service-worker.js'),mid=read('functions/_middleware.js');
- for(const pair of ['editor-animation.js?v=22','editor-animation.css?v=20','editor.js?v=20261225-notes-mobile-polish','editor.css?v=20261225-notes-mobile-polish']){assert.ok(html.includes(pair));assert.ok(sw.includes(pair));}
+ for(const pair of ['editor-animation.js?v=22','editor-animation.css?v=20','editor.js?v=20261226-publication-kind','editor.css?v=20261226-publication-kind']){assert.ok(html.includes(pair));assert.ok(sw.includes(pair));}
  assert.ok(mid.includes("'/prototypes/character-library-bridge.mjs'"));assert.ok(!sw.includes('character-library-bridge.mjs'));assert.ok(!sw.includes('character-library-preview.json'));
  const marker=html.match(/<meta name="mandarinita-release" content="([a-f0-9]{40})">/)[1];assert.equal(marker,JSON.parse(read('workspace-release.json')).version);
 });

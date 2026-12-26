@@ -1,7 +1,7 @@
-const CACHE_NAME = 'mandarinita-editor-v143-notes-mobile-polish';
+const CACHE_NAME = 'mandarinita-editor-v144-publication-kind';
 const APP_SHELL = [
-  '/editor.css?v=20261225-notes-mobile-polish',
-  '/editor.js?v=20261225-notes-mobile-polish',
+  '/editor.css?v=20261226-publication-kind',
+  '/editor.js?v=20261226-publication-kind',
   '/editor-alignment-guides.js?v=1',
   '/editor-author-sketchbook.js?v=1',
   '/editor-animation.css?v=20',

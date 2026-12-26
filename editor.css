@@ -2577,3 +2577,11 @@ dialog.author-notes-dialog[open]{
   #draw-toolbar:not(.compact-tools-expanded) #draw-touch-draw{display:grid!important}
   #draw-toolbar #ink-compact-more{grid-area:1/7}
 }
+
+/* The classification is independent from the distribution channel. */
+.publish-kind-choice{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:0 0 16px;min-width:0;background:var(--surface)}
+.publish-kind-choice legend{padding:0 5px;font-weight:700}
+.publish-kind-choice label{display:grid;gap:7px;color:var(--ink);font-size:.86rem;font-weight:650}
+.publish-kind-choice select{width:100%;min-height:44px;min-width:0;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink);font:inherit}
+.publish-kind-choice p{color:var(--muted);font-size:.85rem;margin:8px 0 0;line-height:1.5}
+.publish-kind-choice.channel-kind{margin:12px 18px 4px}
