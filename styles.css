@@ -1152,3 +1152,12 @@ body:not(.hero-only-preview) .hero-carousel-dot[aria-current=true]{display:inlin
 body:not(.hero-only-preview) .hero-carousel-dot::before{content:"";width:9px;height:9px;border-radius:50%;background:rgba(48,34,27,.68)}
 body:not(.hero-only-preview) .hero-carousel-dot[aria-current=true]::before{width:23px;border-radius:999px;background:var(--ink)}
 @media(max-width:680px){body:not(.hero-only-preview) .hero-carousel-dot::before{width:7px;height:7px}body:not(.hero-only-preview) .hero-carousel-dot[aria-current=true]::before{width:18px}}
+
+/* Direct shared episode: do not paint or move the archive behind the reader. */
+.direct-reader-splash{display:none}
+html[data-direct-episode] body>:is(.site-header,.episode-archive-page,.site-footer,.skip-link){display:none}
+html[data-direct-episode] body{overflow:hidden;min-height:100svh}
+html[data-direct-episode="pending"] .direct-reader-splash{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1rem;background:#fff;color:#26211d;z-index:1000;font-weight:600}
+.direct-reader-splash img{width:min(180px,60vw);height:auto}
+.direct-reader-en,html[data-direct-language="en"] .direct-reader-es{display:none}
+html[data-direct-language="en"] .direct-reader-en{display:inline}
