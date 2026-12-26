@@ -402,6 +402,24 @@
     let projectId=null;
     const sketches=window.MandarinitaAuthorSketchbook.create(dialog,(blob,index)=>{download(blob,`${slugify(state.title||'boceto')}-hoja-${index}.png`);});
     const fields=Object.keys(AUTHOR_NOTE_LIMITS);
+    // Safari's virtual keyboard can shrink only the visual viewport, not dvh.
+    const syncNotesViewport=()=>{
+      if(!dialog.open)return;
+      const view=window.visualViewport;
+      dialog.style.setProperty('--notes-visible-height',Math.max(1,Math.floor(view?.height||window.innerHeight))+'px');
+      dialog.style.setProperty('--notes-visible-top',Math.max(0,Math.round(view?.offsetTop||0))+'px');
+      if(dialog.contains(document.activeElement)&&document.activeElement.matches('textarea')){
+        requestAnimationFrame(()=>document.activeElement?.matches('textarea')&&dialog.contains(document.activeElement)&&document.activeElement.scrollIntoView({block:'nearest',inline:'nearest'}));
+      }
+    };
+    window.visualViewport?.addEventListener('resize',syncNotesViewport);
+    window.visualViewport?.addEventListener('scroll',syncNotesViewport);
+    window.addEventListener('resize',syncNotesViewport);
+    dialog.addEventListener('close',()=>{
+      dialog.style.removeProperty('--notes-visible-height');
+      dialog.style.removeProperty('--notes-visible-top');
+      $('#open-author-notes').focus({preventScroll:true});
+    });
     $('#open-author-notes').onclick=()=>{
       projectId=state.projectId;
       const notes=normalizeAuthorNotes(state.authorNotes);
@@ -411,6 +429,9 @@
       sketches.load(state.authorSketches);
       $('#author-legacy-tabs').hidden=!window.MandarinitaAuthorSketchbook.hasInk(state.authorSketches);
       dialog.showModal();
+      syncNotesViewport();
+      $('#author-text-panel').scrollTop=0;
+      $('#author-notes-title').focus({preventScroll:true});
     };
     const saveAndClose=()=>{
       if(!state||state.projectId!==projectId){
@@ -10440,6 +10461,22 @@
     }
     installInkControls();
     window.MandarinitaDrawingWorkspace?.dock($('#draw-toolbar'),$('#stage-wrap'));
+    const compactMore=$('#ink-compact-more'),drawBar=$('#draw-toolbar');
+    const setCompactTools=expanded=>{
+      drawBar.classList.toggle('compact-tools-expanded',expanded);
+      compactMore.setAttribute('aria-expanded',String(expanded));
+      compactMore.setAttribute('aria-label',expanded?'Menos herramientas de dibujo':'Más herramientas de dibujo');
+      compactMore.querySelector('span').textContent=expanded?'Menos':'Más';
+      if(!expanded)drawBar.querySelectorAll('details[open]').forEach(detail=>{detail.open=false;});
+    };
+    compactMore.onclick=()=>setCompactTools(compactMore.getAttribute('aria-expanded')!=='true');
+    drawBar.addEventListener('taller-compact-reset',()=>setCompactTools(false));
+    drawBar.addEventListener('keydown',event=>{
+      if(event.key==='Escape'&&compactMore.getAttribute('aria-expanded')==='true'&&matchMedia('(max-width:600px)').matches){event.preventDefault();event.stopPropagation();setCompactTools(false);compactMore.focus();}
+    });
+    const compactScreen=matchMedia('(max-width:600px)');
+    compactScreen.addEventListener?.('change',()=>setCompactTools(false));
+
     window.MandarinitaDrawingWorkspace?.dock($('#studio-ink-toolbar'),$('.component-studio-canvas-wrap'));
     refreshSeamControl();
     $('#draw-seam-mode').onclick = () => {
@@ -10518,6 +10555,7 @@
     if (!enabled) {
       settleInk();
       $$('#draw-toolbar .ink-options').forEach(option=>option.open=false);
+      $('#draw-toolbar').dispatchEvent(new Event('taller-compact-reset'));
     }
     $('#toggle-draw').setAttribute('aria-pressed', String(enabled)); $('#draw-toolbar').hidden = !enabled;
     if(!enabled)drawingObjectId=null;
