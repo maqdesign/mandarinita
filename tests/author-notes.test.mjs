@@ -22,11 +22,11 @@ test('notes save as private draft metadata and keep source portability',()=>{
 });
 test('notes are excluded from published artwork and review metadata',()=>{
  for (const [first,last] of [['  async function exportReview','  function suggestedPanelAlt'],['  function episodeCanvasMetadata','  function parseExternalLinks'],['  async function submitEpisodePublication','  function '],['  async function renderPanelSvg','  async function exportPanelSvg']]) {
- const exportCode=get(first,last);assert.ok(exportCode.length>100);assert.doesNotMatch(exportCode,/authorNotes|author-notes/);
+ const exportCode=get(first,last);assert.ok(exportCode.length>100);assert.doesNotMatch(exportCode,/authorNotes|authorSketches|author-notes|author-sketch/);
  }
  const modal=html.match(/<dialog id="author-notes-dialog"[\s\S]*?<\/dialog>/)?.[0];
  assert.ok(modal);assert.match(modal,/no en imágenes, videos, revisiones ni publicaciones/);
  assert.match(modal,/aria-labelledby="author-notes-title"/);
  assert.equal((modal.match(/<textarea/g)||[]).length,3);
- assert.match(sw,/v138-author-notes/);
+ assert.match(sw,/v139-author-sketchbook/);
 });

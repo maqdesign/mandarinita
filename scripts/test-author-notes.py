@@ -45,6 +45,20 @@ def check(browser,w,h):
     expect(p.locator('#author-notes-intent')).to_have_value(notes['intent'])
     expect(p.locator('#author-notes-direction')).to_have_value(notes['direction'])
     p.screenshot(path=OUT/f'notes-{w}.png')
+    p.locator('#author-tab-sketch').click()
+    canvas=p.locator('#author-sketch-canvas')
+    canvas.scroll_into_view_if_needed()
+    b=canvas.bounding_box()
+    p.mouse.move(b['x']+b['width']*.20,b['y']+b['height']*.20)
+    p.mouse.down();p.mouse.move(b['x']+b['width']*.40,b['y']+b['height']*.40,steps=8);p.mouse.up()
+    assert canvas.evaluate("(c)=>c.getContext('2d').getImageData(240,180,1,1).data[3]")>0
+    expect(p.locator('#author-sketch-undo')).to_be_enabled()
+    p.screenshot(path=OUT/f'sketchbook-{w}.png')
+    with p.expect_download() as sheet:p.locator('#author-sketch-download').click()
+    assert sheet.value.suggested_filename.endswith('-hoja-1.png')
+    p.locator('#author-sheet-add').click()
+    expect(p.locator('#author-sheet-index')).to_have_text('2 / 2')
+    p.locator('#author-tab-text').click()
     bounds=p.locator('#author-notes-dialog').bounding_box()
     assert bounds['x']>=0 and bounds['x']+bounds['width']<=w+1 and bounds['y']>=0 and bounds['y']+bounds['height']<=h+1,bounds
     marker='PRIVADO_TEST_NO_PUBLICAR'
@@ -58,7 +72,7 @@ def check(browser,w,h):
     with p.expect_download(timeout=60000) as d:p.locator('#export-project').click()
     with zipfile.ZipFile(d.value.path()) as z:
         assert len([n for n in z.namelist() if n.endswith('.png')])==4
-        assert all(marker.encode() not in z.read(n) and b'authorNotes' not in z.read(n) for n in z.namelist())
+        assert all(marker.encode() not in z.read(n) and b'authorNotes' not in z.read(n) and b'authorSketches' not in z.read(n) for n in z.namelist())
         baseline=[z.read(n) for n in z.namelist() if n.endswith('.png')]
     # Portable source has notes, import again after fresh browser load.
     p.locator('#taller-downloads-trigger').click()
@@ -67,6 +81,7 @@ def check(browser,w,h):
     with zipfile.ZipFile(source) as z:
         saved=json.loads(z.read('proyecto.json'))
         assert saved['authorNotes']['intent']==marker and saved['format']=='portrait'
+        assert len(saved['authorSketches'])==2 and saved['authorSketches'][0]['strokes']
     p.locator('#back-home').click()
     p.locator('#project-file').set_input_files(source)
     expect(p.locator('#project-title')).to_have_text('Borrador ficticio de QA')

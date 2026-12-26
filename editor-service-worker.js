@@ -1,8 +1,9 @@
-const CACHE_NAME = 'mandarinita-editor-v138-author-notes';
+const CACHE_NAME = 'mandarinita-editor-v139-author-sketchbook';
 const APP_SHELL = [
-  '/editor.css?v=20261225-author-notes',
-  '/editor.js?v=20261225-author-notes',
+  '/editor.css?v=20261225-author-sketchbook',
+  '/editor.js?v=20261225-author-sketchbook',
   '/editor-alignment-guides.js?v=1',
+  '/editor-author-sketchbook.js?v=1',
   '/editor-animation.css?v=20',
   '/editor-animation-video.js?v=15',
   '/editor-drawing-workspace.js?v=3',

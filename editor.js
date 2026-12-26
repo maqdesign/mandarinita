@@ -393,13 +393,14 @@
   function refreshAuthorNotesButton() {
     const button=$('#open-author-notes');
     if(!button||!state)return;
-    const hasNotes=Object.values(normalizeAuthorNotes(state.authorNotes)).some(value=>value.trim());
+    const hasNotes=Object.values(normalizeAuthorNotes(state.authorNotes)).some(value=>value.trim()) || window.MandarinitaAuthorSketchbook.hasInk(state.authorSketches);
     button.querySelector('.author-notes-indicator').hidden=!hasNotes;
     button.setAttribute('aria-label',hasNotes?'Notas del autor (con contenido)':'Notas del autor');
   }
   function installAuthorNotes() {
     const dialog=$('#author-notes-dialog'),form=$('#author-notes-form');
     let projectId=null;
+    const sketches=window.MandarinitaAuthorSketchbook.create(dialog,(blob,index)=>{download(blob,`${slugify(state.title||'boceto')}-hoja-${index}.png`);});
     const fields=Object.keys(AUTHOR_NOTE_LIMITS);
     $('#open-author-notes').onclick=()=>{
       projectId=state.projectId;
@@ -407,6 +408,7 @@
       for(const key of fields)$('#author-notes-'+key).value=notes[key];
       $('#author-notes-project').textContent=draftProjectTitle(state);
       $('#author-notes-status').textContent='Las notas no son una capa del lienzo.';
+      sketches.load(state.authorSketches);
       dialog.showModal();
     };
     const saveAndClose=()=>{
@@ -416,13 +418,15 @@
       }
       const notes=normalizeAuthorNotes(Object.fromEntries(fields.map(key=>[key,$('#author-notes-'+key).value])));
       const before=normalizeAuthorNotes(state.authorNotes);
-      if(JSON.stringify(notes)!==JSON.stringify(before)){
+      const pages=sketches.value(), beforePages=window.MandarinitaAuthorSketchbook.normalize(state.authorSketches);
+      if(JSON.stringify(notes)!==JSON.stringify(before)||JSON.stringify(pages)!==JSON.stringify(beforePages)){
+        const previousUndo=[...undoStack], previousRedo=[...redoStack], previousUpdated=state.updatedAt;
         snapshot();
-        const previous=state.authorNotes;
-        state.authorNotes=notes;
+        const previous=state.authorNotes,previousSketches=state.authorSketches;
+        state.authorNotes=notes;state.authorSketches=pages;
         if(!autosave({requireLocal:true})){
-          state.authorNotes=previous;
-          undoStack.pop();
+          state.authorNotes=previous;state.authorSketches=previousSketches;state.updatedAt=previousUpdated;
+          undoStack=previousUndo;redoStack=previousRedo;refreshEpisodeHistory();
           $('#author-notes-status').textContent='No se pudieron guardar. Libera espacio y vuelve a intentarlo.';
           return;
         }
@@ -439,6 +443,7 @@
     if (!validProjectId(normalized.projectId)) normalized.projectId = id();
     normalized.contentType ||= 'episode';
     normalized.authorNotes = normalizeAuthorNotes(normalized.authorNotes);
+    normalized.authorSketches = window.MandarinitaAuthorSketchbook.normalize(normalized.authorSketches);
     normalized.format = FORMAT[normalized.format] ? normalized.format : 'web';
     normalized.exportStyle = ['classic','cream','footer','bleed'].includes(normalized.exportStyle) ? normalized.exportStyle : DEFAULT_EXPORT_STYLE;
     normalized.pageHeight = normalized.pageHeight || FORMAT[normalized.format].logicalHeight;

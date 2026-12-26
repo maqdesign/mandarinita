@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#fffaf3">
   <title>Taller Mandarinita · Editor de episodios</title>
   <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
-  <link rel="stylesheet" href="editor.css?v=20261225-author-notes">
+  <link rel="stylesheet" href="editor.css?v=20261225-author-sketchbook">
   <script defer src="editor-instagram-schedule.js?v=1"></script>
   <script defer src="editor-instagram-import.js?v=2"></script>
   <script defer src="editor-instagram-publisher.js?v=production-4"></script>
@@ -20,7 +20,8 @@
   <script defer src="editor-animation-cels.js?v=19"></script>
   <script defer src="editor-animation.js?v=22"></script>
   <script defer src="editor-alignment-guides.js?v=1"></script>
-  <script defer src="editor.js?v=20261225-author-notes"></script>
+  <script defer src="editor-author-sketchbook.js?v=1"></script>
+  <script defer src="editor.js?v=20261225-author-sketchbook"></script>
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -438,7 +439,11 @@
         <div><span class="eyebrow">CUADERNO CREATIVO · PRIVADO</span><h2 id="author-notes-title">Notas del autor</h2><p id="author-notes-project"></p></div>
         <button type="button" id="author-notes-close" class="compact-x" aria-label="Guardar y cerrar" title="Guardar y cerrar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
       </header>
-      <div class="author-notes-body">
+      <nav class="author-tabbar" role="tablist" aria-label="Cuaderno creativo">
+        <button id="author-tab-text" type="button" role="tab" aria-controls="author-text-panel" aria-selected="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14M12 5v14m-4 0h8"/></svg> Notas escritas</button>
+        <button id="author-tab-sketch" type="button" role="tab" aria-controls="author-sketch-panel" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 20 4-1 12-12-3-3L5 16zM14 7l3 3"/></svg> A mano</button>
+      </nav>
+      <div id="author-text-panel" class="author-notes-body" role="tabpanel" aria-labelledby="author-tab-text">
         <p class="author-notes-privacy"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg><span>Solo para ti y quienes tengan acceso al borrador. Se incluyen en el .mandarinita editable, no en imágenes, videos, revisiones ni publicaciones.</span></p>
         <label for="author-notes-origin"><b>Origen de la idea</b><small>¿Qué pasó, viste o pensaste que inspiró el episodio?</small></label>
         <textarea id="author-notes-origin" rows="3" maxlength="8000" placeholder="El momento que lo inició todo…"></textarea>
@@ -447,6 +452,32 @@
         <label for="author-notes-direction"><b>Dirección creativa</b><small>Puesta en escena, detalles, referencias, o aquello que no debe olvidarse.</small></label>
         <textarea id="author-notes-direction" rows="5" maxlength="16000" placeholder="Notas para cuando vuelvas a dibujar…"></textarea>
       </div>
+      <section id="author-sketch-panel" class="author-sketch-panel" role="tabpanel" aria-labelledby="author-tab-sketch" hidden>
+        <p class="author-sketch-intro">Escribe o dibuja con Apple Pencil, dedo o mouse. Esta hoja no forma parte del episodio.</p>
+        <div class="author-sketch-toolbar" role="group" aria-label="Herramientas de boceto">
+          <div class="author-sketch-tools">
+            <button id="author-tool-ink" type="button" aria-pressed="true" aria-label="Lápiz" title="Lápiz"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 20 4-1 12-12-3-3L5 16zM14 7l3 3"/></svg></button>
+            <button id="author-tool-erase" type="button" aria-pressed="false" aria-label="Borrador" title="Borrador"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 20-5-5L15 2l7 7-11 11zM8 9l7 7M11 20h10"/></svg></button>
+            <label class="author-sketch-select"><span class="sr-only">Color del lápiz</span><select id="author-sketch-color" aria-label="Color del lápiz"><option value="#302d2a">Tinta</option><option value="#f87209">Naranja</option><option value="#607d38">Verde</option><option value="#315f9a">Azul</option></select></label>
+            <label class="author-sketch-select"><span class="sr-only">Grosor</span><select id="author-sketch-width" aria-label="Grosor del lápiz"><option value="2">Fino</option><option value="4" selected>Medio</option><option value="8">Grueso</option></select></label>
+          </div>
+          <div class="author-sketch-tools">
+            <button id="author-sketch-undo" type="button" aria-label="Deshacer trazo" title="Deshacer trazo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7v6h6m12 4A9 9 0 0 0 6 10"/></svg></button>
+            <button id="author-sketch-redo" type="button" aria-label="Rehacer trazo" title="Rehacer trazo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 7v6h-6M3 17a9 9 0 0 1 15-7"/></svg></button>
+          </div>
+        </div>
+        <div class="author-paper"><canvas id="author-sketch-canvas" width="1200" height="900" aria-label="Hoja privada para escribir a mano"></canvas></div>
+        <div class="author-sheetbar">
+          <div class="author-sheet-nav">
+            <button id="author-sheet-prev" aria-label="Hoja anterior" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button><span id="author-sheet-index">1 / 1</span>
+            <button id="author-sheet-next" aria-label="Hoja siguiente" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
+            <button id="author-sheet-add" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Hoja</span></button>
+          </div>
+          <button id="author-sketch-download" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v6h16v-6"/></svg><span>PNG</span></button>
+        </div>
+        <p id="author-sketch-status" class="author-sketch-status" role="status">Hoja privada</p>
+        <p class="author-sketch-note">Puedes descargar solo esta hoja para preparar un futuro boceto. No se publica nada automáticamente.</p>
+      </section>
       <footer class="author-notes-footer"><p id="author-notes-status" role="status" aria-live="polite">Las notas no son una capa del lienzo.</p><button class="primary" type="submit">Guardar notas</button></footer>
     </form>
   </dialog>
