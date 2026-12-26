@@ -9,7 +9,7 @@ const PRIVATE_EDITOR_PATHS = new Set([
   ...FIXED_QA_ONLY_PATHS,
   '/editor-merch-lab', '/editor-merch-lab.html', '/editor-merch-lab.js', '/merch-workshop.css', '/merch-model.js', '/merch-catalog.js', '/merch-surface.js',
   '/editor', '/editor/', '/editor.html', '/editor.css', '/editor.js', '/editor-instagram-publisher.js', '/editor-instagram-schedule.js', '/editor-instagram-import.js', '/editor-instagram-matching.js',
-  '/editor-animation.css', '/editor-animation.js', '/editor-animation-cels.js', '/editor-animation-video.js', '/editor-drawing-workspace.js', '/editor-alignment-guides.js',
+  '/editor-author-sketchbook.js', '/editor-animation.css', '/editor-animation.js', '/editor-animation-cels.js', '/editor-animation-video.js', '/editor-drawing-workspace.js', '/editor-alignment-guides.js',
   '/editor-character-gyro.css', '/editor-character-gyro.js', '/editor-scene-turn.css', '/editor-scene-turn.js',
   '/editor.webmanifest', '/workspace-install.js', '/workspace-install.css', '/editor-service-worker.js', '/editor-art-catalog.json',
   '/admin', '/admin/', '/admin.html', '/admin.css', '/admin.js', '/admin-summary.js', '/admin-banner-art.css',
