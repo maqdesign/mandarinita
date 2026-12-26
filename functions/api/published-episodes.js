@@ -3,6 +3,7 @@ import { publicEpisodeCharacters } from '../_lib/episode-character-backfill.js';
 import { episodeMoment, episodeWindowStatus, publicEpisodeAvailable, santoDomingoMinute, validEpisodeTime } from '../_lib/episode-schedule.js';
 import { authorizeProjectRequest, isValidProjectId } from '../_lib/projects.js';
 import { json } from '../_lib/session.js';
+import { pngDimensions, panelPreviewKey, panelPreviewUrls, acceptedFirstPanelPreviews, PREVIEW_TYPES } from '../_lib/responsive-panels.js';
 import { isRecoveryPlaceholder } from '../../editor-episode-recovery.js';
 
 const PREFIX = 'published/episodes/';
@@ -78,7 +79,8 @@ function publicEpisode(record) {
       order: panel.order,
       src: `/api/published-episodes/${record.id}/${panel.order}.png?v=${record.revision}`,
       watermarkedSrc: `/api/published-episodes/${record.id}/${panel.order}.png?v=${record.revision}&download=1`,
-      alt: panel.alt
+      alt: panel.alt,
+      ...(panelPreviewUrls(record.id,record.revision,panel) || {})
     }))
   };
 }
@@ -146,9 +148,13 @@ export async function onRequestPost(context) {
     }
     totalBytes += file.size;
     if (totalBytes > MAX_TOTAL_BYTES) return json({ error: 'El conjunto de imágenes supera 80 MB.' }, 413);
-    checkedPanels.push({ order, alt, file });
+    // Optional metadata, read from the PNG bytes, not supplied by the client.
+    let dimensions=null;
+    try { dimensions=pngDimensions(new Uint8Array(await file.slice(0,24).arrayBuffer())); } catch {}
+    checkedPanels.push({ order, alt, file, ...(dimensions || {}) });
   }
 
+  const previews=await acceptedFirstPanelPreviews(form,checkedPanels[0],MAX_TOTAL_BYTES-totalBytes);
   const submittedCover = form.get('share-cover');
   const cover = submittedCover instanceof File && submittedCover.type === 'image/jpeg' && submittedCover.size > 3 && submittedCover.size <= 260000
     && new Uint8Array(await submittedCover.slice(0,3).arrayBuffer()).join(',') === '255,216,255' ? submittedCover : null;
@@ -207,7 +213,7 @@ export async function onRequestPost(context) {
     recoveredFromInstagram: previous?.recoveredFromInstagram === true || input.recoveredFromInstagram === true || /^ig-\d{1,32}$/.test(projectId),
     metadata,
     source: { kind: 'editor-publish', instagramMediaId: null, instagramPermalink: null },
-    panels: checkedPanels.map(({ order, alt }) => ({ order, alt }))
+    panels: checkedPanels.map(({ order, alt, width, height }) => ({ order, alt, ...(width&&height?{width,height}:{}) }))
   };
 
   try {
@@ -217,6 +223,15 @@ export async function onRequestPost(context) {
         httpMetadata: { contentType: 'image/png', cacheControl: 'public, max-age=31536000, immutable' },
         customMetadata: { episodeId: id, order: String(order) }
       });
+    }
+    for(const {format,width,height,bytes,file} of previews) {
+      try {
+        await bucket.put(panelPreviewKey(PREFIX,id,revision,1,format,width),file.stream(),{
+          httpMetadata:{contentType:PREVIEW_TYPES[format],cacheControl:'public, max-age=31536000, immutable'},
+          customMetadata:{episodeId:id,order:'1',width:String(width),height:String(height),responsive:'true'}
+        });
+        (next.panels[0].previews ||= []).push({format,width,height,bytes});
+      } catch { /* A failed derivative never invalidates the signed original. */ }
     }
     if (cover) {
       try {
