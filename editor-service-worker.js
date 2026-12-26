@@ -1,7 +1,7 @@
-const CACHE_NAME = 'mandarinita-editor-v142-private-sketch-layers';
+const CACHE_NAME = 'mandarinita-editor-v143-notes-mobile-polish';
 const APP_SHELL = [
-  '/editor.css?v=20261225-private-sketch-layers-r3',
-  '/editor.js?v=20261225-private-sketch-layers-r3',
+  '/editor.css?v=20261225-notes-mobile-polish',
+  '/editor.js?v=20261225-notes-mobile-polish',
   '/editor-alignment-guides.js?v=1',
   '/editor-author-sketchbook.js?v=1',
   '/editor-animation.css?v=20',
