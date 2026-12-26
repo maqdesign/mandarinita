@@ -6,15 +6,15 @@
   const PROFILE = 'https://www.instagram.com/mandarinita.art/';
   const MAX_CHARS = 2200;
   const DEFAULT_TAGS = '#Mandarinita #CómicDominicano #Cómic';
-  const label = (title, number) => {
+  const label = (title, number, kind) => {
     const name = String(title || '').trim();
-    const prefix = Number.isSafeInteger(Number(number)) && Number(number) > 0 ? 'Episodio ' + Number(number) : 'Nuevo episodio';
+    const prefix = kind==='publication'?'Gajitos':Number.isSafeInteger(Number(number)) && Number(number) > 0 ? 'Episodio ' + Number(number) : 'Nuevo episodio';
     return name && name !== 'Episodio nuevo' ? prefix + ': «' + name + '»' : prefix + ' de Mandarinita';
   };
   const models = {
-    new: (title, number) => '🍊 ' + label(title, number) + '.\n\nDesliza para leerlo.',
-    tease: (title, number) => label(title, number) + '.\n\nNo te daño el remate. Desliza hasta la última viñeta. 🍊',
-    question: (title, number) => label(title, number) + '.\n\nY tú, ¿qué habrías hecho? 👀',
+    new: (title, number, kind) => '🍊 ' + label(title, number, kind) + (kind==='publication'?'.':'.\n\nDesliza para leerlo.'),
+    tease: (title, number, kind) => label(title, number, kind) + (kind==='publication'?'. 🍊':'.\n\nNo te daño el remate. Desliza hasta la última viñeta. 🍊'),
+    question: (title, number, kind) => label(title, number, kind) + (kind==='publication'?'.\n\n¿Qué te parece?':'.\n\nY tú, ¿qué habrías hecho? 👀'),
     blank: () => ''
   };
 
@@ -26,7 +26,7 @@
   const test = $('ig-test'), publish = $('ig-publish'), status = $('ig-result'), link = $('ig-post-link');
   let job = null, page = 0, busy = false, enabled = false, published = false, checked = false, canSchedule = false;
 
-  function storageKey() { return 'mandarinita-instagram-caption:' + job.projectId; }
+  function storageKey() { return 'mandarinita-instagram-caption:' + job.projectId + (job.publicationKind==='publication'?':publication':''); }
   function save() {
     if (!job?.projectId) return;
     try { localStorage.setItem(storageKey(), JSON.stringify({ template: template.value, caption: caption.value, tags: tags.value })); } catch {}
@@ -49,7 +49,7 @@
     $('ig-char-count').textContent = d.text.length.toLocaleString('es') + ' / 2,200';
     $('ig-preview-text').textContent = d.text || 'Sin texto ni hashtags.';
     $('ig-action-note').textContent = d.error || (job?.previewOnly
-      ? 'Modo de prueba: el episodio no se publica ni en la web ni en Instagram.'
+      ? 'Modo de prueba: el contenido no se publica ni en la web ni en Instagram.'
       : job?.fromWeb ? webState() + (job.webScheduled
         ? canSchedule ? ' Elige una fecha propia para Instagram o publica de inmediato.' : ' Si confirmas la publicación en Instagram, sale ahora, no en la fecha de la web.'
         : ' La prueba solo comprueba Instagram.')
@@ -75,10 +75,10 @@
     next.disabled = page === job.images.length - 1;
   }
   function fillModel(value) {
-    caption.value = models[value](job.title, job.episodeNumber);
+    caption.value = models[value](job.title, job.episodeNumber,job.publicationKind);
     tags.value = value === 'blank' ? '' : DEFAULT_TAGS;
   }
-  function webState() { return job.webScheduled ? 'La publicación web ya quedó programada.' : 'El episodio ya se publicó en la web.'; }
+  function webState() { return job.webScheduled ? 'La publicación web ya quedó programada.' : 'El contenido ya se publicó en la web.'; }
   function showStatus(message) { status.hidden = false; status.textContent = message; }
 
   async function send(real) {
@@ -122,7 +122,7 @@
   template.addEventListener('change', () => {
     if (!job || !Object.hasOwn(models, template.value)) return;
     const previous = template.dataset.applied;
-    if (Object.hasOwn(models, previous) && (caption.value !== models[previous](job.title, job.episodeNumber) || tags.value !== (previous === 'blank' ? '' : DEFAULT_TAGS))
+    if (Object.hasOwn(models, previous) && (caption.value !== models[previous](job.title, job.episodeNumber,job.publicationKind) || tags.value !== (previous === 'blank' ? '' : DEFAULT_TAGS))
       && !window.confirm('¿Reemplazar el texto y los hashtags editados por esta plantilla?')) { template.value = previous; return; }
     template.dataset.applied = template.value;
     fillModel(template.value); save(); refresh();

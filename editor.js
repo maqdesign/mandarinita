@@ -1316,6 +1316,7 @@
         // the project alone does not save, publish or change any files.
         state.publishedEpisodeId = publication.id;
         state.episodeNumber = publication.episodeNumber;
+        state.publicationKind = publication.type === 'publication' ? 'publication' : 'episode';
         state.publishedAt = publication.publishedAt;
         state.unpublishAt = publication.unpublishAt;
         state.publishTime = publication.publishTime;
@@ -1453,7 +1454,7 @@
       let source=null;try{source=JSON.parse(localStorage.getItem(PROJECT_KEY(projectId))||'null');}catch{}
       if(!source){const latest=await readRemoteProject(projectId);source=latest.project;}
       const copy = normalizeProject({ ...source, projectId: id(), title: source.title + ' · copia', status:'draft', createdAt: Date.now(), updatedAt: Date.now() });
-      ['publishedEpisodeId','episodeNumber','publishedAt','unpublishAt','publishTime','unpublishTime','archiveListHidden'].forEach(key => delete copy[key]);
+      ['publishedEpisodeId','episodeNumber','publicationKind','publishedAt','unpublishAt','publishTime','unpublishTime','archiveListHidden'].forEach(key => delete copy[key]);
       saveProject(copy); renderProjectList();
     } catch { toast('No pude duplicar ese proyecto.'); }
   }
@@ -8246,6 +8247,22 @@
     const line=candidates.find(value=>value.endsWith('?'))||candidates[0];
     return line?'«'+line+'»':'';
   }
+  const publicationKind = () => $('#publish-kind').value === 'publication' ? 'publication' : 'episode';
+  function syncPublicationKind() {
+    const post=publicationKind()==='publication';
+    const field=$('#publish-episode-number');
+    $('#publish-number-field').hidden=post;
+    field.disabled=post; field.required=!post;
+    $('#publish-kind-note').textContent=post?'Frases, reflexiones, ilustraciones y anuncios. Se muestran en Gajitos, sin consumir un número.':'Los episodios conservan la numeración del archivo.';
+    const flag=$('#publish-episode-create-banner');
+    flag.disabled=post||webPublishOptions.previewOnly===true;
+    $('#publish-home-banner-option').style.display=flag.disabled?'none':'';
+    if(post)flag.checked=false;
+    $('#publish-episode-help').textContent=webPublishOptions.previewOnly?'Revisión privada; nada será publicado.':post?'Se mostrará en Gajitos, separado de los episodios.':'Revisa los datos del episodio antes de publicarlo en mandarinita.art.';
+    $('#publish-episode-submit').textContent=webPublishOptions.previewOnly?(webPublishOptions.instagram?'Continuar a Instagram':'Terminar revisión web'):webPublishOptions.instagram?'Publicar en la web y continuar':state.publishedEpisodeId?'Actualizar publicación':post?'Publicar sin número':'Publicar episodio';
+    $('#publish-episode-title').textContent=webPublishOptions.previewOnly?'Revisión web de prueba':post?'Publicar sin número':'Publicar episodio';
+    refreshPublicationBannerLabel();
+  }
   function refreshPublicationBannerLabel() {
     const isNew = publicationBannerIsNew();
     const type = isNew ? 'Nuevo episodio' : 'Episodio destacado';
@@ -8259,11 +8276,10 @@
     if (archiveArtId()) { toast('Este borrador solo puede actualizar el arte de su episodio original.'); return; }
     webPublishOptions = options;
     const previewOnly = options.previewOnly === true;
-    if (state.contentType !== 'episode') {
-      const previousType = state.contentType || 'diseño';
-      if (!window.confirm(`Este borrador está clasificado como «${previousType}». ¿Quieres publicarlo como episodio? Se conservarán las viñetas y sus capas.`)) return;
-      if (!previewOnly) { state.contentType = 'episode'; autosave(); render(); }
-    }
+    const kindField=$('#publish-kind');
+    kindField.disabled=Boolean(state.publishedEpisodeId);
+    kindField.value=state.publicationKind || options.publicationKind || (state.publishedEpisodeId?'episode':state.contentType==='episode'?'episode':'publication');
+    $('#publish-episode-number').disabled=false; $('#publish-episode-number').required=true;
     $('#export-preview-dialog').close();
     const form = $('#publish-episode-form');
     const status = $('#publish-episode-status');
@@ -8356,7 +8372,7 @@
         textarea.required = true;
         textarea.minLength = 8;
         textarea.maxLength = 300;
-        textarea.value = panel.alt?.[language] || suggestedPanelAlt(panel, index, language, Number(numberField.value) || (historical ? '' : maxEpisode + 1), state.title || 'Episodio nuevo');
+        textarea.value = panel.alt?.[language] || suggestedPanelAlt(panel, index, language, null, state.title || 'Sin título');
         fieldLabel.append(textarea);
         card.append(fieldLabel);
       }
@@ -8375,11 +8391,13 @@
     $('#publish-episode-time').disabled = false;
     $('#publish-episode-unpublish-time').disabled = false;
     loadWebPublishDraft(form);
+    if(state.publishedEpisodeId)kindField.value=state.publicationKind||'episode';
+    else if(options.publicationKind)kindField.value=options.publicationKind;
+    syncPublicationKind();
     updateRetirementDateMinimum('#publish-episode-date','#publish-episode-unpublish-date');
     refreshPublicationBannerLabel();
     $('#publish-episode-submit').disabled = false;
-    $('#publish-episode-submit').textContent = previewOnly ? (options.instagram ? 'Continuar a Instagram' : 'Terminar revisión web')
-      : options.instagram ? 'Publicar en la web y continuar' : state.publishedEpisodeId ? 'Actualizar publicación' : 'Publicar episodio';
+    syncPublicationKind();
     $('#publish-episode-dialog').showModal();
     if (imported && !currentPublication && !dateField.value && (mediaId || originalCode) && location.origin === 'https://mandarinita.art') {
       void restoreOriginalInstagramDate(recovery,webPublishOptions,mediaId,originalCode,gaps);
@@ -8391,6 +8409,7 @@
     const form = event.currentTarget;
     if (form.dataset.pending === 'true' || !form.reportValidity()) return;
     const options = webPublishOptions;
+    const kind=publicationKind(),post=kind==='publication';
     const titleEs = $('#publish-episode-title-es').value.trim();
     const titleEn = $('#publish-episode-title-en').value.trim();
     if ([titleEs, titleEn].some(title => !title || /^(episodio nuevo|episodio sin título|nuevo episodio|untitled|new episode)$/i.test(title))) {
@@ -8400,9 +8419,9 @@
     if (options.previewOnly) {
       if (options.instagram) {
         $('#publish-episode-dialog').close();
-        openInstagramAfterWeb(options.instagram, { title: titleEs, episodeNumber: Number($('#publish-episode-number').value) }, true);
+        openInstagramAfterWeb(options.instagram, { title: titleEs, episodeNumber: post?null:Number($('#publish-episode-number').value),publicationKind:kind }, true);
       } else {
-        $('#publish-episode-status').textContent = 'Revisión web lista. No se publicó nada.';
+        $('#publish-episode-status').textContent = post?'Revisión lista: Gajitos, sin número de episodio. No se publicó nada.':'Revisión web lista. No se publicó nada.';
       }
       return;
     }
@@ -8410,11 +8429,12 @@
     const date = $('#publish-episode-date').value;
     const chosenTime = $('#publish-episode-time').value || null;
     const scheduleLabel = date + (chosenTime ? ' a las ' + chosenTime + ' (Santo Domingo)' : '');
-    const number = Number($('#publish-episode-number').value);
-    const action = webMoment(date,chosenTime) > santoDomingoMinute() ? `¿Programar el #${number}, «${titleEs}», en mandarinita.art para el ${scheduleLabel}?`
-      : `¿Publicar ahora el #${number}, «${titleEs}», en mandarinita.art con fecha ${date}?`;
+    const number = post?null:Number($('#publish-episode-number').value);
+    const displayNumber=post?'la publicación sin número':`el #${number}`;
+    const action = webMoment(date,chosenTime) > santoDomingoMinute() ? `¿Programar ${displayNumber}, «${titleEs}», en mandarinita.art para el ${scheduleLabel}?`
+      : `¿Publicar ahora ${displayNumber}, «${titleEs}», en mandarinita.art con fecha ${date}?`;
     const isNewBanner = publicationBannerIsNew();
-    const createBanner=$('#publish-episode-create-banner').checked;
+    const createBanner=!post&&$('#publish-episode-create-banner').checked;
     const descriptionEs=$('#publish-banner-copy-es').value.trim(),descriptionEn=$('#publish-banner-copy-en').value.trim();
     const banner = createBanner
       ? ' También se activará un banner en la portada: «' + (isNewBanner ? 'Nuevo episodio' : 'Episodio destacado') + '».' : '';
@@ -8426,9 +8446,9 @@
     $('#publish-episode-close').disabled = true;
     $('#publish-episode-cancel').disabled = true;
     submit.textContent = 'Preparando viñetas…';
-    status.textContent = 'Subiendo el episodio al sitio. No cierres esta ventana todavía.';
+    status.textContent = 'Subiendo el contenido al sitio. No cierres esta ventana todavía.';
     try {
-      const episodeNumber = Number($('#publish-episode-number').value);
+      const episodeNumber = number;
       const publishedAt = $('#publish-episode-date').value;
       const unpublishAt = $('#publish-episode-unpublish-date').value || null;
       const publishTime = chosenTime;
@@ -8454,10 +8474,10 @@
         }
       }));
       const payload = new FormData();
-      payload.append('metadata', JSON.stringify({ id: idValue, projectId: state.projectId, episodeNumber, publishedAt, unpublishAt, publishTime, unpublishTime, title, recoveredFromInstagram: options.imported === true, exportTemplate: state.exportStyle || DEFAULT_EXPORT_STYLE, metadata: editorialMetadata, panels }));
+      payload.append('metadata', JSON.stringify({ id: idValue, projectId: state.projectId, publicationKind:kind, episodeNumber, publishedAt, unpublishAt, publishTime, unpublishTime, title, recoveredFromInstagram: options.imported === true, exportTemplate: state.exportStyle || DEFAULT_EXPORT_STYLE, metadata: editorialMetadata, panels }));
       for (const [index, entry] of webPanels.entries()) {
         const image = await renderPanelPng(entry.panel, entry.index);
-        payload.append(`panel-${index + 1}`, image, `episodio-${episodeNumber}-vineta-${index + 1}.png`);
+        payload.append(`panel-${index + 1}`, image, `${post?'publicacion':'episodio-'+episodeNumber}-vineta-${index + 1}.png`);
         if(index===0){
           const cover=await makeSocialEpisodeCover(image).catch(()=>null);
           if(cover)payload.append('share-cover',cover,'portada.jpg');
@@ -8469,6 +8489,7 @@
       if (!response.ok) throw new Error(result.error || 'No se pudo publicar el episodio.');
       state.publishedEpisodeId = idValue;
       state.episodeNumber = episodeNumber;
+      state.publicationKind=kind;
       state.title = title.es;
       state.publishedAt = publishedAt;
       state.unpublishAt = unpublishAt;
@@ -8478,7 +8499,7 @@
       state.episodeTitleEn = title.en;
       state.status = result.scheduled ? 'scheduled' : 'published';
       webPublicationByProject.set(state.projectId,{
-        sourceType:'editor',id:idValue,projectId:state.projectId,episodeNumber,publishedAt,unpublishAt,title,status:state.status,publishTime,unpublishTime
+        sourceType:'editor',id:idValue,projectId:state.projectId,type:post?'publication':'comic',episodeNumber,publishedAt,unpublishAt,title,status:state.status,publishTime,unpublishTime
       });
       try{if(webPublishDraft)localStorage.removeItem(webPublishDraft.key);}catch{}
       webPublishDraft=null;
@@ -8486,7 +8507,7 @@
       $('#publish-episode-dialog').close();
       $('#publish-episode-close').disabled = false;
       $('#publish-episode-cancel').disabled = false;
-      const archiveUrl = `${location.origin}/episodios.html`;
+      const archiveUrl = `${location.origin}/${post?'publicaciones':'episodios'}.html`;
       let bannerNotice = '';
       if (createBanner) {
         try {
@@ -8501,16 +8522,16 @@
           bannerNotice = ` El episodio sí se publicó, pero no se pudo crear su banner: ${error instanceof Error ? error.message : 'inténtalo desde Sitio web'}`;
         }
       }
-      toast((result.scheduled ? `Episodio ${episodeNumber} programado para ${scheduleLabel}. Se mostrará en ${archiveUrl}.` : `Episodio ${episodeNumber} publicado en ${archiveUrl}.`) + bannerNotice);
+      toast((result.scheduled ? `${post?'Publicación sin número':'Episodio '+episodeNumber} programada para ${scheduleLabel}. Se mostrará en ${archiveUrl}.` : `${post?'Publicación sin número':'Episodio '+episodeNumber} disponible en ${archiveUrl}.`) + bannerNotice);
       if (!$('#published-episodes-section').hidden) loadPublishedEpisodes();
-      if (options.instagram) openInstagramAfterWeb(options.instagram, { title: title.es, episodeNumber, webScheduled: Boolean(result.scheduled) }, false);
+      if (options.instagram) openInstagramAfterWeb(options.instagram, { title: title.es, episodeNumber, publicationKind:kind, webScheduled: Boolean(result.scheduled) }, false);
     } catch (error) {
       status.textContent = error instanceof Error ? error.message : 'No se pudo publicar. El borrador sigue guardado.';
       form.dataset.pending = 'false';
       submit.disabled = false;
       $('#publish-episode-close').disabled = false;
       $('#publish-episode-cancel').disabled = false;
-      submit.textContent = options.instagram ? 'Publicar en la web y continuar' : state.publishedEpisodeId ? 'Actualizar publicación' : 'Publicar episodio';
+      syncPublicationKind();
     }
   }
 
@@ -8554,13 +8575,15 @@
     const list = $('#published-episode-list');
     const query = String($('#published-episode-search').value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('es').trim();
     const selectedStatus = $('#published-episode-status-filter').value;
+    const selectedKind = $('#published-episode-kind-filter').value;
     const filtered = publishedEpisodeRecords.filter(entry => {
+      if(selectedKind!=='all'&&(entry.type==='publication'?'publication':'episode')!==selectedKind)return false;
       if (selectedStatus !== 'all' && entry.status !== selectedStatus) return false;
       const search = [entry.episodeNumber, entry.title?.es, entry.title?.en, entry.status, entry.publishedAt, entry.unpublishAt, entry.characters, entry.objects, entry.themes, entry.colors, entry.searchTerms, entry.spokenText, entry.externalLinks?.map(link => `${link.label} ${link.url}`)].flat(2).join(' ').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('es');
       return !query || search.includes(query);
     });
     list.replaceChildren();
-    $('#published-episode-list-status').textContent = `${filtered.length} de ${publishedEpisodeRecords.length} episodios · Puedes buscar por personaje, color, tema, frase o número.`;
+    $('#published-episode-list-status').textContent = `${filtered.length} de ${publishedEpisodeRecords.length} publicaciones · Puedes buscar por personaje, color, tema, frase o número.`;
     if (!filtered.length) {
       const empty = document.createElement('div'); empty.className = 'published-episode-empty';
       empty.textContent = publishedEpisodeRecords.length ? 'No encontré episodios con esa búsqueda.' : showArchivedPublications ? 'No hay publicaciones archivadas.' : 'No hay episodios en el catálogo. Comprueba la sesión y actualiza.';
@@ -8578,7 +8601,7 @@
         image.src = entry.thumbnail; thumb.append(image);
       }
       const copy = document.createElement('div'); copy.className = 'published-episode-copy';
-      const title = document.createElement('strong'); title.textContent = `#${entry.episodeNumber || '—'} · ${entry.title?.es || 'Episodio sin título'}`;
+      const title = document.createElement('strong'); title.textContent = entry.type==='publication'?`Gajitos · ${entry.title?.es || 'Sin título'}`:`#${entry.episodeNumber || '—'} · ${entry.title?.es || 'Episodio sin título'}`;
       const status = document.createElement('small');
       const labels = { published: 'Publicado', scheduled: 'Programado', unpublished: 'No publicado' };
       status.textContent = `${labels[entry.status] || entry.status} · ${entry.panelCount} viñetas${entry.publishedAt ? ` · ${entry.publishedAt}${entry.publishTime?' '+entry.publishTime:''}` : ''}${entry.unpublishAt ? ` → ${entry.unpublishAt}${entry.unpublishTime?' '+entry.unpublishTime:''}` : ''} · ${entry.sourceType === 'editor' ? 'Del editor' : 'Catálogo existente'}`;
@@ -8590,7 +8613,7 @@
       if (entry.sourceType === 'editor' && validProjectId(entry.projectId)) {
         const edit = document.createElement('button'); edit.type = 'button'; edit.className = 'button';
         edit.textContent = 'Abrir en el Taller';
-        edit.setAttribute('aria-label','Abrir en el Taller el episodio ' + entry.episodeNumber);
+        edit.setAttribute('aria-label','Abrir en el Taller '+(entry.type==='publication'?entry.title?.es:'el episodio '+entry.episodeNumber));
         edit.onclick = () => openProject(entry.projectId,entry);
         actions.append(edit);
       } else if (entry.sourceType === 'catalog' && entry.type === 'comic' && entry.status === 'published') {
@@ -8614,7 +8637,7 @@
 
   async function archivePublication(entry, button) {
     const archive = !entry.archiveListHidden;
-    if (archive && !window.confirm(`¿Archivar el registro del episodio ${entry.episodeNumber}? Sale de esta lista y no borra el borrador.`)) return;
+    if (archive && !window.confirm(`¿Archivar el registro de ${entry.type==='publication'?entry.title?.es:'episodio '+entry.episodeNumber}? Sale de esta lista y no borra el borrador.`)) return;
     button.disabled = true;
     try {
       const response = await fetch('/api/editor/episodes', { method:'PATCH', credentials:'same-origin',
@@ -8633,7 +8656,10 @@
   async function openManagePublishedEpisode(entry) {
     const form = $('#manage-published-episode-form');
     $('#manage-published-episode-id').value = entry.id;
-    $('#manage-published-episode-title').textContent = `Episodio ${entry.episodeNumber || ''}`;
+    $('#manage-published-episode-title').textContent = entry.type==='publication'?'Publicación sin número':`Episodio ${entry.episodeNumber || ''}`;
+    $('#manage-number-field').hidden=entry.type==='publication';
+    $('#manage-episode-number').disabled=entry.type==='publication';
+    $('#manage-episode-number').required=entry.type!=='publication';
     $('#manage-episode-number').value = entry.episodeNumber || '';
     $('#manage-episode-status').value = entry.status || 'published';
     $('#manage-episode-title-es').value = entry.title?.es || '';
@@ -8671,7 +8697,7 @@
       const characters = await characterIdsFromNames($('#manage-episode-characters').value);
       const payload = {
         id: $('#manage-published-episode-id').value,
-        episodeNumber: Number($('#manage-episode-number').value),
+        episodeNumber: $('#manage-episode-number').disabled?null:Number($('#manage-episode-number').value),
         title: { es: $('#manage-episode-title-es').value.trim(), en: $('#manage-episode-title-en').value.trim() },
         status: $('#manage-episode-status').value,
         publishedAt: $('#manage-episode-date').value,
@@ -8690,7 +8716,7 @@
       if (!response.ok) throw new Error(result.error || 'No se pudieron guardar los cambios.');
       $('#manage-published-episode-dialog').close();
       await loadPublishedEpisodes();
-      toast(payload.status === 'unpublished' ? `Episodio ${payload.episodeNumber} marcado como no publicado.` : `Cambios guardados para el episodio ${payload.episodeNumber}.`);
+      toast(payload.status === 'unpublished' ? 'Publicación retirada de la web.' : 'Cambios guardados.');
     } catch (error) {
       status.textContent = error instanceof Error ? error.message : 'No se pudieron guardar los cambios.';
       form.dataset.pending = 'false'; button.disabled = false; $('#manage-published-episode-close').disabled = false; $('#manage-published-episode-cancel').disabled = false;
@@ -8860,15 +8886,18 @@
   function openPublishChannels() {
     if (!window.MandarinitaInstagramPublisher || instagramPreviewFiles.length < 2 || instagramPreviewFiles.length > 8) return;
     $('#publish-channels-note').hidden = location.origin !== META_QA_ORIGIN;
+    $('#channel-publication-kind').value=state.publicationKind || (state.publishedEpisodeId||state.contentType==='episode'?'episode':'publication');
+    $('#channel-publication-kind').disabled=Boolean(state.publishedEpisodeId);
     $('#publish-channels').showModal();
   }
   function selectPublishChannel(channel) {
-    const job = instagramJob();
+    const kind=$('#channel-publication-kind').value;
+    const job = {...instagramJob(),publicationKind:kind,episodeNumber:kind==='publication'?null:state.episodeNumber};
     $('#publish-channels').close();
     if (channel === 'instagram') {
-      openInstagramAfterWeb(job, {}, false, false);
+      openInstagramAfterWeb(job, {}, location.origin !== 'https://mandarinita.art', false);
     } else if (channel === 'rehearsal' || channel === 'web' || channel === 'both') {
-      openPublishEpisodeDialog({ previewOnly: channel === 'rehearsal' || location.origin !== 'https://mandarinita.art', instagram: channel === 'web' ? null : job });
+      openPublishEpisodeDialog({ publicationKind:kind, previewOnly: channel === 'rehearsal' || location.origin !== 'https://mandarinita.art', instagram: channel === 'web' ? null : job });
     }
   }
   async function openExportPreview(destination=null) {
@@ -8901,7 +8930,7 @@
     state.pageHeight=FORMAT[state.format].logicalHeight;autosave();render();}
     const formatLabel=$('#export-preset').selectedOptions[0]?.textContent.trim()||FORMAT[state.format].label;
     const styleLabel=$('#export-style').selectedOptions[0]?.textContent.trim()||state.exportStyle;
-    const instagram = !archiveId && state.format === 'portrait' && (state.contentType || 'episode') === 'episode';
+    const instagram = !archiveId && state.format === 'portrait' && ['episode','design'].includes(state.contentType || 'episode');
     const instagramPanels=panelsForDestination('instagram');
     const previewDestination=archiveId?'web':typeof destination==='string'?destination:(instagram?'instagram':'web');
     const displayPanels=panelsForDestination(previewDestination);
@@ -9756,6 +9785,7 @@
     };
     $('#published-episode-search').addEventListener('input', renderPublishedEpisodes);
     $('#published-episode-status-filter').addEventListener('change', renderPublishedEpisodes);
+    $('#published-episode-kind-filter').addEventListener('change', renderPublishedEpisodes);
     $('#manage-published-episode-form').addEventListener('submit', saveManagedEpisode);
     $('#manage-published-episode-close').onclick = () => $('#manage-published-episode-dialog').close();
     $('#manage-published-episode-cancel').onclick = () => $('#manage-published-episode-dialog').close();
@@ -9911,6 +9941,7 @@
     const publishForm=$('#publish-episode-form');
     publishForm.addEventListener('submit', submitEpisodePublication);
     $('#publish-episode-create-banner').addEventListener('change',refreshPublicationBannerLabel);
+    $('#publish-kind').addEventListener('change',syncPublicationKind);
     for(const eventName of ['input','change']){
       publishForm.addEventListener(eventName,storeWebPublishDraft);
       for(const prefix of ['publish','manage']){

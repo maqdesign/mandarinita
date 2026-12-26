@@ -178,9 +178,8 @@ export async function onRequestPatch(context) {
   const status = String(input?.status || '');
   const requestedPublishedAt = String(input?.publishedAt || '');
   const unpublishAt = input?.unpublishAt ? String(input.unpublishAt) : null;
-  const episodeNumber = Number(input?.episodeNumber);
+  let episodeNumber = Number(input?.episodeNumber);
   if (!STATUSES.has(status)) return json({ error: 'Elige Publicado, Programado o No publicado.' }, 400);
-  if (!Number.isInteger(episodeNumber) || episodeNumber < 1 || episodeNumber > 9999) return json({ error: 'El número debe estar entre 1 y 9999.' }, 400);
   if (!title.es || title.es.length > 180 || title.en.length > 180) return json({ error: 'El título en español es obligatorio; ambos títulos admiten hasta 180 caracteres.' }, 400);
   if (requestedPublishedAt && !validDate(requestedPublishedAt)) return json({ error: 'Revisa la fecha de publicación.' }, 400);
 
@@ -188,6 +187,9 @@ export async function onRequestPatch(context) {
   if (data.response) return data.response;
   const target = data.entries.find(entry => entry.id === id);
   if (!target) return json({ error: 'No encontramos el episodio en el catálogo actual.' }, 404);
+  const isPublication = target.type === 'publication';
+  if (isPublication) { if (input.episodeNumber != null) return json({error:'La publicación no tiene número.'},400); episodeNumber=null; }
+  else if (!Number.isInteger(episodeNumber) || episodeNumber < 1 || episodeNumber > 9999) return json({ error: 'El número debe estar entre 1 y 9999.' }, 400);
   if (target.archiveListHidden) return json({ error: 'Devuelve el registro a la lista antes de editarlo.' }, 409);
   const publishedAt = requestedPublishedAt || target.publishedAt || '';
   const editorSource = target.sourceType === 'editor';
@@ -198,7 +200,7 @@ export async function onRequestPatch(context) {
   const start = episodeMoment(publishedAt, publishTime);
   if (status === 'scheduled' && (!validDate(publishedAt) || start <= now)) return json({ error: 'Para programarlo, elige una fecha y hora futuras.' }, 400);
   if (unpublishAt && (!validDate(unpublishAt) || (start && episodeMoment(unpublishAt, unpublishTime) <= start))) return json({ error: 'El retiro debe ser posterior a la publicación.' }, 400);
-  const duplicate = data.entries.find(entry => entry.id !== id && !entry.archiveListHidden && Number(entry.episodeNumber) === episodeNumber);
+  const duplicate = !isPublication && data.entries.find(entry => entry.id !== id && !entry.archiveListHidden && Number(entry.episodeNumber) === episodeNumber);
   if (duplicate) return json({ error: `El episodio ${episodeNumber} ya está asignado a «${duplicate.title.es}».` }, 409);
 
   const effectiveStatus = editorSource && status === 'published' && publishTime && start > now ? 'scheduled' : status;
@@ -235,7 +237,7 @@ async function setArchiveListVisibility(context, id, archived) {
     if (!archived) {
       const data = await readAll(context);
       if (data.response) return data.response;
-      if (data.entries.some(entry => !entry.archiveListHidden && entry.id !== id && Number(entry.episodeNumber) === Number(current.episodeNumber))) {
+      if (current.type !== 'publication' && data.entries.some(entry => !entry.archiveListHidden && entry.id !== id && Number(entry.episodeNumber) === Number(current.episodeNumber))) {
         return json({ error: 'Otro episodio ya usa este número. El registro de prueba se mantiene archivado.' }, 409);
       }
     }
