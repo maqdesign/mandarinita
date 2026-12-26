@@ -50,7 +50,7 @@ globalThis.fetch = async (target, opts) => {
   if (url.searchParams.get('fields') === 'permalink') return Response.json({ permalink: 'https://www.instagram.com/p/test_id/' });
   if (opts.method === 'GET') return Response.json({ status_code: 'FINISHED' });
   const body = JSON.parse(opts.body);
-  if (body.is_carousel_item) {
+  if (body.image_url) {
     const dest = new URL(body.image_url);
     assert.equal(dest.origin, origin);
     const index = Number(dest.searchParams.get('media').slice(-6, -4)) - 1;
@@ -60,6 +60,11 @@ globalThis.fetch = async (target, opts) => {
     assert.equal(image.headers.get('cache-control'), 'no-store');
     assert.deepEqual(Buffer.from(await image.arrayBuffer()), photos[index]);
     sent[index] = dest.href;
+    if (!body.is_carousel_item) {
+      assert.deepEqual(Object.keys(body).sort(), ['caption','image_url']);
+      captionCalls.push(body.caption ?? '');
+      return Response.json({ id: '200' });
+    }
     return Response.json({ id: String(100 + index) });
   }
   assert.equal(body.media_type, 'CAROUSEL');
@@ -123,7 +128,11 @@ assert.equal((await post(form(), {}, true)).status, 400);
 assert.equal((await post(form({ confirmed: true }))).status, 400);
 assert.equal((await post(form(), { Cookie: '' })).status, 401);
 assert.equal((await post(form(), { Origin: 'https://example.test' })).status, 403);
-assert.equal((await post(form({ items: files.slice(0, 1) }))).status, 400);
+assert.equal((await post(form({ items: files.slice(0, 1), caption:'Imagen QA' }))).status, 200);
+assert.equal(captionCalls.at(-1), 'Imagen QA');
+assert.equal((await post(form({ items: files.slice(0, 1), confirmed: true }), {}, true)).status, 403);
+assert.equal(publishCalls, 1);
+assert.equal(entries.size, 1);
 assert.equal((await post(form({ items: [{ data: 'bad', name: 'bad.jpg' }, files[0]] }))).status, 400);
 const production = 'https://mandarinita.art';
 const productionCaps = () => call(production + '/instagram-qa?capabilities=1', { headers: { Cookie: cookie } });
@@ -156,21 +165,33 @@ assert.equal(entries.size, 2);
 assert.ok([...entries.keys()].every(key => key.startsWith('ig-publish-receipts/')));
 console.log('Passed templates, caption preview, consent, isolated routes, no-op test, mocked publish, duplicate prevention and cleanup.');
 
+$('instagram-publisher').close();
+await browser.MandarinitaInstagramPublisher.open({projectId:'single',title:'Gajito de prueba',publicationKind:'publication',images:['blob:single'],files:files.slice(0,1)});
+assert.equal($('ig-preview-nav').hidden,true);
+assert.equal($('ig-publish').hidden,true);
+assert.equal($('ig-open-schedule').hidden,true);
+assert.match($('ig-caption').value,/Gajitos: «Gajito de prueba»/);
+assert.doesNotMatch($('ig-caption').value,/Desliza/);
+await $('ig-test').fire('click');
+assert.match($('ig-result').textContent,/aceptó la imagen de prueba/);
+const before=publishCalls;await $('ig-publish').fire('click');assert.equal(publishCalls,before);
+console.log('Passed single-image Gajito/QA preview, JPEG container and server-side real-publish guard.');
 const editorSource = await readFile(new URL('../editor.js', import.meta.url), 'utf8');
 for (const destination of ['web', 'instagram', 'both', 'rehearsal']) assert.match(html, new RegExp('data-publish-channel="' + destination + '"'));
 const choose = editorSource.slice(editorSource.indexOf('  function selectPublishChannel('), editorSource.indexOf('  async function openExportPreview('));
-const chooseDest = new Function('$', 'location', 'openInstagramAfterWeb', 'instagramJob', 'openPublishEpisodeDialog', choose + '\nreturn selectPublishChannel;');
+const chooseDest = new Function('$', 'location', 'openInstagramAfterWeb', 'instagramJob', 'openPublishEpisodeDialog','state', choose + '\nreturn selectPublishChannel;');
 const routed = [];
-const invoke = site => chooseDest(() => ({ close() {} }), { origin: site }, (job, values, previewOnly, fromWeb) => routed.push({ direct:job, values, previewOnly, fromWeb }), () => ({ files }), args => routed.push(args));
+const invoke = site => chooseDest(() => ({ close() {}, value:'publication' }), { origin: site }, (job, values, previewOnly, fromWeb) => routed.push({ direct:job, values, previewOnly, fromWeb }), () => ({ files }), args => routed.push(args), {episodeNumber:104});
 invoke(origin)('web');
 invoke(origin)('both');
 invoke(origin)('instagram');
 invoke('https://mandarinita.art')('both');
 invoke('https://mandarinita.art')('rehearsal');
-assert.deepEqual(routed, [{ previewOnly: true, instagram: null }, { previewOnly: true, instagram: { files } }, { direct: { files }, values: {}, previewOnly: false, fromWeb: false }, { previewOnly: false, instagram: { files } }, { previewOnly: true, instagram: { files } }]);
+const publication = {files,publicationKind:'publication',episodeNumber:null};
+assert.deepEqual(routed, [{publicationKind:'publication',previewOnly:true, instagram:null}, {publicationKind:'publication',previewOnly:true, instagram:publication}, {direct:publication,values:{},previewOnly:true,fromWeb:false}, {publicationKind:'publication',previewOnly:false,instagram:publication}, {publicationKind:'publication',previewOnly:true,instagram:publication}]);
 assert.match(editorSource, /Este paso no es una prueba/);
-assert.match(editorSource, /openInstagramAfterWeb\(options\.instagram, \{ title: titleEs, episodeNumber: Number/);
-assert.match(editorSource, /if \(options\.instagram\) openInstagramAfterWeb\(options\.instagram, \{ title: title\.es, episodeNumber, webScheduled:/);
+assert.match(editorSource, /openInstagramAfterWeb\(options\.instagram, \{ title: titleEs, episodeNumber: post\?null:Number/);
+assert.match(editorSource, /if \(options\.instagram\) openInstagramAfterWeb\(options\.instagram, \{ title: title\.es, episodeNumber, publicationKind:kind, webScheduled:/);
 console.log('Passed channel selection and rehearsal routing.');
 const events = editorSource.slice(editorSource.indexOf('  function installEvents('));
 assert.match(events, /#export-preview-meta'\)\.onclick = openPublishChannels/);
