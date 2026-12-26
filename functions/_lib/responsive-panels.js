@@ -72,7 +72,22 @@ export function getPreviewSpecs(panel) {
     seen.add(key);return true;
   }).map(({format,width,height,bytes})=>({format,width,height,bytes}));
 }
+// One audited legacy publication. R2 stores derivatives under its immutable revision;
+// the original manifest/PNG are deliberately never rewritten. New publications
+// carry their native preview metadata, and any new revision ignores this entry.
+const LEGACY_HERO_PREVIEWS = Object.freeze({
+  id:'ep-b55551b8-ced1-4e8c-a6e7-a26e5755a2a2',
+  revision:'1af295f2-45cd-4ec8-a2f3-b9342c1d5115',
+  width:1080,height:1350,
+  previews:[{"format":"webp","width":480,"height":600,"bytes":44468},{"format":"avif","width":480,"height":600,"bytes":45408},{"format":"webp","width":720,"height":900,"bytes":74874},{"format":"avif","width":720,"height":900,"bytes":78082},{"format":"webp","width":1080,"height":1350,"bytes":125344},{"format":"avif","width":1080,"height":1350,"bytes":133215}]
+});
+export function panelForPublicPreview(id,revision,panel) {
+  const legacy=LEGACY_HERO_PREVIEWS;
+  if(id!==legacy.id||revision!==legacy.revision||panel?.order!==1||panel.width!=null||panel.height!=null||panel.previews!=null)return panel;
+  return {...panel,width:legacy.width,height:legacy.height,previews:legacy.previews};
+}
 export function panelPreviewUrls(id,revision,panel) {
+  panel=panelForPublicPreview(id,revision,panel);
   if(!EPISODE_ID.test(id)||!UUID.test(revision)||!Number.isInteger(panel?.order)||panel.order<1||panel.order>20)return null;
   const dimensions=normalizePanelDimensions(panel);
   if(!dimensions)return null;

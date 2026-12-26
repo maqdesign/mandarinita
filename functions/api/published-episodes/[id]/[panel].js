@@ -1,6 +1,6 @@
 import { archiveEditorial, artRelease, legacyOriginal, readArtwork } from '../../../_lib/archive-art.js';
 import { publicEpisodeAvailable } from '../../../_lib/episode-schedule.js';
-import { getPreviewSpecs, panelPreviewKey, PREVIEW_TYPES } from '../../../_lib/responsive-panels.js';
+import { getPreviewSpecs, panelForPublicPreview, panelPreviewKey, PREVIEW_TYPES } from '../../../_lib/responsive-panels.js';
 const PREFIX = 'published/episodes/';
 const PUBLIC_ID = /^ep-[a-zA-Z0-9_-]{1,96}$/;
 
@@ -44,7 +44,7 @@ export async function onRequestGet({ params, env, request }) {
 
   if(variant){
     if(query.get('download')==='1')return new Response('No encontrado.',{status:404});
-    const spec=getPreviewSpecs(manifest.panels.find(entry=>entry.order===order))
+    const spec=getPreviewSpecs(panelForPublicPreview(id,revision,manifest.panels.find(entry=>entry.order===order)))
       .find(entry=>entry.width===Number(variant[2])&&entry.format===variant[3]);
     if(!spec)return new Response('No encontrado.',{status:404});
     const key=panelPreviewKey(PREFIX,id,revision,order,spec.format,spec.width);

@@ -85,3 +85,38 @@ test('SSR and carousel preserve original fallback and only request one preferred
   assert.match(editor,/payload\.append\(`panel-\$\{index \+ 1\}`, image/);
   assert.match(editor,/preview-1-\$\{width\}-\$\{format\}/);
 });
+
+test('audited legacy cover resolves only its exact public revision and panel',()=>{
+ const episode='ep-b55551b8-ced1-4e8c-a6e7-a26e5755a2a2';
+ const rev='1af295f2-45cd-4ec8-a2f3-b9342c1d5115';
+ const legacy={order:1,alt:{es:'Viñeta 1'}};
+ const result=panelPreviewUrls(episode,rev,legacy);
+ assert.deepEqual(result.dimensions,{width:1080,height:1350});
+ assert.deepEqual(result.preview.webp.map(x=>x.width),[480,720,1080]);
+ assert.deepEqual(result.preview.avif.map(x=>x.width),[480,720,1080]);
+ assert.equal(panelPreviewUrls(episode,revision,legacy),null);
+ assert.equal(panelPreviewUrls(id,rev,legacy),null);
+ assert.equal(panelPreviewUrls(episode,rev,{order:2}),null);
+ assert.deepEqual(legacy,{order:1,alt:{es:'Viñeta 1'}});
+ assert.deepEqual(panelPreviewUrls(episode,rev,{...legacy,width:100,height:125}).preview,{avif:[],webp:[]});
+});
+test('legacy cover route requires current published manifest and preserves PNG',async()=>{
+ const episode='ep-b55551b8-ced1-4e8c-a6e7-a26e5755a2a2';
+ const rev='1af295f2-45cd-4ec8-a2f3-b9342c1d5115';
+ const legacy={...record,id:episode,revision:rev,panels:[{order:1}]};
+ const prefix='published/episodes/'+episode;
+ const make=async(panel,manifest=legacy,missing=false,revision=rev)=>{
+  const bucket={get:async key=>{
+   if(key===prefix+'/manifest.json')return {json:async()=>manifest};
+   if(missing&&key.endsWith('.webp'))return null;
+   return {body:new Uint8Array([1,2,3]),httpEtag:'test'};
+  }};
+  return onRequestGet({params:{id:episode,panel},env:{MANDARINITA_PROJECTS:bucket},request:new Request('https://example.com/api/published-episodes/'+episode+'/'+panel+'?v='+revision)});
+ };
+ assert.equal((await make('1-480.webp')).headers.get('content-type'),'image/webp');
+ assert.equal((await make('1-1080.avif')).headers.get('content-type'),'image/avif');
+ assert.equal((await make('1-480.webp',{...legacy,status:'draft'})).status,404);
+ assert.equal((await make('1-480.webp',{...legacy,revision})).status,404);
+ assert.equal((await make('1-480.webp',legacy,true)).status,307);
+ assert.equal((await make('1.png')).headers.get('content-type'),'image/png');
+});
