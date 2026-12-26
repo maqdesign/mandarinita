@@ -124,7 +124,7 @@ function buildPages(cfg){
  return list;
 }
 function printable(pages,index,mode){return mode==='one'?[pages[index]]:[...pages];}
-const safeHost=host=>host==='localhost'||host==='127.0.0.1'||host==='mandarinita-taller-qa.pages.dev';
+const safeHost=host=>host==='localhost'||host==='127.0.0.1'||['mandarinita-taller-qa.pages.dev','mandarinita.art'].includes(host);
 globalThis.StationeryModel={monthNames,weekNames,prompts,validYear,dayCount,weekday,monthCells,weekOrder,buildPages,printable,safeHost};
 })();
 </script>

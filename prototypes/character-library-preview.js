@@ -1,5 +1,5 @@
 const hostname=typeof location!=='undefined'?location.hostname:'';
-const allowed=hostname==='localhost'||hostname==='127.0.0.1'||hostname==='mandarinita-taller-qa.pages.dev';
+const allowed=hostname==='localhost'||hostname==='127.0.0.1'||['mandarinita-taller-qa.pages.dev','mandarinita.art'].includes(hostname);
 const $=s=>document.querySelector(s);
 function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e;}
 function img(src,alt){const e=el('img');e.src=src;e.alt=alt;e.loading='lazy';e.decoding='async';return e;}

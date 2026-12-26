@@ -2586,3 +2586,14 @@ dialog.author-notes-dialog[open]{
 .publish-kind-choice select{width:100%;min-height:44px;min-width:0;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink);font:inherit}
 .publish-kind-choice p{color:var(--muted);font-size:.85rem;margin:8px 0 0;line-height:1.5}
 .publish-kind-choice.channel-kind{margin:12px 18px 4px}
+
+/* Three typographic identities use editable canvas text and original assets. */
+.design-sample>.sample-headline,.design-sample>.sample-emphasis{max-width:80%;left:7%;top:13%;font:600 21px/.98 Fredoka,sans-serif}
+.design-sample>.sample-emphasis{top:40%;font:400 22px/.98 Bangers,sans-serif;color:#38542e}
+.design-template-card[data-design-template="post"] .design-sample>img{height:45%;width:40%;right:6%}
+.design-template-card[data-design-template="quote"] .design-sample>.sample-headline,.design-template-card[data-design-template="quote"] .design-sample>.sample-emphasis{border:0;padding:0;left:5%;width:90%;max-width:none;text-align:center;top:22%;font:500 15px/1.1 Fredoka,sans-serif}
+.design-template-card[data-design-template="quote"] .design-sample>.sample-emphasis{top:49%;font-size:25px;font-weight:600}
+.design-template-card[data-design-template="story"] .design-sample{background:#f4cb65}
+.design-template-card[data-design-template="story"] .design-sample>.sample-headline{font:400 26px/1 Bangers,sans-serif}
+.design-template-card[data-design-template="story"] .design-sample>.sample-emphasis{font:600 23px/1 Fredoka,sans-serif;top:42%}
+.design-template-card[data-design-template="story"] .design-sample>img{height:38%;width:44%;right:5%}

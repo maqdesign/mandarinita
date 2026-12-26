@@ -6,10 +6,10 @@
   <meta name="theme-color" content="#fffaf3">
   <title>Taller Mandarinita · Editor de episodios</title>
   <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
-  <link rel="stylesheet" href="editor.css?v=20261226-single-image">
+  <link rel="stylesheet" href="editor.css?v=20261226-typography-rc">
   <script defer src="editor-instagram-schedule.js?v=1"></script>
   <script defer src="editor-instagram-import.js?v=2"></script>
-  <script defer src="editor-instagram-publisher.js?v=20261226-single-image"></script>
+  <script defer src="editor-instagram-publisher.js?v=20261226-typography-rc"></script>
   <link rel="stylesheet" href="editor-character-gyro.css?v=2">
   <link rel="stylesheet" href="editor-scene-turn.css?v=1">
   <script defer src="editor-character-gyro.js?v=3"></script>
@@ -21,7 +21,7 @@
   <script defer src="editor-animation.js?v=22"></script>
   <script defer src="editor-alignment-guides.js?v=1"></script>
   <script defer src="editor-author-sketchbook.js?v=1"></script>
-  <script defer src="editor.js?v=20261226-single-image"></script>
+  <script defer src="editor.js?v=20261226-typography-rc"></script>
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -30,7 +30,7 @@
   <link rel="apple-touch-icon" sizes="180x180" href="/assets/mandarinita-workspace-180.png">
   <link rel="stylesheet" href="/workspace-install.css?v=1">
   <script defer src="/workspace-install.js?v=1"></script>
-  <meta name="mandarinita-release" content="ee0f6938c8c608f4626f820371bcfc58b1b90ecc">
+  <meta name="mandarinita-release" content="fdec7b013040e603957b9c0ba17715a3acd7077d">
   <link rel="stylesheet" href="/workspace-update.css?v=1">
   <script defer src="/workspace-update.js?v=1"></script>
 </head>
@@ -55,7 +55,7 @@
         <div><span class="eyebrow" id="project-storage-label">CENTRO DE CONTENIDO · BORRADORES</span><h1 id="home-title">Mis borradores</h1><p>Organiza episodios, textos, banners y secciones. Cada pieza queda editable y en revisión hasta que la apruebes.</p></div>
         <div class="home-actions"><button class="button primary" id="new-project"><span class="ui-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span>Nuevo contenido</button><button class="button" id="import-project" type="button"><span class="ui-icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M12 3v12m-5-5 5 5 5-5M3 15v4a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4"/></svg></span><span>Importar archivo .mandarinita</span></button><!-- iPadOS may disable custom extensions when accept is set. The importer validates projects after selection. --><input id="project-file" type="file" hidden></div>
       </div>
-      <nav class="home-lab-tools" aria-label="Laboratorios privados"><span class="home-lab-label">Laboratorios privados</span><a class="button" href="/editor-merch-lab" target="_blank" rel="noopener">Laboratorio de mercancía</a><a data-qa-link hidden class="button" href="/prototypes/character-library-preview" target="_blank" rel="noopener">Biblioteca de personajes (QA)</a><a data-qa-link hidden class="button" href="/prototypes/stationery-preview" target="_blank" rel="noopener">Gajos de papel (QA)</a><a data-qa-link hidden class="button" href="/prototypes/brand-monochrome-preview" target="_blank" rel="noopener">Paleta de marca (QA)</a></nav>
+      <nav class="home-lab-tools" aria-label="Laboratorios privados"><span class="home-lab-label">Laboratorios privados</span><a class="button" href="/editor-merch-lab" target="_blank" rel="noopener">Laboratorio de mercancía</a><a data-qa-link hidden class="button" href="/prototypes/character-library-preview" target="_blank" rel="noopener">Biblioteca de personajes</a><a data-qa-link hidden class="button" href="/prototypes/stationery-preview" target="_blank" rel="noopener">Gajos de papel</a><a data-qa-link hidden class="button" href="/prototypes/brand-monochrome-preview" target="_blank" rel="noopener">Paleta de marca</a></nav>
       <nav class="home-sections" aria-label="Secciones del taller"><button id="show-drafts" class="active" type="button" aria-current="page">Borradores</button><button id="show-published-episodes" type="button">Publicaciones</button><button id="open-ig-import-home" type="button" hidden>Traer de Instagram</button><button id="open-ig-schedule-home" type="button" hidden>Cola de Instagram</button></nav>
       <div id="project-list" class="project-list"></div>
       <p id="home-footnote" class="home-footnote">Tus borradores se guardan en este navegador. El archivo .mandarinita sirve para moverlos a otro dispositivo.</p>
@@ -220,10 +220,10 @@
     <h2 id="design-template-title">Empieza con una composición</h2>
     <p id="design-template-description">El texto, las imágenes y la composición quedan en capas editables.</p>
     <div class="template-grid design-template-grid">
-      <button type="button" class="template-card design-template-card" data-design-template="post"><span class="design-sample" aria-hidden="true"><span>Llegó el remate.</span><img src="/assets/characters/mando-transparent.webp" alt="" loading="lazy"></span><b>Post cuadrado</b><small>Publicación · 1:1</small></button>
+      <button type="button" class="template-card design-template-card" data-design-template="post"><span class="design-sample" aria-hidden="true"><span class="sample-headline">¡Ya casi!</span><span class="sample-emphasis">DIJO NADIE.</span><img src="/assets/characters/mando-transparent.webp" alt="" loading="lazy"></span><b>Remate editorial</b><small>Publicación · 1:1</small></button>
       <button type="button" class="template-card design-template-card" data-design-template="promo"><span class="design-sample" aria-hidden="true"><span>Va para tu casa.</span><img src="/assets/characters/mandy-transparent.webp" alt="" loading="lazy"></span><b>Anuncio de producto</b><small>Producto, precio y enlace</small></button>
-      <button type="button" class="template-card design-template-card" data-design-template="quote"><span class="design-sample" aria-hidden="true"><span>“ A mí me lo contaron así mismo.</span></span><b>Frase destacada</b><small>Tarjeta editorial · 1:1</small></button>
-      <button type="button" class="template-card design-template-card" data-design-template="story"><span class="design-sample" aria-hidden="true"><span>Te cuento una cosa.</span><img src="/assets/characters/morita-carrera-episodio-59-3.png" alt="" loading="lazy"></span><b>Post vertical</b><small>Publicación · 4:5</small></button>
+      <button type="button" class="template-card design-template-card" data-design-template="quote"><span class="design-sample" aria-hidden="true"><span class="sample-headline">Hay días que piden</span><span class="sample-emphasis">una pausa.</span></span><b>Frase en pausa</b><small>Tarjeta editorial · 1:1</small></button>
+      <button type="button" class="template-card design-template-card" data-design-template="story"><span class="design-sample" aria-hidden="true"><span class="sample-headline">NO TODO</span><span class="sample-emphasis">es urgente.</span><img src="/assets/characters/morita-carrera-episodio-59-3.png" alt="" loading="lazy"></span><b>Mensaje con carácter</b><small>Publicación · 4:5</small></button>
       <button type="button" class="template-card design-template-card product-template-choice" data-design-template="shirt" hidden><span class="product-sample" data-product="shirt" aria-hidden="true"></span><b>Camiseta</b><small>Arte transparente · simulación aparte</small></button>
       <button type="button" class="template-card design-template-card product-template-choice" data-design-template="tote" hidden><span class="product-sample" data-product="tote" aria-hidden="true"></span><b>Tote bag</b><small>Arte transparente · simulación aparte</small></button>
       <button type="button" class="template-card design-template-card product-template-choice" data-design-template="mug" hidden><span class="product-sample" data-product="mug" aria-hidden="true"></span><b>Taza</b><small>Arte transparente · simulación aparte</small></button>
@@ -598,7 +598,7 @@
     </form>
   </dialog>
   <div id="toast" role="status" aria-live="polite"></div>
-<script>if(location.hostname==="mandarinita-taller-qa.pages.dev")document.querySelectorAll("[data-qa-link]").forEach(link=>link.hidden=false);</script>
+<script>if(["mandarinita-taller-qa.pages.dev","mandarinita.art"].includes(location.hostname))document.querySelectorAll("[data-qa-link]").forEach(link=>link.hidden=false);</script>
 <dialog id="approved-library-dialog" class="approved-library-dialog" aria-labelledby="approved-library-heading">
   <header class="approved-library-heading"><div><span class="eyebrow">MANDARINITA ARTS · BIBLIOTECA ORIGINAL (QA)</span><h2 id="approved-library-heading">Añadir recorte original</h2><p id="approved-library-destination"></p></div><button id="approved-library-close" class="button" type="button" aria-label="Cerrar biblioteca">×</button></header>
   <div class="approved-library-tools"><label>Buscar por personaje, pose, objeto o episodio<input id="approved-library-search" type="search" placeholder="Ej. Greg, brazo pinza, episodio 80"></label><label>Colección<select id="approved-library-category"><option value="all">Todos</option><option value="character">Personajes</option><option value="parts">Piezas aisladas</option><option value="object">Objetos</option><option value="background">Fondos</option></select></label></div>

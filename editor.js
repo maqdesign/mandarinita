@@ -31,7 +31,7 @@
   // do not recolor the registered mark or allow arbitrary HEX overrides.
   let qaBrandState='idle';
   function loadQaBrandVariants(){
-    if(location.hostname!=='mandarinita-taller-qa.pages.dev'||qaBrandState!=='idle')return;
+    if(!['mandarinita-taller-qa.pages.dev','mandarinita.art'].includes(location.hostname)||qaBrandState!=='idle')return;
     qaBrandState='loading';
     import('/assets/brand/brand-palette.mjs').then(({BRAND_PALETTE,getBrandVariant})=>{
       for(const swatch of BRAND_PALETTE)for(const lockup of ['imagotipo','simbolo']){
@@ -881,8 +881,8 @@
       const session = await cloudFetch('/api/auth/session');
       cloudConfigured = session.configured;
       cloudUser = session.user;
-      qaPrivateAuthorized=location.hostname===QA_LIBRARY_HOST&&session.canUsePrivateTaller===true;
-      qaLocalOnly=qaPrivateAuthorized&&session.canEditEpisodes!==true;
+      qaPrivateAuthorized=[QA_LIBRARY_HOST,'mandarinita.art'].includes(location.hostname)&&session.canUsePrivateTaller===true;
+      qaLocalOnly=location.hostname===QA_LIBRARY_HOST&&qaPrivateAuthorized&&session.canEditEpisodes!==true;
       cloudAuthExpired=location.hostname===QA_LIBRARY_HOST&&Boolean(cloudUser)&&!qaPrivateAuthorized;
       if(qaLocalOnly){cloudReady=false;setCloudStatus('QA privado · borradores solo en este dispositivo.','ready');}
       else if (cloudUser&&!cloudAuthExpired) { await syncCloudProjects(); startCloudPolling(); }
@@ -1548,7 +1548,7 @@
   const QA_LIBRARY_HOST='mandarinita-taller-qa.pages.dev';
   let qaLibraryAnchor=null,qaLibrarySession=0;
   function qaLibraryEligible(){
-    return location.hostname===QA_LIBRARY_HOST&&qaPrivateAuthorized&&Boolean(cloudUser)&&!cloudAuthExpired&&Boolean(state)&&!$('#editor-view').hidden&&state.status==='draft'&&!isClosingPanel(currentPanel());
+    return [QA_LIBRARY_HOST,'mandarinita.art'].includes(location.hostname)&&qaPrivateAuthorized&&Boolean(cloudUser)&&!cloudAuthExpired&&Boolean(state)&&!$('#editor-view').hidden&&state.status==='draft'&&!isClosingPanel(currentPanel());
   }
   function syncQaLibraryButton(){
     const button=$('#open-approved-library');if(button)button.hidden=!qaLibraryEligible();
@@ -1807,14 +1807,14 @@
     const format=key==='mug'?'web':['shirt','story','hoodie','notebook','planner'].includes(key)?'portrait':'square';
     state=makeProject(product?`Arte para ${PRODUCT_NAMES[key].toLowerCase()}`:names[key]||'Diseño nuevo',product?'mockup':'design');
     state.format=format;state.pageHeight=FORMAT[format].logicalHeight;
-    const background={post:'#FFF8EC',story:'#F7C843',promo:'#FFF8EC',quote:'#F3EEE1'};
+    const background={post:'#FFF8EC',story:'#F4CB65',promo:'#FFF8EC',quote:'#F3EEE1'};
     state.panels=[{id:id(),...(product?{}:{backgroundColor:background[key]||'#FFF8EC'}),items:[]}];
     state.grid=false;undoStack=[];redoStack=[];
     if (product) { state.printProduct=key;state.mockupPreview=false; }
     const addImage=(name,src,x,y,w,h)=>currentPanel().items.push({id:id(),type:'image',name,src,x,y,w,h,rotation:0,locked:false});
     const logo=(x,y,w)=>addImage('Logotipo oficial','/assets/mandarinita-logo.svg',x,y,w,Math.round(w*.40));
-    const addText=(name,text,x,y,w,h,fontSize,fontFamily,color='#302D2A',fontWeight=700)=>{
-      const item={id:id(),type:'text',name,text,x,y,w,h,fontSize,fontFamily,color,fontWeight,align:'left',rotation:0,locked:false};
+    const addText=(name,text,x,y,w,h,fontSize,fontFamily,color='#302D2A',fontWeight=700,align='left')=>{
+      const item={id:id(),type:'text',name,text,x,y,w,h,fontSize,fontFamily,color,fontWeight,align,rotation:0,locked:false};
       currentPanel().items.push(item); return item;
     };
     let selected;
@@ -1823,15 +1823,21 @@
       addImage('Mando Mandarinita','/assets/characters/mando-transparent.webp',154,Math.round(height*.17),292,Math.round(height*.54));
       logo(232,Math.round(height*.78),136);
     } else if (key==='quote') {
-      logo(45,40,132);
-      addText('Comillas','“',35,110,95,120,110,'Fredoka','#A8522B',600);
-      selected=addText('Frase','A mí me lo contaron\nasí mismo.',49,215,500,188,61,'Comic Neue');
-      addText('Firma','@mandarinita.art',49,530,350,42,23,'Comic Neue','#55504D');
+      logo(230,32,140);
+      addText('Antetítulo','PARA LEER DESPACIO',90,104,420,32,18,'Work Sans','#38542E',600,'center');
+      addText('Comillas','“',245,145,110,74,100,'Fredoka','#A8522B',600,'center');
+      selected=addText('Frase · línea uno','Hay días que piden',40,231,520,70,49,'Fredoka','#302D2A',500,'center');
+      addText('Frase · énfasis','una pausa.',40,304,520,108,80,'Fredoka','#38542E',600,'center');
+      addText('Texto de apoyo','Y eso también está bien.',65,440,470,62,30,'Comic Neue','#302D2A',700,'center');
+      addText('Firma','MANDARINITA.ART',100,548,400,28,17,'Work Sans','#38542E',600,'center');
     } else if (key==='story') {
-      logo(45,32,135);
-      addImage('Morita','/assets/characters/morita-carrera-episodio-59-3.png',160,305,390,390);
-      selected=addText('Titular','Te cuento\nuna cosa.',47,151,505,188,80,'Comic Neue');
-      addText('Pie','mandarinita.art',48,684,290,43,24,'Comic Neue','#302D2A');
+      logo(40,32,135);
+      addText('Antetítulo','GAJITOS · DÍA A DÍA',40,112,520,34,18,'Work Sans','#302D2A',700);
+      selected=addText('Titular · línea uno','NO TODO',40,155,520,118,100,'Bangers','#302D2A',400);
+      addText('Titular · línea dos','es urgente.',40,280,520,95,72,'Fredoka','#38542E',600);
+      addText('Texto de apoyo','A veces basta\nrespirar.',45,410,270,123,34,'Comic Neue','#302D2A');
+      addImage('Morita','/assets/characters/morita-carrera-episodio-59-3.png',300,454,270,204);
+      addText('Firma','MANDARINITA.ART',45,692,510,30,19,'Work Sans','#302D2A',600);
     } else if (key==='promo') {
       logo(43,37,145);
       addImage('Mandy Mandarinita','/assets/characters/mandy-transparent.webp',306,210,258,280);
@@ -1839,10 +1845,13 @@
       addText('Detalles','Nombre del producto\nRD$ 0.00',46,350,256,88,27,'Comic Neue','#55504D');
       addText('Llamada','Ver en la tienda',46,514,440,48,29,'Fredoka','#38542E',600);
     } else {
-      logo(45,34,144);
-      addImage('Mando Mandarinita','/assets/characters/mando-transparent.webp',212,249,350,300);
-      selected=addText('Titular','Llegó el\nremate.',44,129,520,165,76,'Comic Neue');
-      addText('Pie','mandarinita.art',46,528,310,43,24,'Comic Neue','#38542E');
+      logo(40,30,134);
+      addText('Antetítulo','GAJITOS · HUMOR COTIDIANO',40,95,520,32,17,'Work Sans','#38542E',700);
+      selected=addText('Titular','¡Ya casi!',40,129,520,108,91,'Fredoka','#302D2A',600);
+      addText('Remate','DIJO NADIE.',40,245,520,110,94,'Bangers','#38542E',400);
+      addText('Texto de apoyo','Cinco minutos\nmás.',43,392,255,100,36,'Comic Neue','#302D2A');
+      addImage('Mando Mandarinita','/assets/characters/mando-transparent.webp',321,356,222,230);
+      addText('Firma','MANDARINITA.ART',43,550,270,28,17,'Work Sans','#38542E',600);
     }
     state.selected=selected?.id||null;
     try{saveProject();showEditor();toast(product?'Arte editable listo. Abre la simulación para revisar el producto y preparar el archivo.':'Plantilla lista. Puedes cambiar el texto, las imágenes y las capas.');}

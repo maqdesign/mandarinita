@@ -1,7 +1,7 @@
-const CACHE_NAME = 'mandarinita-editor-v144-publication-kind';
+const CACHE_NAME = 'mandarinita-editor-v145-typography-rc';
 const APP_SHELL = [
-  '/editor.css?v=20261226-publication-kind',
-  '/editor.js?v=20261226-publication-kind',
+  '/editor.css?v=20261226-typography-rc',
+  '/editor.js?v=20261226-typography-rc',
   '/editor-alignment-guides.js?v=1',
   '/editor-author-sketchbook.js?v=1',
   '/editor-animation.css?v=20',
@@ -13,7 +13,7 @@ const APP_SHELL = [
   '/editor-character-gyro.js?v=3',
   '/editor-scene-turn.css?v=1',
   '/editor-scene-turn.js?v=1',
-  '/editor-instagram-publisher.js',
+  '/editor-instagram-publisher.js?v=20261226-typography-rc',
   '/editor-instagram-schedule.js',
   '/editor-instagram-import.js',
   '/editor-instagram-matching.js?v=20261203-2',

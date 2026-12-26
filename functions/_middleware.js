@@ -155,7 +155,7 @@ export async function onRequest(context) {
   for(const segment of decoded.split('/')){if(!segment||segment==='.')continue;if(segment==='..')segments.pop();else segments.push(segment);}
   const path='/'+segments.join('/');
   const fixedQa = FIXED_QA_ONLY_PATHS.has(path) || FIXED_QA_ONLY_PATHS.has(`${path}.html`);
-  if (fixedQa && url.hostname !== 'mandarinita-taller-qa.pages.dev') return new Response(null, { status:404, headers:{'Cache-Control':'no-store','X-Robots-Tag':'noindex,nofollow'} });
+  if (fixedQa && (!['mandarinita-taller-qa.pages.dev','mandarinita.art'].includes(url.hostname) || (path === '/prototypes/onion-skin-preview' || path === '/prototypes/onion-skin-preview.html') && url.hostname !== 'mandarinita-taller-qa.pages.dev')) return new Response(null, { status:404, headers:{'Cache-Control':'no-store','X-Robots-Tag':'noindex,nofollow'} });
   const privatePath = PRIVATE_EDITOR_PATHS.has(path) || PRIVATE_EDITOR_PATHS.has(`${path}.html`);
   if (!privatePath) {
     const managed = Boolean(env.MANDARINITA_INBOX && isManagedSectionPage(request));

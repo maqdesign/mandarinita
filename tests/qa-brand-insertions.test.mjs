@@ -20,7 +20,7 @@ test('all 10 allowed logo variations insert as independent, unlocked image layer
 });
 test('gallery uses existing insertion flow and only the fixed-QA allowlist; original master stays first',()=>{
   assert.match(source,/const brandAssets = \[\s*\{name:'Logotipo oficial',src:'\/assets\/mandarinita-logo\.svg'/);
-  assert.match(source,/if\(location\.hostname!=='mandarinita-taller-qa\.pages\.dev'\|\|qaBrandState!=='idle'\)return/);
+  assert.ok(source.includes("if(!['mandarinita-taller-qa.pages.dev','mandarinita.art'].includes(location.hostname)||qaBrandState!=='idle')return"));
   assert.match(source,/for\(const swatch of BRAND_PALETTE\)for\(const lockup of \['imagotipo','simbolo'\]\)/);
   assert.match(source,/const variant=getBrandVariant\(swatch\.id,lockup\)/);
   assert.match(source,/const pool=\[\.\.\.brandAssets,\.\.\.customResources/);
@@ -41,6 +41,7 @@ test('private lab catalog only adds the ten approved logo variants in fixed QA',
     for(const variant of variants)assert.ok(BRAND_PALETTE.some(s=>['imagotipo','simbolo'].some(kind=>{const v=getBrandVariant(s.id,kind);return variant.id===v.id&&variant.src===v.path&&variant.ink===v.ink;})));
     globalThis.location={hostname:'mandarinita.art'};
     const production=await import(dataUrl(catalogSource)+'#non-qa');
-    assert.equal(production.ART.length,487);assert.equal(production.ART.filter(a=>a.id.startsWith('brand-')).length,0);
+    assert.equal(production.ART.length,497);assert.equal(production.ART.filter(a=>a.id.startsWith('brand-')).length,10);
+    globalThis.location={hostname:'unrelated.example.test'};const other=await import(dataUrl(catalogSource)+'#unrelated');assert.equal(other.ART.length,487);
   }finally{if(originalLocation===undefined)delete globalThis.location;else globalThis.location=originalLocation;}
 });
