@@ -7916,6 +7916,8 @@
   }
   async function exportSource() {
     const clone = captureState(); clone.selected = null;
+    const hasSketch=clone.panels.some(panel=>panel.items.some(item=>item.draftSketch));
+    if(hasSketch&&!window.confirm('Este archivo conserva tus bocetos privados. Ábrelo solo en el Taller QA compatible: las versiones anteriores podrían mostrar los bocetos al exportar arte. ¿Descargar el archivo editable?'))return;
     downloadEditableProject(clone);
   }
   function svgEscape(value) { return String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[char])); }

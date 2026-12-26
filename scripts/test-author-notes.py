@@ -78,6 +78,7 @@ def check(browser,w,h):
         baseline=[z.read(n) for n in z.namelist() if n.endswith('.png')]
     # Portable source has notes, import again after fresh browser load.
     p.locator('#taller-downloads-trigger').click()
+    p.once('dialog',lambda dialog:dialog.accept())
     with p.expect_download() as d:p.locator('#download-source').click()
     source=d.value.path()
     with zipfile.ZipFile(source) as z:
