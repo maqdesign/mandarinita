@@ -9,6 +9,72 @@
     const u=clamp((t-start)/(stop-start),0,1), a=u*u*(3-2*u);
     return {x:camera.x+(end.x-camera.x)*a,y:camera.y+(end.y-camera.y)*a,zoom:camera.zoom+(end.zoom-camera.zoom)*a};
   }
+  // Waveform bins cover the entire source, including its final partial bin.
+  // Only the artist's existing decoded samples are inspected; no sound is created.
+  function waveformPeaks(buffer,bins=520){
+    const count=Math.min(bins,buffer.length);
+    if(!count)return [];
+    const channels=Array.from({length:Math.min(buffer.numberOfChannels,2)},(_,i)=>buffer.getChannelData(i));
+    const result=new Float32Array(count);
+    // Keep the existing iOS editing budget; long playback-only tracks get a sampled overview.
+    const stride=Math.max(1,Math.ceil(buffer.length*channels.length/26_000_000));
+    for(let i=0;i<count;i++){
+      const begin=Math.floor(i*buffer.length/count),end=Math.floor((i+1)*buffer.length/count);
+      let peak=0;
+      for(const channel of channels){
+        for(let j=begin;j<end;j+=stride)peak=Math.max(peak,Math.abs(channel[j]));
+        peak=Math.max(peak,Math.abs(channel[end-1]));
+      }
+      result[i]=Math.min(1,peak);
+    }
+    return result;
+  }
+  // Project source bins onto the audible time range, including silence after trimming/moving.
+  function waveformColumns(peaks,sourceDuration,edit,viewStart,viewEnd,columns){
+    const result=new Float32Array(columns);
+    if(!peaks?.length||!(sourceDuration>0)||!(viewEnd>viewStart)||!(edit.out>edit.in))return result;
+    const duration=edit.out-edit.in;
+    for(let i=0;i<columns;i++){
+      const from=Math.max(edit.at,viewStart+(viewEnd-viewStart)*i/columns);
+      const to=Math.min(edit.at+duration,viewStart+(viewEnd-viewStart)*(i+1)/columns);
+      if(to<=from)continue;
+      const begin=Math.max(0,Math.floor((edit.in+from-edit.at)*peaks.length/sourceDuration));
+      const end=Math.min(peaks.length,Math.ceil((edit.in+to-edit.at)*peaks.length/sourceDuration));
+      for(let j=begin;j<end;j++)result[i]=Math.max(result[i],peaks[j]);
+      const localFrom=from-edit.at,localTo=to-edit.at;
+      result[i]*=Math.max(audioEnvelope(edit,localFrom),audioEnvelope(edit,localTo),audioEnvelope(edit,clamp(edit.fadeIn||0,localFrom,localTo)));
+    }
+    return result;
+  }
+  // Keep source and montage time distinct. Accept only a clip that fits both.
+  function validateAudioEdit({at,in:from,out,gain=1,fadeIn=0,fadeOut=0},duration){
+    if(![at,from,out,duration].every(Number.isFinite)||duration<=0||at<0||from<0||out>duration||out<=from)return null;
+    if(out-from<Math.min(.25,duration)-1e-8||at+out-from>duration+1e-8)return null;
+    if(![gain,fadeIn,fadeOut].every(Number.isFinite)||gain<0||gain>1||fadeIn<0||fadeOut<0||fadeIn+fadeOut>out-from+1e-8)return null;
+    return {at,in:from,out,...(gain!==1?{gain}:{}),...(fadeIn?{fadeIn}:{}),...(fadeOut?{fadeOut}:{})};
+  }
+  // Parameters are non-destructive metadata. Shortening a clip limits its fades
+  // proportionally; moving it leaves the mix unchanged.
+  function fitAudioMix(edit){
+    const length=Math.max(0,edit.out-edit.in), gain=clamp(Number.isFinite(edit.gain)?edit.gain:1,0,1);
+    let fadeIn=Math.max(0,Number.isFinite(edit.fadeIn)?edit.fadeIn:0),fadeOut=Math.max(0,Number.isFinite(edit.fadeOut)?edit.fadeOut:0);
+    if(fadeIn+fadeOut>length){const ratio=length/(fadeIn+fadeOut);fadeIn*=ratio;fadeOut*=ratio;}
+    return {...edit,gain,fadeIn,fadeOut};
+  }
+  function audioEnvelope(edit,t){
+    const length=edit.out-edit.in;
+    if(!Number.isFinite(t)||t<0||t>length||length<=0)return 0;
+    const gain=Number.isFinite(edit.gain)?clamp(edit.gain,0,1):1;
+    const fadeIn=edit.fadeIn||0,fadeOut=edit.fadeOut||0;
+    return gain*Math.min(1,fadeIn>0?t/fadeIn:1,fadeOut>0?(length-t)/fadeOut:1);
+  }
+  // Visual envelope, not a simulated audio waveform. Reuses the applied mix.
+  function mixCurve(edit){
+    const fitted=fitAudioMix(edit),length=fitted.out-fitted.in;
+    if(!(length>0))return '0,44 240,44';
+    const y=44-fitted.gain*38,fadeIn=fitted.fadeIn,fadeOut=fitted.fadeOut;
+    return [[0,fadeIn?44:y],[240*fadeIn/length,y],[240*(length-fadeOut)/length,y],[240,fadeOut?44:y]].map(([x,y])=>x.toFixed(2)+','+y.toFixed(2)).join(' ');
+  }
   const short = s => time(s).slice(3,11).replace(/^0(?=\d:)/,'');
   const button = (text, action) => { const el = document.createElement('button'); el.type='button'; el.textContent=text; el.onclick=action; return el; };
   // Lucide (ISC), same paths and line weight as the Taller's smaller icon registry.
@@ -78,6 +144,35 @@
       <div class="anim-tabs" role="tablist" aria-label="Herramientas"><button type="button" id="anim-tab-edit" data-pane="edit" role="tab" aria-controls="anim-pane-edit" aria-selected="true">Montaje</button><button type="button" id="anim-tab-text" data-pane="text" role="tab" aria-controls="anim-pane-text" aria-selected="false" tabindex="-1">Textos</button><button type="button" id="anim-tab-output" data-pane="output" role="tab" aria-controls="anim-pane-output" aria-selected="false" tabindex="-1">Salida</button></div>
       <section role="tabpanel" id="anim-pane-edit" aria-labelledby="anim-tab-edit">    <div class="anim-audio"><label class="anim-file-pick"><span>Elegir audio</span><input data-a="file" type="file" accept="audio/*,.wav,.mp3,.m4a"></label><span data-a="filename"></span>
     <audio preload="metadata" data-a="audio"></audio><button type="button" data-a="sample" hidden>Cargar audio de muestra</button><button type="button" data-a="remove-audio" hidden>Quitar del montaje</button></div>
+    <details class="anim-reframe" data-a="audio-edit" hidden><summary>Audio · recorte y mezcla</summary>
+      <div class="anim-audio-inspector">
+      <div class="anim-audio-mix-heading"><strong>Recorte</strong><small>Segundos · origen y montaje</small></div>
+      <div class="anim-trim-fields">
+        <label>Desde<input data-a="audio-in" aria-label="Inicio en el original (segundos)" type="number" min="0" step=".001" inputmode="decimal"></label>
+        <label>Hasta<input data-a="audio-out" aria-label="Final en el original (segundos)" type="number" min="0" step=".001" inputmode="decimal"></label>
+        <label>Posición<input data-a="audio-at" aria-label="Posición en el montaje (segundos)" type="number" min="0" step=".001" inputmode="decimal"></label>
+      </div>
+      <div class="anim-audio-mix">
+        <div class="anim-audio-mix-heading"><strong>Mezcla</strong><small>El sonido original se conserva.</small></div>
+        <label class="anim-gain-label" for="anim-audio-gain"><span>Volumen</span><output data-a="gain-value">100%</output></label>
+        <input id="anim-audio-gain" data-a="audio-gain" type="range" min="0" max="100" step="1" value="100" aria-label="Volumen del audio en porcentaje">
+        <div class="anim-fade-fields"><label>Entrada suave (s)<input data-a="audio-fade-in" type="number" min="0" step=".05" inputmode="decimal" value="0"></label><label>Salida suave (s)<input data-a="audio-fade-out" type="number" min="0" step=".05" inputmode="decimal" value="0"></label></div>
+        <figure class="anim-mix-envelope">
+          <figcaption><span>Curva de volumen</span><span data-a="mix-duration"></span></figcaption>
+          <svg viewBox="0 0 240 48" preserveAspectRatio="none" role="img" aria-label="Curva de volumen del recorte" data-a="mix-graph">
+            <path d="M0 44H240M0 6H240" class="anim-mix-grid"/>
+            <polygon data-a="mix-area" points="0,44 0,6 240,6 240,44"/>
+            <polyline data-a="mix-line" points="0,6 240,6"/>
+          </svg>
+          <div class="anim-mix-endpoints"><span>Inicio</span><span>Fin</span></div>
+        </figure>
+        <p class="anim-mix-note">Se aplica al monitor y al video exportado. Conserva el archivo original.</p>
+      </div>
+      <p data-a="audio-edit-status" role="status"></p>
+      <div class="anim-mix-actions"><button type="button" data-a="audio-apply" class="primary">Aplicar audio</button>
+      <button type="button" data-a="audio-restore">Restaurar original</button></div>
+      </div>
+    </details>
     <div class="anim-silent-span" data-a="silent-span" hidden><span>Duración</span><div role="group" aria-label="Duración del montaje sin audio"><button type="button" data-a="less-time" aria-label="Quitar un segundo">−1 s</button><output data-a="span-value"></output><button type="button" data-a="more-time" aria-label="Añadir un segundo">+1 s</button></div></div>
     <details class="anim-plans"><summary>Viñetas de la animación</summary><p>Las viñetas mantienen su orden. Puedes ajustar cuándo empieza cada plano.</p><div data-a="plans"></div></details>
     <details class="anim-turn" data-a="turn" hidden>
@@ -253,7 +348,7 @@
     let savingRevision=0, selecting=false, unsavedAudio=null, currentFile=null, playbackFile=null, exporting=null, outputUrl="";
     let model={format:'vertical',lines:[],titles:[],starts:{},framing:{},motion:{},fades:[],turns:[],celTracks:structuredClone(initialCelTracks),silentSpan:initialSilentSpan,audioName:null}, storageOK=true, url='', ready=false, peaks=null, waveSeq=0, visibleId=null, revision=0, dirty=false;
     let silentAt=0,silentStart=null,silentRaf=0, monitorObserver=null;
-    let decodedAudio=null, sourceDuration=0, restoreTime=null, preparingSound=false, soundRevision=0;
+    let decodedAudio=null, sourceDuration=0, restoreTime=null, preparingSound=false, soundRevision=0, audioFieldKey='';
     const cache=new Map(), boardThumbs=new Map();
     let thumbObserver;
     let lastOverlay='', celPaintKey='', celRevision=0, celDialog=null, visibleArtId='', turnPanelId=null, turnItemId=null;
@@ -384,10 +479,66 @@
     // The original is never replaced in storage. Preview and export use the same aligned audio.
     function trackBounds(d=total()){
       const e=model.audioEdit;
-      if(!e||!d)return {at:0,in:0,out:d};
+      if(!e||!d)return fitAudioMix({at:0,in:0,out:d});
       const at=clamp(Number(e.at)||0,0,d), a=clamp(Number(e.in)||0,0,d);
-      return {at,in:a,out:clamp(Number(e.out)||d,a,Math.min(d,a+d-at))};
+      return fitAudioMix({...e,at,in:a,out:clamp(Number(e.out)||d,a,Math.min(d,a+d-at))});
     }
+    function drawMixEnvelope(){
+      const from=e('audio-in').valueAsNumber,out=e('audio-out').valueAsNumber,gain=e('audio-gain').valueAsNumber/100;
+      const fadeIn=e('audio-fade-in').valueAsNumber,fadeOut=e('audio-fade-out').valueAsNumber;
+      const shape=validateAudioEdit({at:e('audio-at').valueAsNumber,in:from,out,gain,fadeIn,fadeOut},total());
+      const curve=shape?mixCurve(shape):'0,44 240,44';
+      e('mix-line').setAttribute('points',curve);e('mix-area').setAttribute('points','0,44 '+curve+' 240,44');
+      e('mix-graph').setAttribute('aria-label',shape?'Curva de volumen: '+Math.round(gain*100)+'%, entrada '+fadeIn+' s, salida '+fadeOut+' s':'Curva no disponible: revisa los tiempos');
+      e('mix-duration').textContent=shape?Number((out-from).toFixed(3))+' s':'Revisar tiempos';
+    }
+    function renderAudioEdit(){
+      const d=total(), edit=trackBounds(), key=JSON.stringify([waveSeq,d,edit]);
+      e('audio-edit').hidden=!currentFile;
+      if(key!==audioFieldKey){
+        audioFieldKey=key;
+        for(const field of ['in','out','at']){
+          const input=e('audio-'+field);
+          input.max=d;
+          input.value=edit[field];
+        }
+        e('audio-gain').value=Math.round(edit.gain*100);e('gain-value').textContent=e('audio-gain').value+'%';
+        e('audio-fade-in').max=e('audio-fade-out').max=Math.max(0,edit.out-edit.in);
+        e('audio-fade-in').value=Math.floor(edit.fadeIn*1000+1e-8)/1000;e('audio-fade-out').value=Math.floor(edit.fadeOut*1000+1e-8)/1000;
+        e('audio-edit-status').textContent='';
+      }
+      drawMixEnvelope();
+      const busy=!d||Boolean(exporting)||preparingSound||historyBusy||selecting;
+      for(const field of ['in','out','at','gain','fade-in','fade-out'])e('audio-'+field).disabled=busy||!decodedAudio;
+      e('audio-apply').disabled=busy||!decodedAudio;
+      e('audio-restore').disabled=busy||!model.audioEdit;
+      if(!decodedAudio&&d&&currentFile)e('audio-edit-status').textContent='Recorte no disponible para este archivo. Puedes conservar o restaurar el original.';
+    }
+    e('audio-gain').oninput=()=>{e('gain-value').textContent=e('audio-gain').value+'%';drawMixEnvelope();};
+    for(const field of ['in','out','at','fade-in','fade-out'])e('audio-'+field).addEventListener('input',drawMixEnvelope);
+    async function applyAudioEdit(next){
+      if(!currentFile||exporting||preparingSound||historyBusy||selecting||next&&!decodedAudio)return;
+      const previous=model.audioEdit;
+      if(JSON.stringify(previous??null)===JSON.stringify(next))return;
+      const rollback=rememberTimeline();
+      model.audioEdit=next;clearOutput();videoMessage('');
+      const ok=await syncAlignedSound();
+      if(!dlg.open)return;
+      if(!ok){model.audioEdit=previous;rollback();}
+      else {timelineAfter=JSON.stringify(model);void save();}
+      audioFieldKey='';drawWave();audioState();
+      e('audio-edit-status').textContent=ok?'Audio actualizado. El original se conserva.':'No se aplicó el cambio. Se conserva el montaje anterior.';
+    }
+    e('audio-apply').onclick=()=>{
+      const times={at:e('audio-at').valueAsNumber,in:e('audio-in').valueAsNumber,out:e('audio-out').valueAsNumber};
+      const next=validateAudioEdit({...times,gain:e('audio-gain').valueAsNumber/100,fadeIn:e('audio-fade-in').valueAsNumber,fadeOut:e('audio-fade-out').valueAsNumber},total());
+      if(!next){
+        e('audio-edit-status').textContent=validateAudioEdit(times,total())?'Revisa los fundidos: su duración combinada no puede superar la del recorte.':'Revisa los tres tiempos: el recorte debe durar al menos 0.25 s (o el archivo completo si es más corto) y caber en el montaje.';
+        return;
+      }
+      void applyAudioEdit(next);
+    };
+    e('audio-restore').onclick=()=>void applyAudioEdit(null);
     async function makeAlignedSound(buf,edit,isCurrent){
       const rate=buf.sampleRate, n=Math.min(buf.numberOfChannels,2), count=buf.length;
       const output=new ArrayBuffer(44+count*n*2), v=new DataView(output);
@@ -399,9 +550,12 @@
       const channels=Array.from({length:n},(_,i)=>buf.getChannelData(i));
       for(let off=0;off<length;off+=65536){
         if(!isCurrent())return null;
-        for(let i=off;i<Math.min(off+65536,length);i++)for(let ch=0;ch<n;ch++){
-          const x=clamp(channels[ch][input+i],-1,1);
-          v.setInt16(44+((at+i)*n+ch)*2,x*(x<0?32768:32767),true);
+        for(let i=off;i<Math.min(off+65536,length);i++){
+          const level=audioEnvelope(edit,i/rate);
+          for(let ch=0;ch<n;ch++){
+            const x=clamp(channels[ch][input+i]*level,-1,1);
+            v.setInt16(44+((at+i)*n+ch)*2,x*(x<0?32768:32767),true);
+          }
         }
         if(off+65536<length)await new Promise(resolve=>setTimeout(resolve,0));
       }
@@ -427,15 +581,21 @@
         if(valid())announce('No pude preparar este cambio de audio. Se conserva el sonido anterior.');
         return false;
       }finally{
-        if(token===soundRevision){preparingSound=false;renderRange();queueBoard();}
+        if(token===soundRevision){preparingSound=false;drawWave();renderRange();e('play').disabled=audio.readyState<1||Boolean(model.audioEdit&&currentFile===playbackFile)||Boolean(exporting);}
       }
     }
 
-    function drawWave() {
-      const c=e('wave'),ctx=c.getContext('2d'), w=c.width,h=c.height;
-      ctx.clearRect(0,0,w,h); ctx.fillStyle=getComputedStyle(dlg).getPropertyValue('--anim-accent');
-      if(!peaks) {ctx.globalAlpha=.28;ctx.fillRect(0,h/2,w,1);ctx.globalAlpha=1;return;}
-      queueBoard();for(let i=0;i<peaks.length;i++){const v=Math.max(1,peaks[i]*h*.47);ctx.fillRect(i*w/peaks.length,h/2-v,1.2,v*2);}
+    function paintWave(canvas,edit={at:0,in:0,out:total()},viewStart=0,viewEnd=total()){
+      const ctx=canvas.getContext('2d'),w=canvas.width,h=canvas.height;
+      ctx.clearRect(0,0,w,h);ctx.fillStyle=getComputedStyle(dlg).getPropertyValue('--anim-accent');
+      ctx.globalAlpha=.28;ctx.fillRect(0,h/2,w,1);ctx.globalAlpha=1;
+      const visible=waveformColumns(peaks,total(),edit,viewStart,viewEnd,w);
+      for(let i=0;i<visible.length;i++)if(visible[i]>0){
+        const v=Math.max(1,visible[i]*h*.47);ctx.fillRect(i,h/2-v,1,v*2);
+      }
+    }
+    function drawWave(){
+      paintWave(e('wave'),trackBounds());queueBoard();
     }
     async function decode(file,seq){
       const C=window.AudioContext||window.webkitAudioContext;if(!C||file.size>30_000_000)return;
@@ -445,9 +605,8 @@
         if(seq!==waveSeq||!dlg.open)return;
         decodedAudio=buf.length*buf.numberOfChannels<=26_000_000?buf:null;
         if(model.audioEdit&&decodedAudio&&sourceDuration&&!preparingSound)void syncAlignedSound();
-        const data=buf.getChannelData(0), count=520, stride=Math.max(1,Math.floor(data.length/count));
-        peaks=Array.from({length:count},(_,i)=>{let p=0;for(let j=i*stride;j<Math.min((i+1)*stride,data.length);j+=Math.max(1,Math.floor(stride/64)))p=Math.max(p,Math.abs(data[j]));return p;});drawWave();
-      }catch{/* Playback and time marking still work without a waveform. */}finally{if(ctx)void ctx.close().catch(()=>{});}
+        peaks=waveformPeaks(buf);drawWave();renderAudioEdit();
+      }catch{/* Playback and time marking still work without a waveform. */}finally{if(ctx)void ctx.close().catch(()=>{});if(seq===waveSeq&&dlg.open)renderAudioEdit();}
     }
     function silentWave(seconds){
       const rate=8000, count=Math.ceil(seconds*rate), bytes=new ArrayBuffer(44+count*2), v=new DataView(bytes);
@@ -687,8 +846,8 @@
       if(Number.isFinite(audio.duration)&&audio.duration>0&&!sourceDuration)sourceDuration=audio.duration;
       if(restoreTime!==null&&audio.readyState>=1){audio.currentTime=Math.min(restoreTime,total());restoreTime=null;}
       const d=total();e('seek').max=d;e('seek').disabled=!d||preparingSound||audio.readyState<1;
-      e('play').disabled=preparingSound||Boolean(exporting)||!((d||currentFile)?d&&audio.readyState>=1:panels.length);
-      refreshLines();refreshPlans();refreshTitles();syncRangeFields();renderMarkers();tick();
+      e('play').disabled=preparingSound||Boolean(model.audioEdit&&currentFile===playbackFile)||Boolean(exporting)||!((d||currentFile)?d&&audio.readyState>=1:panels.length);
+      refreshLines();refreshPlans();refreshTitles();syncRangeFields();renderMarkers();tick();drawWave();
       if(model.audioEdit&&decodedAudio&&sourceDuration&&playbackFile===currentFile&&!preparingSound)void syncAlignedSound();
     }
     audio.onloadedmetadata=audio.ondurationchange=audioState;
@@ -703,7 +862,7 @@
       if(reset)silentAt=0;
     }
     function togglePreview(){
-      if(preparingSound||exporting||currentFile&&audio.readyState<1)return;
+      if(preparingSound||exporting||Boolean(model.audioEdit&&currentFile===playbackFile)||currentFile&&audio.readyState<1)return;
       viewFinal(false);
       if(total()){
         if(audio.paused){editingPose=false;return audio.play().catch(()=>announce('No pude iniciar la reproducción.'));}
@@ -751,7 +910,7 @@
     e('seek').oninput=()=>{viewFinal(false);editingPose=false;if(auditionEnd!==null){stopAudition();audio.pause();}audio.currentTime=Number(e('seek').value);tick();};
     e('format').onchange=()=>{syncFormat();clearOutput();videoMessage('');model.format=e('format').value;frame.dataset.format=model.format;tick();void save();};
     async function choose(file){
-      if(!ready||selecting||exporting)return;
+      if(!ready||selecting||exporting||preparingSound||historyBusy)return;
       if(file.size>100_000_000){announce('El archivo supera el límite local de 100 MB. Prueba con un MP3.');return;}
       selecting=true;
       const probe=document.createElement('audio'), candidate=URL.createObjectURL(file);
@@ -775,7 +934,7 @@
         loadAudio(file,true,first);
         announce(first&&probe.duration<oldSpan?'Audio cargado. Ahora el video termina donde termina el audio.':'Audio cargado solo en este dispositivo.');
       }catch{if(dlg.open)announce('No pude abrir ese audio. No se cambió nada. Prueba con MP3, M4A o WAV.');}
-      finally{probe.removeAttribute('src');probe.load();URL.revokeObjectURL(candidate);selecting=false;}
+      finally{probe.removeAttribute('src');probe.load();URL.revokeObjectURL(candidate);selecting=false;if(dlg.open)renderAudioEdit();}
     }
     e('file').onchange=()=>{const file=e('file').files?.[0];if(file)choose(file);e('file').value='';};
     e('sample').hidden=!demo;e('sample').onclick=()=>choose(makeSample());
@@ -837,8 +996,8 @@
       }
     }
     function renderRange(){
-      queueBoard();
-      const d=total(), busy=Boolean(exporting)||preparingSound||audio.readyState<1, scoped=e('export-scope').value==='clip', range=rangeValues();
+      queueBoard();renderAudioEdit();
+      const d=total(), busy=Boolean(exporting)||preparingSound||Boolean(model.audioEdit&&currentFile===playbackFile)||audio.readyState<1, scoped=e('export-scope').value==='clip', range=rangeValues();
       e('export-range').hidden=!scoped;
       e('export-scope').disabled=!d||busy;
       for(const c of rangeControls){c.disabled=!d||busy;c.setAttribute('aria-pressed',c.dataset.rangeChoice===e('export-scope').value);}
@@ -856,12 +1015,12 @@
       e('see-final').querySelector('span').textContent=gif?'Ver GIF final':'Ver video final';
       e('switch-final').querySelector('span').textContent=gif?'GIF final':'Video final';
       e('video').disabled=!range||!panels.length||busy||Boolean(gifLong)||(gif?!engine?.renderGif:!engine?.supported(!playbackFile));
-      e('video-note').textContent=gif
+      e('video-note').textContent=model.audioEdit&&currentFile===playbackFile?'El recorte aún no está disponible. Espera o restaura el audio completo antes de exportar.':gif
         ?gifLong?'Para un GIF, elige un fragmento de hasta '+gifLimit+' segundos.':'El GIF no lleva audio. Incluye los cortes, textos y efectos.'
         :!engine?.supported(!playbackFile)?'Este navegador no admite exportación de video. Puedes probar con GIF.'
         :playbackFile?'Incluye el audio, los textos en pantalla y la letra marcada. Puedes verlo aquí antes de descargarlo.'
         :'Sin pista de audio. Los textos y efectos quedan integrados en el video.';
-      e('remove-audio').hidden=!currentFile;e('remove-audio').disabled=busy;
+      e('remove-audio').hidden=!currentFile;e('remove-audio').disabled=Boolean(exporting)||preparingSound||audio.readyState<1;
       e('silent-span').hidden=Boolean(currentFile)||!d;
       e('span-value').textContent=d?short(d):'';
       e('less-time').disabled=busy||d<=1;e('more-time').disabled=busy||d>=1800;
@@ -889,6 +1048,7 @@
       };
     }
     e('play-clip').onclick=()=>{
+      if(preparingSound||exporting||Boolean(model.audioEdit&&currentFile===playbackFile))return;
       if(auditionEnd!==null){stopAudition();audio.pause();return;}
       const range=rangeValues();if(!range||range.end===null)return;
       viewFinal(false);audio.currentTime=range.start;auditionEnd=range.end;tick();
@@ -904,7 +1064,7 @@
     e('stop-video').onclick=()=>exporting?.abort();
     e('video').onclick=async()=>{
       const range=rangeValues();
-      if(exporting||preparingSound||!range||!panels.length)return;
+      if(exporting||preparingSound||Boolean(model.audioEdit&&currentFile===playbackFile)||!range||!panels.length)return;
       const gif=exportKind==='gif';
       if(e('video').disabled)return;
       stopAudition();audio.pause();clearOutput();
@@ -980,9 +1140,9 @@
       const audioChanged=JSON.stringify(before.audioEdit)!==JSON.stringify(next.audioEdit);
       historyBusy=true;model=next;showTimelineHistory();redrawTimelineModel();
       if(audioChanged&&!await syncAlignedSound()){
-        model=before;from.push(next);redrawTimelineModel();historyBusy=false;showTimelineHistory();return;
+        model=before;from.push(next);redrawTimelineModel();drawWave();historyBusy=false;showTimelineHistory();renderAudioEdit();return;
       }
-      to.push(before);timelineAfter=JSON.stringify(model);historyBusy=false;showTimelineHistory();void save();
+      to.push(before);timelineAfter=JSON.stringify(model);historyBusy=false;showTimelineHistory();renderAudioEdit();void save();
       announce(redo?'Se rehizo el cambio en la línea de tiempo.':'Se deshizo el cambio en la línea de tiempo.');
     }
     e('board-undo').onclick=()=>void restoreTimeline(false);
@@ -1082,7 +1242,7 @@
         ev.preventDefault();jump(ev.key==='Home'?0:ev.key==='End'?d:audio.currentTime+(ev.key==='ArrowLeft'?-1:1)*(ev.shiftKey?.5:.1));
       };
       if(!currentFile){const label=document.createElement('span');label.className='anim-no-audio';label.textContent='Sin pista de audio';lanes.sound.append(label);}
-      const wave=document.createElement('canvas');wave.width=e('wave').width;wave.height=e('wave').height;wave.setAttribute('aria-hidden','true');wave.getContext('2d').drawImage(e('wave'),0,0);lanes.sound.append(wave);
+      const wave=document.createElement('canvas');wave.width=e('wave').width;wave.height=e('wave').height;wave.setAttribute('aria-hidden','true');paintWave(wave);lanes.sound.append(wave);
       wave.hidden=!currentFile;
       const listen=button('',null);listen.hidden=!currentFile;listen.className='anim-board-ruler';listen.setAttribute('aria-label','Escuchar desde este punto del audio');listen.onclick=ev=>{const r=lanes.sound.getBoundingClientRect();if(ev.detail)jump((ev.clientX-r.left)/r.width*d);else jump(audio.currentTime);};lanes.sound.append(listen);
       const clip=(kind,id,label,start,end,limits,apply,options={})=>{
@@ -1137,8 +1297,7 @@
         if(options.edgesOnly){body.onpointerdown=null;body.onkeydown=null;}
         if(kind==='sound'&&options.source){
           const waveClip=document.createElement('canvas');waveClip.width=e('wave').width;waveClip.height=e('wave').height;waveClip.setAttribute('aria-hidden','true');
-          const a=options.source.in/d*waveClip.width, b=(options.source.out-options.source.in)/d*waveClip.width;
-          if(b>0)waveClip.getContext('2d').drawImage(e('wave'),a,0,b,waveClip.height,0,0,waveClip.width,waveClip.height);
+          paintWave(waveClip,options.source,options.source.at,options.source.at+options.source.out-options.source.in);
           box.append(waveClip);
         }
         if(kind==='panel'){const thumb=document.createElement('canvas');thumb.width=80;thumb.height=48;thumb.dataset.panelThumb=id;thumb.setAttribute('aria-hidden','true');box.append(thumb);}
@@ -1180,10 +1339,10 @@
         const old=trackBounds(), finish=old.at+old.out-old.in;
         if(finish-old.at>=.24)clip('sound','audio',currentFile?.name||'Audio',old.at,finish,[Math.max(0,old.at-old.in),Math.min(d,old.at+d-old.in)],async(a,b,edge)=>{
           const prior=model.audioEdit;
-          model.audioEdit=edge==='move'?{...old,at:a}:edge==='left'?{...old,at:a,in:roundSec(old.in+a-old.at)}:{...old,out:Math.min(d,roundSec(old.in+b-old.at))};
+          model.audioEdit=fitAudioMix(edge==='move'?{...old,at:a}:edge==='left'?{...old,at:a,in:roundSec(old.in+a-old.at)}:{...old,out:Math.min(d,roundSec(old.in+b-old.at))});
           clearOutput();
           if(await syncAlignedSound())return true;
-          model.audioEdit=prior;queueBoard();return false;
+          model.audioEdit=prior;drawWave();return false;
         },{edges:true,min:.25,source:old,moveLimits:[0,d]});
       }
       const range=rangeValues();
@@ -1288,5 +1447,5 @@
     tick(start);
     return stop;
   }
-  window.MandarinitaAnimation={open,panelTracks,playPanelCels};
+  window.MandarinitaAnimation={open,panelTracks,playPanelCels,waveformPeaks,waveformColumns,validateAudioEdit,fitAudioMix,audioEnvelope,mixCurve};
 })();

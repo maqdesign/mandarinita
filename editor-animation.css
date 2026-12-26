@@ -427,3 +427,122 @@ body:has(.anim-dialog[open]){overscroll-behavior:none}
 #stage .artboard-heading .panel-cel-play:focus-visible{outline:2px solid #d6520a;outline-offset:2px}
 .panel-cel-playback{position:absolute;inset:0;z-index:100;display:grid;place-items:center;overflow:hidden;pointer-events:none}
 .panel-cel-playback canvas{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);max-width:none;max-height:none;pointer-events:none}
+
+/* Precise trim is numeric and fits narrow montage controls without sideways scrolling. */
+.anim-dialog [data-a="audio-edit"] label{display:grid;grid-template-columns:minmax(0,1fr) minmax(90px,.8fr);align-items:center;gap:8px;overflow-wrap:anywhere;margin-block:7px}
+.anim-dialog [data-a="audio-edit"] input{width:100%;min-width:0;max-width:100%;min-height:40px;padding:7px 8px;font-variant-numeric:tabular-nums}
+.anim-dialog [data-a="audio-edit"] button{min-height:40px;margin:5px 4px 0 0;white-space:normal}
+.anim-dialog [data-a="audio-edit-status"]{min-height:1.2em;overflow-wrap:anywhere}
+@media(max-width:420px){.anim-dialog [data-a="audio-edit"] label{grid-template-columns:1fr;gap:3px}.anim-dialog [data-a="audio-edit"] button{min-height:44px}}
+
+/* Mezcla de audio: un bloque integrado, sin añadir otro diálogo. */
+.anim-dialog .anim-audio-mix{margin:.6rem 0;padding:.65rem 0;border-top:1px solid var(--line);display:grid;gap:.4rem;min-width:0}
+.anim-dialog .anim-audio-mix-heading{display:flex;align-items:baseline;justify-content:space-between;gap:.35rem;flex-wrap:wrap}
+.anim-dialog .anim-audio-mix-heading small{color:var(--anim-secondary);font-size:.78rem}
+.anim-dialog .anim-gain-label{display:flex;justify-content:space-between;align-items:center;font-weight:650}
+.anim-dialog .anim-gain-label output{color:var(--anim-accent);font-variant-numeric:tabular-nums;font-weight:700}
+.anim-dialog .anim-audio-mix [type=range]{width:100%;min-width:0;min-height:44px;margin:0;flex:auto}
+.anim-dialog .anim-fade-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem}
+.anim-dialog .anim-fade-fields label{display:grid;gap:.25rem;min-width:0;font-size:.84rem}
+.anim-dialog .anim-fade-fields input{box-sizing:border-box;width:100%;min-width:0;min-height:44px;font-size:16px}
+.anim-dialog .anim-audio-mix p{font-size:.78rem;color:var(--anim-secondary);margin:.15rem 0 0;line-height:1.4}
+
+/* The inspector reads in editing order: cut, mix, curve, action. */
+.anim-dialog .anim-audio-inspector{padding:.35rem .05rem .6rem;display:grid;gap:.55rem}
+.anim-dialog .anim-trim-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.45rem}
+.anim-dialog .anim-trim-fields label{display:grid;gap:.25rem;font-weight:600;font-size:.8rem;min-width:0}
+.anim-dialog .anim-trim-fields input{width:100%;min-width:0;min-height:44px;font-variant-numeric:tabular-nums;font-size:16px;padding:7px 8px}
+.anim-dialog .anim-audio-mix{margin:.2rem 0 0;gap:.5rem;padding-block:.75rem .1rem}
+.anim-dialog .anim-mix-envelope{margin:.2rem 0 0;padding:.55rem .7rem;background:var(--surface-soft);border:1px solid var(--line);border-radius:8px;min-width:0}
+.anim-dialog .anim-mix-envelope figcaption,.anim-dialog .anim-mix-endpoints{display:flex;justify-content:space-between;align-items:center;gap:.5rem;color:var(--anim-secondary);font-size:.72rem}
+.anim-dialog .anim-mix-envelope figcaption span:first-child{color:var(--ink);font-weight:680}
+.anim-dialog .anim-mix-envelope svg{display:block;width:100%;height:56px;color:var(--anim-accent);margin:.4rem 0 .1rem;overflow:visible}
+.anim-dialog .anim-mix-grid{stroke:var(--line);stroke-width:1;fill:none;vector-effect:non-scaling-stroke}
+.anim-dialog .anim-mix-envelope polygon{fill:currentColor;opacity:.15}
+.anim-dialog .anim-mix-envelope polyline{stroke:currentColor;stroke-width:2.2;stroke-linejoin:round;stroke-linecap:round;fill:none;vector-effect:non-scaling-stroke}
+.anim-dialog .anim-mix-actions{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem}
+.anim-dialog .anim-mix-actions button{flex:1 1 120px;min-height:44px}
+.anim-dialog .anim-mix-actions [data-a=audio-restore]{border-color:transparent;background:transparent;color:var(--anim-secondary)}
+.anim-dialog [data-a=audio-edit-status]:empty{display:none}
+
+/* Frame strip and local preview in the reusable drawing studio. */
+.component-studio-dialog.cel-studio-mode .component-studio-drawing {
+  grid-template-rows:auto minmax(0,1fr) auto auto;
+}
+.cel-studio-mode.cel-studio-previewing #component-studio-layer-stack,
+.cel-studio-mode.cel-studio-previewing #component-studio-temp{visibility:hidden}
+.cel-studio-mode.cel-studio-previewing #component-studio-canvas{pointer-events:none}
+.cel-timeline {
+  grid-row:4;min-width:0;max-width:100%;border-top:1px solid var(--line);
+  background:var(--paper);color:var(--ink);padding:0 4px 3px;
+}
+.cel-timeline-transport {
+  min-height:44px;display:flex;align-items:center;gap:8px;
+}
+.cel-timeline-transport button {
+  display:inline-flex;align-items:center;justify-content:center;gap:5px;
+  min-width:44px;min-height:44px;padding:4px 9px;cursor:pointer;color:var(--ink);
+  background:var(--surface);border:1px solid var(--line);border-radius:7px;
+  font:650 12px/1.1 'Work Sans',sans-serif;flex:none;
+}
+.cel-timeline-transport button[data-tl=play] {
+  background:var(--surface-soft);border-color:var(--orange);
+}
+.cel-timeline-transport button:disabled {opacity:.45;cursor:default}
+.cel-timeline-transport svg {width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.cel-timeline-transport [data-tl=play] svg path {fill:currentColor}
+.cel-timeline-transport [data-tl=play]:not([data-state=playing]) svg path:nth-child(2),
+.cel-timeline-transport [data-tl=play][data-state=playing] svg path:first-child {display:none}
+.cel-timeline-transport [data-tl=collapse][aria-expanded=false] svg {transform:rotate(180deg)}
+.cel-timeline-seek {flex:1;min-width:0;display:flex;align-items:center}
+.cel-timeline-seek input {
+  min-width:0;width:100%;height:44px;margin:0;cursor:ew-resize;
+  appearance:none;-webkit-appearance:none;accent-color:var(--orange);background:transparent;
+}
+.cel-timeline-seek input::-webkit-slider-runnable-track {height:4px;border-radius:4px;background:var(--line)}
+.cel-timeline-seek input::-moz-range-track {height:4px;border-radius:4px;background:var(--line)}
+.cel-timeline-seek input::-webkit-slider-thumb {
+  appearance:none;-webkit-appearance:none;width:27px;height:29px;margin-top:-12px;border-radius:7px;
+  background:var(--orange);border:1px solid var(--ink);box-shadow:0 1px 2px #0003;
+}
+.cel-timeline-seek input::-moz-range-thumb {
+  width:27px;height:29px;border-radius:7px;background:var(--orange);border:1px solid var(--ink);
+}
+.cel-timeline-seek input:disabled{opacity:.45;cursor:default}
+.cel-timeline-transport output{width:6ch;white-space:nowrap;text-align:center;font-size:12px;font-variant-numeric:tabular-nums}
+.cel-timeline-rail {
+  min-width:0;display:flex;align-items:stretch;gap:5px;overflow-x:auto;overscroll-behavior-inline:contain;
+  scrollbar-width:thin;touch-action:pan-x;padding:2px 2px 5px;
+}
+.cel-timeline-rail[hidden] {display:none}
+.cel-frame-thumb{
+  position:relative;flex:0 0 64px;min-width:0;height:50px;overflow:hidden;display:grid;place-items:center;
+  border:1px solid var(--line);border-radius:6px;background:var(--surface-soft);padding:2px;cursor:pointer;color:var(--ink)
+}
+.cel-frame-thumb[aria-current=true] {border:2px solid var(--orange);background:var(--surface)}
+.cel-frame-thumb[aria-current=true] span {background:var(--orange);color:#23170c}
+.cel-frame-thumb img {width:46px;height:40px;object-fit:contain;background:#fff9ea;border-radius:3px;pointer-events:none}
+.cel-frame-thumb img:not([src]){visibility:hidden}
+.cel-frame-thumb :is(span,small){
+  position:absolute;bottom:2px;padding:1px 4px;border-radius:3px;background:var(--surface);color:var(--ink);font-size:10px;font-weight:700;pointer-events:none
+}
+.cel-frame-thumb span{left:2px}
+.cel-frame-thumb small{right:2px}
+.cel-frame-thumb small:empty{display:none}
+.cel-timeline :is(button,input):focus-visible {outline:2px solid var(--orange);outline-offset:1px}
+@media(max-width:550px){
+  .cel-timeline-transport{gap:3px}
+  .cel-timeline-transport [data-tl=play] span{display:none}
+  .cel-timeline{padding:0 1px 2px}
+  .cel-timeline-transport output{min-width:5ch;width:auto;font-size:11px}
+}
+
+.cel-frame-card{position:relative;flex:0 0 64px;height:50px;min-width:0}
+.cel-frame-card .cel-frame-thumb{width:100%;height:100%;flex:none}
+
+/* The numbered row is a fallback when the timeline painter is unavailable. */
+.cel-studio-framebar.has-cel-timeline .cel-studio-strip{display:none}
+.cel-timeline-transport [data-tl=play][data-state=playing]{background:var(--orange);color:#23170c}
+.cel-timeline-transport button:not(:disabled):hover{border-color:var(--orange)}
+.cel-timeline-rail .cel-frame-card{min-width:44px}
+@media(prefers-reduced-motion:reduce){.cel-timeline *{scroll-behavior:auto!important}}

@@ -4,9 +4,12 @@ import { isManagedSectionPage, renderPublicSections } from './_lib/site-sections
 import { analyticsDay, analyticsPath } from './_lib/analytics.js';
 import { isAllowedEmail, isAuthConfigured, missingAuthSettings, readSession } from './_lib/session.js';
 
+const FIXED_QA_ONLY_PATHS = new Set(["/prototypes/brand-monochrome-preview","/prototypes/brand-monochrome-preview.html","/assets/brand/catalog.json","/assets/brand/brand-palette.mjs","/assets/brand/README.md","/assets/brand/mandarinita-imagotipo-negro.svg","/assets/brand/mandarinita-simbolo-negro.svg","/assets/brand/mandarinita-imagotipo-blanco.svg","/assets/brand/mandarinita-simbolo-blanco.svg","/assets/brand/mandarinita-imagotipo-naranja.svg","/assets/brand/mandarinita-simbolo-naranja.svg","/assets/brand/mandarinita-imagotipo-verde.svg","/assets/brand/mandarinita-simbolo-verde.svg","/assets/brand/mandarinita-imagotipo-gris.svg","/assets/brand/mandarinita-simbolo-gris.svg",'/prototypes/character-library-preview','/prototypes/character-library-preview.html','/prototypes/character-library-preview.css','/prototypes/character-library-preview.js','/prototypes/character-library-preview.json','/prototypes/character-library-bridge.mjs','/prototypes/stationery-preview','/prototypes/stationery-preview.html','/prototypes/onion-skin-preview','/prototypes/onion-skin-preview.html']);
 const PRIVATE_EDITOR_PATHS = new Set([
+  ...FIXED_QA_ONLY_PATHS,
+  '/editor-merch-lab', '/editor-merch-lab.html', '/editor-merch-lab.js', '/merch-workshop.css', '/merch-model.js', '/merch-catalog.js', '/merch-surface.js',
   '/editor', '/editor/', '/editor.html', '/editor.css', '/editor.js', '/editor-instagram-publisher.js', '/editor-instagram-schedule.js', '/editor-instagram-import.js', '/editor-instagram-matching.js',
-  '/editor-animation.css', '/editor-animation.js', '/editor-animation-cels.js', '/editor-animation-video.js', '/editor-drawing-workspace.js', '/editor-alignment-guides.js',
+  '/editor-author-sketchbook.js', '/editor-animation.css', '/editor-animation.js', '/editor-animation-cels.js', '/editor-animation-video.js', '/editor-drawing-workspace.js', '/editor-alignment-guides.js',
   '/editor-character-gyro.css', '/editor-character-gyro.js', '/editor-scene-turn.css', '/editor-scene-turn.js',
   '/editor.webmanifest', '/workspace-install.js', '/workspace-install.css', '/editor-service-worker.js', '/editor-art-catalog.json',
   '/admin', '/admin/', '/admin.html', '/admin.css', '/admin.js', '/admin-summary.js', '/admin-banner-art.css',
@@ -191,12 +194,22 @@ export async function onRequest(context) {
   const url = new URL(request.url);
   // Pages also resolves extensionless HTML routes. Guard the same private page
   // before serving any alias (including a trailing slash).
-  const path = url.pathname.replace(/\/$/, '') || '/';
+  // Normalize encoded aliases before deciding whether a static route is private.
+  let decoded;
+  try { decoded = decodeURIComponent(url.pathname); }
+  catch { return new Response(null,{status:400,headers:{'Cache-Control':'no-store'}}); }
+  if (/%[0-9a-f]{2}/i.test(decoded) || decoded.includes('\\')) return new Response(null,{status:400,headers:{'Cache-Control':'no-store'}});
+  const segments=[];
+  for(const segment of decoded.split('/')){if(!segment||segment==='.')continue;if(segment==='..')segments.pop();else segments.push(segment);}
+  const path='/'+segments.join('/');
+  const fixedQa = FIXED_QA_ONLY_PATHS.has(path) || FIXED_QA_ONLY_PATHS.has(`${path}.html`);
+  if (fixedQa && (!['mandarinita-taller-qa.pages.dev','mandarinita.art'].includes(url.hostname) || (path === '/prototypes/onion-skin-preview' || path === '/prototypes/onion-skin-preview.html') && url.hostname !== 'mandarinita-taller-qa.pages.dev')) return new Response(null, { status:404, headers:{'Cache-Control':'no-store','X-Robots-Tag':'noindex,nofollow'} });
   // The public comic site does not advertise agent services. Do not return the
   // SPA shell as a fictitious machine-readable manifest for these optional paths.
   if(path==='/.well-known/ard.json'||path==='/.well-known/ai-catalog.json'){
     return new Response(null,{status:404,headers:{'Cache-Control':'public, max-age=3600','X-Content-Type-Options':'nosniff'}});
   }
+
   const privatePath = PRIVATE_EDITOR_PATHS.has(path) || PRIVATE_EDITOR_PATHS.has(`${path}.html`);
   if (!privatePath) {
     const managed = Boolean(env.MANDARINITA_INBOX && isManagedSectionPage(request));
@@ -228,10 +241,11 @@ export async function onRequest(context) {
   const session = await readSession(request, env.SESSION_SECRET);
   if (isAllowedEmail(env, session?.email)) {
     const response = await next();
-    if (path === '/editor.html' || path === '/editor' || path.startsWith('/admin')) {
+    if (fixedQa || path === '/editor.html' || path === '/editor' || path.startsWith('/editor-merch-lab') || path.startsWith('/merch-') || path.startsWith('/admin')) {
       const headers = new Headers(response.headers);
       headers.set('Cache-Control', 'private, no-store, max-age=0');
       headers.set('Pragma', 'no-cache');
+      if(fixedQa)headers.set('X-Robots-Tag','noindex,nofollow');
       return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
     }
     return response;

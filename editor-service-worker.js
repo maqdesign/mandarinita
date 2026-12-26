@@ -1,18 +1,19 @@
-const CACHE_NAME = 'mandarinita-editor-v132-tipografias';
+const CACHE_NAME = 'mandarinita-editor-v146-taller-clean-rc';
 const APP_SHELL = [
-  '/editor.css?v=20261224-tipografias',
-  '/editor.js?v=20261224-tipografias',
+  '/editor.css?v=20261226-taller-clean-rc',
+  '/editor.js?v=20261226-taller-clean-rc',
   '/editor-alignment-guides.js?v=1',
-  '/editor-animation.css?v=18',
+  '/editor-author-sketchbook.js?v=1',
+  '/editor-animation.css?v=21',
   '/editor-animation-video.js?v=15',
-  '/editor-drawing-workspace.js?v=2',
+  '/editor-drawing-workspace.js?v=4',
   '/editor-animation-cels.js?v=19',
-  '/editor-animation.js?v=19',
+  '/editor-animation.js?v=22',
   '/editor-character-gyro.css?v=2',
   '/editor-character-gyro.js?v=3',
   '/editor-scene-turn.css?v=1',
   '/editor-scene-turn.js?v=1',
-  '/editor-instagram-publisher.js',
+  '/editor-instagram-publisher.js?v=20261226-taller-clean-rc',
   '/editor-instagram-schedule.js',
   '/editor-instagram-import.js',
   '/editor-instagram-matching.js?v=20261203-2',
@@ -23,6 +24,9 @@ const APP_SHELL = [
   '/assets/taller-revision/fogata-15-3.webp',
   '/assets/taller-revision/mandy-fregando-45-1.webp',
   '/assets/taller-revision/portarrollos-vacio-45-4.webp',
+  '/merch-surface.js?v=2',
+  '/assets/merch-blank-studio.png',
+  '/assets/merch-blank-stationery.png',
   '/assets/print/product-fronts.webp',
   '/assets/taller-revision/aguacatelo-brazo-pinza-80-2.webp',
   '/assets/taller-revision/aguacatelo-brazo-sujeta-80-2.webp',
@@ -89,6 +93,7 @@ const APP_SHELL = [
   '/assets/stickers/sticker-pack-07.webp'
 ];
 
+if(self.location.hostname==='mandarinita-taller-qa.pages.dev')APP_SHELL.push('/assets/brand/brand-palette.mjs',"/assets/brand/mandarinita-imagotipo-negro.svg","/assets/brand/mandarinita-simbolo-negro.svg","/assets/brand/mandarinita-imagotipo-blanco.svg","/assets/brand/mandarinita-simbolo-blanco.svg","/assets/brand/mandarinita-imagotipo-naranja.svg","/assets/brand/mandarinita-simbolo-naranja.svg","/assets/brand/mandarinita-imagotipo-verde.svg","/assets/brand/mandarinita-simbolo-verde.svg","/assets/brand/mandarinita-imagotipo-gris.svg","/assets/brand/mandarinita-simbolo-gris.svg");
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(APP_SHELL.map(url => new Request(url, { redirect: 'error' })))));
   self.skipWaiting();
@@ -111,7 +116,7 @@ self.addEventListener('fetch', event => {
 
   if (request.mode === 'navigate') return;
 
-  const isEditorFile = /^\/(editor(?:-instagram-(?:publisher|schedule|import|matching)|-episode-recovery|-character-gyro|-scene-turn|-drawing-workspace|-animation(?:-video|-cels)?)?\.(?:css|js|webmanifest)|workspace-install\.(?:css|js)|editor-art-catalog\.json|assets\/|docs\/art-review\/cutouts\/.*\.png$)/.test(url.pathname);
+  const isEditorFile = /^\/(editor(?:-instagram-(?:publisher|schedule|import|matching)|-episode-recovery|-character-gyro|-scene-turn|-drawing-workspace|-animation(?:-video|-cels)?)?\.(?:css|js|webmanifest)|merch-surface\.js|workspace-install\.(?:css|js)|editor-art-catalog\.json|assets\/|docs\/art-review\/cutouts\/.*\.png$)/.test(url.pathname);
   if (!isEditorFile) return;
   // respondWith must be called synchronously during fetch dispatch. Check the
   // client inside that promise so this root-scoped worker leaves the public

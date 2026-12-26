@@ -1,0 +1,51 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+const html=fs.readFileSync('editor.html','utf8'),js=fs.readFileSync('editor.js','utf8'),css=fs.readFileSync('editor.css','utf8');
+const notes=css.slice(css.indexOf('/* Author notes: intrinsic field height'));
+test('notes form has nonshrinking heading/footer and text controls inside scroll area',()=>{
+ assert.match(notes,/\.author-notes-head,\.author-notes-footer\{flex:0 0 auto\}/);
+ assert.match(notes,/\.author-notes-body,\.author-sketch-panel\{[^}]*overflow-y:auto/);
+ assert.match(notes,/\.author-notes-body\{display:flex;flex-direction:column/);
+ assert.match(notes,/\.author-notes-body>\*\{flex-shrink:0\}/);
+ assert.match(notes,/\.author-notes-body textarea\{[^}]*min-height:100px/);
+ assert.match(notes,/#author-notes-direction\{min-height:148px/);
+ assert.match(notes,/min-height:108px;font-size:16px/);
+ assert.match(notes,/\.author-notes-body #author-notes-direction\{min-height:152px/);
+ assert.match(html,/id="author-notes-title" tabindex="-1" autofocus/);
+ assert.match(notes,/\.compact-x:focus-visible\{outline:2px solid var\(--orange\)/);
+});
+test('visual viewport keyboard resize and close cleanup retain native text focus',()=>{
+ const code=js.slice(js.indexOf('function installAuthorNotes'),js.indexOf('function normalizeProject'));
+ assert.match(code,/visualViewport\?\.addEventListener\('resize',syncNotesViewport\)/);
+ assert.match(code,/view\?\.height\|\|window\.innerHeight/);
+ assert.match(code,/offsetTop\|\|0/);
+ assert.match(code,/scrollIntoView\(\{block:'nearest',inline:'nearest'\}\)/);
+ assert.match(code,/removeProperty\('--notes-visible-height'\)/);
+ assert.match(code,/author-notes-title'\)\.focus/);
+ assert.match(notes,/var\(--notes-visible-height,100dvh\)/);
+ assert.match(notes,/var\(--notes-visible-top,0px\)/);
+});
+test('phone-only in-flow six-cell toolbar and disclosure keep all existing tools',()=>{
+ const toolbar=html.slice(html.indexOf('id="draw-toolbar"'),html.indexOf('id="scene-turn-tool"'));
+ assert.match(toolbar,/id="ink-compact-more"[^>]+aria-expanded="false"/);assert.match(toolbar,/data-ink-tip="liveink"/);
+ for(const id of ['draw-undo','draw-redo','brush-pen','brush-pencil','brush-marker','brush-felt','brush-calligraphy','eraser-tool','bucket-tool','draw-touch-draw','draw-new-layer','draw-seam-mode','group-drawing','end-drawing-object'])assert.match(toolbar,new RegExp('id="'+id+'"'));
+ assert.match(notes,/#ink-compact-more\{display:none\}/);
+ assert.match(notes,/@media\(max-width:600px\)[\s\S]*#draw-toolbar[^}]*position:relative!important/);
+ assert.match(notes,/grid-template-columns:repeat\(6,minmax\(0,1fr\)\)/);
+ assert.match(notes,/min-height:44px;height:44px/);
+ assert.match(notes,/#draw-toolbar:not\(\.compact-tools-expanded\)/);
+ assert.match(js,/compactMore.onclick=\(\)=>setCompactTools/);
+ assert.match(js,/drawBar.addEventListener\('taller-compact-reset'/);
+ assert.match(js,/dispatchEvent\(new Event\('taller-compact-reset'\)\)/);
+ assert.match(js,/MandarinitaDrawingWorkspace\?\.dock\(\$\('#draw-toolbar'\),\$\('#stage-wrap'\)\)/);
+});
+test('legacy sheets still scroll, preserve paper and readable navigation',()=>{
+ assert.match(notes,/\.author-sketch-panel\{padding-bottom:24px\}/);
+ assert.match(notes,/\.author-paper\{margin:14px auto 16px\}/);
+ assert.match(notes,/\.author-sketch-panel\s*\[hidden\]/);
+ assert.match(notes,/\.author-sketch-tools\{flex-wrap:wrap;min-width:0\}/);
+ assert.match(html,/id="author-sketch-canvas" width="1200" height="900"/);
+ assert.match(js,/sketches.load\(state.authorSketches\)/);
+ assert.match(js,/state.authorSketches=pages/);
+});

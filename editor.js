@@ -27,6 +27,22 @@
     {name:'Isotipo oficial',src:'/assets/favicon.svg',aspect:120/151,aliases:['ícono','icono','símbolo','marca','mandarinita']},
     {name:'Logotipo oficial · blanco',src:'/assets/mandarinita-logo-white.svg',aspect:405/151,aliases:['logo','marca','monocromático','mandarinita']}
   ].map(asset=>({...asset,category:'brand',approvedCutout:true}));
+  // QA-only palette assets are selected from the enumerated master variants;
+  // do not recolor the registered mark or allow arbitrary HEX overrides.
+  let qaBrandState='idle';
+  function loadQaBrandVariants(){
+    if(!['mandarinita-taller-qa.pages.dev','mandarinita.art'].includes(location.hostname)||qaBrandState!=='idle')return;
+    qaBrandState='loading';
+    import('/assets/brand/brand-palette.mjs').then(({BRAND_PALETTE,getBrandVariant})=>{
+      for(const swatch of BRAND_PALETTE)for(const lockup of ['imagotipo','simbolo']){
+        const variant=getBrandVariant(swatch.id,lockup);
+        if(!variant)continue;
+        const title=(lockup==='imagotipo'?'Imagotipo':'Símbolo')+' · '+swatch.label;
+        brandAssets.push({id:variant.id,name:title,src:variant.path,aspect:(lockup==='imagotipo'?405:120)/151,aliases:['marca','logo','monocromático',swatch.label,swatch.id],category:'brand',approvedCutout:true,qaBrandVariant:true,ink:variant.ink,recommendedBackground:variant.recommendedBackground});
+      }
+      qaBrandState='ready';if(document.querySelector('#asset-grid'))renderResources();
+    }).catch(error=>{qaBrandState='unavailable';console.warn('QA brand palette unavailable',error?.name||'Error');});
+  }
   const people = [
     { name: 'Mando Mandarinita', aliases: ['mando', 'mandarino', 'señor mandarino', 'sr. mandarino'], variants: [
       { name: 'Pose completa · episodio 46.3', src: 'assets/characters/mando-transparent.webp' },
@@ -248,6 +264,7 @@
   let cloudUser = null;
   let cloudConfigured = false;
   let cloudReady = false;
+  let qaLocalOnly=false,qaPrivateAuthorized=false;
   let cloudSyncInProgress = false;
   let cloudRefreshTimer = null;
   let cloudPollTimer = null;
@@ -368,10 +385,87 @@
       localStorage.removeItem(LEGACY_KEY);
     } catch { /* Ignore a corrupt older draft and let the owner import a saved file. */ }
   }
+  // Optional metadata belongs to the editable draft, not a canvas layer or publication payload.
+  const AUTHOR_NOTE_LIMITS = {origin:8000,intent:8000,direction:16000};
+  function normalizeAuthorNotes(value) {
+    return Object.fromEntries(Object.entries(AUTHOR_NOTE_LIMITS).map(([key,limit])=>[key, typeof value?.[key]==='string' ? value[key].slice(0,limit) : '']));
+  }
+  function refreshAuthorNotesButton() {
+    const button=$('#open-author-notes');
+    if(!button||!state)return;
+    const hasNotes=Object.values(normalizeAuthorNotes(state.authorNotes)).some(value=>value.trim()) || window.MandarinitaAuthorSketchbook.hasInk(state.authorSketches);
+    button.querySelector('.author-notes-indicator').hidden=!hasNotes;
+    button.setAttribute('aria-label',hasNotes?'Notas del autor (con contenido)':'Notas del autor');
+  }
+  function installAuthorNotes() {
+    const dialog=$('#author-notes-dialog'),form=$('#author-notes-form');
+    let projectId=null;
+    const sketches=window.MandarinitaAuthorSketchbook.create(dialog,(blob,index)=>{download(blob,`${slugify(state.title||'boceto')}-hoja-${index}.png`);});
+    const fields=Object.keys(AUTHOR_NOTE_LIMITS);
+    // Safari's virtual keyboard can shrink only the visual viewport, not dvh.
+    const syncNotesViewport=()=>{
+      if(!dialog.open)return;
+      const view=window.visualViewport;
+      dialog.style.setProperty('--notes-visible-height',Math.max(1,Math.floor(view?.height||window.innerHeight))+'px');
+      dialog.style.setProperty('--notes-visible-top',Math.max(0,Math.round(view?.offsetTop||0))+'px');
+      if(dialog.contains(document.activeElement)&&document.activeElement.matches('textarea')){
+        requestAnimationFrame(()=>document.activeElement?.matches('textarea')&&dialog.contains(document.activeElement)&&document.activeElement.scrollIntoView({block:'nearest',inline:'nearest'}));
+      }
+    };
+    window.visualViewport?.addEventListener('resize',syncNotesViewport);
+    window.visualViewport?.addEventListener('scroll',syncNotesViewport);
+    window.addEventListener('resize',syncNotesViewport);
+    dialog.addEventListener('close',()=>{
+      dialog.style.removeProperty('--notes-visible-height');
+      dialog.style.removeProperty('--notes-visible-top');
+      $('#open-author-notes').focus({preventScroll:true});
+    });
+    $('#open-author-notes').onclick=()=>{
+      projectId=state.projectId;
+      const notes=normalizeAuthorNotes(state.authorNotes);
+      for(const key of fields)$('#author-notes-'+key).value=notes[key];
+      $('#author-notes-project').textContent=draftProjectTitle(state);
+      $('#author-notes-status').textContent='Tus notas se guardan en el borrador privado.';
+      sketches.load(state.authorSketches);
+      $('#author-legacy-tabs').hidden=!window.MandarinitaAuthorSketchbook.hasInk(state.authorSketches);
+      dialog.showModal();
+      syncNotesViewport();
+      $('#author-text-panel').scrollTop=0;
+      $('#author-notes-title').focus({preventScroll:true});
+    };
+    const saveAndClose=()=>{
+      if(!state||state.projectId!==projectId){
+        $('#author-notes-status').textContent='El borrador cambió. Copia tus notas antes de cerrar.';
+        return;
+      }
+      const notes=normalizeAuthorNotes(Object.fromEntries(fields.map(key=>[key,$('#author-notes-'+key).value])));
+      const before=normalizeAuthorNotes(state.authorNotes);
+      const pages=sketches.value(), beforePages=window.MandarinitaAuthorSketchbook.normalize(state.authorSketches);
+      if(JSON.stringify(notes)!==JSON.stringify(before)||JSON.stringify(pages)!==JSON.stringify(beforePages)){
+        const previousUndo=[...undoStack], previousRedo=[...redoStack], previousUpdated=state.updatedAt;
+        snapshot();
+        const previous=state.authorNotes,previousSketches=state.authorSketches;
+        state.authorNotes=notes;state.authorSketches=pages;
+        if(!autosave({requireLocal:true})){
+          state.authorNotes=previous;state.authorSketches=previousSketches;state.updatedAt=previousUpdated;
+          undoStack=previousUndo;redoStack=previousRedo;refreshEpisodeHistory();
+          $('#author-notes-status').textContent='No se pudieron guardar. Libera espacio y vuelve a intentarlo.';
+          return;
+        }
+        refreshAuthorNotesButton();
+      }
+      dialog.close();
+    };
+    form.onsubmit=event=>{event.preventDefault();saveAndClose();};
+    $('#author-notes-close').onclick=saveAndClose;
+    dialog.addEventListener('cancel',event=>{event.preventDefault();saveAndClose();});
+  }
   function normalizeProject(project) {
     const normalized = { ...makeProject(project.title || 'Episodio importado'), ...project };
     if (!validProjectId(normalized.projectId)) normalized.projectId = id();
     normalized.contentType ||= 'episode';
+    normalized.authorNotes = normalizeAuthorNotes(normalized.authorNotes);
+    normalized.authorSketches = window.MandarinitaAuthorSketchbook.normalize(normalized.authorSketches);
     normalized.format = FORMAT[normalized.format] ? normalized.format : 'web';
     normalized.exportStyle = ['classic','cream','footer','bleed'].includes(normalized.exportStyle) ? normalized.exportStyle : DEFAULT_EXPORT_STYLE;
     normalized.pageHeight = normalized.pageHeight || FORMAT[normalized.format].logicalHeight;
@@ -401,6 +495,7 @@
     if (sync) scheduleCloudSave(project);
   }
   function setCloudStatus(message = '', syncState = 'ready') {
+    syncQaLibraryButton();
     const button = $('#github-sync');
     if (!button) return;
     const signedIn = Boolean(cloudUser);
@@ -425,8 +520,8 @@
     }
     const footnote = $('#home-footnote');
     const storageLabel = $('#project-storage-label');
-    if (storageLabel) storageLabel.textContent = signedIn ? syncState==='error'?'CENTRO DE CONTENIDO · SINCRONIZACIÓN PENDIENTE':syncState==='busy'?'CENTRO DE CONTENIDO · SINCRONIZANDO':syncState==='conflict'?'CENTRO DE CONTENIDO · CONFLICTO POR REVISAR':'CENTRO DE CONTENIDO · NUBE SINCRONIZADA' : 'CENTRO DE CONTENIDO · BORRADORES';
-    if (footnote) footnote.textContent = signedIn
+    if (storageLabel) storageLabel.textContent = qaLocalOnly?'TALLER PRIVADO QA · BORRADORES LOCALES':signedIn ? syncState==='error'?'CENTRO DE CONTENIDO · SINCRONIZACIÓN PENDIENTE':syncState==='busy'?'CENTRO DE CONTENIDO · SINCRONIZANDO':syncState==='conflict'?'CENTRO DE CONTENIDO · CONFLICTO POR REVISAR':'CENTRO DE CONTENIDO · NUBE SINCRONIZADA' : 'CENTRO DE CONTENIDO · BORRADORES';
+    if (footnote) footnote.textContent = qaLocalOnly?'En este entorno QA tus borradores se guardan solo en este navegador. Descarga el .mandarinita para conservar una copia.':signedIn
       ? syncState==='error'?'Los cambios recientes siguen guardados en este dispositivo. Revisa el mensaje de sincronización y vuelve a intentarlo.':'Tus borradores y lienzos se sincronizan en la nube privada. Inicia sesión con la misma cuenta autorizada en tus dispositivos para verlos allí.'
       : 'Tus borradores se guardan en este navegador. El archivo .mandarinita sirve para moverlos a otro dispositivo.';
   }
@@ -577,7 +672,7 @@
     toast(message);
   }
   function scheduleCloudSave(project) {
-    if (!cloudUser || !project?.projectId || cloudConflicts.has(project.projectId) || (!cloudReady&&!cloudSyncInProgress)) return;
+    if (qaLocalOnly || !cloudUser || !project?.projectId || cloudConflicts.has(project.projectId) || (!cloudReady&&!cloudSyncInProgress)) return;
     const scheduledId=project.projectId;
     clearTimeout(cloudTimers.get(scheduledId));
     const snapshot = JSON.stringify(project);
@@ -612,7 +707,7 @@
     saveCloudBase(project.projectId,etag,project.updatedAt);
   }
   async function syncCloudProjects() {
-    if (!cloudUser || cloudReady || cloudSyncInProgress) return;
+    if (qaLocalOnly || !cloudUser || cloudReady || cloudSyncInProgress) return;
     cloudSyncInProgress = true;
     setCloudStatus('Sincronizando borradores…','busy');
     let syncStep='preparar borradores locales';
@@ -721,21 +816,22 @@
     }
   }
   async function retryCloudSync() {
+    if(qaLocalOnly){setCloudStatus('QA privado · borradores solo en este dispositivo.','ready');return;}
     if (cloudSyncInProgress) return;
     if(cloudConflicts.size){openCloudConflictDialog();return;}
     cloudReady=false;setCloudStatus('Revisando cambios…','busy');await syncCloudProjects();
   }
   function scheduleCloudRefresh() {
-    if (!cloudUser || document.hidden) return;
+    if (qaLocalOnly || !cloudUser || document.hidden) return;
     clearTimeout(cloudRefreshTimer);
     cloudRefreshTimer = setTimeout(() => {
-      if (!cloudUser || document.hidden || cloudSyncInProgress) return;
+      if (qaLocalOnly || !cloudUser || document.hidden || cloudSyncInProgress) return;
       if (cloudTimers.size) { scheduleCloudRefresh(); return; }
       retryCloudSync();
     }, 1400);
   }
   function startCloudPolling() {
-    if(cloudPollTimer)return;
+    if(qaLocalOnly||cloudPollTimer)return;
     cloudPollTimer=setInterval(()=>{
       if(!cloudUser||cloudAuthExpired||document.hidden||!cloudReady||cloudSyncInProgress||cloudTimers.size||cloudConflicts.size)return;
       retryCloudSync();
@@ -785,15 +881,19 @@
       const session = await cloudFetch('/api/auth/session');
       cloudConfigured = session.configured;
       cloudUser = session.user;
-      cloudAuthExpired=false;
-      if (cloudUser) { await syncCloudProjects(); startCloudPolling(); }
+      qaPrivateAuthorized=[QA_LIBRARY_HOST,'mandarinita.art'].includes(location.hostname)&&session.canUsePrivateTaller===true;
+      qaLocalOnly=location.hostname===QA_LIBRARY_HOST&&qaPrivateAuthorized&&session.canEditEpisodes!==true;
+      cloudAuthExpired=location.hostname===QA_LIBRARY_HOST&&Boolean(cloudUser)&&!qaPrivateAuthorized;
+      if(qaLocalOnly){cloudReady=false;setCloudStatus('QA privado · borradores solo en este dispositivo.','ready');}
+      else if (cloudUser&&!cloudAuthExpired) { await syncCloudProjects(); startCloudPolling(); }
+      else if(cloudAuthExpired)setCloudStatus('Reconecta GitHub para acceder al Taller privado.','error');
       else setCloudStatus(cloudConfigured ? 'Conecta GitHub para sincronizar tus borradores.' : 'Sincronización sin configurar.','signed-out');
     } catch (error) {
       cloudConfigured = false;
       setCloudStatus(error.message||'No se pudo consultar la sesión.','error');
     }
     const result = new URLSearchParams(location.search).get('github');
-    if (result === 'connected') toast('GitHub conectado. Los proyectos se están sincronizando.');
+    if (result === 'connected') toast(qaLocalOnly?'GitHub conectado al QA privado. Los borradores se guardan localmente.':'GitHub conectado. Los proyectos se están sincronizando.');
     else if (result === 'not-authorized') toast('La cuenta no tiene el correo autorizado para este taller.');
     else if (result === 'cancelled') toast('Se canceló el inicio de sesión.');
     if (result) history.replaceState({}, '', location.pathname + location.hash);
@@ -1023,7 +1123,7 @@
   }
   function draftPreviewPanel(project) {
     const panels = Array.isArray(project?.panels) ? project.panels : [];
-    const firstArt = panels.findIndex(panel => Array.isArray(panel?.items) && panel.items.some(item => item && !item.hidden && item.visible !== false));
+    const firstArt = panels.findIndex(panel => Array.isArray(panel?.items) && panel.items.some(item => item && !item.draftSketch && !item.hidden && item.visible !== false));
     return firstArt >= 0 ? firstArt : panels.findIndex(panel => panel?.backgroundColor && !/^#(?:fff|ffffff)$/i.test(panel.backgroundColor));
   }
   function paintDraftPreview(preview, canvas) {
@@ -1216,6 +1316,7 @@
         // the project alone does not save, publish or change any files.
         state.publishedEpisodeId = publication.id;
         state.episodeNumber = publication.episodeNumber;
+        state.publicationKind = publication.type === 'publication' ? 'publication' : 'episode';
         state.publishedAt = publication.publishedAt;
         state.unpublishAt = publication.unpublishAt;
         state.publishTime = publication.publishTime;
@@ -1353,7 +1454,7 @@
       let source=null;try{source=JSON.parse(localStorage.getItem(PROJECT_KEY(projectId))||'null');}catch{}
       if(!source){const latest=await readRemoteProject(projectId);source=latest.project;}
       const copy = normalizeProject({ ...source, projectId: id(), title: source.title + ' · copia', status:'draft', createdAt: Date.now(), updatedAt: Date.now() });
-      ['publishedEpisodeId','episodeNumber','publishedAt','unpublishAt','publishTime','unpublishTime','archiveListHidden'].forEach(key => delete copy[key]);
+      ['publishedEpisodeId','episodeNumber','publicationKind','publishedAt','unpublishAt','publishTime','unpublishTime','archiveListHidden'].forEach(key => delete copy[key]);
       saveProject(copy); renderProjectList();
     } catch { toast('No pude duplicar ese proyecto.'); }
   }
@@ -1443,6 +1544,71 @@
     }
     return saved;
   }
+  // Private QA library: choose an approved original and explicitly insert one independent layer.
+  const QA_LIBRARY_HOST='mandarinita-taller-qa.pages.dev';
+  let qaLibraryAnchor=null,qaLibrarySession=0;
+  function qaLibraryEligible(){
+    return [QA_LIBRARY_HOST,'mandarinita.art'].includes(location.hostname)&&qaPrivateAuthorized&&Boolean(cloudUser)&&!cloudAuthExpired&&Boolean(state)&&!$('#editor-view').hidden&&state.status==='draft'&&!isClosingPanel(currentPanel());
+  }
+  function syncQaLibraryButton(){
+    const button=$('#open-approved-library');if(button)button.hidden=!qaLibraryEligible();
+    if(!qaLibraryEligible()&&$('#approved-library-dialog')?.open){qaLibrarySession++;$('#approved-library-dialog').close();}
+  }
+  async function openApprovedLibrary(){
+    if(!qaLibraryEligible())return;
+    settleInk();
+    const panel=currentPanel(),anchor={projectId:state.projectId,panelId:panel.id};
+    qaLibraryAnchor=anchor;const token=++qaLibrarySession;
+    const dialog=$('#approved-library-dialog'),grid=$('#approved-library-results'),status=$('#approved-library-status'),search=$('#approved-library-search'),collection=$('#approved-library-category');
+    $('#approved-library-destination').textContent='Añadir una capa independiente a la viñeta '+(state.active+1)+'.';
+    grid.replaceChildren();status.textContent='Cargando biblioteca privada…';search.value='';collection.value='all';search.disabled=true;collection.disabled=true;dialog.showModal();
+    try{
+      const [bridge,response]=await Promise.all([import('/prototypes/character-library-bridge.mjs?v=1'),fetch('/prototypes/character-library-preview.json',{credentials:'same-origin',cache:'no-store'})]);
+      if(!response.ok)throw Error('No hay acceso a la biblioteca privada.');
+      const rows=bridge.buildApprovedLibrary(await response.json(),people,archiveCutouts);
+      if(token!==qaLibrarySession||!dialog.open||!qaLibraryEligible()||qaLibraryAnchor!==anchor||!bridge.targetMatches(anchor,state,currentPanel()))return;
+      search.disabled=false;collection.disabled=false;
+      const renderRows=()=>{
+        if(token!==qaLibrarySession||!dialog.open)return;
+        const matches=bridge.filterLibrary(rows,collection.value,search.value);grid.replaceChildren();status.textContent=matches.length+' de '+rows.length+' recursos originales.';
+        for(const row of matches){
+          const card=document.createElement('article');card.className='approved-library-card';
+          const thumb=document.createElement('div');thumb.className='approved-library-thumb';
+          const image=document.createElement('img');image.src=row.src;image.alt='';image.loading='lazy';image.decoding='async';thumb.append(image);
+          const name=document.createElement('strong');name.textContent=[row.masterName,row.label].filter(Boolean).join(' · ');
+          const note=document.createElement('small');note.textContent=[row.kind==='pieza'?'Pieza aislada · no es pose':row.category==='object'?'Objeto':row.category==='background'?'Fondo':'Variante',row.sourceLabel||'Origen del episodio no documentado'].join(' · ');
+          const button=document.createElement('button');button.type='button';button.className='button primary';button.textContent='Añadir a viñeta '+(state.active+1);button.setAttribute('aria-label','Añadir '+name.textContent+' a viñeta '+(state.active+1));
+          button.onclick=async()=>{
+            if(token!==qaLibrarySession||!dialog.open||!qaLibraryEligible()||qaLibraryAnchor!==anchor||!bridge.targetMatches(anchor,state,currentPanel())){status.textContent='Cambió la viñeta o la sesión. Cierra y vuelve a abrir la biblioteca.';return;}
+            const expectedOwner={login:cloudUser.login,email:cloudUser.email};button.disabled=true;
+            // Revalidate the server-side owner session, not merely the cached login.
+            try{
+              const session=await cloudFetch('/api/auth/session');
+              if(session.canUsePrivateTaller!==true||session.user?.login!==expectedOwner.login||session.user?.email!==expectedOwner.email)throw Error('Sesión no autorizada');
+            }catch{if(dialog.open&&token===qaLibrarySession){status.textContent='La sesión no pudo verificarse. Reconecta GitHub y vuelve a intentar.';button.disabled=false;}return;}
+            if(token!==qaLibrarySession||!dialog.open||!qaLibraryEligible()||qaLibraryAnchor!==anchor||!bridge.targetMatches(anchor,state,currentPanel())||cloudUser.login!==expectedOwner.login||cloudUser.email!==expectedOwner.email)return;
+            // The exact existing resource object is passed through the normal editor path.
+            let familyChoice=null;
+            if(row.category==='character'&&row.kind!=='pieza'){
+              const family=characterFamilyOptions().find(x=>x.variants.some(v=>v.resource===row.resource&&v.variantIndex===row.variantIndex&&v.src.replace(/^\//,'')===row.metadata.sourcePath));
+              const option=family?.variants.find(v=>v.resource===row.resource&&v.variantIndex===row.variantIndex&&v.src.replace(/^\//,'')===row.metadata.sourcePath);
+              if(!family||!option){status.textContent='No se pudo confirmar esta variante aprobada.';button.disabled=false;return;}familyChoice={family,option};
+            }
+            dialog.close();qaLibrarySession++;qaLibraryAnchor=null;
+            addResource(row.resource,row.variantIndex,null,familyChoice,row.metadata);
+            toast('Recorte original añadido como capa independiente.');
+          };
+          card.append(thumb,name,note);
+          if(row.note){const detail=document.createElement('small');detail.textContent=row.note;card.append(detail);}
+          card.append(button);grid.append(card);
+        }
+      };
+      search.oninput=renderRows;collection.onchange=renderRows;renderRows();search.focus();
+    }catch(error){if(token===qaLibrarySession&&dialog.open)status.textContent='No se pudo verificar la biblioteca privada. Cierra y vuelve a intentar.';}
+  }
+  function preserveLibraryReference(item,nextSrc){
+    if(item.libraryRef&&String(nextSrc||'').replace(/^\//,'')!==item.libraryRef.sourcePath)delete item.libraryRef;
+  }
   function sourceFromArchive(resource) {
     return {kind:'episode-crop',panel:resource.source,episodeNumber:resource.episodeNumber,panelOrder:resource.panelOrder,assetId:resource.id};
   }
@@ -1454,6 +1620,7 @@
       const saved=savedCharacterVariants(item,family);
       if(saved.length) item.savedCharacterVariants=saved.map(({name,src})=>({name,src}));
     } else delete item.savedCharacterVariants;
+    preserveLibraryReference(item,option.src);
     item.src=option.src;item.resourceId=family.name;item.characterFamilyId=family.id;
     item.category='character';item.aliases=family.aliases;item.variantName=option.name;
     item.variants=option.fromArchive||option.saved?null:option.resource.variants||null;
@@ -1464,7 +1631,7 @@
     delete item.reviewSource;
     if(option.fromArchive) item.assetSource=sourceFromArchive(option.resource);else delete item.assetSource;
   }
-  function addResource(resource, variantIndex = 0, position = null, familyChoice = null) {
+  function addResource(resource, variantIndex = 0, position = null, familyChoice = null, librarySelection = null) {
     const fromArchive = archiveBySource.get(resource.src)===resource;
     if (!resource.approvedCutout) { toast(resource.note || 'Este archivo es una referencia de escena, no un componente aislado.'); return; }
     const variant = resource.variants?.[variantIndex] || resource;
@@ -1487,9 +1654,11 @@
     } : scenery ? {x:(LOGICAL_WIDTH-width)/2,y:resource.placementHint==='bottom'?state.pageHeight-height:0} : placeWithoutOverlap(width,height);
     snapshot();
     const item = { id: id(), type: 'image', name: resource.name, resourceId: resource.name, category: resource.category, aliases: resource.aliases || [], src: variant.src, variants: resource.variants || null, variantIndex, x: pos.x, y: pos.y, w: width, h: height, rotation: 0, locked: false };
+    if(resource.qaBrandVariant){item.resourceId=resource.id;item.brandVariantId=resource.id;item.brandInk=resource.ink;}
     if (fromArchive) item.assetSource=sourceFromArchive(resource);
     if (fromArchive && resource.partKey) { item.partKey=resource.partKey; item.characterTarget=resource.characterId; item.templateVariant=resource.variantName; }
     if (familyChoice) applyCharacterArtwork(item,familyChoice.family,familyChoice.option);
+    if(librarySelection&&String(item.src).replace(/^\//,'')===librarySelection.sourcePath)item.libraryRef=JSON.parse(JSON.stringify(librarySelection));
     const items = currentPanel().items;
     if (scenery) {
       const firstArtwork = items.findIndex(entry => !entry.mockupOnly && !entry.graphicTemplate && !entry.locked);
@@ -1621,7 +1790,7 @@
     const baseline=item.h*.58,amount=(Number(item.textCurve)||0)*textBoxScale(item);path.id=pathId;path.setAttribute('d',`M 4 ${baseline} Q ${item.w/2} ${baseline-amount*1.8} ${item.w-4} ${baseline}`);defs.append(path);svg.append(defs);
     const text=document.createElementNS('http://www.w3.org/2000/svg','text'),textPath=document.createElementNS('http://www.w3.org/2000/svg','textPath');textPath.setAttribute('href',`#${pathId}`);textPath.setAttribute('startOffset','50%');textPath.setAttribute('text-anchor','middle');textPath.textContent=String(item.text||'');text.setAttribute('font-family',item.fontFamily||'Comic Neue');text.setAttribute('font-size',(item.fontSize||34)*textBoxScale(item));text.setAttribute('font-weight',item.fontWeight||700);text.setAttribute('fill',item.color||'#302d2a');text.append(textPath);svg.append(text);element.classList.add('curved-text');
   }
-  const PRODUCT_NAMES = {shirt:'Camiseta',tote:'Tote bag',mug:'Taza'};
+  const PRODUCT_NAMES = {shirt:'Camiseta',tote:'Tote bag',mug:'Taza',hoodie:'Hoodie',notebook:'Libreta',planner:'Agenda',calendar:'Calendario (portada)',pin:'Pin',sticker:'Sticker digital'};
   function activePrintProduct() {
     if (Object.hasOwn(PRODUCT_NAMES,state.printProduct)) return state.printProduct;
     return /taza/i.test(state.title) ? 'mug' : /tote/i.test(state.title) ? 'tote' : 'shirt';
@@ -1635,17 +1804,17 @@
   function createDesignProject(key){
     const product=Object.hasOwn(PRODUCT_NAMES,key);
     const names={post:'Post Mandarinita',story:'Post vertical',promo:'Anuncio de producto',quote:'Frase destacada'};
-    const format=key==='mug'?'web':['shirt','story'].includes(key)?'portrait':'square';
+    const format=key==='mug'?'web':['shirt','story','hoodie','notebook','planner'].includes(key)?'portrait':'square';
     state=makeProject(product?`Arte para ${PRODUCT_NAMES[key].toLowerCase()}`:names[key]||'Diseño nuevo',product?'mockup':'design');
     state.format=format;state.pageHeight=FORMAT[format].logicalHeight;
-    const background={post:'#FFF8EC',story:'#F7C843',promo:'#FFF8EC',quote:'#F3EEE1'};
+    const background={post:'#FFF8EC',story:'#F4CB65',promo:'#FFF8EC',quote:'#F3EEE1'};
     state.panels=[{id:id(),...(product?{}:{backgroundColor:background[key]||'#FFF8EC'}),items:[]}];
     state.grid=false;undoStack=[];redoStack=[];
     if (product) { state.printProduct=key;state.mockupPreview=false; }
     const addImage=(name,src,x,y,w,h)=>currentPanel().items.push({id:id(),type:'image',name,src,x,y,w,h,rotation:0,locked:false});
     const logo=(x,y,w)=>addImage('Logotipo oficial','/assets/mandarinita-logo.svg',x,y,w,Math.round(w*.40));
-    const addText=(name,text,x,y,w,h,fontSize,fontFamily,color='#302D2A',fontWeight=700)=>{
-      const item={id:id(),type:'text',name,text,x,y,w,h,fontSize,fontFamily,color,fontWeight,align:'left',rotation:0,locked:false};
+    const addText=(name,text,x,y,w,h,fontSize,fontFamily,color='#302D2A',fontWeight=700,align='left')=>{
+      const item={id:id(),type:'text',name,text,x,y,w,h,fontSize,fontFamily,color,fontWeight,align,rotation:0,locked:false};
       currentPanel().items.push(item); return item;
     };
     let selected;
@@ -1654,15 +1823,21 @@
       addImage('Mando Mandarinita','/assets/characters/mando-transparent.webp',154,Math.round(height*.17),292,Math.round(height*.54));
       logo(232,Math.round(height*.78),136);
     } else if (key==='quote') {
-      logo(45,40,132);
-      addText('Comillas','“',35,110,95,120,110,'Fredoka','#A8522B',600);
-      selected=addText('Frase','A mí me lo contaron\nasí mismo.',49,215,500,188,61,'Comic Neue');
-      addText('Firma','@mandarinita.art',49,530,350,42,23,'Comic Neue','#55504D');
+      logo(230,32,140);
+      addText('Antetítulo','PARA LEER DESPACIO',90,104,420,32,18,'Work Sans','#38542E',600,'center');
+      addText('Comillas','“',245,145,110,74,100,'Fredoka','#A8522B',600,'center');
+      selected=addText('Frase · línea uno','Hay días que piden',40,231,520,70,49,'Fredoka','#302D2A',500,'center');
+      addText('Frase · énfasis','una pausa.',40,304,520,108,80,'Fredoka','#38542E',600,'center');
+      addText('Texto de apoyo','Y eso también está bien.',65,440,470,62,30,'Comic Neue','#302D2A',700,'center');
+      addText('Firma','MANDARINITA.ART',100,548,400,28,17,'Work Sans','#38542E',600,'center');
     } else if (key==='story') {
-      logo(45,32,135);
-      addImage('Morita','/assets/characters/morita-carrera-episodio-59-3.png',160,305,390,390);
-      selected=addText('Titular','Te cuento\nuna cosa.',47,151,505,188,80,'Comic Neue');
-      addText('Pie','mandarinita.art',48,684,290,43,24,'Comic Neue','#302D2A');
+      logo(40,32,135);
+      addText('Antetítulo','GAJITOS · DÍA A DÍA',40,112,520,34,18,'Work Sans','#302D2A',700);
+      selected=addText('Titular · línea uno','NO TODO',40,155,520,118,100,'Bangers','#302D2A',400);
+      addText('Titular · línea dos','es urgente.',40,280,520,95,72,'Fredoka','#38542E',600);
+      addText('Texto de apoyo','A veces basta\nrespirar.',45,410,270,123,34,'Comic Neue','#302D2A');
+      addImage('Morita','/assets/characters/morita-carrera-episodio-59-3.png',300,454,270,204);
+      addText('Firma','MANDARINITA.ART',45,692,510,30,19,'Work Sans','#302D2A',600);
     } else if (key==='promo') {
       logo(43,37,145);
       addImage('Mandy Mandarinita','/assets/characters/mandy-transparent.webp',306,210,258,280);
@@ -1670,10 +1845,13 @@
       addText('Detalles','Nombre del producto\nRD$ 0.00',46,350,256,88,27,'Comic Neue','#55504D');
       addText('Llamada','Ver en la tienda',46,514,440,48,29,'Fredoka','#38542E',600);
     } else {
-      logo(45,34,144);
-      addImage('Mando Mandarinita','/assets/characters/mando-transparent.webp',212,249,350,300);
-      selected=addText('Titular','Llegó el\nremate.',44,129,520,165,76,'Comic Neue');
-      addText('Pie','mandarinita.art',46,528,310,43,24,'Comic Neue','#38542E');
+      logo(40,30,134);
+      addText('Antetítulo','GAJITOS · HUMOR COTIDIANO',40,95,520,32,17,'Work Sans','#38542E',700);
+      selected=addText('Titular','¡Ya casi!',40,129,520,108,91,'Fredoka','#302D2A',600);
+      addText('Remate','DIJO NADIE.',40,245,520,110,94,'Bangers','#38542E',400);
+      addText('Texto de apoyo','Cinco minutos\nmás.',43,392,255,100,36,'Comic Neue','#302D2A');
+      addImage('Mando Mandarinita','/assets/characters/mando-transparent.webp',321,356,222,230);
+      addText('Firma','MANDARINITA.ART',43,550,270,28,17,'Work Sans','#38542E',600);
     }
     state.selected=selected?.id||null;
     try{saveProject();showEditor();toast(product?'Arte editable listo. Abre la simulación para revisar el producto y preparar el archivo.':'Plantilla lista. Puedes cambiar el texto, las imágenes y las capas.');}
@@ -1702,6 +1880,7 @@
     const dialog=$('#print-product-dialog'),product=activePrintProduct(),version=++productPreviewVersion;
     const settings=state.printSettingsByProduct?.[product]||{};
     $('#print-product-title').textContent=PRODUCT_NAMES[product];
+    const digital=product==='sticker';$('#print-sticker').hidden=!digital;$('#print-size-controls').hidden=digital;$('#print-note').hidden=digital;$('#print-settings-help').textContent=digital?'WebP estático y transparente de 512 × 512, preparado para importación manual en una herramienta de stickers.':'Usa las medidas exactas del área que te indique tu imprenta. La foto no se incluye en el archivo.';
     $('#print-product-scene').dataset.product=product;
     $('#print-toggle-art').hidden=!currentPanel().items.some(item=>item.mockupOnly);
     $('#print-toggle-art').textContent=state.mockupPreview===false?'Mostrar la guía antigua al cerrar':'Ocultar la guía antigua al cerrar';
@@ -1711,11 +1890,19 @@
     $('#print-product-status').textContent='Preparando la simulación…';
     $('#print-scene-art').replaceChildren();
     setPrintFormSize();
+    if(digital)$('#print-sticker').disabled=false;
     dialog.showModal();
     try {
       const art=await renderPanelPng(currentPanel(),state.active,'image/png',{artwork:{width:480,height:Math.round(480*state.pageHeight/LOGICAL_WIDTH)}});
-      if(dialog.open&&version===productPreviewVersion){art.setAttribute('aria-label','Aplicación orientativa del arte sobre el producto');$('#print-scene-art').append(art);$('#print-product-status').textContent='';}
+      const engine=await import('/merch-surface.js?v=2');const ready=engine.PHOTO[product]?await engine.photoAvailable(product):false;
+      if(dialog.open&&version===productPreviewVersion){const root=engine.createScene();const color=Object.keys(engine.PRODUCTS[product].colors)[0],zone=engine.setupProduct(root,product,color,ready);root.querySelector('#drag-layer').remove();root.querySelector('#print-zone').style.display='none';engine.addArtwork(root,art.toDataURL('image/png'),zone);engine.applySurface(root,product,zone,color,ready);$('#print-scene-art').append(root);$('#print-product-status').textContent=ready?'Simulación de frente: fotografía base simulada.':digital?'Vista orientativa del sticker (se exporta únicamente el arte).':'Boceto de producto, pendiente de foto real de proveedor.';}
     } catch { if(dialog.open&&version===productPreviewVersion)$('#print-product-status').textContent='La simulación no pudo cargar algún recurso. Revisa las imágenes del arte.'; }
+  }
+  async function savePrintSticker(){
+    const dialog=$('#print-product-dialog'),status=$('#print-product-status'),button=$('#print-sticker');if(activePrintProduct()!=='sticker'||dialog.dataset.busy==='true')return;
+    dialog.dataset.busy='true';button.disabled=true;status.textContent='Preparando sticker…';
+    try{const engine=await import('/merch-surface.js?v=2');const canvas=await renderPanelPng(currentPanel(),state.active,'image/png',{artwork:{width:512,height:512}});const blob=await engine.exportStickerCanvas(canvas);download(blob,`${slugify(state.title||'mandarinita')||'mandarinita'}-sticker.webp`);status.textContent='WebP 512 × 512 listo para importación manual. No se instaló en WhatsApp.';}
+    catch(error){status.textContent=error.message||'No pude exportar el sticker.';}finally{delete dialog.dataset.busy;button.disabled=false;}
   }
   async function savePrintArtwork(type) {
     const size=setPrintFormSize();
@@ -2262,6 +2449,11 @@
   }
   function selectItem(itemId) {
     state.selected = itemId;
+    if($('#toggle-draw').getAttribute('aria-pressed')==='true'){
+      const target=currentItem();
+      drawingObjectId=target?.type==='drawing'&&!target.locked&&!target.hidden?target.id:null;
+      syncDrawingLayerControls();
+    }
     characterGyroscope?.schedule();
     $$('.placed').forEach(element => {
       const active = element.dataset.id === itemId;
@@ -2817,6 +3009,7 @@
   document.addEventListener('visibilitychange',()=>{if(document.hidden)stopPanelCel();});
 
   function render() {
+    syncQaLibraryButton();
     stopPanelCel();
     $('#open-animation').hidden=state?.contentType!=='episode'||!window.MandarinitaAnimation;
     characterGyroscope?.schedule();
@@ -2837,6 +3030,7 @@
     const drawToolbar=$('#draw-toolbar'), workspaceBar=$('.workspace-bar');
     if(drawToolbar&&workspaceBar){drawToolbar.style.top=`${workspaceBar.offsetHeight+8}px`;drawToolbar.style.setProperty('--workbench-top',`${workspaceBar.offsetHeight+8}px`);}
     $('#project-title').textContent = draftProjectTitle(state);
+    refreshAuthorNotesButton();
     $('#export-preset').value = state.format;
     $('#export-style').value = state.exportStyle || DEFAULT_EXPORT_STYLE;
     const closing=getClosingPanel(),closingButton=$('#add-cta-panel');
@@ -3416,6 +3610,7 @@
     };
   }
   function renderItem(item, index, panelIndex, boardCanvas, syncContinuationCopies) {
+    if(item.draftSketch&&(item.hidden||item.visible===false))return;
     const element = document.createElement('div');
     element.syncContinuations=(refreshContent=true)=>{
       if(item.isolatedInk){
@@ -3714,6 +3909,8 @@
     // Resolve against the shipped catalogue; do not rely on URLs in imported draft metadata.
     const original = item.type==='image' ? archiveBySource.get((item.originalSrc||item.src||'').replace(/^\//,'')) : null;
     const originalLink = original ? `<a class="reference-preview-source layer-source-link" href="${escapeHTML(original.source)}" target="_blank" rel="noopener">Ver viñeta original · ${original.episodeNumber}.${original.panelOrder}</a>` : '';
+    const savedLibraryRef=item.type==='image'&&item.libraryRef?.schemaVersion===1&&typeof item.libraryRef.ref==='string'&&/^(?:character:[a-z0-9-]+\/pose:[a-z0-9-]+|(?:object|background):[a-z0-9-]+)@1$/.test(item.libraryRef.ref)&&String(item.originalSrc||item.src||'').replace(/^\//,'')===item.libraryRef.sourcePath?item.libraryRef:null;
+    const libraryReferenceControl=savedLibraryRef?`<div class="field"><label>Referencia de biblioteca guardada</label><code class="approved-library-ref">${escapeHTML(savedLibraryRef.ref)}</code><button id="copy-library-reference" class="button" type="button">Copiar referencia</button></div>`:'';
     const characterResource = item.type === 'image' && !item.characterTurn && !item.partKey && (item.category === 'character' || resources.some(resource => resource.name === item.resourceId && resource.category === 'character'));
     const replaceControl = characterResource ? `<button type="button" id="replace-character" class="button replace-character has-icon">${svgIcon('replace')}<span class="button-label">Sustituir personaje</span></button>` : '';
     const sampleHex = item.backgroundSample ? `#${item.backgroundSample.map(value => value.toString(16).padStart(2, '0')).join('')}`.toUpperCase() : '';
@@ -3739,10 +3936,11 @@
     const opacity=layerOpacity(item);
     const opacityControl=['image','drawing','shape'].includes(item.type)&&!item.mockupOnly
       ? `<div class="field"><label for="p-opacity">Opacidad · <span id="p-opacity-value">${opacity} %</span></label><input id="p-opacity" type="range" min="0" max="100" step="1" value="${opacity}" aria-valuetext="${opacity} %" aria-describedby="p-opacity-help"><small id="p-opacity-help">0 % invisible, 100 % sólido.</small></div>` : '';
-    box.innerHTML = `<div class="field"><label>Nombre de capa</label><input id="p-name" value=""></div><p class="placement-help">Arrastra el tirador de cuatro flechas para mover. Usa las flechas del teclado para ajustes precisos. Con capas superpuestas: clic con Alt/Opción o mantén pulsado.</p>${characterControls}${opacityControl}${objectShadowInspector(item)}${layerBlurInspector(item)}${imageControls}${bubbleLetteringControl}${bubbleControls}${textControls}${drawingControls}${shapeControls}<div class="field-row"><div class="field"><label>X</label><input id="p-x" type="number" value="${Math.round(item.x)}"></div><div class="field"><label>Y</label><input id="p-y" type="number" value="${Math.round(item.y)}"></div></div><div class="field-row"><div class="field"><label for="p-w">Ancho</label><input id="p-w" type="number" step="any" inputmode="decimal" value="${Number(item.w)}"></div><div class="field"><label for="p-h">Alto</label><input id="p-h" type="number" step="any" inputmode="decimal" value="${Number(item.h)}"></div></div><div class="field"><label for="p-rot">Giro de la capa · ${Math.round(item.rotation || 0)}°</label><input id="p-rot" type="range" min="-180" max="180" value="${item.rotation || 0}"></div>${flipControls}<div class="inspector-buttons"><button id="duplicate">Duplicar</button><button id="delete" class="danger">Borrar</button></div>${recoverControl}`;
+    box.innerHTML = `<div class="field"><label>Nombre de capa</label><input id="p-name" value=""></div><p class="placement-help">Arrastra el tirador de cuatro flechas para mover. Usa las flechas del teclado para ajustes precisos. Con capas superpuestas: clic con Alt/Opción o mantén pulsado.</p>${characterControls}${libraryReferenceControl}${opacityControl}${objectShadowInspector(item)}${layerBlurInspector(item)}${imageControls}${bubbleLetteringControl}${bubbleControls}${textControls}${drawingControls}${shapeControls}<div class="field-row"><div class="field"><label>X</label><input id="p-x" type="number" value="${Math.round(item.x)}"></div><div class="field"><label>Y</label><input id="p-y" type="number" value="${Math.round(item.y)}"></div></div><div class="field-row"><div class="field"><label for="p-w">Ancho</label><input id="p-w" type="number" step="any" inputmode="decimal" value="${Number(item.w)}"></div><div class="field"><label for="p-h">Alto</label><input id="p-h" type="number" step="any" inputmode="decimal" value="${Number(item.h)}"></div></div><div class="field"><label for="p-rot">Giro de la capa · ${Math.round(item.rotation || 0)}°</label><input id="p-rot" type="range" min="-180" max="180" value="${item.rotation || 0}"></div>${flipControls}<div class="inspector-buttons"><button id="duplicate">Duplicar</button><button id="delete" class="danger">Borrar</button></div>${recoverControl}`;
     [['#sample-background','eyedropper'],['#remove-background','image'],['#restore-background','undo'],['#bring-in','focus'],['#flip-x','flipH'],['#flip-y','flipV']].forEach(([selector,icon])=>{const button=box.querySelector(selector);if(!button)return;const label=button.textContent.trim();button.classList.add('has-icon');button.innerHTML=`${svgIcon(icon)}<span class="button-label">${escapeHTML(label)}</span>`;button.setAttribute('aria-label',label);});
     const setInspectorButtonLabel=(button,label)=>{const text=button.querySelector('.button-label');if(text)text.textContent=label;else button.textContent=label;};
     $('#p-name').value = item.name;
+    $('#copy-library-reference')?.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(savedLibraryRef.ref);toast('Referencia de biblioteca copiada.');}catch{toast('No se pudo copiar; selecciona la referencia.');}});
     bindCharacterTurnControls(item);
     bindObjectShadowInspector(item);
     for (const name of ['kind', 'align']) { const input = $(`#p-${name}`); if (input) input.value = item[name] || (name === 'align' ? 'center' : 'dialogue'); }
@@ -3812,7 +4010,7 @@
     $('#restore-background')?.addEventListener('click',()=>{snapshot();item.src=item.originalSrc;delete item.originalSrc;delete item.backgroundSample;commit();toast('Imagen original restaurada.');});
     for (const [axis, property] of [['x','flipX'],['y','flipY']]) $(`#flip-${axis}`)?.addEventListener('click', () => { snapshot(); item[property] = !item[property]; commit(); });
     $('#change-character-variant')?.addEventListener('click',()=>openCharacterVariantPicker(family,{itemId:item.id}));
-    $('#p-variant')?.addEventListener('change', event => { snapshot(); item.variantIndex = Number(event.target.value); item.src = item.variants[item.variantIndex].src; commit(); });
+    $('#p-variant')?.addEventListener('change', event => { snapshot(); item.variantIndex = Number(event.target.value); preserveLibraryReference(item,item.variants[item.variantIndex].src); item.src = item.variants[item.variantIndex].src; commit(); });
     $('#replace-character')?.addEventListener('click', () => openCharacterPicker(item.id));
     const textCanvasElement=()=>activeCanvas()?.querySelector(`[data-id="${item.id}"]`);
     $('#p-text')?.addEventListener('input',event=>{item.text=event.target.value;const el=textCanvasElement();if(el){const textarea=el.querySelector('textarea');if(textarea)textarea.value=item.text;updateCurvedTextElement(item,el);el.syncContinuations?.(true);}autosave();});
@@ -3938,6 +4136,7 @@
     const list=$('#layer-list');
     if(layerDrag)clearLayerDrag(layerDrag);
     const scroll=list.scrollTop;list.replaceChildren();
+    $('#add-sketch-layer').disabled=isClosingPanel(currentPanel());
     const items=[...currentPanel().items].reverse(),activeIndex=items.findIndex(item=>item.id===state.selected),active=items[activeIndex];
     $('#layer-count').textContent=`${items.length} ${items.length===1?'capa':'capas'}`;
     $('#layer-count-tab').textContent=String(items.length);
@@ -3951,17 +4150,19 @@
     down.onclick=()=>{if(active)reorderLayer(active.id,-1,down);};
     items.forEach(item=>{
       const row=document.createElement('div');
-      row.className=`layer-row${item.id===state.selected?' active':''}${isOffstage(item)?' layer-offstage':''}`;
+      row.className=`layer-row${item.id===state.selected?' active':''}${isOffstage(item)?' layer-offstage':''}${item.draftSketch?' draft-sketch-row':''}${item.draftSketch&&item.hidden?' sketch-hidden':''}`;
       row.dataset.layerId=item.id;row.setAttribute('role','listitem');
       const name=item.name||'Capa';
-      row.innerHTML=`<button type="button" class="layer-grip" aria-label="Reordenar capa ${escapeHTML(name)}" title="Arrastrar para reordenar" aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown">${svgIcon('grip')}</button><button type="button" class="layer-name" aria-pressed="${item.id===state.selected}" title="${escapeHTML(name)}" aria-keyshortcuts="F2 Alt+ArrowUp Alt+ArrowDown"><span class="layer-icon" aria-hidden="true">${svgIcon(item.type==='bubble'?'bubble':item.type==='drawing'?'pen':item.type==='text'?'pen':item.type==='shape'?'shape':'image')}</span><span class="layer-label">${escapeHTML(name)}</span></button><button type="button" class="lock" aria-label="${item.locked?'Desbloquear':'Bloquear'} capa ${escapeHTML(name)}" title="${item.locked?'Desbloquear':'Bloquear'}">${svgIcon(item.locked?'lock':'unlock')}</button>`;
+      row.innerHTML=`<button type="button" class="layer-grip" aria-label="Reordenar capa ${escapeHTML(name)}" title="Arrastrar para reordenar" aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown">${svgIcon('grip')}</button><button type="button" class="layer-name" aria-pressed="${item.id===state.selected}" title="${escapeHTML(name)}" aria-keyshortcuts="F2 Alt+ArrowUp Alt+ArrowDown"><span class="layer-icon" aria-hidden="true">${svgIcon(item.type==='bubble'?'bubble':item.type==='drawing'?'pen':item.type==='text'?'pen':item.type==='shape'?'shape':'image')}</span><span class="layer-label">${escapeHTML(name)}</span>${item.draftSketch?'<small class="sketch-private-label">Privado</small>':''}</button>${item.draftSketch?`<button type="button" class="sketch-visibility" aria-label="${item.hidden?'Mostrar':'Ocultar'} boceto ${escapeHTML(name)}" aria-pressed="${!item.hidden}" title="${item.hidden?'Mostrar':'Ocultar'} boceto">${svgIcon(item.hidden?'eyeOff':'eye')}</button>`:''}<button type="button" class="lock" aria-label="${item.locked?'Desbloquear':'Bloquear'} capa ${escapeHTML(name)}" title="${item.locked?'Desbloquear':'Bloquear'}">${svgIcon(item.locked?'lock':'unlock')}</button>`;
       row.querySelector('.layer-name').onclick=event=>{
         if(event.detail>0&&lastLayerNameClick?.id===item.id&&event.timeStamp-lastLayerNameClick.time<400){
           lastLayerNameClick=null;startLayerRename(item,row);return;
         }
         lastLayerNameClick=event.detail>0?{id:item.id,time:event.timeStamp}:null;
-        if(state.selected!==item.id)selectLayerRow(item.id);
+        if(state.selected!==item.id||$('#toggle-draw').getAttribute('aria-pressed')==='true')selectLayerRow(item.id);
       };
+      const visibility=row.querySelector('.sketch-visibility');
+      if(visibility)visibility.onclick=()=>{snapshot();item.hidden=!item.hidden;if(item.hidden&&drawingObjectId===item.id){drawingObjectId=null;syncDrawingLayerControls();}commit();focusLayerRow(item.id,'.sketch-visibility');};
       row.querySelector('.lock').onclick=()=>{
         snapshot();item.locked=!item.locked;
         if(item.locked&&state.selected===item.id)state.selected=null;
@@ -5741,12 +5942,12 @@
         stamp=signature(cleanLayers());componentSavedFingerprint=componentFingerprint();suppress=false;
         return stamp;
       },
-      guides(previous,next){
+      guides(previous,next,layers){
         if(!painter)return;
-        if(!previous&&!next){ghosts.removeAttribute('href');return;}
+        const references=Array.isArray(layers)?layers:[{frame:previous,tint:'#df3b59',alpha:.38},{frame:next,tint:'#1598bd',alpha:.38}].filter(ref=>ref.frame);
+        if(!references.length){ghosts.removeAttribute('href');return;}
         const ctx=ghostCanvas.getContext('2d');ctx.clearRect(0,0,w,h);
-        painter(ctx,w,h,previous,{tint:'#df3b59',alpha:.38});
-        painter(ctx,w,h,next,{tint:'#1598bd',alpha:.38});
+        for(const ref of references)painter(ctx,w,h,ref.frame,{tint:ref.tint,alpha:ref.alpha});
         ghosts.setAttribute('href',ghostCanvas.toDataURL());
       },
       settle:()=>settleComponentInk(),
@@ -6053,6 +6254,7 @@
     return terms.every(term => searchWords.some(word => /^\d+$/.test(term) ? Number(word) === Number(term) : word.startsWith(term)));
   }
   function renderResources() {
+    loadQaBrandVariants();
     const grid = $('#asset-grid'); const query = $('#asset-search').value.trim();
     const status = $('#asset-results-status');
     status.hidden = resourceFilter === 'reference';
@@ -6152,7 +6354,7 @@
       const caption=resource.turnViews ? resource.turnViews+' '+(resource.turnViews===1?'vista dibujada':'vistas dibujadas') : resource.customTemplate ? 'Editable por capas'
         : Number.isInteger(resource.episodeNumber) ? `Episodio ${resource.episodeNumber}.${resource.panelOrder}`
         : resource.searchVariant!==undefined ? variant?.name||'' : '';
-      if(resource.src===brandAssets[2].src)card.classList.add('brand-card-on-dark');
+      if(resource.src===brandAssets[2].src||resource.qaBrandVariant&&resource.recommendedBackground==='dark')card.classList.add('brand-card-on-dark');
       card.innerHTML = `<img src="${escapeHTML(thumb)}" alt="" loading="lazy" decoding="async"><span>${escapeHTML(resource.name)}</span>${caption ? `<small>${escapeHTML(caption)}</small>` : ''}`;
       if(resource.customTemplate)card.setAttribute('aria-label','Insertar '+resource.name+(resource.turnViews?' como personaje con vistas':' como capas editables'));
       card.onclick=()=>{
@@ -7137,7 +7339,7 @@
     state?.panels.forEach((panel,owner)=>{
       const shift=(panelIndex-owner)*LOGICAL_WIDTH;
       for(const item of [...panel.items].reverse()){
-        if(item.type!=='drawing'||item.locked||item.hidden||!item.strokes?.length||(shift&&(!item.continuousInk||item.isolatedInk||panelFocusActive())))continue;
+        if(!isInkLayerTarget(item)||!item.strokes?.length||(shift&&(!item.continuousInk||item.isolatedInk||panelFocusActive())))continue;
         const local=projectPointToInk(item,{...point,x:point.x+shift});
         const frame=inkGeometry(item);
         if(local.x<frame.x||local.y<frame.y||local.x>frame.x+frame.w||local.y>frame.y+frame.h)continue;
@@ -7201,6 +7403,9 @@
     button.innerHTML = svgIcon(continuousDraw ? 'joinedPanels' : 'columns') + `<span aria-hidden="true">${continuousDraw ? 'Continuo' : 'Separado'}</span>`;
   }
   const STAGE_TAP_DRIFT = 9;
+  function isInkLayerTarget(item){
+    return item.type==='drawing'&&!item.hidden&&!item.locked&&(drawingObjectId&&drawingObjectId!=='__new_drawing_object__'?item.id===drawingObjectId:!item.draftSketch);
+  }
   function beginDrawing(event, board = event.currentTarget) {
     if (brushMode==='bucket'||$('#toggle-draw').getAttribute('aria-pressed') !== 'true' || pinchZoom || !event.isPrimary || !canStartInk(event)) return;
     $('#stage-wrap').focus({preventScroll:true});
@@ -7224,7 +7429,7 @@
     }
     let first = pointOnCanvas(event,target), tone=null;
     if(isEffectInk(brushMode)&&effectInside){
-      const layers=state.panels[panelIndex].items.filter(item=>item.type==='drawing'&&!item.hidden&&!item.locked&&item.strokes?.length).reverse();
+      const layers=state.panels[panelIndex].items.filter(item=>isInkLayerTarget(item)&&item.strokes?.length).reverse();
       layers.sort((a,b)=>Number(b.id===state.selected)-Number(a.id===state.selected));
       for(const item of layers){
         const local=projectPointToInk(item,first),effectClip=effectContour(item.strokes,local,true);
@@ -7232,7 +7437,7 @@
       }
       if(!tone){toast('Empieza dentro de un contorno cerrado para que la pintura no se salga.');return;}
     }
-    const isolated=panelFocusActive();
+    const isolated=panelFocusActive()||Boolean(currentPanel().items.find(item=>item.id===drawingObjectId&&item.draftSketch));
     drawing = { ...session, isolated, continuous:!isolated&&continuousDraw, segments:new Map([[panelIndex,{canvas:target,points:[first]}]]), color:selectedColor, size:tipSizes[brushMode], brush:brushMode, panelIndex, objectId:drawingObjectId,tone,strength:effectStrength[brushMode], lastClient:{...first,x:event.clientX,y:event.clientY} };
     captureInkPointer(drawing);
     scheduleInkPreview();
@@ -7241,7 +7446,7 @@
     if (!erasing) return;
     const {panelIndex,radius,mode,lastPoint}=erasing;
     const targets=state.panels.flatMap((panel,anchorIndex)=>panel.items
-      .filter(item=>item.type==='drawing'&&!item.locked&&!item.hidden&&(anchorIndex===panelIndex||(!panelFocusActive()&&item.continuousInk&&!item.isolatedInk)))
+      .filter(item=>isInkLayerTarget(item)&&(anchorIndex===panelIndex||(!panelFocusActive()&&item.continuousInk&&!item.isolatedInk)))
       .map(item=>({item,anchorIndex,items:panel.items})));
     inkSweep(lastPoint,point,radius,cursor=>{
       for(const {item,anchorIndex,items} of targets){
@@ -7262,7 +7467,8 @@
         const strokes=drawingStrokes(item),next=eraseInk(strokes,inverse,adjustedRadius,mode);
         if(next===strokes)continue;
         if(!erasing.snapshot){snapshot();erasing.snapshot=true;}
-        if(!next.length){items.splice(items.indexOf(item),1);}
+        if(!next.length&&!item.draftSketch){items.splice(items.indexOf(item),1);}
+        else if(!next.length){item.strokes=[];item.path='';}
         else {
           item.strokes=next;
           // Continuous drawings rebox in scene coordinates without moving the existing ink.
@@ -7270,7 +7476,7 @@
           if(item.continuousInk||(!item.rotation&&!item.flipX&&!item.flipY))updateDrawingBounds(item);
           else item.path=next.map(stroke=>inkPath(stroke,item.x,item.y)).join(' ');
         }
-        erasing.dirty.set(item,{anchorIndex,removed:!next.length});
+        erasing.dirty.set(item,{anchorIndex,removed:!next.length&&!item.draftSketch});
         erasing.changed=true;
       }
     });
@@ -7552,7 +7758,7 @@
     if(!artwork){ctx.fillStyle=panel.backgroundColor||'#FFFFFF';ctx.fillRect(bounds.x,bounds.y,bounds.w,bounds.h);}
     const exportItems=[];
     project.panels.forEach((sourcePanel,sourcePanelIndex)=>(sourcePanel.items || []).forEach((item,layerIndex)=>{
-      if(!item || (thumbnail||artwork)&&(item.hidden||item.visible===false) || artwork&&item.mockupOnly)return;
+      if(!item || item.draftSketch || (thumbnail||artwork)&&(item.hidden||item.visible===false) || artwork&&item.mockupOnly)return;
       if(sourcePanelIndex!==panelIndex && (item.isolatedInk||isClosingPanel(panel)||isClosingPanel(sourcePanel)))return;
       const panelX=item.x+(sourcePanelIndex-panelIndex)*LOGICAL_WIDTH;
       const {min,max}=panelLayerHorizontalBounds(item,style==='bleed');
@@ -7735,6 +7941,8 @@
   function crc32(bytes) { let crc = -1; for (const byte of bytes) { crc ^= byte; for (let i = 0; i < 8; i++) crc = (crc >>> 1) ^ ((crc & 1) ? 0xedb88320 : 0); } return (crc ^ -1) >>> 0; }
   function downloadEditableProject(project, notify=true) {
     const clone = JSON.parse(JSON.stringify(project)); clone.selected = null;
+    const hasSketch=clone.panels.some(panel=>panel.items.some(item=>item.draftSketch));
+    if(hasSketch&&!window.confirm('Este archivo conserva tus bocetos privados. Ábrelo solo en el Taller QA compatible: las versiones anteriores podrían mostrar los bocetos al exportar arte. ¿Descargar el archivo editable?'))return;
     const bytes = new TextEncoder().encode(JSON.stringify(clone, null, 2));
     download(zipStore([{ name: 'proyecto.json', data: bytes }]), `${slugify(clone.title||'episodio')}.mandarinita`);
     if(notify)toast('Archivo editable .mandarinita descargado.');
@@ -7770,12 +7978,12 @@
     await document.fonts?.ready;
     const hasMockup=(state.contentType||'')==='mockup';
     const fontFiles={'Fredoka':'/assets/fonts/fredoka-latin.woff2','Baloo 2':'/assets/fonts/baloo-2-latin.woff2','Bangers':'/assets/fonts/bangers-latin.woff2','Comic Neue':'/assets/fonts/comic-neue-regular.ttf','Lilita One':'/assets/fonts/lilita-one-latin.woff2','Work Sans':'/assets/fonts/work-sans-latin.woff2'};
-    const usedFonts=[...new Set(panel.items.filter(item=>(item.type==='text'&&!item.mockupOnly)||item.type==='bubble').map(item=>item.type==='bubble'?'Comic Neue':item.fontFamily).filter(font=>fontFiles[font]))];
+    const usedFonts=[...new Set(panel.items.filter(item=>!item.draftSketch&&((item.type==='text'&&!item.mockupOnly)||item.type==='bubble')).map(item=>item.type==='bubble'?'Comic Neue':item.fontFamily).filter(font=>fontFiles[font]))];
     const fontFaces=await Promise.all(usedFonts.flatMap(font=>(font==='Comic Neue'?[['400','/assets/fonts/comic-neue-regular.ttf'],['700','/assets/fonts/comic-neue-bold.ttf']]:[[(['Bangers','Lilita One'].includes(font)?'400':font==='Baloo 2'?'400 800':'400 700'),fontFiles[font]]]).map(async ([weight,path])=>`@font-face{font-family:'${font}';src:url('${await base64Asset(path)}') format('${font==='Comic Neue'?'truetype':'woff2'}');font-weight:${weight};font-style:normal}`)));
     const content=[];
     if(!hasMockup&&panel.backgroundColor)content.push(`<rect width="${LOGICAL_WIDTH}" height="${state.pageHeight}" fill="${svgEscape(panel.backgroundColor)}"/>`);
     for(const item of panel.items){
-      if(item.mockupOnly||printSize&&(item.hidden||item.visible===false))continue;
+      if(item.draftSketch||item.mockupOnly||printSize&&(item.hidden||item.visible===false))continue;
       const opacity=layerOpacity(item);
       if(!opacity)continue;
       const start=content.length;
@@ -7872,7 +8080,7 @@
       return person ? [person.name] : [];
     }))];
     const objects = [...new Set(imageItems.filter(item => item.category === 'object').map(item => item.name).filter(Boolean))];
-    const swatches = [...new Set(storyPanels.map(panel => panel.backgroundColor).concat(storyPanels.flatMap(panel => panel.items.flatMap(item => [item.color, item.fillColor]))).filter(value => typeof value === 'string' && /^#[\da-f]{6}$/i.test(value)))];
+    const swatches = [...new Set(storyPanels.map(panel => panel.backgroundColor).concat(storyPanels.flatMap(panel => panel.items.filter(item=>!item.draftSketch).flatMap(item => [item.color, item.fillColor]))).filter(value => typeof value === 'string' && /^#[\da-f]{6}$/i.test(value)))];
     const knownColorNames = { '#f87209': 'naranja Mandarinita', '#607d3b': 'verde Mandarinita', '#fac421': 'amarillo Mandarinita', '#ffc928': 'amarillo sol', '#fff8ec': 'crema Mandarinita', '#282522': 'tinta oscura', '#ffffff': 'blanco' };
     const colors = [...new Set(swatches.flatMap(color => [color.toUpperCase(), knownColorNames[color.toLowerCase()]].filter(Boolean)))];
     const spokenText = storyPanels.flatMap(panel => panel.items.filter(item => item.type === 'text' || item.type === 'bubble').map(item => String(item.text || '').trim())).filter(Boolean).join('\n');
@@ -8048,6 +8256,22 @@
     const line=candidates.find(value=>value.endsWith('?'))||candidates[0];
     return line?'«'+line+'»':'';
   }
+  const publicationKind = () => $('#publish-kind').value === 'publication' ? 'publication' : 'episode';
+  function syncPublicationKind() {
+    const post=publicationKind()==='publication';
+    const field=$('#publish-episode-number');
+    $('#publish-number-field').hidden=post;
+    field.disabled=post; field.required=!post;
+    $('#publish-kind-note').textContent=post?'Frases, reflexiones, ilustraciones y anuncios. Se muestran en Gajitos, sin consumir un número.':'Los episodios conservan la numeración del archivo.';
+    const flag=$('#publish-episode-create-banner');
+    flag.disabled=post||webPublishOptions.previewOnly===true;
+    $('#publish-home-banner-option').style.display=flag.disabled?'none':'';
+    if(post)flag.checked=false;
+    $('#publish-episode-help').textContent=webPublishOptions.previewOnly?'Revisión privada; nada será publicado.':post?'Se mostrará en Gajitos, separado de los episodios.':'Revisa los datos del episodio antes de publicarlo en mandarinita.art.';
+    $('#publish-episode-submit').textContent=webPublishOptions.previewOnly?(webPublishOptions.instagram?'Continuar a Instagram':'Terminar revisión web'):webPublishOptions.instagram?'Publicar en la web y continuar':state.publishedEpisodeId?'Actualizar publicación':post?'Publicar sin número':'Publicar episodio';
+    $('#publish-episode-title').textContent=webPublishOptions.previewOnly?'Revisión web de prueba':post?'Publicar sin número':'Publicar episodio';
+    refreshPublicationBannerLabel();
+  }
   function refreshPublicationBannerLabel() {
     const isNew = publicationBannerIsNew();
     const type = isNew ? 'Nuevo episodio' : 'Episodio destacado';
@@ -8061,11 +8285,10 @@
     if (archiveArtId()) { toast('Este borrador solo puede actualizar el arte de su episodio original.'); return; }
     webPublishOptions = options;
     const previewOnly = options.previewOnly === true;
-    if (state.contentType !== 'episode') {
-      const previousType = state.contentType || 'diseño';
-      if (!window.confirm(`Este borrador está clasificado como «${previousType}». ¿Quieres publicarlo como episodio? Se conservarán las viñetas y sus capas.`)) return;
-      if (!previewOnly) { state.contentType = 'episode'; autosave(); render(); }
-    }
+    const kindField=$('#publish-kind');
+    kindField.disabled=Boolean(state.publishedEpisodeId);
+    kindField.value=state.publicationKind || options.publicationKind || (state.publishedEpisodeId?'episode':state.contentType==='episode'?'episode':'publication');
+    $('#publish-episode-number').disabled=false; $('#publish-episode-number').required=true;
     $('#export-preview-dialog').close();
     const form = $('#publish-episode-form');
     const status = $('#publish-episode-status');
@@ -8158,7 +8381,7 @@
         textarea.required = true;
         textarea.minLength = 8;
         textarea.maxLength = 300;
-        textarea.value = panel.alt?.[language] || suggestedPanelAlt(panel, index, language, Number(numberField.value) || (historical ? '' : maxEpisode + 1), state.title || 'Episodio nuevo');
+        textarea.value = panel.alt?.[language] || suggestedPanelAlt(panel, index, language, null, state.title || 'Sin título');
         fieldLabel.append(textarea);
         card.append(fieldLabel);
       }
@@ -8177,11 +8400,13 @@
     $('#publish-episode-time').disabled = false;
     $('#publish-episode-unpublish-time').disabled = false;
     loadWebPublishDraft(form);
+    if(state.publishedEpisodeId)kindField.value=state.publicationKind||'episode';
+    else if(options.publicationKind)kindField.value=options.publicationKind;
+    syncPublicationKind();
     updateRetirementDateMinimum('#publish-episode-date','#publish-episode-unpublish-date');
     refreshPublicationBannerLabel();
     $('#publish-episode-submit').disabled = false;
-    $('#publish-episode-submit').textContent = previewOnly ? (options.instagram ? 'Continuar a Instagram' : 'Terminar revisión web')
-      : options.instagram ? 'Publicar en la web y continuar' : state.publishedEpisodeId ? 'Actualizar publicación' : 'Publicar episodio';
+    syncPublicationKind();
     $('#publish-episode-dialog').showModal();
     if (imported && !currentPublication && !dateField.value && (mediaId || originalCode) && location.origin === 'https://mandarinita.art') {
       void restoreOriginalInstagramDate(recovery,webPublishOptions,mediaId,originalCode,gaps);
@@ -8225,6 +8450,7 @@
     const form = event.currentTarget;
     if (form.dataset.pending === 'true' || !form.reportValidity()) return;
     const options = webPublishOptions;
+    const kind=publicationKind(),post=kind==='publication';
     const titleEs = $('#publish-episode-title-es').value.trim();
     const titleEn = $('#publish-episode-title-en').value.trim();
     if ([titleEs, titleEn].some(title => !title || /^(episodio nuevo|episodio sin título|nuevo episodio|untitled|new episode)$/i.test(title))) {
@@ -8234,9 +8460,9 @@
     if (options.previewOnly) {
       if (options.instagram) {
         $('#publish-episode-dialog').close();
-        openInstagramAfterWeb(options.instagram, { title: titleEs, episodeNumber: Number($('#publish-episode-number').value) }, true);
+        openInstagramAfterWeb(options.instagram, { title: titleEs, episodeNumber: post?null:Number($('#publish-episode-number').value),publicationKind:kind }, true);
       } else {
-        $('#publish-episode-status').textContent = 'Revisión web lista. No se publicó nada.';
+        $('#publish-episode-status').textContent = post?'Revisión lista: Gajitos, sin número de episodio. No se publicó nada.':'Revisión web lista. No se publicó nada.';
       }
       return;
     }
@@ -8244,11 +8470,12 @@
     const date = $('#publish-episode-date').value;
     const chosenTime = $('#publish-episode-time').value || null;
     const scheduleLabel = date + (chosenTime ? ' a las ' + chosenTime + ' (Santo Domingo)' : '');
-    const number = Number($('#publish-episode-number').value);
-    const action = webMoment(date,chosenTime) > santoDomingoMinute() ? `¿Programar el #${number}, «${titleEs}», en mandarinita.art para el ${scheduleLabel}?`
-      : `¿Publicar ahora el #${number}, «${titleEs}», en mandarinita.art con fecha ${date}?`;
+    const number = post?null:Number($('#publish-episode-number').value);
+    const displayNumber=post?'la publicación sin número':`el #${number}`;
+    const action = webMoment(date,chosenTime) > santoDomingoMinute() ? `¿Programar ${displayNumber}, «${titleEs}», en mandarinita.art para el ${scheduleLabel}?`
+      : `¿Publicar ahora ${displayNumber}, «${titleEs}», en mandarinita.art con fecha ${date}?`;
     const isNewBanner = publicationBannerIsNew();
-    const createBanner=$('#publish-episode-create-banner').checked;
+    const createBanner=!post&&$('#publish-episode-create-banner').checked;
     const descriptionEs=$('#publish-banner-copy-es').value.trim(),descriptionEn=$('#publish-banner-copy-en').value.trim();
     const banner = createBanner
       ? ' También se activará un banner en la portada: «' + (isNewBanner ? 'Nuevo episodio' : 'Episodio destacado') + '».' : '';
@@ -8260,9 +8487,9 @@
     $('#publish-episode-close').disabled = true;
     $('#publish-episode-cancel').disabled = true;
     submit.textContent = 'Preparando viñetas…';
-    status.textContent = 'Subiendo el episodio al sitio. No cierres esta ventana todavía.';
+    status.textContent = 'Subiendo el contenido al sitio. No cierres esta ventana todavía.';
     try {
-      const episodeNumber = Number($('#publish-episode-number').value);
+      const episodeNumber = number;
       const publishedAt = $('#publish-episode-date').value;
       const unpublishAt = $('#publish-episode-unpublish-date').value || null;
       const publishTime = chosenTime;
@@ -8288,10 +8515,10 @@
         }
       }));
       const payload = new FormData();
-      payload.append('metadata', JSON.stringify({ id: idValue, projectId: state.projectId, episodeNumber, publishedAt, unpublishAt, publishTime, unpublishTime, title, recoveredFromInstagram: options.imported === true, exportTemplate: state.exportStyle || DEFAULT_EXPORT_STYLE, metadata: editorialMetadata, panels }));
+      payload.append('metadata', JSON.stringify({ id: idValue, projectId: state.projectId, publicationKind:kind, episodeNumber, publishedAt, unpublishAt, publishTime, unpublishTime, title, recoveredFromInstagram: options.imported === true, exportTemplate: state.exportStyle || DEFAULT_EXPORT_STYLE, metadata: editorialMetadata, panels }));
       for (const [index, entry] of webPanels.entries()) {
         const image = await renderPanelPng(entry.panel, entry.index);
-        payload.append(`panel-${index + 1}`, image, `episodio-${episodeNumber}-vineta-${index + 1}.png`);
+        payload.append(`panel-${index + 1}`, image, `${post?'publicacion':'episodio-'+episodeNumber}-vineta-${index + 1}.png`);
         if(index===0){
           // Only the featured/default panel needs eager derivatives; other panels remain original.
           for(const {format,width,blob} of await makeResponsivePanelPreviews(image))payload.append(`preview-1-${width}-${format}`,blob,`portada-${width}.${format}`);
@@ -8305,6 +8532,7 @@
       if (!response.ok) throw new Error(result.error || 'No se pudo publicar el episodio.');
       state.publishedEpisodeId = idValue;
       state.episodeNumber = episodeNumber;
+      state.publicationKind=kind;
       state.title = title.es;
       state.publishedAt = publishedAt;
       state.unpublishAt = unpublishAt;
@@ -8314,7 +8542,7 @@
       state.episodeTitleEn = title.en;
       state.status = result.scheduled ? 'scheduled' : 'published';
       webPublicationByProject.set(state.projectId,{
-        sourceType:'editor',id:idValue,projectId:state.projectId,episodeNumber,publishedAt,unpublishAt,title,status:state.status,publishTime,unpublishTime
+        sourceType:'editor',id:idValue,projectId:state.projectId,type:post?'publication':'comic',episodeNumber,publishedAt,unpublishAt,title,status:state.status,publishTime,unpublishTime
       });
       try{if(webPublishDraft)localStorage.removeItem(webPublishDraft.key);}catch{}
       webPublishDraft=null;
@@ -8322,7 +8550,7 @@
       $('#publish-episode-dialog').close();
       $('#publish-episode-close').disabled = false;
       $('#publish-episode-cancel').disabled = false;
-      const archiveUrl = `${location.origin}/episodios.html`;
+      const archiveUrl = `${location.origin}/${post?'publicaciones':'episodios'}.html`;
       let bannerNotice = '';
       if (createBanner) {
         try {
@@ -8337,16 +8565,16 @@
           bannerNotice = ` El episodio sí se publicó, pero no se pudo crear su banner: ${error instanceof Error ? error.message : 'inténtalo desde Sitio web'}`;
         }
       }
-      toast((result.scheduled ? `Episodio ${episodeNumber} programado para ${scheduleLabel}. Se mostrará en ${archiveUrl}.` : `Episodio ${episodeNumber} publicado en ${archiveUrl}.`) + bannerNotice);
+      toast((result.scheduled ? `${post?'Publicación sin número':'Episodio '+episodeNumber} programada para ${scheduleLabel}. Se mostrará en ${archiveUrl}.` : `${post?'Publicación sin número':'Episodio '+episodeNumber} disponible en ${archiveUrl}.`) + bannerNotice);
       if (!$('#published-episodes-section').hidden) loadPublishedEpisodes();
-      if (options.instagram) openInstagramAfterWeb(options.instagram, { title: title.es, episodeNumber, webScheduled: Boolean(result.scheduled) }, false);
+      if (options.instagram) openInstagramAfterWeb(options.instagram, { title: title.es, episodeNumber, publicationKind:kind, webScheduled: Boolean(result.scheduled) }, false);
     } catch (error) {
       status.textContent = error instanceof Error ? error.message : 'No se pudo publicar. El borrador sigue guardado.';
       form.dataset.pending = 'false';
       submit.disabled = false;
       $('#publish-episode-close').disabled = false;
       $('#publish-episode-cancel').disabled = false;
-      submit.textContent = options.instagram ? 'Publicar en la web y continuar' : state.publishedEpisodeId ? 'Actualizar publicación' : 'Publicar episodio';
+      syncPublicationKind();
     }
   }
 
@@ -8390,13 +8618,15 @@
     const list = $('#published-episode-list');
     const query = String($('#published-episode-search').value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('es').trim();
     const selectedStatus = $('#published-episode-status-filter').value;
+    const selectedKind = $('#published-episode-kind-filter').value;
     const filtered = publishedEpisodeRecords.filter(entry => {
+      if(selectedKind!=='all'&&(entry.type==='publication'?'publication':'episode')!==selectedKind)return false;
       if (selectedStatus !== 'all' && entry.status !== selectedStatus) return false;
       const search = [entry.episodeNumber, entry.title?.es, entry.title?.en, entry.status, entry.publishedAt, entry.unpublishAt, entry.characters, entry.objects, entry.themes, entry.colors, entry.searchTerms, entry.spokenText, entry.externalLinks?.map(link => `${link.label} ${link.url}`)].flat(2).join(' ').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('es');
       return !query || search.includes(query);
     });
     list.replaceChildren();
-    $('#published-episode-list-status').textContent = `${filtered.length} de ${publishedEpisodeRecords.length} episodios · Puedes buscar por personaje, color, tema, frase o número.`;
+    $('#published-episode-list-status').textContent = `${filtered.length} de ${publishedEpisodeRecords.length} publicaciones · Puedes buscar por personaje, color, tema, frase o número.`;
     if (!filtered.length) {
       const empty = document.createElement('div'); empty.className = 'published-episode-empty';
       empty.textContent = publishedEpisodeRecords.length ? 'No encontré episodios con esa búsqueda.' : showArchivedPublications ? 'No hay publicaciones archivadas.' : 'No hay episodios en el catálogo. Comprueba la sesión y actualiza.';
@@ -8414,7 +8644,7 @@
         image.src = entry.thumbnail; thumb.append(image);
       }
       const copy = document.createElement('div'); copy.className = 'published-episode-copy';
-      const title = document.createElement('strong'); title.textContent = `#${entry.episodeNumber || '—'} · ${entry.title?.es || 'Episodio sin título'}`;
+      const title = document.createElement('strong'); title.textContent = entry.type==='publication'?`Gajitos · ${entry.title?.es || 'Sin título'}`:`#${entry.episodeNumber || '—'} · ${entry.title?.es || 'Episodio sin título'}`;
       const status = document.createElement('small');
       const labels = { published: 'Publicado', scheduled: 'Programado', unpublished: 'No publicado' };
       status.textContent = `${labels[entry.status] || entry.status} · ${entry.panelCount} viñetas${entry.publishedAt ? ` · ${entry.publishedAt}${entry.publishTime?' '+entry.publishTime:''}` : ''}${entry.unpublishAt ? ` → ${entry.unpublishAt}${entry.unpublishTime?' '+entry.unpublishTime:''}` : ''} · ${entry.sourceType === 'editor' ? 'Del editor' : 'Catálogo existente'}`;
@@ -8426,7 +8656,7 @@
       if (entry.sourceType === 'editor' && validProjectId(entry.projectId)) {
         const edit = document.createElement('button'); edit.type = 'button'; edit.className = 'button';
         edit.textContent = 'Abrir en el Taller';
-        edit.setAttribute('aria-label','Abrir en el Taller el episodio ' + entry.episodeNumber);
+        edit.setAttribute('aria-label','Abrir en el Taller '+(entry.type==='publication'?entry.title?.es:'el episodio '+entry.episodeNumber));
         edit.onclick = () => openProject(entry.projectId,entry);
         actions.append(edit);
       } else if (entry.sourceType === 'catalog' && entry.type === 'comic' && entry.status === 'published') {
@@ -8450,7 +8680,7 @@
 
   async function archivePublication(entry, button) {
     const archive = !entry.archiveListHidden;
-    if (archive && !window.confirm(`¿Archivar el registro del episodio ${entry.episodeNumber}? Sale de esta lista y no borra el borrador.`)) return;
+    if (archive && !window.confirm(`¿Archivar el registro de ${entry.type==='publication'?entry.title?.es:'episodio '+entry.episodeNumber}? Sale de esta lista y no borra el borrador.`)) return;
     button.disabled = true;
     try {
       const response = await fetch('/api/editor/episodes', { method:'PATCH', credentials:'same-origin',
@@ -8469,7 +8699,10 @@
   async function openManagePublishedEpisode(entry) {
     const form = $('#manage-published-episode-form');
     $('#manage-published-episode-id').value = entry.id;
-    $('#manage-published-episode-title').textContent = `Episodio ${entry.episodeNumber || ''}`;
+    $('#manage-published-episode-title').textContent = entry.type==='publication'?'Publicación sin número':`Episodio ${entry.episodeNumber || ''}`;
+    $('#manage-number-field').hidden=entry.type==='publication';
+    $('#manage-episode-number').disabled=entry.type==='publication';
+    $('#manage-episode-number').required=entry.type!=='publication';
     $('#manage-episode-number').value = entry.episodeNumber || '';
     $('#manage-episode-status').value = entry.status || 'published';
     $('#manage-episode-title-es').value = entry.title?.es || '';
@@ -8507,7 +8740,7 @@
       const characters = await characterIdsFromNames($('#manage-episode-characters').value);
       const payload = {
         id: $('#manage-published-episode-id').value,
-        episodeNumber: Number($('#manage-episode-number').value),
+        episodeNumber: $('#manage-episode-number').disabled?null:Number($('#manage-episode-number').value),
         title: { es: $('#manage-episode-title-es').value.trim(), en: $('#manage-episode-title-en').value.trim() },
         status: $('#manage-episode-status').value,
         publishedAt: $('#manage-episode-date').value,
@@ -8526,7 +8759,7 @@
       if (!response.ok) throw new Error(result.error || 'No se pudieron guardar los cambios.');
       $('#manage-published-episode-dialog').close();
       await loadPublishedEpisodes();
-      toast(payload.status === 'unpublished' ? `Episodio ${payload.episodeNumber} marcado como no publicado.` : `Cambios guardados para el episodio ${payload.episodeNumber}.`);
+      toast(payload.status === 'unpublished' ? 'Publicación retirada de la web.' : 'Cambios guardados.');
     } catch (error) {
       status.textContent = error instanceof Error ? error.message : 'No se pudieron guardar los cambios.';
       form.dataset.pending = 'false'; button.disabled = false; $('#manage-published-episode-close').disabled = false; $('#manage-published-episode-cancel').disabled = false;
@@ -8676,10 +8909,15 @@
   let instagramPreviewFiles = [];
   let outputPreviewGeneration=0;
   let instagramPreviewSlug = '';
-  const INSTAGRAM_CAROUSEL_MIN = 2;
+  const INSTAGRAM_CAROUSEL_MIN = 1;
   const INSTAGRAM_CAROUSEL_MAX = 20;
   function downloadInstagramPreview() {
     if (instagramPreviewFiles.length < INSTAGRAM_CAROUSEL_MIN) return;
+    if (instagramPreviewFiles.length === 1) {
+      download(new Blob([instagramPreviewFiles[0].data], {type:'image/jpeg'}), `${instagramPreviewSlug}-instagram.jpg`);
+      toast('Imagen descargada. No se ha publicado.');
+      return;
+    }
     download(zipStore(instagramPreviewFiles), `${instagramPreviewSlug}-instagram.zip`);
     toast('Carrusel descargado. No se ha publicado.');
   }
@@ -8694,17 +8932,20 @@
     window.MandarinitaInstagramPublisher.open({ ...job, ...values, images, previewOnly, fromWeb });
   }
   function openPublishChannels() {
-    if (!window.MandarinitaInstagramPublisher || instagramPreviewFiles.length < 2 || instagramPreviewFiles.length > 8) return;
+    if (!window.MandarinitaInstagramPublisher || instagramPreviewFiles.length < 1 || instagramPreviewFiles.length > 8) return;
     $('#publish-channels-note').hidden = location.origin !== META_QA_ORIGIN;
+    $('#channel-publication-kind').value=state.publicationKind || (state.publishedEpisodeId||(state.contentType==='episode'&&instagramPreviewFiles.length>1)?'episode':'publication');
+    $('#channel-publication-kind').disabled=Boolean(state.publishedEpisodeId);
     $('#publish-channels').showModal();
   }
   function selectPublishChannel(channel) {
-    const job = instagramJob();
+    const kind=$('#channel-publication-kind').value;
+    const job = {...instagramJob(),publicationKind:kind,episodeNumber:kind==='publication'?null:state.episodeNumber};
     $('#publish-channels').close();
     if (channel === 'instagram') {
-      openInstagramAfterWeb(job, {}, false, false);
+      openInstagramAfterWeb(job, {}, location.origin !== 'https://mandarinita.art', false);
     } else if (channel === 'rehearsal' || channel === 'web' || channel === 'both') {
-      openPublishEpisodeDialog({ previewOnly: channel === 'rehearsal' || location.origin !== 'https://mandarinita.art', instagram: channel === 'web' ? null : job });
+      openPublishEpisodeDialog({ publicationKind:kind, previewOnly: channel === 'rehearsal' || location.origin !== 'https://mandarinita.art', instagram: channel === 'web' ? null : job });
     }
   }
   async function openExportPreview(destination=null) {
@@ -8737,14 +8978,14 @@
     state.pageHeight=FORMAT[state.format].logicalHeight;autosave();render();}
     const formatLabel=$('#export-preset').selectedOptions[0]?.textContent.trim()||FORMAT[state.format].label;
     const styleLabel=$('#export-style').selectedOptions[0]?.textContent.trim()||state.exportStyle;
-    const instagram = !archiveId && state.format === 'portrait' && (state.contentType || 'episode') === 'episode';
     const instagramPanels=panelsForDestination('instagram');
+    const instagram = !archiveId && (state.format === 'portrait' || (state.format === 'square' && instagramPanels.length === 1)) && ['episode','design'].includes(state.contentType || 'episode');
     const previewDestination=archiveId?'web':typeof destination==='string'?destination:(instagram?'instagram':'web');
     const displayPanels=panelsForDestination(previewDestination);
     $('#export-preview-destination-field').hidden=Boolean(archiveId)||!getClosingPanel();
     target.value=previewDestination;
     const canDownloadCarousel = instagram && instagramPanels.some(({panel})=>!isClosingPanel(panel)) && instagramPanels.length >= INSTAGRAM_CAROUSEL_MIN && instagramPanels.length <= INSTAGRAM_CAROUSEL_MAX;
-    const formatNote = instagram ? (canDownloadCarousel ? ' · JPG 1080 × 1350 · No se publica' : ' · El carrusel admite de 2 a 20 viñetas') : '';
+    const formatNote = instagram ? (canDownloadCarousel ? ' · JPG '+FORMAT[state.format].width+' × '+FORMAT[state.format].height+' · No se publica' : ' · Instagram admite de 1 a 20 imágenes') : '';
     instagramPreviewSlug = slugify(state.title || '') || 'episodio';
     const graphic=state.contentType==='design';
     $('#export-preview-template').textContent=graphic?`Formato: ${formatLabel} · Diseño sin marco ni firma añadida`
@@ -8787,11 +9028,12 @@
     if(generation!==outputPreviewGeneration)return;
     instagramPreviewFiles = carouselFiles;
     carouselDownload.hidden = !canDownloadCarousel;
+    carouselDownload.textContent = carouselFiles.length === 1 ? 'Descargar JPG' : 'Descargar carrusel JPG';
     $('#export-preview-instagram-note').hidden = !instagram;
     if (canDownloadCarousel && (location.origin === META_QA_ORIGIN || window.MandarinitaInstagramPublisher?.productionEnabled)) {
       metaButton.hidden = carouselFiles.length > 8;
       if (metaButton.hidden) {
-        metaStatus.textContent = 'El publicador de Instagram admite de 2 a 8 viñetas.';
+        metaStatus.textContent = 'El publicador de Instagram admite de 1 a 8 imágenes.';
         metaStatus.hidden = false;
       }
     }
@@ -9551,6 +9793,7 @@
   }
 
   function installEvents() {
+    installAuthorNotes();
     installCharacterGyroscope();
     installInstagramImport();
     installCanvasContextControls();
@@ -9591,6 +9834,7 @@
     };
     $('#published-episode-search').addEventListener('input', renderPublishedEpisodes);
     $('#published-episode-status-filter').addEventListener('change', renderPublishedEpisodes);
+    $('#published-episode-kind-filter').addEventListener('change', renderPublishedEpisodes);
     $('#manage-published-episode-form').addEventListener('submit', saveManagedEpisode);
     $('#manage-published-episode-close').onclick = () => $('#manage-published-episode-dialog').close();
     $('#manage-published-episode-cancel').onclick = () => $('#manage-published-episode-dialog').close();
@@ -9638,9 +9882,11 @@
     };
     $('#print-product-dialog').addEventListener('cancel',event=>{if($('#print-product-dialog').dataset.busy==='true')event.preventDefault();});
     $('#print-product-close').onclick=()=>{if($('#print-product-dialog').dataset.busy!=='true')$('#print-product-dialog').close();};
+    $('#print-product-dialog').addEventListener('close',()=>{productPreviewVersion++;$('#print-scene-art').replaceChildren();});
     ['#print-width','#print-height','#print-dpi'].forEach(selector=>$(selector).addEventListener('input',setPrintFormSize));
     $('#print-png').onclick=()=>savePrintArtwork('png');
     $('#print-svg').onclick=()=>savePrintArtwork('svg');
+    $('#print-sticker').onclick=savePrintSticker;
     $('#export-vector').onclick=()=>exportPanelSvg();
     const episodeTemplateForm = $('#episode-template-form');
     episodeTemplateForm.addEventListener('change', event => {
@@ -9744,6 +9990,7 @@
     const publishForm=$('#publish-episode-form');
     publishForm.addEventListener('submit', submitEpisodePublication);
     $('#publish-episode-create-banner').addEventListener('change',refreshPublicationBannerLabel);
+    $('#publish-kind').addEventListener('change',syncPublicationKind);
     for(const eventName of ['input','change']){
       publishForm.addEventListener(eventName,storeWebPublishDraft);
       for(const prefix of ['publish','manage']){
@@ -10294,6 +10541,22 @@
     }
     installInkControls();
     window.MandarinitaDrawingWorkspace?.dock($('#draw-toolbar'),$('#stage-wrap'));
+    const compactMore=$('#ink-compact-more'),drawBar=$('#draw-toolbar');
+    const setCompactTools=expanded=>{
+      drawBar.classList.toggle('compact-tools-expanded',expanded);
+      compactMore.setAttribute('aria-expanded',String(expanded));
+      compactMore.setAttribute('aria-label',expanded?'Menos herramientas de dibujo':'Más herramientas de dibujo');
+      compactMore.querySelector('span').textContent=expanded?'Menos':'Más';
+      if(!expanded)drawBar.querySelectorAll('details[open]').forEach(detail=>{detail.open=false;});
+    };
+    compactMore.onclick=()=>setCompactTools(compactMore.getAttribute('aria-expanded')!=='true');
+    drawBar.addEventListener('taller-compact-reset',()=>setCompactTools(false));
+    drawBar.addEventListener('keydown',event=>{
+      if(event.key==='Escape'&&compactMore.getAttribute('aria-expanded')==='true'&&matchMedia('(max-width:600px)').matches){event.preventDefault();event.stopPropagation();setCompactTools(false);compactMore.focus();}
+    });
+    const compactScreen=matchMedia('(max-width:600px)');
+    compactScreen.addEventListener?.('change',()=>setCompactTools(false));
+
     window.MandarinitaDrawingWorkspace?.dock($('#studio-ink-toolbar'),$('.component-studio-canvas-wrap'));
     refreshSeamControl();
     $('#draw-seam-mode').onclick = () => {
@@ -10304,7 +10567,8 @@
       toast(continuousDraw ? 'Al cruzar viñetas, el trazo se guarda como un solo dibujo.' : 'Al cruzar viñetas, el trazo se separa en una capa por viñeta.');
     };
     for(const selector of ['#draw-new-layer','#component-studio-new-layer'])$(selector).innerHTML=svgIcon('layersPlus');
-    $('#draw-new-layer').onclick=createEpisodeDrawingLayer;
+    $('#draw-new-layer').onclick=()=>createEpisodeDrawingLayer(false);
+    $('#add-sketch-layer').onclick=()=>{setDrawMode(true);createEpisodeDrawingLayer(true);};
     $('#group-drawing').innerHTML = svgIcon('layers')+'<span class="ink-layer-label" aria-hidden="true">Capa</span>'; $('#end-drawing-object').innerHTML = svgIcon('fit');
     $('#draw-touch-draw').onclick = $('#component-studio-touch-draw').onclick = toggleFingerDrawing;
     refreshFingerControls();
@@ -10371,9 +10635,12 @@
     if (!enabled) {
       settleInk();
       $$('#draw-toolbar .ink-options').forEach(option=>option.open=false);
+      $('#draw-toolbar').dispatchEvent(new Event('taller-compact-reset'));
     }
     $('#toggle-draw').setAttribute('aria-pressed', String(enabled)); $('#draw-toolbar').hidden = !enabled;
-    if(!enabled){drawingObjectId=null;syncDrawingLayerControls();}
+    if(!enabled)drawingObjectId=null;
+    else {const selected=currentItem();drawingObjectId=selected?.type==='drawing'&&!selected.hidden&&!selected.locked?selected.id:null;}
+    syncDrawingLayerControls();
     render();
   }
   function nextDrawingLayerName(layers) {
@@ -10381,18 +10648,19 @@
     while(layers.some(layer=>layer.name===`Dibujo ${n}`))n++;
     return `Dibujo ${n}`;
   }
-  function createEpisodeDrawingLayer(){
+  function createEpisodeDrawingLayer(sketch=false){
     settleInk();
     const panel=currentPanel();
     snapshot();
-    const layer={id:id(),type:'drawing',name:nextDrawingLayerName(panel.items),x:0,y:0,w:1,h:1,
+    const layer={id:id(),type:'drawing',name:sketch?'Boceto privado':nextDrawingLayerName(panel.items),x:0,y:0,w:1,h:1,
       path:'',strokes:[],color:selectedColor,strokeWidth:tipSizes[brushMode],fillEnabled:false,
       fillColor:'#F87209',locked:false,rotation:0};
+    if(sketch){layer.draftSketch=true;layer.opacity=35;layer.isolatedInk=true;layer.continuousInk=true;}
     panel.items.push(layer);
     state.selected=drawingObjectId=layer.id;
     syncDrawingLayerControls();
     commit();
-    toast('Capa vacía creada. Los próximos trazos van aquí.');
+    toast(sketch?'Boceto privado · 35 % de opacidad · no se exporta.':'Capa vacía creada. Los próximos trazos van aquí.');
   }
   function syncDrawingLayerControls() {
     const grouping = Boolean(drawingObjectId);
@@ -10640,6 +10908,9 @@
     }
     try { sessionStorage.setItem(updateResumeKey,state.projectId); } catch { /* The saved draft is still available from Mis borradores. */ }
   });
+  $('#open-approved-library')?.addEventListener('click',openApprovedLibrary);
+  $('#approved-library-close')?.addEventListener('click',()=>$('#approved-library-dialog').close());
+  $('#approved-library-dialog')?.addEventListener('close',()=>{qaLibrarySession++;qaLibraryAnchor=null;});
   installSceneTurn(); installEvents(); setupResourceFilters(); setupComponentStudio();  loadCloudBases(); const migratedIds=migrateInvalidLocalProjectIds(); renderProjectList(); const cloudStart = setupCloudSync(); void checkDraftPublications();
   const readerEpisode = new URLSearchParams(location.search).get('edit-episode');
   if (readerEpisode) void cloudStart.then(() => openEpisodeFromReader(readerEpisode));
