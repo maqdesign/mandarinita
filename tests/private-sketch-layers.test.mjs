@@ -36,5 +36,5 @@ test('notes icon next to canvas, sketch action in layers and legacy sheet preser
  assert.match(bar,/id="open-author-notes"/);assert.equal((html.match(/id="open-author-notes"/g)||[]).length,1);
  assert.match(html,/id="add-sketch-layer"/);assert.match(html,/id="author-legacy-tabs" hidden/);
  assert.match(block('  function installAuthorNotes','  function normalizeProject'),/hasInk\(state\.authorSketches\)/);
- assert.match(sw,/v145-typography-rc/);
+ assert.match(sw,/const CACHE_NAME = 'mandarinita-editor-v146-taller-clean-rc'/);
 });

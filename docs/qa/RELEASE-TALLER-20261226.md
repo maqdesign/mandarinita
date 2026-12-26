@@ -21,3 +21,11 @@ PR73/74/75/77/78/80/81/82/83/85/86/87/88/89/90/91/92 son ancestros reales de PR9
 3. Aprobar las composiciones visuales y confirmar que catálogos de recursos ya aprobados son accesibles únicamente al dueño. Verificar no-store y caché de scripts actual.
 4. Revisar separadamente PR68 (timeline), no presentar como entregada. Revisar riesgo de publicar Gajitos como página pública y snapshots/orden si se decide incluir esa función.
 5. Autorización explícita de Mauricio antes de merge/deploy. Plan de reversión al despliegue estable b561a19e-88b4-45d0-8ddb-51f9161f6d26, sin borrar datos. Estimación 30–45 min de despliegue/verificación después de aprobación y pruebas físicas satisfactorias, no promesa de hora hasta resolver los gates.
+
+## 26 dic · segunda pasada de limpieza e integración
+- Main `79aee60e3b75dbe81f1e67096ed1a6c2c313f9a1` incorpora el lanzamiento Lighthouse (#94/#96): portada 99/99, otras categorías 100; episodio 106 100/100. Se integró conservando las comprobaciones de rutas privadas, los derivados responsivos y el PNG firmado.
+- Línea de fotogramas en Papel cebolla: miniaturas de los propios trazos, cabezal arrastrable por fotograma, reproducción local que respeta FPS y exposición, sin tocar el montaje ni guardar por reproducir o recorrer. Las guías anteriores/siguientes, color y opacidad permanecen. En teléfonos empieza plegada para preservar el lienzo; el selector numerado sigue como alternativa si no hay pintor.
+- De PR68 se portó la navegación/reproducción no destructiva de forma independiente; mover/borrar/rehacer estructura se dejan fuera hasta revisión de gestos y recuperación.
+- Se renovó la versión emparejada HTML/service worker, sin borrar almacenamiento de borradores.
+- 129 pruebas automatizadas aprobadas (Node, exposición, navegación, fallback del pintor, catálogo, papelería, mercancía y programador sintético). Las tres nuevas pruebas del timeline usan DOM simulado, ningún borrador ni publicación real. El navegador local no estaba disponible (binario Chromium ausente; vista localhost inaccesible desde el navegador cloud); no se afirma QA visual ni Apple Pencil en este cambio.
+- NO-GO producción y QA canónico sin cambios hasta verificar una vista protegida del candidato actual, los flujos completos en iPhone/iPad y autorización del usuario.

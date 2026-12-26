@@ -8413,6 +8413,38 @@
     }
   }
 
+  // Web delivery may use smaller previews, but the signed PNG is still the
+  // authoritative release and download. Unsupported encoders are simply skipped.
+  async function makeResponsivePanelPreviews(source) {
+    if(typeof createImageBitmap!=='function'||!(source instanceof Blob))return [];
+    let bitmap;
+    try {
+      bitmap=await createImageBitmap(source);
+      const tiny=document.createElement('canvas');tiny.width=tiny.height=1;
+      const supported=[];
+      for(const [format,mime,quality] of [['webp','image/webp',.92],['avif','image/avif',.90]]){
+        const probe=await new Promise(resolve=>{try{tiny.toBlob(resolve,mime,quality);}catch{resolve(null);}});
+        if(probe?.type===mime)supported.push({format,mime,quality});
+      }
+      const previews=[];
+      for(const width of [480,720,1080]){
+        if(width>bitmap.width)continue; // No upscaling: keep the original resolution.
+        const height=Math.max(1,Math.round(bitmap.height*width/bitmap.width));
+        const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
+        const ctx=canvas.getContext('2d');if(!ctx)continue;
+        ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
+        ctx.drawImage(bitmap,0,0,width,height);
+        for(const {format,mime,quality} of supported){
+          const blob=await new Promise(resolve=>{try{canvas.toBlob(resolve,mime,quality);}catch{resolve(null);}});
+          if(blob?.type===mime&&blob.size>=24&&blob.size<=1024*1024&&blob.size<source.size)previews.push({format,width,height,blob});
+        }
+        canvas.width=canvas.height=1;
+      }
+      return previews;
+    }catch{return [];}
+    finally{bitmap?.close?.();}
+  }
+
   async function submitEpisodePublication(event) {
     event.preventDefault();
     const form = event.currentTarget;
@@ -8488,6 +8520,8 @@
         const image = await renderPanelPng(entry.panel, entry.index);
         payload.append(`panel-${index + 1}`, image, `${post?'publicacion':'episodio-'+episodeNumber}-vineta-${index + 1}.png`);
         if(index===0){
+          // Only the featured/default panel needs eager derivatives; other panels remain original.
+          for(const {format,width,blob} of await makeResponsivePanelPreviews(image))payload.append(`preview-1-${width}-${format}`,blob,`portada-${width}.${format}`);
           const cover=await makeSocialEpisodeCover(image).catch(()=>null);
           if(cover)payload.append('share-cover',cover,'portada.jpg');
         }

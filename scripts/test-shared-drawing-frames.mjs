@@ -91,3 +91,13 @@ test('frame strip respects boundaries, exposure limits and current indicator',()
   assert.equal(f.controls.get('count').textContent,'2 / 2');
   assert.equal(f.output.length,0);
 });
+
+test('local frame clock observes held exposure and loops exactly without mutating frames',()=>{
+ const context={window:{},document:{},structuredClone};runInNewContext(source,context);
+ const frames=[{hold:3,strokes:[stroke]},{hold:1,strokes:[]},{hold:2,strokes:[]}],prior=structuredClone(frames);
+ const clock=context.window.MandarinitaDrawingWorkspace.makeFrameClock(frames,12,f=>f.hold||1);
+ assert.equal(clock.duration,.5);assert.equal(clock.indexAt(0),0);
+ assert.equal(clock.indexAt(2/12),0);assert.equal(clock.indexAt(3/12),1);
+ assert.equal(clock.indexAt(4/12),2);assert.equal(clock.indexAt(.5),0);
+ assert.equal(clock.indexAt(.5+3/12),1);assert.deepEqual(frames,prior);
+});

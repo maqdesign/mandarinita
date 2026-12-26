@@ -1,4 +1,5 @@
 import { publicEpisodeAvailable, santoDomingoMinute } from './episode-schedule.js';
+import { panelPreviewUrls } from './responsive-panels.js';
 
 const FIELD_COLUMNS = [
   ['hero.eyebrow', 'eyebrow_es', 'eyebrow_en'],
@@ -38,8 +39,10 @@ async function resolvePublishedBannerImage(row, bucket, records, now) {
   }
   const record = await records.get(episodeId);
   const order = Number(panelOrder);
-  if (!Array.isArray(record?.panels) || !record.panels.some(panel => panel.order === order)) return { ...row, image_path: null };
-  return { ...row, image_path: `/api/published-episodes/${episodeId}/${order}.png?v=${record.revision}` };
+  const panel=Array.isArray(record?.panels)?record.panels.find(item=>item.order===order):null;
+  if(!panel)return { ...row, image_path: null };
+  return { ...row, image_path: `/api/published-episodes/${episodeId}/${order}.png?v=${record.revision}`,
+    imageResponsive:panelPreviewUrls(episodeId,record.revision,panel) };
 }
 
 function toBanner(row) {
@@ -47,7 +50,7 @@ function toBanner(row) {
   for (const [key, esColumn, enColumn] of FIELD_COLUMNS) {
     fields[key] = { es: row[esColumn], en: row[enColumn] };
   }
-  return { id: row.id, position: row.position, fields, ctaHref: row.cta_href };
+  return { id: row.id, position: row.position, fields, ctaHref: row.cta_href, ...(row.imageResponsive?{imageResponsive:row.imageResponsive}:{}) };
 }
 
 export async function readPublicBanners(env, instant = new Date()) {
@@ -59,12 +62,25 @@ export async function readPublicBanners(env, instant = new Date()) {
   const rows = await Promise.all((result.results || []).map(row => resolvePublishedBannerImage(row, env.MANDARINITA_PROJECTS, records, santoDomingoMinute(instant))));
   return rows.map(toBanner);
 }
-export function activeBanner(banners, instant = new Date()) {
-  return banners.find(({ fields }) => {
+export function activeBanners(banners, instant = new Date()) {
+  return banners.filter(({ fields }) => {
     const start = Date.parse(fields['hero.startAt']?.es || '');
     const end = Date.parse(fields['hero.endAt']?.es || '');
     return (!Number.isFinite(start) || start <= +instant) && (!Number.isFinite(end) || end > +instant);
-  }) || null;
+  });
+}
+export function activeBanner(banners, instant = new Date()) {
+  return activeBanners(banners,instant)[0] || null;
+}
+const carouselAttribute=value=>String(value).replace(/[&"<]/g,ch=>({'&':'&amp;','"':'&quot;','<':'&lt;'})[ch]);
+export function carouselDotsMarkup(items, lang) {
+  if(items.length<2)return '';
+  const english=lang==='en';
+  return items.map((item,index)=>{
+    const title=item.fields?.['hero.title.first']?.[lang]||'';
+    const label=english?`Show banner ${index+1}: ${title}`:`Mostrar banner ${index+1}: ${title}`;
+    return `<button type="button" class="hero-carousel-dot" data-banner-id="${carouselAttribute(item.id)}" aria-current="${index===0}" aria-label="${carouselAttribute(label)}"></button>`;
+  }).join('');
 }
 export function embeddedBannerJson(banners) {
   return JSON.stringify(banners).replace(/</g, '\\u003c');

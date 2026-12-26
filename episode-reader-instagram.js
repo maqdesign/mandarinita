@@ -21,9 +21,9 @@
     requests.set(id,request);
     return request;
   }
-  function show(anchor,url){
-    if(url){anchor.href=url;anchor.hidden=false;}
-    else {anchor.hidden=true;anchor.removeAttribute('href');}
+  function show(anchor,url,utility){
+    if(url){anchor.href=url;anchor.hidden=false;if(!anchor.isConnected)utility.append(anchor);}
+    else {anchor.remove();anchor.hidden=true;anchor.removeAttribute('href');}
   }
   const workshop = new WeakMap();
   let permissionRequest;
@@ -81,11 +81,10 @@
       anchor.target='_blank';
       anchor.rel='noopener noreferrer';
       anchor.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><path d="M17.4 6.8h.01"/></svg>';
-      utility.append(anchor);
-      state={anchor,id:undefined};
+      state={anchor,utility,id:undefined};
       states.set(dialog,state);
     }
-    const {anchor}=state;
+    const {anchor,utility}=state;
     const label=locale==='en'?'View the original post on Instagram':'Ver publicación original en Instagram';
     anchor.title=label;
     anchor.setAttribute('aria-label',label);
@@ -93,9 +92,9 @@
     state.id=id;
     // Clear the previous comic synchronously so a slow request cannot leave its link.
     const fallback=id?(work.instagramLinks||[]).map(postUrl).find(Boolean):null;
-    show(anchor,fallback);
+    show(anchor,fallback,utility);
     if(id)void verifiedMapping(id).then(url=>{
-      if(state.id===id)show(anchor,url||fallback);
+      if(state.id===id)show(anchor,url||fallback,utility);
     });
   }
   window.MandarinitaInstagramReader={update};

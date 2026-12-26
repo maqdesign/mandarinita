@@ -1,4 +1,4 @@
-import { activeBanner, embeddedBannerJson, readPublicBanners } from './_lib/public-banners.js';
+import { activeBanners, carouselDotsMarkup, embeddedBannerJson, readPublicBanners } from './_lib/public-banners.js';
 import { episodeShareRequest, rewriteEpisodeShare } from './_lib/episode-share.js';
 import { isManagedSectionPage, renderPublicSections } from './_lib/site-sections.js';
 import { analyticsDay, analyticsPath } from './_lib/analytics.js';
@@ -18,6 +18,12 @@ const PRIVATE_EDITOR_PATHS = new Set([
 ]);
 const HERO_IMAGE_PATH = /^(?:assets\/[A-Za-z0-9._/-]+\.(?:png|webp|jpe?g)|\/api\/site-content\/image\/(?:site-content\/hero\/)?[0-9a-f-]{36}\.(?:png|webp|jpg)|\/api\/published-episodes\/ep-[A-Za-z0-9_-]{1,96}\/[1-9][0-9]?\.png\?v=[0-9a-f-]{36})$/i;
 
+const STATIC_HERO_SRCSET = '/assets/hero-mandy-mando-morita-480.webp 480w, /assets/hero-mandy-mando-morita-720.webp 720w, /assets/hero-mandy-mando-morita-1080.webp 1080w';
+const STATIC_HERO_PATH = /^\/assets\/hero-mandy-mando-morita\.(?:png|webp)$/;
+const HERO_PREVIEW_SIZES = '(max-width: 680px) 82vw, (max-width: 1100px) 46vw, 575px';
+const attribute = value=>String(value).replace(/[&"<]/g,ch=>({'&':'&amp;','"':'&quot;','<':'&lt;'})[ch]);
+const heroSrcset = (responsive,format)=>(responsive?.preview?.[format]||[]).map(item=>`${item.url} ${item.width}w`).join(', ');
+
 async function updateHomeShareImage(request, env, next) {
   const response = await next();
   if (!env.MANDARINITA_INBOX) return response;
@@ -27,7 +33,8 @@ async function updateHomeShareImage(request, env, next) {
     const instant = new Date();
     const banners = await readPublicBanners(env, instant);
     if (!banners?.length) return response;
-    const banner = activeBanner(banners, instant);
+    const active = activeBanners(banners,instant);
+    const banner = active[0] || null;
     const fields = banner?.fields || {};
     const lang = new URL(request.url).searchParams.get('lang') === 'en' ? 'en' : 'es';
     const hero = { image_path: fields['hero.image']?.es, alt_es: fields['hero.image.alt']?.[lang], effect: fields['hero.effect']?.es };
@@ -46,7 +53,28 @@ async function updateHomeShareImage(request, env, next) {
       element.setAttribute('data-is-new', String(featured && fields['hero.isNew']?.es === 'true'));
       if (featured && paper) element.setAttribute('class', (element.getAttribute('class') || '') + ' hero-paper-banner');
     }});
+    // Match the scheduled client view on first paint, including the exact
+    // active count and ordering; no dummy carousel row on a 0/1-banner page.
+    if(active.length>=2){
+      const english=lang==='en';
+      const localizedLabel=(selector,es,en)=>rewriter.on(selector,{element(node){node.setAttribute('aria-label',english?en:es);}});
+      rewriter.on('#hero-carousel-controls',{element(node){node.removeAttribute('hidden');node.setAttribute('inert','');}});
+      rewriter.on('#hero-carousel-status',{element(node){node.setInnerContent(english?`Banner 1 of ${active.length}`:`Banner 1 de ${active.length}`);node.setAttribute('aria-live','off');}});
+      rewriter.on('#hero-carousel-dots',{element(node){
+        node.setInnerContent(carouselDotsMarkup(active,lang),{html:true});
+      }});
+      localizedLabel('#hero-carousel-controls','Controles del carrusel de portada','Homepage carousel controls');
+      localizedLabel('#hero-carousel-previous','Banner anterior','Previous banner');
+      localizedLabel('#hero-carousel-next','Banner siguiente','Next banner');
+      localizedLabel('#hero-carousel-dots','Elegir banner','Choose banner');
+      localizedLabel('#hero-carousel-toggle','Pausar rotación automática','Pause automatic rotation');
+      localizedLabel('#hero-carousel-progress','Progreso de este banner','Banner progress');
+      rewriter.on('#hero-carousel-toggle-label',{element(node){node.setInnerContent(english?'Pause':'Pausar');}});
+      rewriter.on('#hero-carousel-timing',{element(node){node.setInnerContent(english?'8 s per banner':'8 s por banner');}});
+    }
     if (banner) {
+      const description=fields['hero.description']?.[lang];
+      if(typeof description==='string')rewriter.on('.hero-description',{element(node){if(description.trim())node.removeAttribute('hidden');else node.setAttribute('hidden','');}});
       rewriter.on('.hero [data-live-content]', { element(element) {
         const value = fields[element.getAttribute('data-live-content')];
         if (typeof value?.[lang] !== 'string') return;
@@ -86,10 +114,30 @@ async function updateHomeShareImage(request, env, next) {
         .on('meta[name="twitter:image:alt"]', { element: element => element.setAttribute('content', hero.alt_es) });
     }
     if (imageUrl) {
+      const responsive=banner?.imageResponsive;
+      const isStaticHero=STATIC_HERO_PATH.test(new URL(imageUrl).pathname);
+      const avif=heroSrcset(responsive,'avif'), webp=isStaticHero?STATIC_HERO_SRCSET:heroSrcset(responsive,'webp');
+      const sources=[['avif',avif],['webp',webp]].filter(([,srcset])=>srcset)
+        .map(([format,srcset])=>`<source class="hero-preview-${format}" type="image/${format}" srcset="${attribute(srcset)}" sizes="${attribute(HERO_PREVIEW_SIZES)}">`).join('');
+      if(!isStaticHero){
+        rewriter.on('source.hero-static-preview',{element(node){node.remove();}});
+        if(sources)rewriter.on('picture.hero-responsive-picture',{element(node){node.prepend(sources,{html:true});}});
+      }
+      // Preload one preferred candidate list, never both WebP and AVIF. Browsers
+      // that cannot use this type discover their fallback from the picture.
+      rewriter.on('head',{element(node){
+        const preferred=avif||webp;
+        const preload=preferred
+          ? `<link rel="preload" as="image" type="image/${avif?'avif':'webp'}" imagesrcset="${attribute(preferred)}" imagesizes="${attribute(HERO_PREVIEW_SIZES)}" fetchpriority="high">`
+          : `<link rel="preload" as="image" href="${attribute(imageUrl)}" fetchpriority="high">`;
+        node.append(preload,{html:true});
+      }});
       rewriter.on('img.hero-family-image', { element: element => {
         if (imageUrl) {
           element.setAttribute('src', imageUrl);
           element.setAttribute('data-server-hero-src', imageUrl);
+          if(responsive?.dimensions){const {width,height}=responsive.dimensions;element.setAttribute('width',String(width));element.setAttribute('height',String(height));element.setAttribute('style',`--episode-aspect-ratio:${width} / ${height}`);}
+
         }
         if (hero.alt_es) element.setAttribute('alt', hero.alt_es);
       } });
@@ -156,6 +204,12 @@ export async function onRequest(context) {
   const path='/'+segments.join('/');
   const fixedQa = FIXED_QA_ONLY_PATHS.has(path) || FIXED_QA_ONLY_PATHS.has(`${path}.html`);
   if (fixedQa && (!['mandarinita-taller-qa.pages.dev','mandarinita.art'].includes(url.hostname) || (path === '/prototypes/onion-skin-preview' || path === '/prototypes/onion-skin-preview.html') && url.hostname !== 'mandarinita-taller-qa.pages.dev')) return new Response(null, { status:404, headers:{'Cache-Control':'no-store','X-Robots-Tag':'noindex,nofollow'} });
+  // The public comic site does not advertise agent services. Do not return the
+  // SPA shell as a fictitious machine-readable manifest for these optional paths.
+  if(path==='/.well-known/ard.json'||path==='/.well-known/ai-catalog.json'){
+    return new Response(null,{status:404,headers:{'Cache-Control':'public, max-age=3600','X-Content-Type-Options':'nosniff'}});
+  }
+
   const privatePath = PRIVATE_EDITOR_PATHS.has(path) || PRIVATE_EDITOR_PATHS.has(`${path}.html`);
   if (!privatePath) {
     const managed = Boolean(env.MANDARINITA_INBOX && isManagedSectionPage(request));

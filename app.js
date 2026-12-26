@@ -317,6 +317,7 @@ let approvedEpisodeKeys=[];
 
 // Add catalog entries to the public reader only when they are ready to display.
 // The curated artwork remains available if the optional catalog cannot load.
+function releaseDirectReader(){if(!document.documentElement.dataset.directEpisode)return;delete document.documentElement.dataset.directEpisode;window.dispatchEvent(new Event('mandarinita:direct-reader-release'));}
 async function loadApprovedEpisodes() {
   const grid = document.querySelector('.work-grid');
   if (!grid) return;
@@ -410,16 +411,17 @@ async function loadApprovedEpisodes() {
           ? (language === 'es' ? 'Animación' : 'Animation')
           : entry.format === 'special' ? (language === 'es' ? 'Especial · 2 partes' : 'Special · 2 parts')
           : language === 'es' ? ordered.length + (ordered.length === 1 ? ' viñeta' : ' viñetas') : ordered.length + (ordered.length === 1 ? ' panel' : ' panels');
+        const downloadCopy = () => language === 'es' ? `Descargar imagen con firma del episodio ${entry.episodeNumber}: ${catalogTitle(entry)}` : `Download credited image for episode ${entry.episodeNumber}: ${catalogTitle(entry)}`;
         const article=document.createElement('article');article.className='work-card catalog-card';
         const button=document.createElement('button');button.className='work-image';button.type='button';button.setAttribute('aria-label',`${actionCopy()} ${entry.episodeNumber}: ${catalogTitle(entry)}`);
-        const cover=document.createElement('img');const fullResolutionSrc=ordered[0].sourceSrc||ordered[0].src;cover.alt=ordered[0].alt[language]||ordered[0].alt.es;cover.loading='lazy';cover.decoding='async';window.mandarinitaSetEpisodeThumbnail(cover,fullResolutionSrc,'(min-width:1200px) 32vw, (min-width:641px) 40vw, 80vw');button.append(cover);window.mandarinitaMatchCoverBackground(button,cover,entry.colors);button.addEventListener('click',()=>openReader(key));
+        const cover=document.createElement('img');const fullResolutionSrc=ordered[0].sourceSrc||ordered[0].src;cover.alt=ordered[0].alt[language]||ordered[0].alt.es;cover.loading='lazy';cover.decoding='async';const setNaturalSize=()=>{if(cover.naturalWidth>0&&cover.naturalHeight>0){cover.width=cover.naturalWidth;cover.height=cover.naturalHeight;}};cover.addEventListener('load',setNaturalSize);window.mandarinitaSetEpisodeThumbnail(cover,fullResolutionSrc,'(min-width:1200px) 32vw, (min-width:641px) 40vw, 80vw');if(cover.complete)setNaturalSize();button.append(cover);window.mandarinitaMatchCoverBackground(button,cover,entry.colors);button.addEventListener('click',()=>openReader(key));
         const copy=document.createElement('div');copy.className='work-copy';
         const meta=document.createElement('p');meta.className='work-meta home-episode-meta';
         const number=document.createElement('span');number.textContent=language==='es'?`Episodio ${entry.episodeNumber}`:`Episode ${entry.episodeNumber}`;meta.append(number);
         const controls=document.createElement('div');controls.className='home-episode-icons';
         const favorite=window.createMandarinitaFavoriteButton?.(entry.id);if(favorite)controls.append(favorite);
         const share=document.createElement('button');share.type='button';share.className='episode-share';share.setAttribute('aria-label',language==='es'?'Compartir episodio':'Share episode');share.title=share.getAttribute('aria-label');share.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="m8.2 10.8 7.5-4.4M8.2 13.2l7.5 4.4"/></svg>';share.addEventListener('click',event=>{event.stopPropagation();window.shareMandarinitaEpisode?.(entry.id);});controls.append(share);
-        if(ordered[0].watermarkedSrc)controls.append(markedDownloadLink(ordered[0].watermarkedSrc,`episodio-${entry.episodeNumber}-portada.${window.mandarinitaEpisodeImageExtension(ordered[0].watermarkedSrc)}`,language==='es'?'Descargar imagen con firma':'Download credited image'));
+        if(ordered[0].watermarkedSrc)controls.append(markedDownloadLink(ordered[0].watermarkedSrc,`episodio-${entry.episodeNumber}-portada.${window.mandarinitaEpisodeImageExtension(ordered[0].watermarkedSrc)}`,downloadCopy()));
         const heading=document.createElement('h3');heading.textContent=catalogTitle(entry);heading.title=heading.textContent;
         const summary=document.createElement('p');summary.className='home-episode-count';summary.textContent=summaryCopy();
         if (entry.publishedAt) { const date=document.createElement('time');date.className='episode-date';date.dateTime=entry.publishedAt;date.textContent=formatCatalogDate(entry.publishedAt);meta.append(date); } copy.append(meta,heading,summary);
@@ -432,7 +434,7 @@ async function loadApprovedEpisodes() {
         const seeded = [entry.source?.instagramPermalink,...[entry.externalLinks,entry.source?.externalLinks].flatMap(list=>(Array.isArray(list)?list:[]).map(link=>link?.url))].find(value=>normalizeInstagram(value));
         addInstagram(controls,homeInstagram.get(entry.id) || seeded);
         const languageToggle=document.querySelector('.language-toggle');
-        const syncCardLanguage=()=>{number.textContent=language==='es'?`Episodio ${entry.episodeNumber}`:`Episode ${entry.episodeNumber}`;button.setAttribute('aria-label',`${actionCopy()} ${entry.episodeNumber}: ${catalogTitle(entry)}`);cover.alt=ordered[0].alt[language]||ordered[0].alt.es;heading.textContent=catalogTitle(entry);heading.title=heading.textContent;summary.className='home-episode-count';summary.textContent=summaryCopy();action.textContent=actionCopy();if(entry.publishedAt){const date=copy.querySelector('time');if(date)date.textContent=formatCatalogDate(entry.publishedAt);}share.setAttribute('aria-label',language==='en'?'Share episode':'Compartir episodio');share.title=share.getAttribute('aria-label');const download=copy.querySelector('.episode-download');if(download){download.setAttribute('aria-label',language==='en'?'Download credited image':'Descargar imagen con firma');download.title=download.getAttribute('aria-label');}const instagram=controls.querySelector('.home-episode-instagram');if(instagram)labelInstagram(instagram);};
+        const syncCardLanguage=()=>{number.textContent=language==='es'?`Episodio ${entry.episodeNumber}`:`Episode ${entry.episodeNumber}`;button.setAttribute('aria-label',`${actionCopy()} ${entry.episodeNumber}: ${catalogTitle(entry)}`);cover.alt=ordered[0].alt[language]||ordered[0].alt.es;heading.textContent=catalogTitle(entry);heading.title=heading.textContent;summary.className='home-episode-count';summary.textContent=summaryCopy();action.textContent=actionCopy();if(entry.publishedAt){const date=copy.querySelector('time');if(date)date.textContent=formatCatalogDate(entry.publishedAt);}share.setAttribute('aria-label',language==='en'?'Share episode':'Compartir episodio');share.title=share.getAttribute('aria-label');const download=copy.querySelector('.episode-download');if(download){download.setAttribute('aria-label',downloadCopy());download.title=download.getAttribute('aria-label');}const instagram=controls.querySelector('.home-episode-instagram');if(instagram)labelInstagram(instagram);};
         languageToggle?.addEventListener('click',syncCardLanguage);homeLanguageListeners.push([languageToggle,syncCardLanguage]);
       }
       const need = [...cards.keys()].filter(id => !homeInstagram.has(id));
@@ -455,9 +457,10 @@ async function loadApprovedEpisodes() {
     const requestedEpisode = new URLSearchParams(window.location.search).get('episode');
     if (requestedEpisode) {
       const match = approved.find(({entry}) => entry.id === requestedEpisode);
-      if (match) { openReader(match.key); }
+      if (match) { openReader(match.key); } else { releaseDirectReader(); }
     }
   } catch (_) {
+    releaseDirectReader();
     if (grid.id === 'home-featured-grid') grid.innerHTML = '<p class="home-archive-loading">No pudimos cargar las historietas. Usa el botón para abrir el archivo completo.</p>';
   }
 }
@@ -732,6 +735,7 @@ function openReader(key) {
   panelIndex = 0;
   renderPanel();
   if(!dialog.open)dialog.showModal();
+  if(document.documentElement.dataset.directEpisode==='pending')document.documentElement.dataset.directEpisode='open';
   countReaderOpen(works[activeWork]);
   countFinalPanel();
   document.querySelector('.reader-stage')?.focus({preventScroll:true});
@@ -879,6 +883,7 @@ if (dialog) {
   dialog.addEventListener('click',event=>{if(event.target===dialog)dialog.close()});
   dialog.addEventListener('close',()=>{
     if(dialog.open)return;
+    releaseDirectReader();
     resetSwipe();
     clearReaderTurn();
     stopReaderVideo();

@@ -10,6 +10,7 @@ let episodes = [];
 let allEpisodes = [];
 let shown = 0;
 let currentEpisodeId = null;
+let archiveInitialized=false;
 let selectedCharacter = null;
 let showFavoritesOnly = false;
 const episodeInstagramLinks = new Map();
@@ -143,15 +144,16 @@ function loadArchiveInstagramLinks(episodeIds) {
 }
 
 function renderBatch() {
+  if(!archiveInitialized)return;
   const lang=pageLanguage();
   if(!episodes.length){status.textContent=showFavoritesOnly?(lang==='en'?'You have no saved favorites on this device yet.':'Todavía no tienes favoritos guardados en este dispositivo.'):(lang==='en'?'There are no episodes to show.':'No hay episodios para mostrar.');loadMoreButton.hidden=true;const total=document.querySelector('#episode-total');if(total)total.textContent=lang==='en'?'0 episodes':'0 episodios';return;}
   const batch = episodes.slice(shown, shown + PAGE_SIZE);
-  for (const entry of batch) {
+  for (const [batchIndex,entry] of batch.entries()) {
     const article=document.createElement('article');article.className='work-card catalog-card';article.id=`episode-${entry.episodeNumber}`;
     const title=episodeTitle(entry,lang);
     const video = entry.type === 'reel';
     const link=document.createElement('button');link.className='work-image is-loading';link.type='button';link.setAttribute('aria-label',lang==='en'?`${video?'Watch':'Read'} episode ${entry.episodeNumber}: ${title}`:`${video?'Ver':'Leer'} episodio ${entry.episodeNumber}: ${title}`);link.setAttribute('aria-busy','true');link.addEventListener('click',()=>openEpisodeFromArchive(entry.id));
-    const cover=document.createElement('img');const original=entry.panels[0].sourceSrc||entry.panels[0].src;cover.dataset.original=entry.panels[0].src;cover.alt=entry.panels[0].alt[lang]||entry.panels[0].alt.es;cover.loading=shown===0?'eager':'lazy';cover.decoding='async';cover.width=480;cover.height=480;if(shown===0)cover.fetchPriority='high';window.mandarinitaSetEpisodeThumbnail(cover,original,'(min-width:3400px) 8.3vw, (min-width:2560px) 12vw, (min-width:1900px) 14vw, (min-width:1440px) 16vw, (min-width:1200px) 21vw, (min-width:981px) 30vw, (min-width:641px) 40vw, 80vw',()=>{link.classList.remove('is-loading');link.setAttribute('aria-busy','false')});cover.addEventListener('load',()=>{link.classList.remove('is-loading');link.setAttribute('aria-busy','false')},{once:true});link.append(cover);
+    const cover=document.createElement('img');const original=entry.panels[0].sourceSrc||entry.panels[0].src;cover.dataset.original=entry.panels[0].src;cover.alt=entry.panels[0].alt[lang]||entry.panels[0].alt.es;cover.loading=shown===0&&batchIndex<3?'eager':'lazy';cover.decoding='async';cover.width=480;cover.height=480;if(shown===0&&batchIndex===0)cover.fetchPriority='high';window.mandarinitaSetEpisodeThumbnail(cover,original,'(min-width:3400px) 8.3vw, (min-width:2560px) 12vw, (min-width:1900px) 14vw, (min-width:1440px) 16vw, (min-width:1200px) 21vw, (min-width:981px) 30vw, (min-width:641px) 40vw, 80vw',()=>{link.classList.remove('is-loading');link.setAttribute('aria-busy','false')});cover.addEventListener('load',()=>{link.classList.remove('is-loading');link.setAttribute('aria-busy','false')},{once:true});link.append(cover);
     window.mandarinitaMatchCoverBackground(link,cover,entry.colors);
     const copy = document.createElement('div');
     copy.className = 'work-copy';
@@ -332,6 +334,10 @@ Promise.all([window.mandarinitaEpisodesCatalogPromise,fetch('characters.json',{c
   if(!allEpisodes.length){status.textContent=pageLanguage()==='en'?'There are no published episodes to show.':'No hay episodios publicados para mostrar.';loadMoreButton.hidden=true;return;}
   if(['newest','oldest','random'].includes(params.get('sort')))sortSelect.value=params.get('sort');
   if(sortSelect.value==='random')episodes=shuffle(allEpisodes);else episodes=[...allEpisodes].sort((a,b)=>compareEpisodes(a,b,sortSelect.value==='oldest'?1:-1));
+  const requested=params.get('episode');if(requested)currentEpisodeId=requested;
+  const initializeArchive=()=>{
+  if(archiveInitialized)return;
+  archiveInitialized=true;
   resetList();
   syncFavoritesFilter();
   syncArchiveLanguage();
@@ -344,5 +350,7 @@ Promise.all([window.mandarinitaEpisodesCatalogPromise,fetch('characters.json',{c
       openEpisodeFromArchive(id);
     }
   });
-  const requested=params.get('episode');if(requested)setTimeout(()=>openEpisodeFromArchive(requested),100);
+  };
+  if(document.documentElement.dataset.directEpisode) window.addEventListener('mandarinita:direct-reader-release',initializeArchive,{once:true});
+  else initializeArchive();
 }).catch(()=>{status.textContent=pageLanguage()==='en'?'The archive could not load. Please refresh the page.':'No pudimos cargar el archivo. Intenta actualizar la página.';loadMoreButton.hidden=true;});
