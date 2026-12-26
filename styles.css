@@ -1143,3 +1143,12 @@ body[data-page=coloring]{font-family:"Mandarinita Contact Work Sans","Work Sans"
 .work-card.catalog-card .work-image{aspect-ratio:4 / 5;padding:0;overflow:hidden}
 .work-card.catalog-card .work-image img{height:100%;width:100%;aspect-ratio:auto;object-fit:contain}
 .work-card.catalog-card .work-image:hover img{transform:none}
+
+/* Public carousel: preserve small artwork markers while expanding the real hit area.
+   The private export preview intentionally retains its compact artwork layout. */
+body:not(.hero-only-preview) .hero-carousel-dots{flex-wrap:wrap;max-width:100%;gap:0;margin-inline:0}
+body:not(.hero-only-preview) .hero-carousel-dot,
+body:not(.hero-only-preview) .hero-carousel-dot[aria-current=true]{display:inline-grid;place-items:center;box-sizing:border-box;flex:0 0 44px;width:44px;height:44px;min-width:44px;min-height:44px;padding:0;border:0;border-radius:50%;background:transparent}
+body:not(.hero-only-preview) .hero-carousel-dot::before{content:"";width:9px;height:9px;border-radius:50%;background:rgba(48,34,27,.68)}
+body:not(.hero-only-preview) .hero-carousel-dot[aria-current=true]::before{width:23px;border-radius:999px;background:var(--ink)}
+@media(max-width:680px){body:not(.hero-only-preview) .hero-carousel-dot::before{width:7px;height:7px}body:not(.hero-only-preview) .hero-carousel-dot[aria-current=true]::before{width:18px}}
