@@ -1,4 +1,5 @@
 import { publicEpisodeAvailable, santoDomingoMinute } from './episode-schedule.js';
+import { panelPreviewUrls } from './responsive-panels.js';
 
 const FIELD_COLUMNS = [
   ['hero.eyebrow', 'eyebrow_es', 'eyebrow_en'],
@@ -38,8 +39,10 @@ async function resolvePublishedBannerImage(row, bucket, records, now) {
   }
   const record = await records.get(episodeId);
   const order = Number(panelOrder);
-  if (!Array.isArray(record?.panels) || !record.panels.some(panel => panel.order === order)) return { ...row, image_path: null };
-  return { ...row, image_path: `/api/published-episodes/${episodeId}/${order}.png?v=${record.revision}` };
+  const panel=Array.isArray(record?.panels)?record.panels.find(item=>item.order===order):null;
+  if(!panel)return { ...row, image_path: null };
+  return { ...row, image_path: `/api/published-episodes/${episodeId}/${order}.png?v=${record.revision}`,
+    imageResponsive:panelPreviewUrls(episodeId,record.revision,panel) };
 }
 
 function toBanner(row) {
@@ -47,7 +50,7 @@ function toBanner(row) {
   for (const [key, esColumn, enColumn] of FIELD_COLUMNS) {
     fields[key] = { es: row[esColumn], en: row[enColumn] };
   }
-  return { id: row.id, position: row.position, fields, ctaHref: row.cta_href };
+  return { id: row.id, position: row.position, fields, ctaHref: row.cta_href, ...(row.imageResponsive?{imageResponsive:row.imageResponsive}:{}) };
 }
 
 export async function readPublicBanners(env, instant = new Date()) {
