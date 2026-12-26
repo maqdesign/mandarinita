@@ -15,6 +15,8 @@ const PRIVATE_EDITOR_PATHS = new Set([
 ]);
 const HERO_IMAGE_PATH = /^(?:assets\/[A-Za-z0-9._/-]+\.(?:png|webp|jpe?g)|\/api\/site-content\/image\/(?:site-content\/hero\/)?[0-9a-f-]{36}\.(?:png|webp|jpg)|\/api\/published-episodes\/ep-[A-Za-z0-9_-]{1,96}\/[1-9][0-9]?\.png\?v=[0-9a-f-]{36})$/i;
 
+const STATIC_HERO_SRCSET = '/assets/hero-mandy-mando-morita-480.webp 480w, /assets/hero-mandy-mando-morita-720.webp 720w, /assets/hero-mandy-mando-morita-1080.webp 1080w';
+const STATIC_HERO_PATH = /^\/assets\/hero-mandy-mando-morita\.(?:png|webp)$/;
 const HERO_PREVIEW_SIZES = '(max-width: 680px) 82vw, (max-width: 1100px) 46vw, 575px';
 const attribute = value=>String(value).replace(/[&"<]/g,ch=>({'&':'&amp;','"':'&quot;','<':'&lt;'})[ch]);
 const heroSrcset = (responsive,format)=>(responsive?.preview?.[format]||[]).map(item=>`${item.url} ${item.width}w`).join(', ');
@@ -88,10 +90,14 @@ async function updateHomeShareImage(request, env, next) {
     }
     if (imageUrl) {
       const responsive=banner?.imageResponsive;
-      const avif=heroSrcset(responsive,'avif'), webp=heroSrcset(responsive,'webp');
+      const isStaticHero=STATIC_HERO_PATH.test(new URL(imageUrl).pathname);
+      const avif=heroSrcset(responsive,'avif'), webp=isStaticHero?STATIC_HERO_SRCSET:heroSrcset(responsive,'webp');
       const sources=[['avif',avif],['webp',webp]].filter(([,srcset])=>srcset)
         .map(([format,srcset])=>`<source class="hero-preview-${format}" type="image/${format}" srcset="${attribute(srcset)}" sizes="${attribute(HERO_PREVIEW_SIZES)}">`).join('');
-      if(sources)rewriter.on('picture.hero-responsive-picture',{element(node){node.prepend(sources,{html:true});}});
+      if(!isStaticHero){
+        rewriter.on('source.hero-static-preview',{element(node){node.remove();}});
+        if(sources)rewriter.on('picture.hero-responsive-picture',{element(node){node.prepend(sources,{html:true});}});
+      }
       // Preload one preferred candidate list, never both WebP and AVIF. Browsers
       // that cannot use this type discover their fallback from the picture.
       rewriter.on('head',{element(node){

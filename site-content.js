@@ -2,6 +2,8 @@
   const textTargets = [...document.querySelectorAll('[data-live-content]')];
   const heroImage = document.querySelector('.hero-family-image');
   const defaultHeroSrc = '/assets/hero-mandy-mando-morita.webp';
+  const STATIC_HERO_SRCSET='/assets/hero-mandy-mando-morita-480.webp 480w, /assets/hero-mandy-mando-morita-720.webp 720w, /assets/hero-mandy-mando-morita-1080.webp 1080w';
+  const isStaticHero = url => url.origin===location.origin && /^\/assets\/hero-mandy-mando-morita\.(?:png|webp)$/.test(url.pathname);
   const defaultHeroAlt = 'Mandy, Mando y Morita';
   const HERO_PREVIEW_SIZES='(max-width: 680px) 82vw, (max-width: 1100px) 46vw, 575px';
   const heroPicture=document.querySelector('picture.hero-responsive-picture');
@@ -25,6 +27,7 @@
   function safePreviewSrcset(image,responsive,format){
     try {
       const original=new URL(image,location.origin);
+      if(isStaticHero(original))return format==='webp'?STATIC_HERO_SRCSET:'';
       const match=/^\/api\/published-episodes\/(ep-[A-Za-z0-9_-]{1,96}\/[1-9][0-9]?)\.png$/.exec(original.pathname);
       const rev=original.searchParams.get('v');
       if(original.origin!==location.origin||!match||!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(rev||''))return '';
@@ -44,7 +47,7 @@
       heroImage.dataset.declaredRatio=dims.width+' / '+dims.height;
     }else if(heroImage.src!==absolute){
       delete heroImage.dataset.declaredRatio;
-      if(absolute===new URL(defaultHeroSrc,location.origin).href){heroImage.width=1448;heroImage.height=1086;}
+      if(isStaticHero(new URL(absolute))){heroImage.width=1448;heroImage.height=1086;}
       else {heroImage.removeAttribute('width');heroImage.removeAttribute('height');}
     }
     if(heroImage.src!==absolute)heroImage.src=image;
@@ -67,6 +70,7 @@
     heroImage.width=1448;heroImage.height=1086;
     heroImage.alt = defaultHeroAlt;
     heroImage.src = defaultHeroSrc;
+    setSource('webp',STATIC_HERO_SRCSET);
   }
   heroImage?.addEventListener('error', recoverHeroImage);
   if (heroImage?.complete && !heroImage.naturalWidth && heroImage.hasAttribute('data-server-hero-src')) recoverHeroImage();

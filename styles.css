@@ -667,7 +667,7 @@
 .episode-orbit-card:focus-visible{z-index:5!important;filter:blur(0)!important;opacity:1!important}
 .episode-orbit-card:focus-visible{outline:3px solid #f87209;outline-offset:3px}
 .episode-orbit-card img{display:block;width:100%;height:54px;min-height:0;object-fit:cover;object-position:center;border-radius:8px;background:#f5ead8}
-.episode-orbit-card span{font-size:8px;font-weight:700;letter-spacing:.08em;color:#607d38;line-height:1.1}
+.episode-orbit-card span{font-size:8px;font-weight:700;letter-spacing:.08em;color:#293f18;line-height:1.1}
 @media(max-width:680px){.hero-art.hero-art-family .hero-family-image{inset:15%;width:70%;height:70%}.episode-orbit-card{width:58px;height:52px;padding:3px;border-radius:9px;gap:2px;box-shadow:0 4px 13px rgba(57,38,20,.15)}.episode-orbit-card img{height:36px;border-radius:6px}.episode-orbit-card span{font-size:6.5px}.episode-orbit-card{will-change:transform,filter}}
 @media(prefers-reduced-motion:reduce){.episode-orbit-card{will-change:auto;transition:none}}
 @media(min-width:681px) and (max-width:900px){.episode-orbit-card{width:68px;height:60px;padding:4px;gap:2px}.episode-orbit-card img{height:42px}.episode-orbit-card span{font-size:7px}}
@@ -1161,3 +1161,25 @@ html[data-direct-episode="pending"] .direct-reader-splash{position:fixed;inset:0
 .direct-reader-splash img{width:min(180px,60vw);height:auto}
 .direct-reader-en,html[data-direct-language="en"] .direct-reader-es{display:none}
 html[data-direct-language="en"] .direct-reader-en{display:inline}
+
+/* The moving cards remain a visual teaser, not overlapping hit targets. The
+   same episode links live in a stable, keyboard-accessible discovery list. */
+.episode-orbit-card{pointer-events:none}
+.hero-discover{margin-top:12px;max-width:360px;width:100%;color:#30221b;text-align:left}
+.hero-discover[hidden]{display:none}
+.hero-discover summary{display:flex;align-items:center;gap:8px;min-height:44px;width:max-content;max-width:100%;padding:7px 10px 7px 5px;font-size:.82rem;font-weight:650;cursor:pointer;list-style:none}
+.hero-discover summary::-webkit-details-marker{display:none}
+.hero-discover summary svg{flex:0 0 auto}
+.hero-discover summary .hero-discover-chevron{margin-left:auto;transition:transform .16s ease}
+.hero-discover[open] summary .hero-discover-chevron{transform:rotate(180deg)}
+.hero-discover summary:focus-visible,.hero-discover a:focus-visible{outline:3px solid #30221b;outline-offset:2px}
+.hero-discover ul{list-style:none;margin:0;padding:2px 10px 2px 3px;max-height:252px;overflow:auto;overscroll-behavior:contain}
+.hero-discover li{margin:0;border-bottom:1px solid #30221b38}
+.hero-discover li:last-child{border-bottom:0}
+.hero-discover a{display:flex;align-items:center;gap:9px;min-height:44px;padding:5px 4px;color:#30221b;text-decoration:none;font-size:.82rem}
+.hero-discover a:hover{text-decoration:underline;text-underline-offset:3px}
+.hero-discover-number{flex:0 0 53px;font-size:.67rem;font-weight:800;letter-spacing:.04em}
+.hero-discover-title{line-height:1.25;overflow-wrap:anywhere}
+@media(max-width:680px){.hero-discover{margin-inline:auto}.hero-discover summary{margin-inline:auto}.hero-discover ul{text-align:left}}
+
+body.hero-only-preview .hero-discover{display:none!important}

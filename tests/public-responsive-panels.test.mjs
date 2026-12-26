@@ -77,7 +77,7 @@ test('SSR and carousel preserve original fallback and only request one preferred
   const middle=fs.readFileSync(new URL('functions/_middleware.js',root),'utf8');
   const client=fs.readFileSync(new URL('site-content.js',root),'utf8');
   const editor=fs.readFileSync(new URL('editor.js',root),'utf8');
-  assert.match(index,/<picture class="hero-responsive-picture"><img class="hero-family-image"/);
+  assert.match(index,/<picture class="hero-responsive-picture">(?:<source[^>]+>)?<img class="hero-family-image"/);
   assert.match(middle,/const preferred=avif\|\|webp/);
   assert.match(middle,/node\.append\(preload,\{html:true\}\)/);
   assert.match(client,/heroImage\.dataset\.previewFallback/);

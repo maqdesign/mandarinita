@@ -2,9 +2,12 @@
   const orbit = document.querySelector('.hero-episode-orbit');
   const backLayer = orbit?.querySelector('.episode-orbit-back');
   const frontLayer = orbit?.querySelector('.episode-orbit-front');
-  if (!orbit || !backLayer || !frontLayer || !window.mandarinitaEpisodesCatalogPromise) return;
+  const discovery=document.querySelector('#hero-discover');
+  const discoveryList=document.querySelector('#hero-discover-list');
+  if (!orbit || !backLayer || !frontLayer || !discovery || !discoveryList || !window.mandarinitaEpisodesCatalogPromise) return;
   let effectEnabled = orbit.dataset.effect !== 'still';
   orbit.hidden = !effectEnabled;
+    discovery.hidden = !effectEnabled;
 
   const language = () => document.documentElement.lang === 'en' ? 'en' : 'es';
   const thumbnail = src => src.replace(/([^/]+)\.(?:png|jpe?g|webp)$/i, 'thumb-320-$1.webp');
@@ -20,13 +23,15 @@
   const render = episodes => {
     effectEnabled = orbit.dataset.effect !== 'still';
     orbit.hidden = !effectEnabled;
+    discovery.hidden = !effectEnabled;
     backLayer.replaceChildren();
     frontLayer.replaceChildren();
+    discoveryList.replaceChildren();
     const cards = [];
     mix(episodes).slice(0, 12).forEach((episode, index) => {
       const panel = [...episode.panels].sort((a, b) => a.order - b.order)[0];
       if (!panel) return;
-      const anchor = document.createElement('a');
+      const anchor = document.createElement('div');
       anchor.className = 'episode-orbit-card';
       anchor.dataset.orbitIndex = index;
       const image = document.createElement('img');
@@ -46,18 +51,22 @@
       label.textContent = `EP. ${episode.episodeNumber}`;
       anchor.append(image, label);
       backLayer.append(anchor);
-      cards.push({ anchor, episode, index });
+      const item=document.createElement('li'),link=document.createElement('a');
+      const number=document.createElement('span');number.className='hero-discover-number';number.textContent=`EP. ${episode.episodeNumber}`;
+      const title=document.createElement('span');title.className='hero-discover-title';
+      link.append(number,title);item.append(link);discoveryList.append(item);
+      cards.push({ anchor, episode, index, link, title });
     });
 
     const updateLanguage = () => {
       const lang = language();
-      orbit.setAttribute('aria-label', orbit.dataset[`label${lang === 'en' ? 'En' : 'Es'}`]);
-      cards.forEach(({ anchor, episode }) => {
-        const title = episode.title?.[lang] || episode.title?.es || '';
-        anchor.href = `episodios.html?episode=${encodeURIComponent(episode.id)}&lang=${lang}`;
-        anchor.setAttribute('aria-label', lang === 'en'
-          ? `Episode ${episode.episodeNumber}: ${title}`
-          : `Episodio ${episode.episodeNumber}: ${title}`);
+      cards.forEach(({ link, title, episode }) => {
+        const label=episode.title?.[lang] || episode.title?.es || '';
+        title.textContent=label || (lang==='en'?'Read comic':'Leer historieta');
+        link.href = `episodios.html?episode=${encodeURIComponent(episode.id)}&lang=${lang}`;
+        link.setAttribute('aria-label', lang === 'en'
+          ? `Episode ${episode.episodeNumber}: ${title.textContent}`
+          : `Episodio ${episode.episodeNumber}: ${title.textContent}`);
       });
     };
     updateLanguage();
@@ -146,15 +155,14 @@
     window.addEventListener('mandarinita:hero-effect', event => {
       effectEnabled = event.detail === 'orbit';
       orbit.hidden = !effectEnabled;
+    discovery.hidden = !effectEnabled;
       if (effectEnabled) { layoutDirty = true; positionCards(); start(); }
       else stop();
     });
-    cards.forEach(({ anchor }) => {
-      anchor.addEventListener('pointerenter', () => { hovering = true; updatePaused(); });
-      anchor.addEventListener('pointerleave', () => { hovering = false; updatePaused(); });
-      anchor.addEventListener('focus', () => { focused = true; updatePaused(); });
-      anchor.addEventListener('blur', () => { focused = false; updatePaused(); });
-    });
+    const art=orbit.closest('.hero-art');
+    art?.addEventListener('pointerenter',()=>{hovering=true;updatePaused();});
+    art?.addEventListener('pointerleave',()=>{hovering=false;updatePaused();});
+    discovery.addEventListener('toggle',()=>{focused=discovery.open;updatePaused();});
     reduceMotion.addEventListener?.('change', () => { if (reduceMotion.matches) stop(); else start(); });
     document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' ? start() : stop());
     if ('IntersectionObserver' in window) {
@@ -177,5 +185,5 @@
     if (!episodes.length) return;
     const updateLanguage = render(episodes);
     document.querySelector('.language-toggle')?.addEventListener('click', updateLanguage);
-  }).catch(() => orbit.remove());
+  }).catch(() => {orbit.remove();discovery.hidden=true;});
 })();
