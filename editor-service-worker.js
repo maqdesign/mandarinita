@@ -1,4 +1,4 @@
-const CACHE_NAME = 'mandarinita-editor-v146-taller-clean-rc';
+const CACHE_NAME = 'mandarinita-editor-v147-cel-resume-rc';
 const APP_SHELL = [
   '/editor.css?v=20261226-taller-clean-rc',
   '/editor.js?v=20261226-taller-clean-rc',
@@ -6,7 +6,7 @@ const APP_SHELL = [
   '/editor-author-sketchbook.js?v=1',
   '/editor-animation.css?v=21',
   '/editor-animation-video.js?v=15',
-  '/editor-drawing-workspace.js?v=4',
+  '/editor-drawing-workspace.js?v=5',
   '/editor-animation-cels.js?v=19',
   '/editor-animation.js?v=22',
   '/editor-character-gyro.css?v=2',

@@ -87,6 +87,7 @@
     for(const frame of frames){span+=exposure(frame);ends.push(span);}
     return {
       duration:span/fps,
+      offsetAt(index){return (ends[Math.max(0,Math.min(ends.length,index))-1]||0)/fps;},
       indexAt(seconds){
         if(!span)return 0;
         const tick=Math.floor((Math.max(0,seconds)*fps)%span+1e-7)%span;
@@ -282,7 +283,7 @@
     get('fps').onchange=()=>{const n=Number(get('fps').value);if(replaying||preview)jump(visible);if(![6,8,12,24].includes(n)||used()>limit(n)){update();return;}scene.fps=n;update();persist();};
     get('strip').onclick=ev=>{
       const node=ev.target?.closest?.('[data-index]'), index=Number(node?.dataset.index);
-      if(node&&Number.isInteger(index)&&index>=0&&index<scene.frames.length)step(index-selected);
+      if(node&&Number.isInteger(index)&&index>=0&&index<scene.frames.length)jump(index);
     };
     for(const [key,setting] of [['guides','enabled'],['before-enabled','previous'],['after-enabled','next']])get(key).onchange=()=>{prefs[setting]=get(key).checked;if(replaying||preview)jump(visible);else redrawGuides();};
     for(const key of ['before','after'])get(key).onchange=()=>{prefs[key]=clamp(Math.trunc(Number(get(key).value)||1),1,3);if(replaying||preview)jump(visible);else redrawGuides();};
@@ -310,16 +311,18 @@
     }
     function begin(){
       if(!timeline||scene.frames.length<2||ended||!studio.dialog.open)return;
+      // Play from the visible cel, including after a pause/scrub; Home returns to the first.
+      const first=preview?visible:selected;
       stopPreview();settle();replaying=true;
       const clock=makeFrameClock(scene.frames,scene.fps,exposure);
-      const start=performance.now();
+      if(!showPreview(first)){jump(selected);return;}
+      const start=performance.now(),offset=clock.offsetAt(first);
       const tick=now=>{
         if(!replaying||!studio.dialog.open){stopPreview();return;}
-        const index=clock.indexAt((now-start)/1000);
+        const index=clock.indexAt(offset+(now-start)/1000);
         if(index!==visible&&!showPreview(index)){jump(visible);return;}
         animation=requestAnimationFrame(tick);
       };
-      if(!showPreview(0)){jump(selected);return;}
       animation=requestAnimationFrame(tick);
     }
     function seek(i,commit){
@@ -328,6 +331,7 @@
       if(pendingSeek)cancelAnimationFrame(pendingSeek);
       pendingSeek=requestAnimationFrame(()=>{pendingSeek=0;if(!showPreview(i))jump(i);});
     }
+    const suspend=()=>{if(document.hidden&&(replaying||preview))jump(visible);};
     get('play').onclick=()=>{playing=true;stopPreview();studio.close();};
     studio=bridge.open({dimensions,title,toolbar:ui,appearance,background,
       onInk(layers,key){
@@ -335,13 +339,14 @@
         if(replaying||preview){stopPreview();redrawGuides();}
         lastInk=key;const old=active();scene.frames[selected]={...old,ink:{size:dimensions,layers},strokes:[]};persist();
       },
-      onClose(){if(ended)return;ended=true;stopPreview();timeline?.dispose();onExit(playing);}
+      onClose(){if(ended)return;ended=true;document.removeEventListener?.('visibilitychange',suspend);stopPreview();timeline?.dispose();onExit(playing);}
     });
     if(!studio)return null;
     if(typeof studio.dialog.querySelector==='function'&&window.MandarinitaAnimationCels?.makePainter){
       const shelf=studio.dialog.querySelector('.component-studio-drawing');
       if(shelf){timeline=frameTimeline({dimensions,frames:()=>scene.frames,exposure,jump,begin,stop:()=>jump(visible),seek});shelf.append(timeline.el);ui.classList.add('has-cel-timeline');}
     }
+    document.addEventListener?.('visibilitychange',suspend);
     load();return studio.dialog;
   }
   window.MandarinitaDrawingWorkspace={dock,openCel,makeFrameClock};

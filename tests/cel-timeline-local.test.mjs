@@ -32,7 +32,8 @@ function harness({phone=false,failPainter=false}={}) {
   const window={matchMedia:()=>({matches:phone}),MandarinitaAnimationCels:{makePainter:()=>({canvas},w,h,frame)=>{
     if(failPainter)throw Error('synthetic painter failed');canvas.label=String(frame.id??'blank');
   }}};
-  const globals={document:{createElement:t=>new Node(t),createElementNS:(_,t)=>new Node(t)},window,
+  const listeners=new Map(),document={createElement:t=>new Node(t),createElementNS:(_,t)=>new Node(t),hidden:false,addEventListener:(k,f)=>listeners.set(k,f),removeEventListener:k=>listeners.delete(k)};
+  const globals={document,window,
     performance:{now:()=>now},requestAnimationFrame:f=>{const id=next++;raf.set(id,f);return id;},cancelAnimationFrame:id=>raf.delete(id),structuredClone};
   runInNewContext(source,globals);
   const input={fps:6,frames:[{id:'a',hold:2,strokes:[]},{id:'b',strokes:[]},{id:'c',hold:3,strokes:[]}]};
@@ -44,7 +45,7 @@ function harness({phone=false,failPainter=false}={}) {
   const get=k=>timeline.querySelector('[data-tl="'+k+'"]');
   const controls=k=>api.toolbar.querySelector('[data-frame="'+k+'"]');
   function advance(ms){now+=ms;const batch=[...raf];raf.clear();for(const [,fn] of batch)fn(now);}
-  return {input,dialog,timeline,art,get,controls,shelf,output,loaded,guide,exit,advance,get pending(){return raf.size;},close(){dialog.open=false;api.onClose();}};
+  return {input,dialog,timeline,art,get,controls,shelf,output,loaded,guide,exit,advance,hide(){document.hidden=true;listeners.get('visibilitychange')?.();},show(){document.hidden=false;listeners.get('visibilitychange')?.();},listeners,get pending(){return raf.size;},close(){dialog.open=false;api.onClose();}};
 }
 
 test('timeline scrubs and locally previews held frames without writing a draft or closing the editor',()=>{
@@ -57,9 +58,9 @@ test('timeline scrubs and locally previews held frames without writing a draft o
  assert.ok(h.dialog.classList.contains('cel-studio-previewing'));
  h.get('scrub').onchange({target:{value:'2'}});
  assert.equal(h.loaded.at(-1),'b');assert.ok(!h.dialog.classList.contains('cel-studio-previewing'));assert.equal(h.guide.at(-1).a,'a');
- h.get('play').onclick();assert.equal(h.get('play').dataset.state,'playing');assert.equal(h.get('index').textContent,'1 / 3');
- h.advance(340);assert.equal(h.get('index').textContent,'2 / 3');
+ h.get('play').onclick();assert.equal(h.get('play').dataset.state,'playing');assert.equal(h.get('index').textContent,'2 / 3');
  h.advance(190);assert.equal(h.get('index').textContent,'3 / 3');
+ h.advance(200);assert.equal(h.get('index').textContent,'3 / 3');
  h.get('play').onclick();assert.equal(h.get('play').dataset.state,'paused');assert.equal(h.loaded.at(-1),'c');assert.equal(h.pending,0);
  assert.equal(h.output.length,0);assert.equal(h.dialog.open,true);assert.deepEqual(h.input,initial);
  h.close();assert.equal(h.pending,0);assert.deepEqual(h.exit,[false]);
@@ -81,4 +82,19 @@ test('failed painter falls back to editable frame and releases playback scheduli
  assert.ok(!h.dialog.classList.contains('cel-studio-previewing'));
  h.get('scrub').oninput({target:{value:'2'}});h.advance(16);
  assert.equal(h.loaded.at(-1),'b');assert.equal(h.output.length,0);
+});
+
+
+test('pause and resume retain the selected cel and hiding the editor pauses safely',()=>{
+ const h=harness(),initial=structuredClone(h.input);
+ h.get('play').onclick();h.advance(340);assert.equal(h.get('index').textContent,'2 / 3');
+ h.get('play').onclick();assert.equal(h.loaded.at(-1),'b');
+ h.get('play').onclick();assert.equal(h.get('index').textContent,'2 / 3');
+ h.advance(190);assert.equal(h.get('index').textContent,'3 / 3');
+ h.hide();assert.equal(h.get('play').dataset.state,'paused');assert.equal(h.loaded.at(-1),'c');assert.equal(h.pending,0);
+ h.advance(30000);h.show();assert.equal(h.get('index').textContent,'3 / 3');assert.equal(h.pending,0);
+ h.get('play').onclick();assert.equal(h.get('index').textContent,'3 / 3');
+ h.advance(510);assert.equal(h.get('index').textContent,'1 / 3');
+ assert.equal(h.output.length,0);assert.deepEqual(h.input,initial);
+ h.close();assert.equal(h.pending,0);assert.equal(h.listeners.size,0);
 });

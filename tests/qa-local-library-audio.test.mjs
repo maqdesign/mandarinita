@@ -52,7 +52,7 @@ test('cache versions and new module protected, no public or Club Gajos endpoints
    const path=[...html.matchAll(/(?:src|href)="([^"]+)"/g)].map(m=>m[1]).find(p=>p.startsWith(asset+'?v='));
    assert.ok(path,asset);assert.ok(sw.includes('/'+path+"'"),path);
  }
- assert.ok(html.includes('editor-drawing-workspace.js?v=4'));assert.ok(html.includes('editor-animation.css?v=21'));
+ assert.ok(html.includes('editor-drawing-workspace.js?v=5'));assert.ok(html.includes('editor-animation.css?v=21'));
  assert.ok(mid.includes("'/prototypes/character-library-bridge.mjs'"));assert.ok(!sw.includes('character-library-bridge.mjs'));assert.ok(!sw.includes('character-library-preview.json'));
  const marker=html.match(/<meta name="mandarinita-release" content="([a-f0-9]{40})">/)[1];assert.equal(marker,JSON.parse(read('workspace-release.json')).version);
 });
