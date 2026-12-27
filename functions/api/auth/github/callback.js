@@ -40,8 +40,8 @@ export async function onRequestGet({ request, env }) {
   try {
     tokenResponse = await fetch('https://github.com/login/oauth/access_token', {
       method: 'POST',
-      headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
-      body: JSON.stringify({ client_id: env.GITHUB_CLIENT_ID, client_secret: env.GITHUB_CLIENT_SECRET, code, redirect_uri: callback })
+      headers: { Accept: 'application/json', 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ client_id: env.GITHUB_CLIENT_ID.trim(), client_secret: env.GITHUB_CLIENT_SECRET.trim(), code, redirect_uri: callback })
     });
   } catch (error) {
     console.error('GitHub OAuth token exchange request failed', { name: error?.name || 'Error' });
@@ -53,7 +53,11 @@ export async function onRequestGet({ request, env }) {
       status: tokenResponse.status, error: typeof token.error === 'string' ? token.error : 'unknown',
       requestId: tokenResponse.headers.get('x-github-request-id') || undefined
     });
-    const reason = token.error === 'incorrect_client_credentials' ? 'oauth-config' : 'oauth-exchange';
+    const reason = token.error === 'incorrect_client_credentials' ? 'oauth-config'
+      : token.error === 'redirect_uri_mismatch' ? 'oauth-redirect'
+      : token.error === 'bad_verification_code' ? 'oauth-code'
+      : token.error === 'unverified_user_email' ? 'oauth-email'
+      : 'oauth-exchange';
     return new Response(null, { status: 303, headers: {
       Location: new URL(`/github-auth-error.html?reason=${reason}`, request.url).toString(),
       'Set-Cookie': clearStateCookie, 'Cache-Control': 'no-store'

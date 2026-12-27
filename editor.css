@@ -625,6 +625,7 @@ dialog.ig-publisher{width:min(760px,94vw);max-width:none;max-height:94dvh;paddin
 #ig-preview-label{color:var(--muted)}
 #ig-preview-slide{display:block;width:100%;height:clamp(130px,30dvh,250px);object-fit:contain;background:var(--surface-soft)}
 .ig-preview-nav{display:flex;align-items:center;justify-content:center;gap:11px;padding:5px;font-size:12px;color:var(--muted)}
+.ig-preview-nav[hidden]{display:none}
 .ig-preview-nav button{border:1px solid var(--line);border-radius:7px;color:var(--ink);background:var(--surface);width:36px;height:36px;font-size:20px}
 #ig-preview-text{max-height:12em;overflow:auto;margin:0;padding:0 12px 12px;font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere}
 .ig-publisher-footer{border-top:1px solid var(--line)}
@@ -2377,3 +2378,222 @@ dialog.text-style-dialog[open]{display:flex;flex-direction:column;}
 }
 @media(max-width:335px){.type-picker-grid{grid-template-columns:1fr}.type-card{grid-template-rows:80px 1fr}.type-picker-header h2{font-size:21px}}
 @media(max-height:490px) and (orientation:landscape){.type-picker-header{padding:10px 14px 6px}.type-picker-controls{grid-template-columns:1fr 1fr;padding:2px 14px 6px}.type-picker-controls input{height:38px}.type-picker-filters{padding-bottom:6px}.type-picker-header p{display:none}.type-picker-footer{padding:5px 14px}.type-picker-results{padding-block:6px}}
+
+/* Private lab shares the product surface simulator with the catalogue composer. */
+.print-product-scene{background:#faeedf;aspect-ratio:520/410;max-height:420px;width:100%;height:auto}
+.print-product-scene #print-scene-art{position:absolute!important;inset:0!important;display:grid;place-items:center;overflow:hidden}
+.print-product-scene #print-scene-art svg{width:100%;height:100%;max-height:420px;display:block}
+.product-sample.product-lab-sample{display:grid;place-items:center;background:#f2e6d6;color:#50473b;font-size:46px;font-weight:600}
+.product-sample.product-lab-sample[data-product="hoodie"]{background:#f2e6d6;color:#50473b}
+
+
+/* Onion skin: keep the frame selector independent of the drawing surface. */
+.cel-studio-framebar .cel-studio-strip{flex:1 1 100%;min-width:0;max-width:100%;display:flex;flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-inline:contain;gap:4px;padding:2px 1px;touch-action:pan-x;scrollbar-width:thin}
+.cel-studio-strip button{flex:0 0 40px;font-variant-numeric:tabular-nums}
+.cel-studio-strip button[aria-current=true]{border-color:var(--orange);box-shadow:inset 0 -3px 0 var(--orange);font-weight:700}
+.cel-guide-settings{flex:1 1 100%;min-width:0}
+.cel-guide-settings summary{display:flex;align-items:center;gap:5px;width:max-content;max-width:100%;min-height:40px;padding:0 8px;border-radius:6px;cursor:pointer;list-style:none;font-weight:600}
+.cel-guide-settings summary::-webkit-details-marker{display:none}
+.cel-guide-settings summary svg{width:15px;height:15px;transition:transform .15s}
+.cel-guide-settings[open] summary svg{transform:rotate(90deg)}
+.cel-guide-panel{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:center;gap:4px 10px;padding:4px 8px 6px;border-block-start:1px solid var(--line)}
+.cel-guide-panel label{min-width:0;gap:6px;min-height:40px}
+.cel-guide-panel .cel-guide-label{white-space:normal}
+.cel-guide-panel select{margin-inline-start:auto}
+.cel-guide-panel input[type=checkbox],.cel-guide-master input{width:18px;height:18px;accent-color:var(--orange);flex:none}
+.cel-guide-swatch{width:10px;height:10px;border-radius:50%;flex:none}
+.cel-guide-swatch.previous{background:#df3b59}
+.cel-guide-swatch.next{background:#1598bd}
+.cel-guide-opacity{grid-column:1/-1;font-variant-numeric:tabular-nums}
+.cel-guide-opacity input{flex:1;min-width:0;accent-color:var(--orange);touch-action:pan-x}
+.cel-guide-panel p{grid-column:1/-1;margin:0;font-size:11px;white-space:normal}
+@media(max-width:700px){
+  .cel-studio-framebar{display:flex;flex-wrap:wrap;gap:2px 5px;min-width:0}
+  .cel-studio-framebar>div{flex-wrap:wrap}
+  .cel-studio-framebar .cel-studio-strip{flex-wrap:nowrap}
+  .cel-studio-strip button{flex-basis:44px}
+  .cel-guide-settings summary{min-height:44px}
+  .cel-guide-panel label{min-height:44px}
+}
+
+/* Keep QA laboratories separate from New/Import on desktop and iPad. */
+.home-lab-tools{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:0 0 16px;padding:10px 0;border-block-start:1px solid var(--line)}
+.home-lab-label{font-size:12px;font-weight:600;color:var(--muted,#72665d);margin-inline-end:4px}
+.home-lab-tools .button{font-size:13px;min-height:40px;display:inline-flex;align-items:center;text-decoration:none;white-space:normal;max-width:100%}
+.home-lab-tools .button[hidden]{display:none}
+@media(max-width:640px){.home-lab-label{flex:1 0 100%}.home-lab-tools .button{flex:1 1 150px;justify-content:center;min-height:44px;text-align:center}}
+
+/* Private original cutout picker, only exposed on the fixed QA host. */
+#open-approved-library[hidden]{display:none}.approved-library-dialog{width:min(1000px,94vw);max-width:1000px;max-height:90dvh;overflow:auto;padding:24px;border:1px solid var(--line);border-radius:16px;background:var(--surface);color:var(--ink);box-shadow:0 18px 60px #0005}.approved-library-dialog::backdrop{background:#171411a8;backdrop-filter:blur(3px)}.approved-library-heading{display:flex;align-items:start;justify-content:space-between;gap:16px}.approved-library-heading h2{margin:5px 0;font-size:24px}.approved-library-heading p{margin:0 0 15px;color:var(--muted);line-height:1.4}.approved-library-heading>button{min-width:42px;min-height:42px;font-size:25px;line-height:1}.approved-library-tools{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:12px}.approved-library-tools label{display:grid;gap:6px;font-size:12px;font-weight:700;min-width:0}.approved-library-tools input,.approved-library-tools select{width:100%;min-height:42px;min-width:0;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--surface-soft);color:var(--ink)}#approved-library-status{font-size:12px;color:var(--muted);margin:13px 0}.approved-library-results{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,165px),1fr));gap:10px;align-items:stretch;max-height:50dvh;overflow:auto;padding:3px}.approved-library-card{display:flex;flex-direction:column;gap:7px;padding:10px;min-width:0;background:var(--surface-soft);border:1px solid var(--line);border-radius:10px}.approved-library-thumb{height:110px;background:#f3eee7;border-radius:6px;position:relative;overflow:hidden}.approved-library-thumb img{position:absolute;inset:5px;width:calc(100% - 10px);height:calc(100% - 10px);object-fit:contain}.approved-library-card strong{font-size:13px;line-height:1.25;overflow-wrap:anywhere}.approved-library-card small{font-size:11px;line-height:1.4;color:var(--muted);overflow-wrap:anywhere}.approved-library-card .button{margin-top:auto;min-height:38px;padding:8px;font-size:12px;white-space:normal}.approved-library-dialog footer{margin-top:16px;color:var(--muted);font-size:12px;line-height:1.45}@media(max-width:570px){.approved-library-dialog{padding:14px;max-height:94dvh}.approved-library-tools{grid-template-columns:1fr;gap:9px}.approved-library-results{grid-template-columns:repeat(2,minmax(0,1fr));max-height:48dvh}.approved-library-card{padding:8px}.approved-library-thumb{height:90px}.approved-library-heading h2{font-size:20px}}
+.approved-library-ref{font-size:11px;overflow-wrap:anywhere;user-select:text;display:block;padding:5px 0}
+
+/* A document-level notebook. Kept outside the artboard and its export paths. */
+#open-author-notes{position:relative;min-width:40px}
+#open-author-notes .author-notes-indicator{position:absolute;top:5px;right:5px;width:7px;height:7px;border-radius:50%;background:var(--orange);box-shadow:0 0 0 2px var(--surface)}
+#open-author-notes .author-notes-indicator[hidden]{display:none}
+.author-notes-dialog{width:min(630px,calc(100vw - 28px));max-width:none;max-height:min(90dvh,760px);padding:0;background:var(--surface,#fff);color:var(--ink);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.author-notes-dialog[open]{display:block}
+#author-notes-form{display:flex;flex-direction:column;max-height:min(90dvh,760px)}
+.author-notes-head{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;padding:20px 24px 14px;border-bottom:1px solid var(--line)}
+.author-notes-head h2{font-size:26px;margin:4px 0}
+.author-notes-head p{margin:0;color:var(--muted);font-size:13px;overflow-wrap:anywhere}
+.author-notes-head .compact-x{flex:none;width:44px;height:44px}
+.author-notes-body{overflow:auto;min-height:0;padding:18px 24px;display:grid;gap:8px;overscroll-behavior:contain}
+.author-notes-privacy{display:flex;align-items:center;gap:10px;font-size:12px;line-height:1.45;background:var(--surface-soft,#fff7eb);border-left:3px solid var(--orange);padding:10px 12px;margin:0 0 9px}
+.author-notes-privacy svg{width:19px;height:19px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.author-notes-body label{display:grid;gap:3px;margin-top:8px}
+.author-notes-body label b{font-size:14px;color:var(--ink)}
+.author-notes-body label small{font-size:12px;color:var(--muted);line-height:1.4}
+.author-notes-body textarea{width:100%;min-width:0;padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--surface-soft,#fbfaf7);color:var(--ink);font:14px/1.5 'Work Sans',sans-serif;resize:vertical}
+.author-notes-body textarea:focus-visible{outline:2px solid var(--orange);outline-offset:2px}
+.author-notes-footer{display:flex;align-items:center;justify-content:space-between;gap:10px;border-top:1px solid var(--line);padding:12px 24px}
+.author-notes-footer p{font-size:12px;color:var(--muted);margin:0;line-height:1.4}
+.author-notes-footer button{min-height:44px;white-space:nowrap;border:1px solid var(--orange);border-radius:8px;padding:0 16px}
+@media(max-width:600px){.author-notes-head{padding:14px 16px 10px}.author-notes-body{padding:12px 16px}.author-notes-footer{padding:10px 16px}.author-notes-footer p{font-size:11px}.author-notes-body textarea{font-size:16px}.author-notes-dialog{max-height:88dvh}#author-notes-form{max-height:88dvh}}
+
+
+.author-tabbar{display:flex;gap:4px;margin:12px 24px 0;padding:4px;background:var(--surface-soft,#f1eee9);border-radius:9px;flex:none}
+.author-tabbar button{flex:1;min-height:42px;display:flex;align-items:center;justify-content:center;gap:7px;border:0;border-radius:7px;background:transparent;font:600 13px 'Work Sans',sans-serif;color:var(--muted)}
+.author-tabbar button[aria-selected=true]{background:var(--surface,#fff);box-shadow:0 1px 4px #0001;color:var(--ink)}
+.author-tabbar svg,.author-sketch-panel button svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.author-notes-body[hidden],.author-sketch-panel[hidden]{display:none}
+.author-sketch-panel{padding:14px 24px 16px;overflow:auto;overscroll-behavior:contain;min-height:0}
+.author-sketch-intro,.author-sketch-note{font-size:12px;line-height:1.45;color:var(--muted);margin:0 0 12px}
+.author-sketch-toolbar,.author-sheetbar{display:flex;align-items:center;justify-content:space-between;gap:7px;flex-wrap:wrap}
+.author-sketch-tools,.author-sheet-nav{display:flex;align-items:center;gap:4px}
+.author-sketch-panel button,.author-sketch-panel select{min-height:42px;min-width:42px;padding:7px 9px;border:1px solid var(--line);border-radius:7px;background:var(--surface,#fff);color:var(--ink);font:600 12px 'Work Sans',sans-serif;display:inline-flex;align-items:center;justify-content:center;gap:5px}
+.author-sketch-panel button[aria-pressed=true]{border-color:var(--orange);color:var(--orange)}
+.author-sketch-panel button:disabled{opacity:.38;cursor:default}
+.author-sketch-panel select{max-width:100px}
+.author-paper{margin:10px auto;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#fff;box-shadow:0 4px 12px #0001}
+.author-paper canvas{display:block;width:100%;height:auto;aspect-ratio:4/3;touch-action:none;cursor:crosshair}
+.author-sheet-nav span{font-size:12px;white-space:nowrap}.author-sheet-nav #author-sheet-index{min-width:44px;text-align:center;font-variant-numeric:tabular-nums}
+.author-sketch-status{font-size:11px;color:var(--green);margin:10px 0 4px}
+.author-sketch-note{margin-bottom:0}
+.author-sketch-select .sr-only{position:absolute;width:1px;height:1px;clip:rect(0,0,0,0);overflow:hidden}
+@media(max-width:600px){.author-tabbar{margin:9px 16px 0}.author-sketch-panel{padding:12px 16px}.author-sketch-panel button,.author-sketch-panel select{min-height:44px}.author-sketch-toolbar{gap:5px}.author-sketch-toolbar .author-sketch-tools{gap:3px}.author-sketch-panel select{max-width:86px;padding-inline:5px}}
+
+/* Episode notes next to the active canvas, and private working layers. */
+.workspace-actions #open-author-notes{border-color:var(--line);min-width:44px;min-height:44px;flex:none}
+.workspace-actions #open-author-notes .ui-icon{width:19px;height:19px}
+#author-legacy-tabs[hidden]{display:none}
+#add-sketch-layer{display:flex;justify-content:center;align-items:center;gap:7px;width:100%;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:7px;background:var(--surface);color:var(--ink);font:600 12px 'Work Sans',sans-serif}
+#add-sketch-layer:hover{background:var(--surface-soft);border-color:var(--orange)}
+#add-sketch-layer .ui-icon{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
+.sketch-layer-help{font-size:11px;line-height:1.35;color:var(--muted);margin:6px 0 10px}
+#layer-list .draft-sketch-row .layer-name{display:grid;grid-template-columns:16px minmax(0,1fr);text-align:left;justify-content:start;column-gap:4px}
+#layer-list .draft-sketch-row .layer-label{overflow:hidden;text-overflow:ellipsis}
+#layer-list .sketch-private-label{grid-column:2;color:var(--muted);font-size:9px;line-height:1}
+#layer-list .sketch-visibility{margin-left:0;min-width:34px;min-height:36px;color:var(--ink)}
+#layer-list .sketch-hidden .layer-label{color:var(--muted)}
+@media(max-width:800px){.workspace-actions #open-author-notes .button-label{display:none}#layer-list .sketch-visibility{min-width:44px;min-height:44px}}
+
+/* Author notes: intrinsic field height, one scroll area, and a safe keyboard viewport. */
+dialog.author-notes-dialog[open]{
+  --notes-available-height: min(760px,calc(var(--notes-visible-height,100dvh) - 28px));
+  position:fixed;inset:auto 0 auto;top:calc(var(--notes-visible-top,0px) + var(--notes-visible-height,100dvh) / 2);
+  transform:translateY(-50%);margin:0 auto;max-height:var(--notes-available-height);box-sizing:border-box;overflow:hidden;
+}
+#author-notes-form{height:auto;max-height:var(--notes-available-height);min-height:0;overflow:hidden}
+.author-notes-head,.author-notes-footer{flex:0 0 auto}
+.author-notes-head>div{min-width:0}
+.author-notes-head .compact-x{border-radius:8px;outline-offset:-2px}
+.author-notes-head .compact-x:focus:not(:focus-visible){outline:none}
+.author-notes-head .compact-x:focus-visible{outline:2px solid var(--orange)}
+#author-notes-title:focus{outline:none}
+.author-notes-body,.author-sketch-panel{flex:0 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scroll-padding-block:12px 16px;-webkit-overflow-scrolling:touch}
+.author-notes-body{display:flex;flex-direction:column;gap:9px}
+.author-notes-body>*{flex-shrink:0}
+.author-notes-body textarea{display:block;box-sizing:border-box;min-height:100px;line-height:1.5;flex:0 0 auto;scroll-margin-block:8px 16px;resize:vertical}
+.author-notes-body #author-notes-direction{min-height:148px}
+.author-notes-body textarea::placeholder{color:var(--muted);opacity:1}
+.author-notes-body label{margin-top:8px}
+.author-notes-footer{background:var(--surface);padding-bottom:max(12px,env(safe-area-inset-bottom))}
+.author-sketch-panel{padding-bottom:24px}
+.author-sketch-toolbar,.author-sheetbar{gap:8px}
+.author-sketch-tools{flex-wrap:wrap;min-width:0}
+.author-paper{margin:14px auto 16px}
+.author-sketch-note{margin-bottom:8px}
+.author-sketch-panel [hidden],.author-notes-body[hidden],.author-sketch-panel[hidden]{display:none}
+#ink-compact-more{display:none}
+@media(max-width:600px){
+  dialog.author-notes-dialog[open]{--notes-available-height:calc(var(--notes-visible-height,100dvh) - 20px);width:calc(100vw - 20px)}
+  .author-notes-head{padding:12px 16px 10px}
+  .author-notes-head h2{font-size:22px}
+  .author-notes-body{padding:14px 16px 24px}
+  .author-notes-body textarea{min-height:108px;font-size:16px}
+  .author-notes-body #author-notes-direction{min-height:152px}
+  .author-sketch-panel{padding:12px 16px 24px}
+  .author-sketch-panel button,.author-sketch-panel select{min-height:44px}
+  .author-sketch-tools{gap:4px}
+  .author-sheetbar{row-gap:10px}
+  .author-notes-footer{gap:8px;padding:12px 16px max(12px,env(safe-area-inset-bottom))}
+  .author-notes-footer p{min-width:0;overflow-wrap:anywhere}
+  .author-notes-footer button{flex:none}
+  /* A narrow phone uses a six-cell, inline quick strip. The original dock
+     remains available on wide screens; the canvas never sits under it. */
+  .app-shell .workspace #draw-toolbar:not([hidden]){
+    position:relative!important;inset:auto!important;z-index:15;box-sizing:border-box;
+    width:100%;max-width:none;max-height:none;margin:0;padding:4px 7px;overflow:visible;
+    display:grid;grid-template-columns:repeat(6,minmax(0,1fr));grid-auto-rows:minmax(44px,auto);
+    grid-auto-flow:row dense;align-items:stretch;gap:3px;border:0;border-bottom:1px solid var(--line);border-radius:0;box-shadow:none;background:var(--surface);
+  }
+  #draw-toolbar :is(.ink-dock-grip,.ink-dock-choices){display:none!important}
+  #draw-toolbar :is(.ink-history,.ink-tip-controls,.ink-finish-controls){display:contents;border:0;padding:0}
+  #draw-toolbar :is(.ink-history-action,.ink-tip-controls>button,.ink-finish-controls>button,.ink-options>summary,#ink-compact-more){
+    width:100%;min-width:0;min-height:44px;height:44px;box-sizing:border-box;border-radius:7px;padding:0!important;
+  }
+  #draw-toolbar .ink-options{position:static;width:100%;min-width:0}
+  #draw-toolbar .ink-options .ink-options-panel{position:absolute;top:calc(100% + 4px);bottom:auto;left:auto;right:7px;width:min(265px,calc(100vw - 24px));max-height: min(320px,45dvh);overflow-y:auto;z-index:25}
+  #draw-toolbar #draw-undo{grid-area:1/1}
+  #draw-toolbar #draw-redo{grid-area:1/2}
+  #draw-toolbar #brush-pen{grid-area:1/3}
+  #draw-toolbar .ink-tip-controls:has(>button[aria-pressed=true]:not(#brush-pen):not(#eraser-tool)) #brush-pen{grid-area:auto}
+  #draw-toolbar .ink-tip-controls>button[aria-pressed=true]:not(#eraser-tool){grid-area:1/3}
+  #draw-toolbar #eraser-tool{grid-area:1/4}
+  #draw-toolbar .ink-colors{grid-area:1/5}
+  #draw-toolbar #ink-compact-more{grid-area:1/6;display:grid;place-items:center;align-content:center;gap:1px;background:var(--surface-soft);color:var(--ink);border:1px solid var(--line);font:600 9px/1 'Work Sans',sans-serif}
+  #draw-toolbar #ink-compact-more .ui-icon{width:19px;height:19px}
+  #draw-toolbar #ink-compact-more[aria-expanded=true]{border-color:var(--orange)}
+  #draw-toolbar:not(.compact-tools-expanded) .ink-tip-controls>button:not(#brush-pen):not(#eraser-tool):not([aria-pressed=true]),
+  #draw-toolbar:not(.compact-tools-expanded) .ink-tip-controls:has(>button[aria-pressed=true]:not(#brush-pen):not(#eraser-tool)) #brush-pen,
+  #draw-toolbar:not(.compact-tools-expanded) .ink-finish-controls>:not(.ink-colors){display:none!important}
+  #draw-toolbar [hidden]{display:none!important}
+  #draw-toolbar #draw-seam-mode,#draw-toolbar .ink-finger-control{min-width:0;font-size:8px}
+}
+@media(max-height:360px){
+  .author-notes-head{padding-block:6px}
+  .author-notes-head h2{font-size:18px}
+  .author-notes-head .eyebrow,.author-notes-head #author-notes-project{display:none}
+  .author-tabbar{margin-block:3px 0}
+  .author-tabbar button{min-height:36px}
+  .author-notes-footer{padding-block:5px}
+}
+
+/* On standard iPhones, finger input belongs beside the active tools;
+   ultra-narrow phones keep it in More to preserve 44px touch targets. */
+@media(min-width:355px) and (max-width:600px){
+  .app-shell .workspace #draw-toolbar:not([hidden]){grid-template-columns:repeat(7,minmax(0,1fr))}
+  #draw-toolbar #draw-touch-draw{grid-area:1/6}
+  #draw-toolbar:not(.compact-tools-expanded) #draw-touch-draw{display:grid!important}
+  #draw-toolbar #ink-compact-more{grid-area:1/7}
+}
+
+/* The classification is independent from the distribution channel. */
+.publish-kind-choice{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:0 0 16px;min-width:0;background:var(--surface)}
+.publish-kind-choice legend{padding:0 5px;font-weight:700}
+.publish-kind-choice label{display:grid;gap:7px;color:var(--ink);font-size:.86rem;font-weight:650}
+.publish-kind-choice select{width:100%;min-height:44px;min-width:0;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink);font:inherit}
+.publish-kind-choice p{color:var(--muted);font-size:.85rem;margin:8px 0 0;line-height:1.5}
+.publish-kind-choice.channel-kind{margin:12px 18px 4px}
+
+/* Three typographic identities use editable canvas text and original assets. */
+.design-sample>.sample-headline,.design-sample>.sample-emphasis{max-width:80%;left:7%;top:13%;font:600 21px/.98 Fredoka,sans-serif}
+.design-sample>.sample-emphasis{top:40%;font:400 22px/.98 Bangers,sans-serif;color:#38542e}
+.design-template-card[data-design-template="post"] .design-sample>img{height:45%;width:40%;right:6%}
+.design-template-card[data-design-template="quote"] .design-sample>.sample-headline,.design-template-card[data-design-template="quote"] .design-sample>.sample-emphasis{border:0;padding:0;left:5%;width:90%;max-width:none;text-align:center;top:22%;font:500 15px/1.1 Fredoka,sans-serif}
+.design-template-card[data-design-template="quote"] .design-sample>.sample-emphasis{top:49%;font-size:25px;font-weight:600}
+.design-template-card[data-design-template="story"] .design-sample{background:#f4cb65}
+.design-template-card[data-design-template="story"] .design-sample>.sample-headline{font:400 26px/1 Bangers,sans-serif}
+.design-template-card[data-design-template="story"] .design-sample>.sample-emphasis{font:600 23px/1 Fredoka,sans-serif;top:42%}
+.design-template-card[data-design-template="story"] .design-sample>img{height:38%;width:44%;right:5%}

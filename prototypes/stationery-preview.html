@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Gajos de papel · Mandarinita</title>
+<style>
+@font-face{font-family:Fredoka;src:url('/assets/fonts/fredoka-latin.woff2') format('woff2');font-weight:400 700;font-display:swap}
+@font-face{font-family:Work Sans;src:url('/assets/fonts/work-sans-latin.woff2') format('woff2');font-weight:400 700;font-display:swap}
+:root{font:400 14px 'Work Sans',system-ui,sans-serif;color:#302b28;background:#f5eee3;--ink:#302b28;--muted:#6c645c;--line:#dfd6c8;--accent:#a84a0d;--paper:#fffefa;--page-w:148mm;--page-h:210mm}
+*{box-sizing:border-box}body{margin:0}button,input,select{font:inherit;color:inherit}button,select{cursor:pointer}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #ffad56;outline-offset:2px}[hidden]{display:none!important}
+.app{max-width:1500px;margin:auto;min-height:100vh}
+.top{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px clamp(16px,4vw,45px);background:#fffaf1;border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:9px}.brand img{width:28px;height:35px;object-fit:contain}.brand strong{font:650 21px Fredoka,sans-serif}.brand small{display:block;font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.pill{display:inline-flex;align-items:center;padding:7px 10px;border:1px dashed #cdb9a3;font-size:11px;color:#755533;border-radius:6px;font-weight:600;text-align:center}
+.layout{display:grid;grid-template-columns:minmax(260px,345px) minmax(0,1fr);min-height:calc(100vh - 65px)}
+.controls{padding:30px clamp(16px,2.4vw,33px);background:#fffaf3;border-right:1px solid var(--line)}
+.kicker{font-size:11px;font-weight:700;letter-spacing:.12em;color:#9a4a18;margin:0 0 8px}
+h1{font:650 36px/1.05 Fredoka,sans-serif;letter-spacing:-.02em;margin:0 0 8px}h2{font:600 20px/1.15 Fredoka,sans-serif;margin:24px 0 9px}
+.description{line-height:1.55;margin:0;color:var(--muted)}
+.template-list{display:grid;grid-template-columns:1fr;gap:7px}
+.template{display:flex;gap:10px;align-items:center;padding:10px;text-align:left;border:1px solid var(--line);background:#fffdf9;border-radius:9px;min-height:57px}
+.template[aria-pressed="true"]{border:2px solid #b85616;padding:9px;background:#ffedcf}
+.template svg{width:30px;height:34px;padding:5px;background:#f3e1bd;flex:none;border-radius:6px;stroke:#69492b;fill:none;stroke-width:1.7}
+.template strong{display:block;font-size:14px}.template small{display:block;font-size:11px;color:var(--muted);margin-top:2px}
+.form-group{display:grid;gap:10px}.form-group label{display:grid;gap:5px;min-width:0;font-size:12px;font-weight:600}.form-group input,.form-group select{width:100%;min-height:42px;padding:8px 10px;border-radius:6px;border:1px solid #d8cbbb;background:white;font-size:16px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}.checkbox{display:flex!important;align-items:center;gap:8px!important;font-weight:500!important}.checkbox input{width:20px;height:20px;min-height:auto;accent-color:#ae541a}
+.note{font-size:11px;line-height:1.5;color:var(--muted);margin:20px 0 0;border-top:1px solid var(--line);padding-top:13px}
+.workbench{padding:24px clamp(12px,4vw,60px) 38px;min-width:0}
+.previewbar{max-width:980px;margin:auto;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding-bottom:16px}
+.previewbar h2{margin:0;font-size:23px}.previewbar p{font-size:12px;color:var(--muted);margin:5px 0 0}
+.actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.btn{font-weight:650;min-height:44px;padding:8px 12px;display:inline-flex;align-items:center;gap:8px;background:#fffcf6;border:1px solid #cbbda7;border-radius:8px}
+.btn svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}.btn.primary{background:#93400b;border-color:#93400b;color:white}.btn:disabled{opacity:.4;cursor:not-allowed}
+.stage{max-width:980px;margin:auto;padding:26px 12px 18px;min-height:400px;background:#e8dece;border:1px solid #dcd0bf;border-radius:14px}
+.page-shell{max-width:min(100%,530px);width:100%;margin:auto;container-type:inline-size}
+.sheet{box-sizing:border-box;width:100%;aspect-ratio:148/210;background:white;overflow:hidden;position:relative;color:#302b28;padding:7.4%;display:flex;flex-direction:column;box-shadow:0 8px 30px #55422c30;--page-accent:#b95412;--page-tint:#fff1d9;--rule:#d7cab8;font-size:3.05cqw;line-height:1.25;font-family:'Work Sans',sans-serif;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+.sheet[data-theme=sage]{--page-accent:#516842;--page-tint:#edf0df;--rule:#c0cdb7}.sheet[data-theme=ink]{--page-accent:#36302b;--page-tint:#f2f0eb;--rule:#c5c1b9}
+.sheet[data-page="a4"]{aspect-ratio:210/297}
+.sheet h3,.sheet h4,.sheet p{margin:0}.sheet h3{font:650 7cqw/1 Fredoka,sans-serif;color:var(--page-accent)}.sheet h4{font:650 3.6cqw/1.2 Fredoka,sans-serif}.sheet .eyebrow{font-size:2.2cqw;letter-spacing:.13em;font-weight:700;color:var(--page-accent);margin-bottom:2cqw;text-transform:uppercase}
+.sheet-footer{display:flex;justify-content:space-between;align-items:center;margin-top:auto;border-top:1px solid var(--rule);padding-top:1.5cqw;font-size:2.1cqw;color:#655d54}
+.sheet-footer img{width:4.5cqw;height:5.5cqw;object-fit:contain;vertical-align:middle;margin-right:.8cqw}.sheet-footer span:nth-child(1){display:inline-flex;align-items:center}
+.cover{border:1.6cqw solid var(--page-accent);padding:7%;display:flex;flex-direction:column;gap:4.5cqw}.cover .eyebrow{margin:0}
+.cover h3{font-size:12cqw;line-height:.94;overflow-wrap:anywhere;color:#302b28;max-width:100%}.cover .cover-year{font-size:10cqw;font-family:Fredoka,sans-serif;color:var(--page-accent);line-height:1}
+.cover-art{flex:1;min-height:0;display:grid;place-items:center;overflow:hidden;background:var(--page-tint);border-radius:2cqw;padding:2.8cqw}
+.cover-art img{display:block;max-height:100%;max-width:100%;width:auto;height:auto;object-fit:contain}.cover-art .mark{width:27cqw;height:auto;max-height:100%}
+.cover-owner{padding:2.3cqw 0;border-bottom:1px solid var(--rule);font-size:3.3cqw;overflow-wrap:anywhere}.cover .signature{font:600 3cqw Fredoka,sans-serif;color:var(--page-accent)}
+.month-head,.day-head{display:flex;align-items:flex-start;justify-content:space-between;gap:4cqw;margin-bottom:4cqw}
+.year-grid{display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(4,minmax(0,1fr));gap:2cqw 2cqw;flex:1;min-height:0;align-content:stretch;margin:3cqw 0}
+.mini-month h4{font-size:2.9cqw;color:var(--page-accent);margin-bottom:.65cqw}
+.mini-grid{display:grid;grid-template-columns:repeat(7,1fr);text-align:center;font-size:2.05cqw;line-height:1.28}
+.weekday{font-weight:700;color:var(--page-accent)}.month-grid{display:grid;grid-template-columns:repeat(7,1fr);grid-template-rows:5cqw repeat(6,1fr);flex:1;min-height:0;margin-bottom:3cqw;border-top:1px solid var(--rule);border-left:1px solid var(--rule)}
+.month-grid .weekday{display:grid;place-items:center;background:var(--page-tint);font-size:2.8cqw;border-right:1px solid var(--rule);border-bottom:1px solid var(--rule)}
+.month-grid .day{border-right:1px solid var(--rule);border-bottom:1px solid var(--rule);padding:1.1cqw;font-weight:650;font-size:3.1cqw}
+.month-grid .empty{background:#faf8f2}.prompt{padding:2.2cqw 0;display:flex;gap:2cqw;align-items:baseline;color:#4e4437;border-top:1px solid var(--rule);font-size:2.8cqw}.prompt strong{color:var(--page-accent)}
+.notes{margin-top:1.2cqw;min-height:10cqw;border-bottom:1px solid var(--rule);background:repeating-linear-gradient(to bottom,transparent 0,transparent 4.7cqw,var(--rule) 4.8cqw,var(--rule) 4.94cqw);margin-bottom:2.3cqw}
+.daily-date{font:700 15cqw/.9 Fredoka,sans-serif;color:var(--page-accent);letter-spacing:-.04em}
+.daily-sub{text-align:right}.daily-sub h4{font-size:4.5cqw;color:var(--page-accent)}.daily-sub p{font-size:3.3cqw}
+.day-page h4{color:var(--page-accent);margin:2cqw 0}
+.checklist{display:grid;gap:2cqw}.checkline{display:flex;gap:2cqw;align-items:center}.checkline::before{content:"";height:2.5cqw;width:2.5cqw;border:1px solid var(--rule);border-radius:.3cqw}.checkline::after{content:"";height:3.4cqw;border-bottom:1px solid var(--rule);flex:1}
+.schedule{display:grid;gap:1.3cqw}.task{display:grid;grid-template-columns:11cqw 1fr;gap:1.5cqw;align-items:end;color:#665b51;font-size:2.7cqw}.task span:last-child{height:4.5cqw;border-bottom:1px solid var(--rule)}
+.doodle{border:1px solid var(--rule);flex:1;min-height:20cqw;margin:0 0 3cqw;position:relative;background:linear-gradient(#fff 0,#fff 100%)}
+.doodle small{position:absolute;left:2cqw;top:1.7cqw;font-size:2.2cqw;color:#75695c}.drawing .doodle{margin-top:4cqw;min-height:0;flex:1}
+.doodle[data-pattern=dots]{background:radial-gradient(circle,var(--rule) .2cqw,transparent .23cqw) 0 0/4.5cqw 4.5cqw}
+.doodle[data-pattern=lined]{background:repeating-linear-gradient(to bottom,transparent 0,transparent 5cqw,var(--rule) 5.1cqw,var(--rule) 5.24cqw)}
+.doodle[data-pattern=panels]{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:2.5cqw;padding:2.5cqw}.doodle[data-pattern=panels] i{border:1px solid var(--rule);display:block}
+.pagination{display:flex;justify-content:center;gap:7px;align-items:center;margin:0 0 14px}.pagination select{max-width:min(220px,60%);height:40px;border:1px solid #c3b4a1;background:white;border-radius:6px;padding:5px 9px;font-size:14px}.pagination button{width:40px;height:40px;min-height:40px;display:grid;place-items:center;font-size:23px;line-height:1;font-weight:500}
+.jump{display:none}.statusline{font-size:11px;color:#625545;text-align:center;line-height:1.5;margin:8px 0 0}.print-run{display:none}.blocked{max-width:540px;margin:80px auto;padding:24px}
+@media(min-width:761px){#preview{max-width:min(100%,530px,max(280px,calc((100dvh - 280px)*.7048)))}}
+@media(max-width:760px){.jump{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;background:#ffecd5;color:#883c0c;padding:9px 10px;min-height:40px;font-size:12px;font-weight:650;border-radius:8px;white-space:nowrap}.top .pill{display:none}#workbench,#configuration-start{scroll-margin-top:69px}.layout{grid-template-columns:1fr}.controls{border-right:none;border-bottom:1px solid var(--line);padding:20px 18px}.template-list{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.template{display:block;padding:8px;min-height:84px}.template[aria-pressed=true]{padding:7px}.template svg{display:block;margin-bottom:3px}.template small{font-size:10px}.template strong{font-size:12px}.controls h1{font-size:32px}.controls h2{margin-top:19px}.workbench{padding:18px 10px 30px}.previewbar{padding:0 5px 12px}.stage{padding:12px 10px}.pill{font-size:10px}.brand strong{font-size:18px}.brand small{font-size:9px}.top{padding:10px 14px}.btn{min-height:42px;gap:5px;font-size:12px}}
+@media print{
+  html,body{margin:0!important;background:white!important;width:var(--page-w);height:auto}
+  .app,.blocked{display:none!important}.print-run{display:block!important;margin:0;padding:0;width:var(--page-w)}
+  .print-run .page-shell{max-width:none;width:var(--page-w);height:var(--page-h);margin:0;break-after:page;page-break-after:always;overflow:hidden}
+  .print-run .page-shell:last-child{break-after:auto;page-break-after:auto}
+  .print-run .sheet{width:var(--page-w);height:var(--page-h);aspect-ratio:auto;box-shadow:none;padding:7.4%;overflow:hidden}
+  .print-run .cover{padding:7%}
+}
+</style><style id="print-page-rule">@page{size:A5 portrait;margin:0}</style></head>
+<body><main id="blocked" class="blocked" hidden><h1>Vista de laboratorio</h1><p>Esta prueba no está disponible desde el sitio público.</p></main>
+<div id="app" class="app" hidden>
+<header class="top"><div class="brand"><img src="/assets/favicon.svg" alt="" aria-hidden="true"><div><strong>Mandarinita<sup>®</sup></strong><small>Gajos de papel</small></div></div><span class="pill">LAB · SIN GUARDAR</span><a class="jump" href="#workbench">Ver página ↓</a></header>
+<main class="layout">
+<section class="controls" id="configuration-start" aria-label="Configuración">
+<p class="kicker">PAPELERÍA CREATIVA</p><h1>Un día a la vez.</h1><p class="description">Una página para tus ideas, pendientes y garabatos. Escoge el formato que te acompañará.</p>
+<h2>1. Elige un cuaderno</h2>
+<div class="template-list" aria-label="Tipo de plantilla">
+<button class="template" data-kind="agenda" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M7 8h10M7 12h10M7 16h5M9 1v4M15 1v4"/></svg><div><strong>Agenda</strong><small>Mes y días</small></div></button>
+<button class="template" data-kind="calendar" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4M8 13h2m4 0h2m-8 4h2m4 0h2"/></svg><div><strong>Calendario</strong><small>1 año · 12 meses</small></div></button>
+<button class="template" data-kind="sketch" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="13" height="18" rx="2"/><path d="m10 15 9-9 3 3-9 9-4 1 1-4zM5 3v18"/></svg><div><strong>Dibujo</strong><small>Tu libreta creativa</small></div></button>
+</div>
+<h2>2. Dale tu toque</h2>
+<div class="form-group" id="configuration">
+<label>Portada · título<input id="title" autocomplete="off" maxlength="38" value="Un día a la vez"></label>
+<label>Texto secundario (opcional)<input id="owner" autocomplete="off" maxlength="35" placeholder="Ej. Ideas y ocurrencias"></label>
+<div class="row"><label>Tamaño<select id="size"><option value="a5">A5</option><option value="a4">A4</option></select></label><label>Estilo<select id="theme"><option value="orange">Mandarina</option><option value="sage">Hoja verde</option><option value="ink">Tinta clara</option></select></label></div>
+<label>Arte de portada<select id="art"><option value="family">Mandy, Mando y Morita</option><option value="mark">Isotipo oficial</option><option value="none">Solo tipografía</option></select></label>
+<div id="date-controls" class="form-group"><div class="row"><label>Año<input id="year" type="number" min="2020" max="2100" step="1" required value="2027" inputmode="numeric"></label><label id="month-label">Mes<select id="month"></select></label></div>
+<label>Semana comienza<select id="start"><option value="1">Lunes</option><option value="0">Domingo</option></select></label>
+<label id="daily-label" class="checkbox"><input id="daily" type="checkbox" checked>Una página por cada día del mes</label></div>
+<div id="drawing-controls" class="form-group" hidden><div class="row"><label>Páginas<select id="count"><option>8</option><option>16</option><option>32</option></select></label><label>Interior<select id="pattern"><option value="plain">En blanco</option><option value="dots">Puntos</option><option value="lined">Renglones</option><option value="panels">4 viñetas</option></select></label></div></div>
+<label class="checkbox"><input type="checkbox" id="prompt" checked>Pequeños retos creativos Mandarinita</label>
+</div>
+<p class="note">Prueba independiente con arte público del autor. No sube ni guarda textos, no registra usuarios y no envía pedidos. Las fechas se generan sin festividades añadidas.</p>
+</section>
+<section class="workbench" id="workbench" aria-label="Vista previa">
+<div class="previewbar"><a class="jump" href="#configuration-start">↑ Editar</a><div><h2>Tu edición en papel</h2><p id="summary" aria-live="polite"></p></div><div class="actions"><button id="print-one" class="btn" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l5 5v13H7zM14 3v6h5"/></svg>Esta página</button><button id="print-all" class="btn primary" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 8V3h10v5M7 17H4V8h16v9h-3M7 14h10v7H7zM17 11h.01"/></svg>Imprimir / PDF</button></div></div>
+<div class="stage"><div class="pagination"><button id="prev" class="btn" aria-label="Página anterior">‹</button><select id="page-index" aria-label="Elegir página"></select><button id="next" class="btn" aria-label="Página siguiente">›</button></div><div class="page-shell" id="preview"></div><p class="statusline" id="status" aria-live="polite"></p></div>
+<p class="statusline">La impresión usa páginas físicas A5 o A4 con margen interno. En tu navegador elige Guardar como PDF si prefieres un archivo. Prototipo para revisar composición, aún no certificado por imprenta.</p>
+</section></main></div><div id="print-run" class="print-run" aria-hidden="true"></div>
+<script id="stationery-model">
+(() => {
+'use strict';
+const monthNames=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+const weekNames=['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
+const prompts=['Dibuja cómo amaneció tu imaginación.','Una cosa pequeña que hice bien hoy.','Inventa una cara para una naranja.','Un plan menos, un garabato más.','Convierte una idea en tres viñetas.','Una palabra que me hace sonreír.','Dibuja un objeto como si hablara.','Escribe una frase para un personaje.','Encuentra una forma curiosa en las nubes.'];
+const validYear=y=>Number.isInteger(+y)&&+y>=2020&&+y<=2100;
+const dayCount=(y,m)=>new Date(Date.UTC(y,m+1,0)).getUTCDate();
+const weekday=(y,m,d)=>new Date(Date.UTC(y,m,d)).getUTCDay();
+function monthCells(y,m,start=1){const offset=(weekday(y,m,1)-start+7)%7;return Array.from({length:42},(_,i)=>i>=offset&&i<offset+dayCount(y,m)?i-offset+1:null);}
+function weekOrder(start=1){return Array.from({length:7},(_,i)=>weekNames[(i+start)%7]);}
+function buildPages(cfg){
+ const list=[{kind:'cover',label:'Portada'}];
+ if(cfg.kind==='calendar'){list.push({kind:'year',label:'Vista anual'});for(let m=0;m<12;m++)list.push({kind:'month',month:m,label:monthNames[m]});}
+ else if(cfg.kind==='agenda'){list.push({kind:'year',label:'Vista anual'},{kind:'month',month:cfg.month,label:monthNames[cfg.month]});
+  if(cfg.daily)for(let d=1;d<=dayCount(cfg.year,cfg.month);d++)list.push({kind:'day',month:cfg.month,day:d,label:d+' '+monthNames[cfg.month]});}
+ else if(cfg.kind==='sketch'){for(let i=1;i<=cfg.count;i++)list.push({kind:'sketch',number:i,label:'Dibujo '+i});}
+ return list;
+}
+function printable(pages,index,mode){return mode==='one'?[pages[index]]:[...pages];}
+const safeHost=host=>host==='localhost'||host==='127.0.0.1'||['mandarinita-taller-qa.pages.dev','mandarinita.art'].includes(host);
+globalThis.StationeryModel={monthNames,weekNames,prompts,validYear,dayCount,weekday,monthCells,weekOrder,buildPages,printable,safeHost};
+})();
+</script>
+<script>
+(() => {
+'use strict';
+const M=globalThis.StationeryModel;
+const $=id=>document.getElementById(id);
+if(!M.safeHost(location.hostname)){$('blocked').hidden=false;return;}
+$('app').hidden=false;
+const cfg={kind:'agenda',title:'Un día a la vez',owner:'',size:'a5',theme:'orange',art:'family',year:2027,month:0,start:1,daily:true,count:8,pattern:'plain',prompt:true};
+const names={agenda:'Agenda',calendar:'Calendario',sketch:'Cuaderno de dibujo'};
+const defaultTitle={agenda:'Un día a la vez',calendar:'Un año de ideas',sketch:'Aquí dibuja mi mente'};
+const icon='<img src="/assets/favicon.svg" alt="" aria-hidden="true">';
+let pages=[],idx=0,printMode='all';
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+M.monthNames.forEach((name,m)=>{const o=document.createElement('option');o.value=m;o.textContent=name;$('month').append(o);});
+function read(){
+ const yr=$('year').value;
+ cfg.year=M.validYear(yr)?+yr:cfg.year;
+ $('year').setAttribute('aria-invalid',String(!M.validYear(yr)));
+ cfg.title=$('title').value;cfg.owner=$('owner').value;cfg.size=$('size').value;cfg.theme=$('theme').value;cfg.art=$('art').value;cfg.month=+$('month').value;cfg.start=+$('start').value;cfg.daily=$('daily').checked;cfg.count=+$('count').value;cfg.pattern=$('pattern').value;cfg.prompt=$('prompt').checked;
+}
+function footer(number){return '<div class="sheet-footer"><span>'+icon+'Mandarinita® · Gajos de papel</span><span>'+number+'</span></div>'}
+function promptText(i){return cfg.prompt?'<div class="prompt"><strong>Gajo creativo</strong><span>'+esc(M.prompts[((i-1)%M.prompts.length+M.prompts.length)%M.prompts.length])+'</span></div>':''}
+function grid(m,mini=false){let h=M.weekOrder(cfg.start).map(s=>'<span class="weekday">'+((mini?s.slice(0,2):s.slice(0,3)).toUpperCase())+'</span>').join('');
+ h+=M.monthCells(cfg.year,m,cfg.start).map(d=>'<span class="day '+(d===null?'empty':'')+'">'+(d??'')+'</span>').join('');return h;}
+function renderSheet(page,i){
+ let content='',cls='';
+ if(page.kind==='cover'){
+  cls=' cover';const title=cfg.title.trim()||defaultTitle[cfg.kind], art=cfg.art==='family'?'<img alt="Mandy, Mando y Morita, ilustración original publicada" src="/assets/hero-mandy-mando-morita.png">':cfg.art==='mark'?'<img class="mark" alt="Isotipo oficial Mandarinita" src="/assets/favicon.svg">':'<span class="signature">Ideas que se exprimen.</span>';
+  content='<p class="eyebrow">'+names[cfg.kind]+' · Edición personal</p><h3>'+esc(title)+'</h3>'+(cfg.kind==='sketch'?'':'<p class="cover-year">'+cfg.year+'</p>')+'<div class="cover-art">'+art+'</div><p class="cover-owner">'+esc(cfg.owner.trim()||'Este cuaderno pertenece a: __________________')+'</p><p class="signature">Mandarinita® · Gajos de papel</p>';
+ }else if(page.kind==='year'){
+  content='<p class="eyebrow">Una mirada de lejos</p><h3>'+cfg.year+'</h3><div class="year-grid">'+M.monthNames.map((m,k)=>'<div class="mini-month"><h4>'+m+'</h4><div class="mini-grid">'+grid(k,true)+'</div></div>').join('')+'</div>'+footer(i+1);
+ }else if(page.kind==='month'){
+  content='<div class="month-head"><div><p class="eyebrow">Gajo del mes</p><h3>'+M.monthNames[page.month]+'</h3></div><h4>'+cfg.year+'</h4></div><div class="month-grid">'+grid(page.month)+'</div><h4>Notas e ideas</h4><div class="notes"></div>'+promptText(page.month+1)+footer(i+1);
+ }else if(page.kind==='day'){
+  cls=' day-page';const day=M.weekNames[M.weekday(cfg.year,page.month,page.day)];
+  content='<div class="day-head"><div><p class="eyebrow">Un gajo cada día</p><div class="daily-date">'+page.day+'</div></div><div class="daily-sub"><h4>'+day+'</h4><p>'+M.monthNames[page.month]+' · '+cfg.year+'</p></div></div><h4>Las 3 cosas que importan</h4><div class="checklist">'+Array.from({length:3},()=>'<div class="checkline"></div>').join('')+'</div><h4>Mis planes</h4><div class="schedule">'+['Mañana','Mediodía','Tarde','Noche'].map(t=>'<div class="task"><span>'+t+'</span><span></span></div>').join('')+'</div><h4>Espacio para soltar la mente</h4><div class="doodle"></div>'+promptText(page.day)+footer(i+1);
+ }else{
+  cls=' drawing';content='<p class="eyebrow">Sin miedo al papel en blanco</p><h3>Mis garabatos</h3><div class="doodle" data-pattern="'+cfg.pattern+'">'+(cfg.pattern==='panels'?'<i></i><i></i><i></i><i></i>':'')+'</div>'+promptText(page.number)+footer(i+1);
+ }
+ return '<article class="sheet'+cls+'" data-theme="'+cfg.theme+'" data-page="'+cfg.size+'">'+content+'</article>';
+}
+function redraw(reset=false){
+ read();let previous=pages[idx]?.label;pages=M.buildPages(cfg);idx=reset?0:Math.max(0,pages.findIndex(p=>p.label===previous));if(idx>=pages.length)idx=pages.length-1;
+ $('date-controls').hidden=cfg.kind==='sketch';$('month-label').hidden=cfg.kind!=='agenda';$('daily-label').hidden=cfg.kind!=='agenda';$('drawing-controls').hidden=cfg.kind!=='sketch';
+ document.documentElement.style.setProperty('--page-w',cfg.size==='a5'?'148mm':'210mm');document.documentElement.style.setProperty('--page-h',cfg.size==='a5'?'210mm':'297mm');$('print-page-rule').textContent='@page{size:'+cfg.size.toUpperCase()+' portrait;margin:0}';
+ const dropdown=$('page-index');dropdown.replaceChildren();pages.forEach((p,i)=>{let o=document.createElement('option');o.value=i;o.textContent=(i+1)+'. '+p.label;dropdown.append(o);});
+ $('summary').textContent=names[cfg.kind]+' · '+cfg.size.toUpperCase()+' · '+(cfg.size==='a5'?'148 × 210 mm':'210 × 297 mm')+' · '+pages.length+' páginas'+(cfg.kind==='agenda'?' · '+M.monthNames[cfg.month]+' '+cfg.year:cfg.kind==='calendar'?' · '+cfg.year:'');
+ selectPage(idx);
+}
+function selectPage(i){idx=Math.min(pages.length-1,Math.max(0,i));$('preview').innerHTML=renderSheet(pages[idx],idx);$('page-index').value=String(idx);$('prev').disabled=idx===0;$('next').disabled=idx===pages.length-1;$('status').textContent=pages[idx].label+' · Página '+(idx+1)+' de '+pages.length;}
+function preparePrint(){
+ read();if(!M.validYear($('year').value)&&cfg.kind!=='sketch')return false;
+ const selected=M.printable(pages,idx,printMode);
+ $('print-run').innerHTML=selected.map(p=>'<div class="page-shell">'+renderSheet(p,pages.indexOf(p))+'</div>').join('');return true;
+}
+async function print(mode){if(!M.validYear($('year').value)&&cfg.kind!=='sketch'){$('year').reportValidity();return;}printMode=mode;if(!preparePrint())return;
+ try {await document.fonts?.ready;await Promise.all(Array.from($('print-run').querySelectorAll('img')).map(img=>img.decode?.().catch(()=>{})??Promise.resolve()));}catch{}
+ window.print();}
+window.addEventListener('beforeprint',preparePrint);window.addEventListener('afterprint',()=>{$('print-run').replaceChildren();printMode='all'});
+$('print-one').addEventListener('click',()=>print('one'));$('print-all').addEventListener('click',()=>print('all'));
+$('page-index').addEventListener('change',e=>selectPage(+e.target.value));$('prev').addEventListener('click',()=>selectPage(idx-1));$('next').addEventListener('click',()=>selectPage(idx+1));
+for(const b of document.querySelectorAll('.template'))b.addEventListener('click',()=>{if(cfg.kind===b.dataset.kind)return;const old=defaultTitle[cfg.kind];cfg.kind=b.dataset.kind;if($('title').value===old||!$('title').value.trim())$('title').value=defaultTitle[cfg.kind];for(const x of document.querySelectorAll('.template'))x.setAttribute('aria-pressed',String(x===b));redraw(true);});
+$('configuration').addEventListener('input',()=>redraw());$('configuration').addEventListener('change',()=>{if(!M.validYear($('year').value))$('year').value=cfg.year;redraw();});
+redraw();
+})();
+</script></body></html>

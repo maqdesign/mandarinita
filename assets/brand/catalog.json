@@ -1,0 +1,200 @@
+{
+  "schema": 1,
+  "status": "candidate-owner-review",
+  "master": {
+    "path": "assets/mandarinita-logo.svg",
+    "blob": "c2e098e2d496dd8a939b557a94bd5010be4e5002"
+  },
+  "assets": [
+    {
+      "id": "brand-imagotipo-negro",
+      "label": "imagotipo · Negro",
+      "path": "assets/brand/mandarinita-imagotipo-negro.svg",
+      "ink": "#000000",
+      "background": "light",
+      "paletteId": "negro",
+      "width": 405,
+      "height": 151,
+      "mediaType": "image/svg+xml",
+      "transparent": true
+    },
+    {
+      "id": "brand-simbolo-negro",
+      "label": "simbolo · Negro",
+      "path": "assets/brand/mandarinita-simbolo-negro.svg",
+      "ink": "#000000",
+      "background": "light",
+      "paletteId": "negro",
+      "width": 120,
+      "height": 151,
+      "mediaType": "image/svg+xml",
+      "transparent": true
+    },
+    {
+      "id": "brand-imagotipo-blanco",
+      "label": "imagotipo · Blanco",
+      "path": "assets/brand/mandarinita-imagotipo-blanco.svg",
+      "ink": "#FFFFFF",
+      "background": "dark",
+      "paletteId": "blanco",
+      "width": 405,
+      "height": 151,
+      "mediaType": "image/svg+xml",
+      "transparent": true
+    },
+    {
+      "id": "brand-simbolo-blanco",
+      "label": "simbolo · Blanco",
+      "path": "assets/brand/mandarinita-simbolo-blanco.svg",
+      "ink": "#FFFFFF",
+      "background": "dark",
+      "paletteId": "blanco",
+      "width": 120,
+      "height": 151,
+      "mediaType": "image/svg+xml",
+      "transparent": true
+    },
+    {
+      "id": "brand-imagotipo-naranja",
+      "label": "imagotipo · Naranja Mandarinita",
+      "path": "assets/brand/mandarinita-imagotipo-naranja.svg",
+      "ink": "#F87209",
+      "background": "dark",
+      "paletteId": "naranja",
+      "width": 405,
+      "height": 151,
+      "mediaType": "image/svg+xml",
+      "transparent": true
+    },
+    {
+      "id": "brand-simbolo-naranja",
+      "label": "simbolo · Naranja Mandarinita",
+      "path": "assets/brand/mandarinita-simbolo-naranja.svg",
+      "ink": "#F87209",
+      "background": "dark",
+      "paletteId": "naranja",
+      "width": 120,
+      "height": 151,
+      "mediaType": "image/svg+xml",
+      "transparent": true
+    },
+    {
+      "id": "brand-imagotipo-verde",
+      "label": "imagotipo · Verde hoja",
+      "path": "assets/brand/mandarinita-imagotipo-verde.svg",
+      "ink": "#607D3B",
+      "background": "light",
+      "paletteId": "verde",
+      "width": 405,
+      "height": 151,
+      "mediaType": "image/svg+xml",
+      "transparent": true
+    },
+    {
+      "id": "brand-simbolo-verde",
+      "label": "simbolo · Verde hoja",
+      "path": "assets/brand/mandarinita-simbolo-verde.svg",
+      "ink": "#607D3B",
+      "background": "light",
+      "paletteId": "verde",
+      "width": 120,
+      "height": 151,
+      "mediaType": "image/svg+xml",
+      "transparent": true
+    },
+    {
+      "id": "brand-imagotipo-gris",
+      "label": "imagotipo · Gris lettering",
+      "path": "assets/brand/mandarinita-imagotipo-gris.svg",
+      "ink": "#55504D",
+      "background": "light",
+      "paletteId": "gris",
+      "width": 405,
+      "height": 151,
+      "mediaType": "image/svg+xml",
+      "transparent": true
+    },
+    {
+      "id": "brand-simbolo-gris",
+      "label": "simbolo · Gris lettering",
+      "path": "assets/brand/mandarinita-simbolo-gris.svg",
+      "ink": "#55504D",
+      "background": "light",
+      "paletteId": "gris",
+      "width": 120,
+      "height": 151,
+      "mediaType": "image/svg+xml",
+      "transparent": true
+    }
+  ],
+  "palette": {
+    "policy": "fixed-one-ink-only",
+    "source": {
+      "path": "assets/mandarinita-logo.svg",
+      "blob": "c2e098e2d496dd8a939b557a94bd5010be4e5002"
+    },
+    "notes": "Colores sólidos del maestro, además de negro y blanco. Su uso monocromático requiere revisión del arte final; no se reemplaza la marca registrada.",
+    "backgrounds": {
+      "light": "#FFFFFF",
+      "dark": "#242424"
+    },
+    "recommendedMinContrast": 4.5,
+    "swatches": [
+      {
+        "id": "negro",
+        "label": "Negro",
+        "ink": "#000000",
+        "source": "neutral monochrome",
+        "recommendedBackground": "light",
+        "contrast": {
+          "light": 21,
+          "dark": 1.35
+        }
+      },
+      {
+        "id": "blanco",
+        "label": "Blanco",
+        "ink": "#FFFFFF",
+        "source": "neutral monochrome",
+        "recommendedBackground": "dark",
+        "contrast": {
+          "light": 1,
+          "dark": 15.52
+        }
+      },
+      {
+        "id": "naranja",
+        "label": "Naranja Mandarinita",
+        "ink": "#F87209",
+        "source": "master:fruit",
+        "recommendedBackground": "dark",
+        "contrast": {
+          "light": 2.84,
+          "dark": 5.47
+        }
+      },
+      {
+        "id": "verde",
+        "label": "Verde hoja",
+        "ink": "#607D3B",
+        "source": "master:leaf",
+        "recommendedBackground": "light",
+        "contrast": {
+          "light": 4.67,
+          "dark": 3.32
+        }
+      },
+      {
+        "id": "gris",
+        "label": "Gris lettering",
+        "ink": "#55504D",
+        "source": "master:lettering and face",
+        "recommendedBackground": "light",
+        "contrast": {
+          "light": 7.95,
+          "dark": 1.95
+        }
+      }
+    ]
+  }
+}

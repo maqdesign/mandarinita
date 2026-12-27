@@ -64,23 +64,30 @@ export async function testCarousel(token, request = fetch, pause = ms => new Pro
 
   const quota = await graph('/' + ACCOUNT + '/content_publishing_limit', 'acceso a la cuenta de Instagram');
   if (!Array.isArray(quota.data) || !Number.isInteger(quota.data[0]?.quota_usage)) throw failure('respuesta de cuota no reconocida');
-  const children = [];
-  // Keep concurrent Graph requests below the Worker connection limit.
-  for (let offset = 0; offset < imageUrls.length; offset += 3) {
-    const urls = imageUrls.slice(offset, offset + 3);
-    const batch = await Promise.all(urls.map((image_url, i) => graph('/' + ACCOUNT + '/media', 'lámina ' + (offset + i + 1), {
-      image_url,
-      is_carousel_item: true
-    }).then(validId)));
-    const readiness = await Promise.all(batch.map(waitFor));
-    if (readiness.some(s => s !== 'FINISHED')) throw failure('láminas no listas (' + readiness.join(', ') + ')');
-    children.push(...batch);
+  let parent;
+  if (imageUrls.length === 1) {
+    parent = validId(await graph('/' + ACCOUNT + '/media', 'crear la imagen', {
+      image_url: imageUrls[0], ...(options.caption ? { caption: options.caption } : {})
+    }));
+  } else {
+    const children = [];
+    // Keep concurrent Graph requests below the Worker connection limit.
+    for (let offset = 0; offset < imageUrls.length; offset += 3) {
+      const urls = imageUrls.slice(offset, offset + 3);
+      const batch = await Promise.all(urls.map((image_url, i) => graph('/' + ACCOUNT + '/media', 'lámina ' + (offset + i + 1), {
+        image_url,
+        is_carousel_item: true
+      }).then(validId)));
+      const readiness = await Promise.all(batch.map(waitFor));
+      if (readiness.some(s => s !== 'FINISHED')) throw failure('láminas no listas (' + readiness.join(', ') + ')');
+      children.push(...batch);
+    }
+    parent = validId(await graph('/' + ACCOUNT + '/media', 'crear el carrusel', {
+      media_type: 'CAROUSEL',
+      children: children.join(','),
+      ...(options.caption ? { caption: options.caption } : {})
+    }));
   }
-  const parent = validId(await graph('/' + ACCOUNT + '/media', 'crear el carrusel', {
-    media_type: 'CAROUSEL',
-    children: children.join(','),
-    ...(options.caption ? { caption: options.caption } : {})
-  }));
   const status = await waitFor(parent);
   if (status !== 'FINISHED' || !options.beforePublish) return { parent, status };
   await options.beforePublish();
@@ -108,7 +115,9 @@ function json(message, status = 200, details = {}) {
   return Response.json({ message, ...details }, { status, headers: HEADER });
 }
 
-function resultMessage(status) {
+function resultMessage(status, single = false) {
+  if (single && status === 'FINISHED') return 'Meta aceptó la imagen de prueba. No se publicó nada.';
+  if (single && status === 'IN_PROGRESS') return 'Meta recibió la imagen y sigue preparándola. No se publicó nada.';
   if (status === 'FINISHED') return 'Meta aceptó el carrusel de prueba. No se publicó nada.';
   if (status === 'IN_PROGRESS') return 'Meta recibió las viñetas y sigue preparando el carrusel. No se publicó nada.';
   return 'Estado devuelto por Meta: ' + status + '. El taller no hizo ninguna llamada de publicación.';
@@ -131,7 +140,7 @@ async function serveEpisodeImage(url, method, bucket) {
   });
 }
 
-export async function readEpisode(request, extraFields = []) {
+export async function readEpisode(request, extraFields = [], minSlides = 2) {
   const type = request.headers.get('Content-Type') ?? '';
   if (!/^multipart\/form-data;\s*boundary=/i.test(type) || !request.body) return null;
   if (Number(request.headers.get('Content-Length')) > MAX_BODY_BYTES) return null;
@@ -146,7 +155,7 @@ export async function readEpisode(request, extraFields = []) {
   const form = await new Response(bounded, { headers: { 'Content-Type': type } }).formData();
   const slides = form.getAll('slide');
   const allowed = new Set(['slide', 'caption', 'confirm', ...extraFields]);
-  if (slides.length < 2 || slides.length > MAX_SLIDES || [...form.keys()].some(key => !allowed.has(key))) return null;
+  if (slides.length < minSlides || slides.length > MAX_SLIDES || [...form.keys()].some(key => !allowed.has(key))) return null;
   if (['caption', 'confirm', ...extraFields].some(key => form.getAll(key).length > 1)) return null;
   const rawCaption = form.get('caption') ?? '';
   const caption = typeof rawCaption === 'string' ? rawCaption.replace(/\r\n?/g, '\n') : null;
@@ -174,15 +183,16 @@ export async function episodeDigest(slides, caption) {
 
 const uncertain = () => json('No se pudo confirmar el resultado. Revisa @mandarinita.art antes de volver a publicar.', 409, { uncertain: true });
 const published = (receipt, existing = false) => json(
-  existing ? 'Este carrusel ya se publicó en @mandarinita.art. No se volvió a publicar.' : 'Publicado en @mandarinita.art. No se publicó en tu web.',
+  existing ? 'Esta publicación ya se publicó en @mandarinita.art. No se volvió a publicar.' : 'Publicado en @mandarinita.art. No se publicó en tu web.',
   200, { published: true, ...(receipt.permalink ? { permalink: receipt.permalink } : {}) }
 );
 
 async function testEpisode(request, token, bucket, real = false, origin = ORIGIN) {
   if (!bucket) return json('Falta el almacenamiento temporal del taller. No se publicó nada.', 503);
-  const input = await readEpisode(request).catch(() => null);
-  if (!input) return json('Revisa el texto y las imágenes: de 2 a 8 JPG, hasta 8 MB por viñeta y 24 MB en total.', 400);
+  const input = await readEpisode(request, [], 1).catch(() => null);
+  if (!input) return json('Revisa el texto y las imágenes: de 1 a 8 JPG, hasta 8 MB por imagen y 24 MB en total.', 400);
   const { slides, caption, confirmation } = input;
+  if (real && slides.length === 1 && origin !== PRODUCTION) return json('La imagen individual solo se puede probar en este taller. No se publicó nada.', 403);
   if ((real && confirmation !== CONFIRMATION) || (!real && confirmation)) return json('La publicación no se confirmó.', 400);
   const batch = crypto.randomUUID().replaceAll('-', '');
   const files = slides.map((slide, i) => ({ slide, key: batch + '/' + String(i + 1).padStart(2, '0') + '.jpg' }));
@@ -213,9 +223,9 @@ async function testEpisode(request, token, bucket, real = false, origin = ORIGIN
       await bucket.put(receiptKey, JSON.stringify(receipt)).catch(() => {});
       return published(receipt);
     }
-    if (real && result.status === 'IN_PROGRESS') return json('Meta aún prepara el carrusel. Todavía no se publicó; vuelve a intentarlo en un momento.', 409);
+    if (real && result.status === 'IN_PROGRESS') return json('Meta aún prepara la publicación. Todavía no se publicó; vuelve a intentarlo en un momento.', 409);
     const ok = result.status === 'FINISHED' || result.status === 'IN_PROGRESS';
-    return json(resultMessage(result.status), ok ? 200 : 502);
+    return json(resultMessage(result.status, slides.length === 1), ok ? 200 : 502);
   } catch (error) {
     return triedPublish ? uncertain() : json(safeError(error), 502);
   } finally {

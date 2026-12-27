@@ -1,0 +1,18 @@
+'use strict';
+const assert=require('node:assert/strict');
+const {test}=require('node:test');
+const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
+const sandbox={window:{}};
+vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../editor-animation.js'),'utf8'),sandbox);
+const validate=sandbox.window.MandarinitaAnimation.validateAudioEdit;
+const check=(model,d,expected)=>assert.deepEqual(JSON.parse(JSON.stringify(validate(model,d))),expected);
+test('original and montage times are independent',()=>check({at:2,in:1,out:3},4,{at:2,in:1,out:3}));
+test('reject source end beyond file duration',()=>check({at:0.125,in:1.125,out:5},4.0,null));
+test('accept precise fractional source duration',()=>check({at:0,in:0,out:4.123456},4.123456,{at:0,in:0,out:4.123456}));
+test('decimal clip ending exactly at montage limit',()=>check({at:1.3,in:1.1,out:3.8},4,{at:1.3,in:1.1,out:3.8}));
+test('reject clip after montage end',()=>check({at:3,in:0,out:2},4,null));
+test('reject empty, reversed or too-short trim',()=>{for(const model of [{at:0,in:2,out:2},{at:0,in:2,out:1},{at:0,in:1,out:1.2}])check(model,4,null)});
+test('accept complete source shorter than minimum',()=>check({at:0,in:0,out:.125},.125,{at:0,in:0,out:.125}));
+test('reject NaN, missing and negative times',()=>{for(const model of [{at:NaN,in:0,out:1},{in:0,out:1},{at:-1,in:0,out:1},{at:0,in:-1,out:1}])check(model,4,null)});
+test('reject nonpositive or nonfinite duration',()=>{for(const d of [0,-1,Infinity,NaN])check({at:0,in:0,out:1},d,null)});
+test('retains all numeric-only waveform samples after moving a valid clip',()=>{const {waveformColumns}=sandbox.window.MandarinitaAnimation;const edit=validate({at:1,in:2,out:4},4);assert.deepEqual(Array.from(waveformColumns([.125,.25,.5,1],4,edit,0,4,4)),[0,.5,1,0])});
