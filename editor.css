@@ -2597,3 +2597,10 @@ dialog.author-notes-dialog[open]{
 .design-template-card[data-design-template="story"] .design-sample>.sample-headline{font:400 26px/1 Bangers,sans-serif}
 .design-template-card[data-design-template="story"] .design-sample>.sample-emphasis{font:600 23px/1 Fredoka,sans-serif;top:42%}
 .design-template-card[data-design-template="story"] .design-sample>img{height:38%;width:44%;right:5%}
+
+/* Non-exportable publication guides: only editor DOM; never stored as art layers. */
+.publication-guide-control #toggle-publication-guide{width:100%;text-align:left;padding-inline:8px}
+.publication-signature-guide{position:absolute;z-index:20000;pointer-events:none;border:1px dashed #986815;background:repeating-linear-gradient(135deg,#DBA64A33 0 2px,transparent 2px 7px);box-sizing:border-box}
+.publication-signature-guide.guide-overlap{border-color:#a8482f;background:repeating-linear-gradient(135deg,#be664a44 0 2px,transparent 2px 7px)}
+.publication-guide-note{font-size:10px;line-height:1.25;color:var(--muted);margin-inline-start:auto;white-space:normal;max-width:50%;text-align:right}
+.publication-guide-note.guide-overlap{color:#a8482f;font-weight:650}
