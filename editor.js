@@ -228,7 +228,7 @@
   let brushMode = 'calligraphy';
   let lastInkBrush = 'calligraphy';
   let eraserMode = 'segment';
-  const tipSizes = {pen:5,pencil:5,felt:8,marker:9,calligraphy:6,liveink:5,eraser:12,airbrush:70,glaze:44};
+  const tipSizes = {pen:5,pencil:5,felt:8,marker:9,calligraphy:6,liveink:5,eraser:12,airbrush:70,glaze:44,dryink:16,hatch:20,stippling:18};
   const effectStrength={airbrush:60,glaze:60};
   let effectInside=false;
   let drawing = null;
@@ -317,6 +317,9 @@
     felt: '<path d="m14 5 5 5M3 21l2-7 11-11 5 5-11 11-7 2zm2-7 5 5M3 21l4-4"/>',
     nib: '<path d="m14 4 6 6-5 5-8 2 2-8 5-5zm-7 13-4 4m4-4 5-5"/><circle cx="12" cy="12" r=".5"/>',
     bucket: '<path d="M3 9V4m2 8 7-7 8 8-7 7a2 2 0 0 1-3 0l-5-5a2 2 0 0 1 0-3zm2-2 12 4m2 2c.9 1.1 1.5 1.9 1.5 2.7a1.5 1.5 0 1 1-3 0c0-.8.6-1.6 1.5-2.7z"/>',
+    dryink: '<path d="M4 18 18 4M6 20 20 6M3 14l4-4m3-3 4-4M10 21l5-5m3-3 3-3"/>',
+    hatch: '<path d="M3 9l6-6M3 15 15 3M3 21 21 3M9 21 21 9M15 21l6-6"/>',
+    stippling: '<circle cx="6" cy="6" r="1"/><circle cx="14" cy="5" r="1"/><circle cx="19" cy="11" r="1"/><circle cx="9" cy="13" r="1"/><circle cx="5" cy="19" r="1"/><circle cx="15" cy="20" r="1"/>',
     liveink: '<path d="M3 17c4-9 5-11 8-8s3 8 6 4l4-6"/>',
     pencil: '<path d="m15 5 4 4M4 20l4.5-1 11-11a2.1 2.1 0 0 0-3-3l-11 11L4 20z"/>',
     layersPlus: '<path d="m12 2 9 5-9 5-9-5 9-5zM3 12l9 5 9-5M3 17l9 5 9-5M19 3v6M16 6h6"/>',
@@ -6758,11 +6761,16 @@
     marker: { label:'Marcador', icon:'marker', width:2.2, opacity:.5 },
     calligraphy: { label:'Pluma', icon:'nib', width:1.15, opacity:.94 },
     liveink: { label:'Tinta viva', icon:'liveink', width:1, opacity:1 },
+    dryink: { label:'Tinta seca', icon:'dryink', width:1, opacity:1 },
+    hatch: { label:'Rayado', icon:'hatch', width:1, opacity:1 },
+    stippling: { label:'Punteado', icon:'stippling', width:1, opacity:1 },
     airbrush: { label:'Aerógrafo', icon:'airbrush' },
     glaze: { label:'Veladura', icon:'glaze' },
     eraser: { label:'Borrador', icon:'eraser' },
     bucket: { label:'Rellenar', icon:'bucket' }
   };
+  const isEngravingInk = brush => brush==='dryink'||brush==='hatch'||brush==='stippling';
+  const inkToolInMenu = brush => isEngravingInk(brush)||isEffectInk(brush);
   const isEffectInk = brush => brush==='airbrush'||brush==='glaze';
   function effectContour(strokes,point,studio=false){
     const match=findBucketContour(strokes,point,studio);
@@ -6850,9 +6858,59 @@
     }
     return {profilePath,grain};
   }
+  // Engraving brushes deposit vector marks only along the artist's actual stroke.
+  // Pressure changes footprint/density, hand direction changes the hatch/nib
+  // direction. Local cell seeds make live chunks, saved art and exports agree.
+  function engravingInkRange(stroke,x,y,start,end){
+    const points=stroke.points,size=Math.max(1,Math.min(160,Number(stroke.strokeWidth)||16));
+    const pressure=p=>Math.max(.1,Math.min(1,p.pressure??.65));
+    const rand=seed=>{
+      seed=Math.imul(seed^(seed>>>16),0x45d9f3b);
+      seed=Math.imul(seed^(seed>>>16),0x45d9f3b);
+      return ((seed^(seed>>>16))>>>0)/4294967296;
+    };
+    const xy=(a,b)=>(a-x).toFixed(2)+','+(b-y).toFixed(2);
+    const polygon=(...pts)=>'M'+pts.map(([a,b])=>xy(a,b)).join('L')+'Z';
+    const bar=(cx,cy,dx,dy,r,thick)=>polygon(
+      [cx-dx*r-dy*thick,cy-dy*r+dx*thick],[cx+dx*r-dy*thick,cy+dy*r+dx*thick],
+      [cx+dx*r+dy*thick,cy+dy*r-dx*thick],[cx-dx*r+dy*thick,cy-dy*r-dx*thick]);
+    let profilePath='';
+    for(let i=start;i<end;i++){
+      const p=points[i],a=points[i-1]||p,dx=p.x-a.x,dy=p.y-a.y,len=Math.hypot(dx,dy);
+      if(i&&len<.002)continue;
+      const ux=len?dx/len:Math.cos(p.azimuth??0),uy=len?dy/len:Math.sin(p.azimuth??0);
+      const cells=Math.min(120,Math.max(1,Math.ceil(len/Math.max(2.2,size*.18))));
+      for(let j=0;j<cells;j++){
+        const t=(j+.5)/cells,q=pressure(a)+(pressure(p)-pressure(a))*t,r=size*(.3+.65*q)/2;
+        const cx=a.x+dx*t,cy=a.y+dy*t;
+        const seed=Math.imul(Math.round(cx*64),73856093)^Math.imul(Math.round(cy*64),19349663)^Math.imul(j+1,83492791);
+        if(stroke.brush==='hatch'){
+          // Tilt the hatch ~45 degrees relative to gesture direction.
+          const hx=(ux-uy)*.70710678,hy=(uy+ux)*.70710678;
+          profilePath+=bar(cx,cy,hx,hy,r*(.75+rand(seed)*.25),Math.max(.35,size*.038*(.55+q)));
+        }else{
+          const deposits=stroke.brush==='dryink'?Math.ceil(2+q*4):Math.ceil(1+q*3);
+          for(let k=0;k<deposits;k++){
+            const b=seed^Math.imul(k+1,1664525);
+            const across=(rand(b)*2-1)*r*.83, along=(rand(b+19)-.5)*Math.min(r,size*.24);
+            const ox=cx-uy*across+ux*along,oy=cy+ux*across+uy*along;
+            if(stroke.brush==='dryink'){
+              if(rand(b+67)<.2)continue;
+              profilePath+=bar(ox,oy,ux,uy,Math.max(.5,size*(.06+rand(b+39)*.23)*(.5+q)),Math.max(.25,size*(.015+rand(b+88)*.035)));
+            }else{
+              const dot=Math.max(.22,size*(.025+rand(b+43)*.042)*(.65+q));
+              profilePath+=polygon(...Array.from({length:6},(_,n)=>[ox+Math.cos(n*Math.PI/3)*dot,oy+Math.sin(n*Math.PI/3)*dot]));
+            }
+          }
+        }
+      }
+    }
+    return {profilePath,grain:''};
+  }
   // A range retains the preceding sample and absolute grain phase. Appending ranges
   // yields the exact same nib geometry as rendering the saved stroke in one pass.
   function vectorInkRange(stroke,x,y,start,end) {
+    if(isEngravingInk(stroke.brush))return engravingInkRange(stroke,x,y,start,end);
     if(stroke.brush==='liveink')return liveInkRange(stroke,x,y,start,end);
     if(stroke.brush==='pencil')return graphiteInkRange(stroke,x,y,start,end);
     const profile=INK_PROFILES[stroke.brush] || INK_PROFILES.pen;
@@ -7237,7 +7295,7 @@
   let fillGap=14;
   try{const saved=localStorage.getItem(FILL_GAP_KEY);if(saved!==null)fillGap=clampFillGap(saved);}catch{}
   function contourRegion(stroke,point=null,{range,visibleGap=false}={}){
-    if(isEffectInk(stroke.brush))return null;
+    if(isEffectInk(stroke.brush)||isEngravingInk(stroke.brush))return null;
     const points=range?stroke.points.slice(...range):stroke.points;
     if(!points||points.length<5||points.length>1800||!points.every(p=>Number.isFinite(p?.x)&&Number.isFinite(p?.y)))return null;
     let polygon=points;
@@ -10688,7 +10746,7 @@
       const active=button.dataset.inkTip===brushMode;
       button.setAttribute('aria-pressed',String(active));button.classList.toggle('active',active);
     });
-    const effect=isEffectInk(brushMode);
+    const effect=isEffectInk(brushMode),menuActive=inkToolInMenu(brushMode);
     $$('[data-effect-controls]').forEach(group=>{
       group.hidden=!effect;
       group.querySelector('[data-effect-strength]').value=effectStrength[brushMode]||60;
@@ -10696,9 +10754,10 @@
       group.querySelector('[data-effect-mask]').checked=effectInside;
     });
     $$('.ink-effect-options > summary').forEach(summary=>{
-      summary.classList.toggle('effect-active',effect);
-      summary.title=effect ? INK_PROFILES[brushMode].label : 'Pinceles de efecto';
-      summary.setAttribute('aria-label',effect ? 'Pinceles de efecto: '+INK_PROFILES[brushMode].label : 'Pinceles de efecto');
+      summary.classList.toggle('effect-active',menuActive);
+      summary.title=menuActive ? INK_PROFILES[brushMode].label : 'Pinceles de efecto y grabado';
+      summary.setAttribute('aria-label',menuActive ? 'Pinceles: '+INK_PROFILES[brushMode].label : 'Pinceles de efecto y grabado');
+      summary.innerHTML=svgIcon(menuActive?INK_PROFILES[brushMode].icon:'airbrush');
     });
     const filling=brushMode==='bucket';
     document.documentElement.classList.toggle('ink-bucket-active',filling);
@@ -10831,7 +10890,7 @@
     });
     $$('[data-ink-tip]').forEach(button=>{
       const mode=button.dataset.inkTip,{icon,label}=INK_PROFILES[mode];
-      button.innerHTML=svgIcon(icon)+(isEffectInk(mode)?'<span>'+label+'</span>':'');
+      button.innerHTML=svgIcon(icon)+(inkToolInMenu(mode)?'<span>'+label+'</span>':'');
       button.title=label;button.setAttribute('aria-label',label);
       button.onclick=()=>{
         chooseDrawingBrush(mode);
