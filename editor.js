@@ -5,6 +5,30 @@
   const LOGICAL_WIDTH = 600;
   let exportPreviewUrls = [];
   const DEFAULT_EXPORT_STYLE = 'bleed';
+  const PUBLICATION_GUIDE_KEY='mandarinita-publication-guide-v1';
+  let publicationGuide=false,publicationGuideFontTask=false;
+  try{publicationGuide=localStorage.getItem(PUBLICATION_GUIDE_KEY)==='1';}catch{}
+  // One geometry source for the displayed guide and the real export.
+  function bleedSignatureLayout(ctx,width,height,logoAspect,year){
+    const unit=width/1080,inset=22*unit,pad=9*unit;
+    const logoH=logoAspect?34*unit:0,logoW=logoH*logoAspect;
+    const signature=logoAspect?`© ${year} · mandarinita.art`:`© ${year} Mandarinita® · mandarinita.art`;
+    ctx.font=`600 ${20*unit}px "Work Sans", sans-serif`;
+    const textW=ctx.measureText(signature).width,w=logoW+textW+pad*(logoW?3:2),h=49*unit;
+    return {x:width-inset-w,y:height-inset-h,w,h,unit,pad,logoH,logoW,signature};
+  }
+  function signatureOnArtboard(rect,width,height,logicalWidth,logicalHeight){
+    const scale=Math.min(width/logicalWidth,height/logicalHeight);
+    const offsetX=(width-logicalWidth*scale)/2,offsetY=(height-logicalHeight*scale)/2;
+    const left=Math.max(0,(rect.x-offsetX)/scale),top=Math.max(0,(rect.y-offsetY)/scale);
+    const right=Math.min(logicalWidth,(rect.x+rect.w-offsetX)/scale),bottom=Math.min(logicalHeight,(rect.y+rect.h-offsetY)/scale);
+    return right>left&&bottom>top?{x:left,y:top,w:right-left,h:bottom-top}:null;
+  }
+  function isBrandedOutputClosing(panel){return panel?.closing?.version===2&&panel.items.some(item=>item.name==='Cierre · logotipo oficial'&&item.src===brandAssets[0].src);}
+  function guideIntersects(a,b){
+    return a&&b&&a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y;
+  }
+
   const FORMAT = {
     web: { width: 1200, height: 800, logicalHeight: 400, label: 'Web 3:2' },
     square: { width: 1080, height: 1080, logicalHeight: 600, label: 'Instagram 1:1' },
@@ -3008,6 +3032,51 @@
   });
   document.addEventListener('visibilitychange',()=>{if(document.hidden)stopPanelCel();});
 
+  function refreshPublicationGuide(){
+    if(!state)return;
+    const toggle=$('#toggle-publication-guide');
+    const visible=state.contentType==='episode'&&!isArchiveProject(state.projectId);
+    toggle.hidden=!visible;toggle.setAttribute('aria-pressed',String(publicationGuide));
+    const boards=$$('#stage .artboard-canvas');
+    for(const board of boards){
+      board.querySelector(':scope > .publication-signature-guide')?.remove();
+      board.closest('.artboard-wrap')?.querySelector('.artboard-heading')?.querySelector('.publication-guide-note')?.remove();
+    }
+    if(!visible||!publicationGuide)return;
+    if(document.fonts?.status==='loading'&&!publicationGuideFontTask){
+      publicationGuideFontTask=true;
+      document.fonts.ready.then(()=>{publicationGuideFontTask=false;if(publicationGuide)refreshPublicationGuide();});
+    }
+    const style=state.exportStyle||DEFAULT_EXPORT_STYLE, preset=FORMAT[state.format]||FORMAT.web;
+    const ctx=document.createElement('canvas').getContext('2d');
+    if(!ctx)return;
+    const year=new Date().getFullYear(),logo=405/151;
+    const normal=signatureOnArtboard(bleedSignatureLayout(ctx,preset.width,preset.height,logo,year),preset.width,preset.height,LOGICAL_WIDTH,state.pageHeight);
+    // If the logo is unavailable offline, the exporter uses a text-only
+    // fallback. Reserve both possible extents without fetching any resource.
+    const fallback=signatureOnArtboard(bleedSignatureLayout(ctx,preset.width,preset.height,0,year),preset.width,preset.height,LOGICAL_WIDTH,state.pageHeight);
+    const rect=normal&&fallback?{x:Math.min(normal.x,fallback.x),y:Math.min(normal.y,fallback.y),w:Math.max(normal.x+normal.w,fallback.x+fallback.w)-Math.min(normal.x,fallback.x),h:Math.max(normal.y+normal.h,fallback.y+fallback.h)-Math.min(normal.y,fallback.y)}:normal||fallback;
+    for(const board of boards){
+      const heading=board.closest('.artboard-wrap')?.querySelector('.artboard-heading');
+      const panelIndex=Number(board.dataset.panelIndex),panel=state.panels[panelIndex];
+      if(!panel||isBrandedOutputClosing(panel))continue;
+      const note=document.createElement('span');note.className='publication-guide-note';
+      if(style!=='bleed'){note.textContent='Firma fuera del dibujo';heading?.append(note);continue;}
+      if(!rect){note.textContent='Firma fuera del área visible';heading?.append(note);continue;}
+      const alert=state.panels.some((source,sourceIndex)=>source.items.some(item=>{
+        if(!item||item.hidden||item.visible===false||item.draftSketch||sourceIndex!==panelIndex&&(item.isolatedInk||isClosingPanel(source)))return false;
+        const angle=(Number(item.rotation)||0)*Math.PI/180;
+        const w=Math.abs(item.w*Math.cos(angle))+Math.abs(item.h*Math.sin(angle)),h=Math.abs(item.h*Math.cos(angle))+Math.abs(item.w*Math.sin(angle));
+        return guideIntersects(rect,{x:item.x+(sourceIndex-panelIndex)*LOGICAL_WIDTH+(item.w-w)/2,y:item.y+(item.h-h)/2,w,h});
+      }));
+      const guide=document.createElement('div');guide.className='publication-signature-guide';
+      guide.classList.toggle('guide-overlap',alert);guide.setAttribute('aria-hidden','true');
+      for(const [key,value] of Object.entries({left:rect.x,top:rect.y,width:rect.w,height:rect.h}))guide.style[key]=value+'px';
+      board.append(guide);
+      note.textContent=alert?'Posible solape con firma':'Reserva · logo + ©';note.classList.toggle('guide-overlap',alert);
+      heading?.append(note);
+    }
+  }
   function render() {
     syncQaLibraryButton();
     stopPanelCel();
@@ -3127,6 +3196,7 @@
     }));
     $('#current-panel-label').textContent = `VIÑETA ${state.active + 1}`;
     renderInspector(); renderLayers(); renderOffstage(); syncPanelBackgroundControls();
+    refreshPublicationGuide();
     sceneTurnController?.refresh();
     if (savedScroll && viewport) { viewport.scrollLeft = savedScroll.left; viewport.scrollTop = savedScroll.top; }
   }
@@ -7724,7 +7794,7 @@
     const preset = FORMAT[project.format] || FORMAT.web;
     const configuredHeight = Number(project.pageHeight);
     const logicalHeight = Number.isFinite(configuredHeight) && configuredHeight > 0 ? configuredHeight : preset.logicalHeight;
-    const brandedClosing=panel.closing?.version===2 && panel.items.some(item=>item.name==='Cierre · logotipo oficial' && item.src===brandAssets[0].src);
+    const brandedClosing=isBrandedOutputClosing(panel);
     const style = thumbnail||artwork||brandedClosing||project.contentType==='design' ? 'bleed' : project.exportStyle || DEFAULT_EXPORT_STYLE;
     const output = document.createElement('canvas');
     // Keep thumbnail raster size bounded while showing the real draft aspect ratio.
@@ -7849,15 +7919,8 @@
     // Bake attribution into each independent image without moving the panel edges.
     const logo = await loadImage('/assets/mandarinita-logo.svg').catch(()=>null);
     if (style === 'bleed') {
-      const unit = output.width / 1080, inset = 22 * unit, pad = 9 * unit;
-      const logoH = logo ? 34 * unit : 0;
-      const logoW = logoH ? logoH * logo.naturalWidth / logo.naturalHeight : 0;
-      const signature = logo ? `© ${new Date().getFullYear()} · mandarinita.art` : `© ${new Date().getFullYear()} Mandarinita® · mandarinita.art`;
       ctx.save();
-      ctx.font = `600 ${20 * unit}px "Work Sans", sans-serif`;
-      const textW = ctx.measureText(signature).width;
-      const w = logoW + textW + pad * (logoW ? 3 : 2), h = 49 * unit;
-      const x = output.width - inset - w, y = output.height - inset - h;
+      const {unit,pad,logoH,logoW,signature,w,h,x,y}=bleedSignatureLayout(ctx,output.width,output.height,logo?logo.naturalWidth/logo.naturalHeight:0,new Date().getFullYear());
       ctx.fillStyle = '#FFF5D6';
       roundedRect(ctx, x, y, w, h, 7 * unit); ctx.fill();
       if (logo) ctx.drawImage(logo, x + pad, y + (h - logoH) / 2, logoW, logoH);
@@ -10054,6 +10117,12 @@
     });
     $('#export-preset').onchange = event => changeFormat(event.target.value);
     $('#export-style').onchange = () => { state.exportStyle=$('#export-style').value; autosave(); render(); toast(state.exportStyle==='bleed'?'Arte a borde completo. Firma discreta en cada viñeta.':'Plantilla actualizada; mira la vista previa final antes de exportar.'); };
+    $('#toggle-publication-guide').onclick=()=>{
+      publicationGuide=!publicationGuide;
+      try{localStorage.setItem(PUBLICATION_GUIDE_KEY,publicationGuide?'1':'0');}catch{}
+      refreshPublicationGuide();
+      if(publicationGuide)document.fonts?.ready.then(()=>{if(publicationGuide)refreshPublicationGuide();});
+    };
     $('#toggle-grid').onclick = event => { state.grid = !state.grid; event.currentTarget.setAttribute('aria-pressed', String(state.grid)); render(); };
     $('#zoom-in').onclick = () => adjustZoom(1.1);
     $('#zoom-out').onclick = () => adjustZoom(1 / 1.1);

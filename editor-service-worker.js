@@ -1,7 +1,7 @@
-const CACHE_NAME = 'mandarinita-editor-v147-cel-resume-rc';
+const CACHE_NAME = 'mandarinita-editor-v148-publication-guide-qa';
 const APP_SHELL = [
-  '/editor.css?v=20261226-taller-clean-rc',
-  '/editor.js?v=20261226-taller-clean-rc',
+  '/editor.css?v=20261228-publication-guide-qa',
+  '/editor.js?v=20261228-publication-guide-qa',
   '/editor-alignment-guides.js?v=1',
   '/editor-author-sketchbook.js?v=1',
   '/editor-animation.css?v=21',
